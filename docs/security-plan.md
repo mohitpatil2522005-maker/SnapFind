@@ -1,0 +1,352 @@
+# Security & Privacy Plan
+
+## Threat Model
+
+### Assets to Protect
+| Asset | Sensitivity | Impact if Compromised |
+|-------|-------------|----------------------|
+| User images (local files) | **Critical** | Personal photos, screenshots, documents, credentials |
+| OCR extracted text | **Critical** | Passwords, PII, financial data, private messages |
+| Search index (SQLite) | **High** | Reconstructs image content, reveals interests/habits |
+| User credentials (Supabase Auth) | **High** | Account takeover, data access |
+| Sync data (encrypted index) | **Medium** | Partial content reconstruction |
+| Device identifiers | **Low** | Tracking, fingerprinting |
+
+### Threat Actors
+| Actor | Capability | Motivation |
+|-------|------------|------------|
+| Malicious app/extension | Local code execution | Steal images/text |
+| Network attacker | MITM, DNS spoofing | Intercept sync/API calls |
+| Cloud provider (Supabase/Azure) | Full backend access | Legal compulsion, insider threat |
+| Device thief | Physical access | Extract local DB |
+| User error | Accidental sharing | Data leakage |
+
+---
+
+## Security Controls
+
+### 1. Local-First Architecture (Primary Defense)
+- **Images never leave device** unless user explicitly enables cloud OCR or sync
+- **OCR runs on-device** by default (Windows OCR, Apple Vision, ML Kit, Tesseract)
+- **Cloud OCR is opt-in**, paid feature, with explicit consent per batch
+- **Sync is opt-in**, encrypts index before upload, user controls pairing
+
+### 2. Encryption
+
+#### At Rest (Local)
+| Data | Method | Key Management |
+|------|--------|----------------|
+| SQLite DB | SQLCipher (AES-256) | PBKDF2-HMAC-SHA256, 100k iterations, per-device random salt |
+| Thumbnails | Encrypted in DB (BLOB) | Same as DB |
+| Settings | Plaintext (non-sensitive) | N/A |
+
+**Key Derivation**:
+```
+master_key = PBKDF2(user_passphrase || device_id, salt, 100000, 32)
+```
+- Free tier: Optional passphrase (stored in OS keychain/Keystore)
+- Plus tier: Required passphrase, biometric unlock (FaceID/TouchID/Windows Hello/Android BiometricPrompt)
+
+#### In Transit
+| Channel | Protocol | Verification |
+|---------|----------|--------------|
+| Supabase API | HTTPS (TLS 1.3) | Certificate pinning (SHA256 of leaf cert) |
+| Azure OCR | HTTPS (TLS 1.3) | Standard CA validation |
+| PowerSync | WSS (TLS 1.3) | JWT auth + TLS |
+| Tauri Updater | HTTPS | Minisign signature verification |
+
+#### In Use (Cloud OCR)
+```
+User enables cloud OCR
+    ↓
+Image uploaded to Supabase Storage (SSE-AES256)
+    ↓
+Edge Function calls Azure Read API (HTTPS, API key in Vault)
+    ↓
+Azure processes → returns text (no image retention per Microsoft)
+    ↓
+Edge Function deletes image from Storage
+    ↓
+Result stored locally + optionally synced (encrypted)
+```
+
+### 3. Authentication & Authorization
+
+#### Supabase Auth
+- Email/password (bcrypt, 12 rounds)
+- OAuth: Google, Apple (no password stored)
+- Magic links (email, 15-min expiry)
+- MFA: TOTP (optional, recommended for Plus)
+- Session: JWT (1 hour access, 30 day refresh)
+- RLS: All queries filtered by `auth.uid()`
+
+#### Device Pairing (Sync)
+```
+Desktop: Generate QR code (ephemeral keypair + user_id)
+    ↓
+Mobile: Scan QR → verify signature → exchange public keys
+    ↓
+Both: Derive shared secret (X25519) → encrypt sync payloads
+    ↓
+PowerSync uses JWT (user-scoped) for server auth
+```
+
+### 4. Data Minimization
+
+| Principle | Implementation |
+|-----------|----------------|
+| Collect only what's needed | No analytics by default; opt-in telemetry (Plausible, no PII) |
+| Delete when done | Cloud OCR images deleted immediately after processing |
+| Local over cloud | All features work offline; cloud is enhancement |
+| User controls retention | Settings: auto-delete indexed items after N days |
+
+### 5. Input Validation & Sanitization
+
+| Vector | Mitigation |
+|--------|------------|
+| File paths | Canonicalize, restrict to watched folders, no path traversal |
+| Image parsing | `image` crate (memory-safe), size limits (50MB), format validation |
+| OCR input | Base64 decode with size limit, reject malformed |
+| Search query | FTS5 parameterized (no injection), length limit (500 chars) |
+| Sync payload | JSON schema validation, size limits per bucket |
+| Settings | JSON schema, type coercion |
+
+### 6. Dependency Security
+
+```toml
+# Cargo.toml
+[package]
+# ...
+rust-version = "1.77"
+
+[dependencies]
+# Audit: cargo audit (GitHub Action weekly)
+# Deny: cargo deny check (licenses, bans, sources)
+```
+
+```json
+// package.json
+{
+  "scripts": {
+    "audit": "npm audit --audit-level=high",
+    "audit:fix": "npm audit fix"
+  }
+}
+```
+
+**Policy**:
+- `cargo audit` in CI (fail on HIGH/CRITICAL)
+- `npm audit` in CI (fail on HIGH/CRITICAL)
+- Dependabot alerts → auto-PR within 24h
+- Pin transitive deps via `Cargo.lock` + `package-lock.json`
+- No `git` dependencies without pinned rev (except `tauri-plugin-device-ai-apis`)
+
+### 7. Platform Hardening
+
+#### Tauri Capabilities (Minimal)
+```json
+// tauri.conf.json
+"capabilities": [
+  {
+    "identifier": "core",
+    "permissions": [
+      "core:default",
+      "fs:allow-read",
+      "fs:allow-write",
+      "dialog:allow-open",
+      "dialog:allow-save",
+      "http:allow-request",
+      "shell:allow-execute",
+      "notification:allow-show",
+      "updater:default"
+    ]
+  }
+]
+```
+
+#### Windows
+- MSIX: `runFullTrust` only for file system access
+- No registry writes outside AppData
+- Firewall: No inbound listeners
+
+#### macOS
+- Hardened Runtime enabled
+- Entitlements: `com.apple.security.files.user-selected.read-write`, `com.apple.security.network.client`
+- No `com.apple.security.cs.allow-unsigned-executable-memory`
+
+#### Linux
+- AppImage: No sandbox escape (runs unprivileged)
+- Flatpak: `--filesystem=home:ro` for watched folders only
+
+#### iOS
+- App Sandbox enforced
+- Keychain for credentials (kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+- No background modes except `BGProcessingTask`
+
+#### Android
+- `android:allowBackup="false"` (encrypted DB not backup-safe)
+- `android:networkSecurityConfig` (cert pinning)
+- Scoped Storage (MediaStore only, no raw paths)
+- No `android:exported="true"` without permission
+
+---
+
+## Privacy Controls
+
+### User-Facing Settings
+| Setting | Default | Description |
+|---------|---------|-------------|
+| Telemetry | **Off** | Anonymous usage stats (Plausible, no IP) |
+| Crash Reporting | **On** | Sentry (scrubbed: no image paths, no OCR text) |
+| Auto-Import | **Off** | Watch folders for new images |
+| Screenshot Auto-Detect | **On** | Auto-add `Pictures/Screenshots` |
+| Cloud OCR | **Off** | Requires Plus, explicit per-batch |
+| Sync | **Off** | Requires Plus, manual device pairing |
+| Local Encryption | **Off (Free) / On (Plus)** | Passphrase + biometric |
+| Data Retention | **Forever** | Auto-delete after 30/90/365 days |
+
+### Data Access & Portability
+| Right | Implementation |
+|-------|----------------|
+| Access | Settings → "Export My Data" → JSONL (images, OCR, tags, settings) |
+| Rectification | Edit tags, re-process OCR, delete images |
+| Erasure | Settings → "Delete Account" → purges local + cloud (Supabase) |
+| Portability | Export format documented, import supported |
+
+### Children's Privacy
+- App rated 13+ (no COPPA/GDPR-K concerns)
+- No targeted advertising
+- No profiling
+
+---
+
+## Incident Response Plan
+
+### Severity Levels
+| Level | Definition | Response Time | Examples |
+|-------|------------|---------------|----------|
+| **SEV-1** | Active data breach, RCE, mass data loss | 1 hour | SQLCipher key leak, Supabase RLS bypass |
+| **SEV-2** | Partial data exposure, auth bypass | 4 hours | Sync encryption flaw, OAuth misconfig |
+| **SEV-3** | Privacy violation (single user), DoS | 24 hours | Crash report leaks path, rate limit bypass |
+| **SEV-4** | Minor info leak, no user impact | 1 week | Version number in error message |
+
+### Response Process
+1. **Detect**: Sentry alert, user report, security@ email, dependency scan
+2. **Triage**: Assign severity, owner, communication channel
+3. **Contain**: Revoke keys, disable feature flag, block IPs, rollback release
+4. **Investigate**: Root cause, blast radius, evidence preservation
+5. **Remediate**: Patch, test, deploy, verify
+6. **Notify**: Users (if personal data affected), regulators (if required), public (if SEV-1/2)
+7. **Postmortem**: Blameless, timeline, action items, share summary
+
+### Communication Templates
+- **User Notification** (email + in-app): "We detected [issue]. Your [data] was [not] affected. We've [fixed]. No action needed / Please [action]."
+- **Regulator Notification** (GDPR Art. 33): Within 72h of awareness
+- **Public Disclosure**: Blog post + GitHub Security Advisory (after fix deployed)
+
+---
+
+## Compliance Mapping
+
+| Regulation | Applicable? | Key Requirements | Status |
+|------------|-------------|------------------|--------|
+| GDPR (EU) | Yes (EU users) | Lawful basis, DSR, DPIA, DPO, breach notice | ✅ Design |
+| CCPA/CPRA (CA) | Yes (CA users) | Opt-out sale, access/delete, no discrimination | ✅ Design |
+| LGPD (Brazil) | Yes | Similar to GDPR | ✅ Design |
+| PIPEDA (Canada) | Yes | Consent, access, accountability | ✅ Design |
+| HIPAA | No | Not a covered entity | N/A |
+| SOC 2 | Future | Security, availability, confidentiality | 📋 Planned |
+
+### DPIA (Data Protection Impact Assessment)
+- **Conducted**: Design phase
+- **High Risk**: Local processing of sensitive images (passwords, medical, financial)
+- **Mitigations**: Local-first, encryption, user control, no cloud by default
+- **Review**: Annual or on major architecture change
+
+---
+
+## Security Testing
+
+### Automated (CI)
+| Test | Tool | Frequency |
+|------|------|-----------|
+| SAST (Rust) | `cargo audit`, `cargo geiger` | Every PR |
+| SAST (TS) | `npm audit`, `eslint-plugin-security` | Every PR |
+| Dependency Scan | Dependabot, `cargo deny` | Daily |
+| Secret Scan | `gitleaks`, `trufflehog` | Every PR |
+| Container Scan | `trivy` (if Docker used) | Weekly |
+
+### Manual (Per Release)
+| Test | Scope |
+|------|-------|
+| Penetration Test | Auth, sync, file handling, IPC |
+| Fuzzing | Image parsers, search query, sync payloads |
+| Privacy Audit | Data flows, retention, user controls |
+| Threat Model Review | New features, architecture changes |
+
+### Bug Bounty
+- Platform: GitHub Security Advisories (private)
+- Scope: `phototextsearch.com`, `api.phototextsearch.com`, desktop apps, mobile apps
+- Rewards: $100–$5000 based on severity
+- Safe Harbor: No legal action for good-faith research
+
+---
+
+## Key Management
+
+| Key | Purpose | Rotation | Storage |
+|-----|---------|----------|---------|
+| SQLCipher Master | Local DB encryption | Per device, user-controlled | OS Keychain/Keystore |
+| Supabase JWT Secret | Auth tokens | 90 days (Supabase managed) | Supabase Vault |
+| Azure API Key | Cloud OCR | 90 days | Supabase Vault |
+| Tauri Updater Minisign | Update signatures | Annual | Offline (YubiKey) |
+| Sparkle EdDSA | macOS updates | Annual | Offline (YubiKey) |
+| Android Upload Key | Play Console | Never (Google manages) | Google Play |
+| iOS Distribution Cert | App Store | Annual | Apple Developer Portal |
+
+### Emergency Rotation
+- Documented runbook for each key type
+- Tested quarterly
+- Max 4 hours to rotate all critical keys
+
+---
+
+## Audit Log (Security Events)
+
+| Event | Logged | Retention |
+|-------|--------|-----------|
+| Auth: login, logout, MFA, password change | Supabase (Auth logs) | 1 year |
+| Sync: device pair, unpair, conflict | PowerSync + custom table | 1 year |
+| Cloud OCR: request, credit deduction | Edge Function logs | 2 years |
+| Settings: encryption toggle, retention change | Local DB + sync | 1 year |
+| Data Export/Delete | Audit table | 2 years |
+| Failed Auth (brute force) | Supabase + WAF | 90 days |
+
+---
+
+## Vendor Security
+
+| Vendor | Data Shared | DPA/BAA | Certifications |
+|--------|-------------|---------|----------------|
+| Supabase | Auth, DB, Storage, Edge Functions | DPA signed | SOC 2 Type II, ISO 27001 |
+| Azure (Microsoft) | Images (Cloud OCR only, transient) | DPA signed | SOC 1/2/3, ISO 27001, FedRAMP |
+| GitHub | Source code, releases, issues | Standard | SOC 2 Type II |
+| Sentry | Crash reports (scrubbed) | DPA signed | SOC 2 Type II |
+| Plausible | Anonymous page views | DPA signed | GDPR-compliant, no cookies |
+
+---
+
+## Security Checklist (Per Release)
+
+- [ ] `cargo audit` passes (0 HIGH/CRITICAL)
+- [ ] `npm audit` passes (0 HIGH/CRITICAL)
+- [ ] `gitleaks` scan clean
+- [ ] Dependabot alerts resolved
+- [ ] Tauri capabilities minimal
+- [ ] Code signing verified on all platforms
+- [ ] Update signatures verified
+- [ ] Privacy settings default to restrictive
+- [ ] Crash reports scrubbed (test with sample)
+- [ ] Telemetry opt-in confirmed
+- [ ] DPIA reviewed for new features
+- [ ] Incident response contacts current

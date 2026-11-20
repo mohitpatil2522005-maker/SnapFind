@@ -1,0 +1,159 @@
+//! TypeScript mirror of the Rust IPC shapes (`src-tauri/src/db/models.rs` and
+//! `src-tauri/src/db/search_models.rs`). All fields are camelCase on the wire.
+
+// ---------------------------------------------------------------------------
+// Images
+// ---------------------------------------------------------------------------
+
+export interface ImageRecord {
+  id: string;
+  deviceId: string;
+  fileHash: string;
+  filePath: string;
+  thumbnailPath: string | null;
+  width: number;
+  height: number;
+  mimeType: string;
+  fileSize: number;
+  createdAt: number;
+  modifiedAt: number;
+  importedAt: number;
+  source: string;
+  folder: string | null;
+  metadata: string | null;
+  isDeleted: boolean;
+  deletedAt: number | null;
+}
+
+export interface ImportReport {
+  added: number;
+  duplicates: number;
+  skipped: number;
+  errors: string[];
+}
+
+export interface IndexProgress {
+  phase: 'scanning' | 'hashing' | 'thumbnail' | 'done';
+  processed: number;
+  total: number;
+  currentFile: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// OCR
+// ---------------------------------------------------------------------------
+
+export interface OcrBlock {
+  text: string;
+  /** `[x, y, w, h]` normalized 0.0–1.0. */
+  bbox: [number, number, number, number];
+  confidence: number;
+  language: string | null;
+  readingOrder: number;
+}
+
+export interface OcrRecord {
+  imageId: string;
+  engine: string;
+  engineVersion: string | null;
+  fullText: string;
+  blocks: OcrBlock[];
+  languages: string[];
+  processedAt: number;
+  processingTimeMs: number;
+  confidenceAvg: number;
+  confidenceMin: number;
+  wordCount: number;
+  lineCount: number;
+  isHandwriting: boolean;
+  isStructured: boolean;
+  error: string | null;
+}
+
+export interface OcrProgress {
+  status: 'started' | 'processing' | 'paused' | 'done' | 'error';
+  processed: number;
+  total: number;
+  failed: number;
+  currentFile: string | null;
+}
+
+export interface QueueStatus {
+  pending: number;
+  processing: number;
+  done: number;
+  failed: number;
+  isRunning: boolean;
+  isPaused: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Search
+// ---------------------------------------------------------------------------
+
+export interface SearchFilters {
+  dateFrom: number | null;
+  dateTo: number | null;
+  folder: string | null;
+  confidenceMin: number | null;
+  source: string | null;
+}
+
+export interface SearchQuery {
+  text: string;
+  filters: SearchFilters;
+  limit: number;
+  cursor: SearchCursor | null;
+}
+
+export interface SearchCursor {
+  score: number;
+  createdAt: number;
+  imageId: string;
+}
+
+export interface SearchResult {
+  imageId: string;
+  filePath: string;
+  thumbnailPath: string | null;
+  folder: string | null;
+  source: string;
+  createdAt: number;
+  engine: string;
+  confidence: number;
+  score: number;
+  /** FTS5 snippet with `<mark>` tags around matched terms. */
+  snippet: string;
+  fullText: string;
+}
+
+export interface SearchPage {
+  results: SearchResult[];
+  nextCursor: SearchCursor | null;
+  query: string;
+}
+
+export interface FolderInfo {
+  folder: string;
+  count: number;
+}
+
+// ---------------------------------------------------------------------------
+// Misc
+// ---------------------------------------------------------------------------
+
+export interface LibraryStats {
+  totalImages: number;
+  ocrDone: number;
+  ocrPending: number;
+  ocrFailed: number;
+  avgConfidence: number | null;
+}
+
+export const DEFAULT_FILTERS: SearchFilters = {
+  dateFrom: null,
+  dateTo: null,
+  folder: null,
+  confidenceMin: null,
+  source: null,
+};

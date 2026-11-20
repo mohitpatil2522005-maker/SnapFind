@@ -373,4 +373,17 @@ phototext-search/
 | Threat model & compliance | `docs/security-plan.md` |
 | Marketing copy | `docs/ad-copy.md` |
 | Research summary (idea-refine session) | `docs/research-summary.md` |
+| Architecture & data flow | `docs/architecture.md` |
+| Database implementation reference | `docs/database.md` |
+| OCR engines & benchmarks | `docs/ocr.md` |
+| Sync design | `docs/sync.md` |
+| Search subsystem contract | `docs/search-subsystem.md` |
+| Contributing | `docs/contributing.md` |
+| Onboarding | `docs/onboarding-plan.md` |
+| Accessibility | `docs/accessibility-plan.md` |
+| Internationalization | `docs/i18n-plan.md` |
+| Observability | `docs/observability-plan.md` |
+| Support & FAQ | `docs/support-plan.md` |
+| Billing (design) | `docs/billing-plan.md` |
+| Legal & compliance | `docs/legal-plan.md` |
 | Project index | `docs/README.md` |

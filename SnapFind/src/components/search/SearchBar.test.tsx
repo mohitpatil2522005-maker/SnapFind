@@ -1,0 +1,61 @@
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { SearchBar } from './SearchBar';
+
+describe('SearchBar', () => {
+  it('Ctrl+K focuses the search box', () => {
+    render(
+      <SearchBar
+        value=""
+        onChange={() => undefined}
+        onSearchNow={() => undefined}
+        onClear={() => undefined}
+      />,
+    );
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    expect(screen.getByRole('searchbox')).toHaveFocus();
+  });
+
+  it('shows recent searches on focus', () => {
+    render(
+      <SearchBar
+        value=""
+        onChange={() => undefined}
+        onSearchNow={() => undefined}
+        onClear={() => undefined}
+        recent={['wifi', 'receipt']}
+      />,
+    );
+    fireEvent.focus(screen.getByRole('searchbox'));
+    expect(screen.getByText('wifi')).toBeInTheDocument();
+    expect(screen.getByText('receipt')).toBeInTheDocument();
+  });
+
+  it('Enter triggers an immediate search', () => {
+    const onSearchNow = vi.fn();
+    render(
+      <SearchBar
+        value="wifi"
+        onChange={() => undefined}
+        onSearchNow={onSearchNow}
+        onClear={() => undefined}
+      />,
+    );
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
+    expect(onSearchNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('Escape clears the query', () => {
+    const onClear = vi.fn();
+    render(
+      <SearchBar
+        value="wifi"
+        onChange={() => undefined}
+        onSearchNow={() => undefined}
+        onClear={onClear}
+      />,
+    );
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
+    expect(onClear).toHaveBeenCalledTimes(1);
+  });
+});

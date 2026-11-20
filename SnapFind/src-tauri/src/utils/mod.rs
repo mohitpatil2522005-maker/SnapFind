@@ -1,0 +1,89 @@
+//! Utility modules: hashing, image processing, EXIF metadata.
+
+pub mod exif;
+pub mod hash;
+pub mod image;
+
+use std::path::Path;
+
+/// Extensions we can decode (`image` crate). HEIC/HEIF needs a platform
+/// binding and is a follow-up (docs/implementation-plan.md Week 1).
+const SUPPORTED_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff"];
+
+pub fn is_supported_image(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| {
+            let ext = ext.to_lowercase();
+            SUPPORTED_EXTENSIONS.contains(&ext.as_str())
+        })
+        .unwrap_or(false)
+}
+
+pub fn mime_type(path: &Path) -> &'static str {
+    match path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(|e| e.to_lowercase())
+        .unwrap_or_default()
+        .as_str()
+    {
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "bmp" => "image/bmp",
+        "tif" | "tiff" => "image/tiff",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Classify the source of an image from its path (docs/database-plan.md
+/// `images.source`): screenshot folders win, everything else is an import.
+pub fn classify_source(path: &Path) -> &'static str {
+    let looks_like_screenshot = path.components().any(|component| {
+        component
+            .as_os_str()
+            .to_string_lossy()
+            .to_lowercase()
+            .contains("screenshot")
+    });
+    if looks_like_screenshot {
+        "screenshot"
+    } else {
+        "import"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn supported_extensions() {
+        assert!(is_supported_image(Path::new("/a/b.PNG")));
+        assert!(is_supported_image(Path::new("/a/b.jpeg")));
+        assert!(!is_supported_image(Path::new("/a/b.heic")));
+        assert!(!is_supported_image(Path::new("/a/b.txt")));
+    }
+
+    #[test]
+    fn mime_types() {
+        assert_eq!(mime_type(Path::new("x.jpg")), "image/jpeg");
+        assert_eq!(mime_type(Path::new("x.PNG")), "image/png");
+        assert_eq!(mime_type(Path::new("x")), "application/octet-stream");
+    }
+
+    #[test]
+    fn classifies_screenshots() {
+        assert_eq!(
+            classify_source(&PathBuf::from("C:/Users/x/Pictures/Screenshots/a.png")),
+            "screenshot"
+        );
+        assert_eq!(
+            classify_source(&PathBuf::from("/home/x/Downloads/a.png")),
+            "import"
+        );
+    }
+}

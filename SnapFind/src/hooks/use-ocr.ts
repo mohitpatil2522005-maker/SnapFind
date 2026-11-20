@@ -1,0 +1,62 @@
+//! `useOcrQueue` — subscribes to `ocr-progress` events and exposes queue
+//! controls (start / pause / resume / retry).
+
+import { useEffect } from 'react';
+import { useSelector } from '@legendapp/state/react';
+import type { UnlistenFn } from '@tauri-apps/api/event';
+import { listenOcrProgress } from '@/tauri/events';
+import {
+  ocr$,
+  pauseOcrQueue,
+  refreshQueue,
+  resumeOcrQueue,
+  retryFailedOcr,
+  setOcrProgress,
+  startOcrQueue,
+} from '@/state/ocr';
+import type { OcrProgress, QueueStatus } from '@/lib/db/types';
+
+export interface UseOcrQueue {
+  progress: OcrProgress | null;
+  queue: QueueStatus | null;
+  error: string | null;
+  start: () => Promise<void>;
+  pause: () => Promise<void>;
+  resume: () => Promise<void>;
+  retryFailed: () => Promise<void>;
+  refresh: () => Promise<void>;
+}
+
+export function useOcrQueue(): UseOcrQueue {
+  const progress = useSelector(() => ocr$.progress.get());
+  const queue = useSelector(() => ocr$.queue.get());
+  const error = useSelector(() => ocr$.error.get());
+
+  useEffect(() => {
+    let unlisten: UnlistenFn | undefined;
+    let cancelled = false;
+    void listenOcrProgress((payload) => {
+      setOcrProgress(payload);
+      void refreshQueue();
+    }).then((fn) => {
+      if (cancelled) fn();
+      else unlisten = fn;
+    });
+    void refreshQueue();
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+
+  return {
+    progress,
+    queue,
+    error,
+    start: startOcrQueue,
+    pause: pauseOcrQueue,
+    resume: resumeOcrQueue,
+    retryFailed: retryFailedOcr,
+    refresh: refreshQueue,
+  };
+}

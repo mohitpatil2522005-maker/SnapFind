@@ -357,11 +357,19 @@ dependencies {
 ## Parallel Tracks (Ongoing)
 
 ### Documentation
-- [ ] `docs/architecture.md` — system diagram, data flow
-- [ ] `docs/database.md` — schema, migrations, queries
-- [ ] `docs/ocr.md` — engine details, accuracy benchmarks
-- [ ] `docs/sync.md` — PowerSync config, conflict resolution
-- [ ] `docs/contributing.md` — dev setup, code style, PR process
+- [x] `docs/architecture.md` — system diagram, data flow
+- [x] `docs/database.md` — schema, migrations, queries (implementation quick reference)
+- [x] `docs/ocr.md` — engine details, accuracy benchmarks
+- [x] `docs/sync.md` — PowerSync config, conflict resolution
+- [x] `docs/contributing.md` — dev setup, code style, PR process
+- [x] `docs/search-subsystem.md` — search IPC contract and integration steps
+- [x] `docs/onboarding-plan.md` — first-run flow and activation metrics
+- [x] `docs/accessibility-plan.md` — WCAG 2.2 AA plan
+- [x] `docs/i18n-plan.md` — en/hi localization plan
+- [x] `docs/observability-plan.md` — privacy-preserving telemetry and alerts
+- [x] `docs/support-plan.md` — FAQ, SLAs, diagnostics bundle
+- [x] `docs/billing-plan.md` — pricing/entitlements design (implementation requires explicit task)
+- [x] `docs/legal-plan.md` — privacy policy, compliance, store disclosures
 
 ### Accessibility (Week 4+)
 - [ ] ARIA labels on all interactive elements

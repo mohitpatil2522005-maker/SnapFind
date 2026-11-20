@@ -1,0 +1,195 @@
+//! OCR queue orchestration (docs/implementation-plan.md Week 2).
+//!
+//! The worker claims jobs from `ocr_queue` in priority order, runs them
+//! through the platform engine (`on_device.rs`, backed by
+//! `tauri-plugin-device-ai-apis`), normalizes results, upserts `ocr_results`
+//! (which feeds the FTS5 index via triggers) and emits `ocr-progress` events
+//! consumed by `src/hooks/use-ocr.ts`.
+
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::time::Duration;
+
+use tauri::{AppHandle, Emitter};
+use tauri_plugin_device_ai_apis::{DeviceAiApisExt, ImageSource, OcrOptions};
+
+use crate::db::models::OcrProgress;
+use crate::db::queries::{
+    claim_next_job, complete_job, fail_job, get_setting, queue_status, upsert_ocr,
+};
+use crate::db::DbState;
+use crate::ocr::on_device::{normalize_result, platform_engine};
+use crate::ocr::{build_record, OcrControl};
+
+pub const OCR_PROGRESS_EVENT: &str = "ocr-progress";
+
+/// Spawn the queue worker if it is not already running.
+/// Returns `true` when a new worker was started.
+pub fn start_worker(app: &AppHandle, db: &DbState, control: &Arc<OcrControl>) -> bool {
+    if control.running.swap(true, Ordering::SeqCst) {
+        return false;
+    }
+    let app = app.clone();
+    let db = db.clone();
+    let control = control.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        run_queue(app, db, control);
+    });
+    true
+}
+
+fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>) {
+    let engine = platform_engine();
+    let mut processed = 0u32;
+    let mut emitted_pause = false;
+
+    let total = {
+        let Ok(conn) = db.lock() else {
+            control.running.store(false, Ordering::SeqCst);
+            return;
+        };
+        queue_status(&conn).map(|s| s.pending).unwrap_or(0)
+    };
+
+    emit(
+        &app,
+        OcrProgress {
+            status: "started".into(),
+            processed: 0,
+            total,
+            failed: 0,
+            current_file: None,
+        },
+    );
+
+    loop {
+        if control.paused.load(Ordering::SeqCst) {
+            if !emitted_pause {
+                emit(
+                    &app,
+                    OcrProgress {
+                        status: "paused".into(),
+                        processed,
+                        total,
+                        failed: failed_count(&db),
+                        current_file: None,
+                    },
+                );
+                emitted_pause = true;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+            continue;
+        }
+        emitted_pause = false;
+
+        let languages = languages_from_settings(&db);
+        let job = {
+            let Ok(conn) = db.lock() else { break };
+            match claim_next_job(&conn, languages.clone()) {
+                Ok(job) => job,
+                Err(err) => {
+                    tracing::error!("failed to claim OCR job: {err}");
+                    break;
+                }
+            }
+        };
+        let Some(job) = job else { break }; // queue drained
+
+        emit(
+            &app,
+            OcrProgress {
+                status: "processing".into(),
+                processed,
+                total,
+                failed: failed_count(&db),
+                current_file: Some(job.file_path.clone()),
+            },
+        );
+
+        tracing::info!(image_id = %job.image_id, engine, "processing OCR");
+        let started = std::time::Instant::now();
+        let options = OcrOptions::new().with_languages(languages);
+        let result = app
+            .device_ai_apis()
+            .vision_recognize_text(ImageSource::from_path(&job.file_path), options);
+
+        let record = match result {
+            Ok(recognized) => {
+                let (full_text, blocks) = normalize_result(&recognized);
+                build_record(
+                    &job.image_id,
+                    engine,
+                    full_text,
+                    blocks,
+                    job.languages.clone(),
+                    started.elapsed().as_millis() as i64,
+                    None,
+                )
+            }
+            Err(err) => {
+                tracing::warn!(image_id = %job.image_id, "OCR failed: {err}");
+                build_record(
+                    &job.image_id,
+                    engine,
+                    String::new(),
+                    Vec::new(),
+                    job.languages.clone(),
+                    started.elapsed().as_millis() as i64,
+                    Some(err.to_string()),
+                )
+            }
+        };
+
+        let outcome = {
+            let Ok(conn) = db.lock() else { break };
+            if record.error.is_some() {
+                fail_job(&conn, job.queue_id, record.error.as_deref().unwrap_or("unknown"))
+            } else {
+                upsert_ocr(&conn, &record).and_then(|_| complete_job(&conn, job.queue_id))
+            }
+        };
+        if let Err(err) = outcome {
+            tracing::error!("failed to persist OCR result: {err}");
+        }
+        if record.error.is_none() {
+            processed += 1;
+        }
+    }
+
+    control.running.store(false, Ordering::SeqCst);
+    emit(
+        &app,
+        OcrProgress {
+            status: "done".into(),
+            processed,
+            total,
+            failed: failed_count(&db),
+            current_file: None,
+        },
+    );
+    tracing::info!(processed, "OCR queue drained");
+}
+
+fn failed_count(db: &DbState) -> u32 {
+    db.lock()
+        .and_then(|conn| queue_status(&conn))
+        .map(|s| s.failed)
+        .unwrap_or(0)
+}
+
+fn languages_from_settings(db: &DbState) -> Vec<String> {
+    let Ok(conn) = db.lock() else {
+        return vec!["en".into()];
+    };
+    let raw = get_setting(&conn, "ocr_languages")
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| "[\"en\"]".into());
+    serde_json::from_str::<Vec<String>>(&raw).unwrap_or_else(|_| vec!["en".into()])
+}
+
+fn emit(app: &AppHandle, progress: OcrProgress) {
+    if let Err(err) = app.emit(OCR_PROGRESS_EVENT, &progress) {
+        tracing::debug!("ocr-progress emit failed: {err}");
+    }
+}

@@ -1,51 +1,193 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
-import "./App.css";
+//! PhotoText Search (SnapFind) — app shell.
+//!
+//! Library grid (browse), search view (FTS5 results), import via native
+//! folder dialog, OCR queue status and the image detail dialog.
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+import { useCallback, useEffect, useState } from 'react';
+import { open as openDialog } from '@tauri-apps/plugin-dialog';
+import type { UnlistenFn } from '@tauri-apps/api/event';
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+import { listenIndexProgress } from '@/tauri/events';
+import { getImage, getStats, listSearchFolders } from '@/tauri/commands';
+import type { FolderInfo, ImageRecord, LibraryStats, SearchResult } from '@/lib/db/types';
+import { toAppError } from '@/lib/errors';
+
+import { useImages } from '@/hooks/use-images';
+import { useSearch } from '@/hooks/use-search';
+import { useOcrQueue } from '@/hooks/use-ocr';
+
+import { Button } from '@/components/ui/button';
+import { SearchBar } from '@/components/search/SearchBar';
+import { SearchFiltersPanel } from '@/components/search/SearchFilters';
+import { SearchResults } from '@/components/search/SearchResults';
+import { ImageGrid } from '@/components/image-grid/ImageGrid';
+import { EmptyLibrary } from '@/components/image-grid/EmptyLibrary';
+import { ImageDetail } from '@/components/image-detail/ImageDetail';
+import { OcrQueuePanel } from '@/components/settings/OcrQueuePanel';
+
+export default function App() {
+  const {
+    items,
+    loading,
+    importing,
+    error: libraryError,
+    refresh,
+    importFolder,
+    deleteImage,
+    onImportProgress,
+  } = useImages();
+  const search = useSearch();
+  const ocr = useOcrQueue();
+
+  const [selected, setSelected] = useState<ImageRecord | null>(null);
+  const [folders, setFolders] = useState<FolderInfo[]>([]);
+  const [stats, setStats] = useState<LibraryStats | null>(null);
+
+  useEffect(() => {
+    void refresh();
+    void getStats()
+      .then(setStats)
+      .catch(() => setStats(null));
+    void listSearchFolders()
+      .then(setFolders)
+      .catch(() => setFolders([]));
+  }, [refresh]);
+
+  // Import progress events from the backend scanner.
+  useEffect(() => {
+    let unlisten: UnlistenFn | undefined;
+    let cancelled = false;
+    void listenIndexProgress((payload) => {
+      onImportProgress(payload.phase === 'done' ? null : payload);
+    }).then((fn) => {
+      if (cancelled) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [onImportProgress]);
+
+  const chooseFolder = useCallback(async () => {
+    const selectedPath = await openDialog({
+      directory: true,
+      multiple: false,
+      title: 'Choose a folder to index',
+    });
+    if (typeof selectedPath === 'string') {
+      try {
+        await importFolder(selectedPath);
+        void getStats()
+          .then(setStats)
+          .catch(() => undefined);
+        void listSearchFolders()
+          .then(setFolders)
+          .catch(() => undefined);
+      } catch (err) {
+        // Error already recorded in the images store.
+        toAppError(err);
+      }
+    }
+  }, [importFolder]);
+
+  const openSearchResult = useCallback(async (result: SearchResult) => {
+    try {
+      setSelected(await getImage(result.imageId));
+    } catch {
+      setSelected(null);
+    }
+  }, []);
+
+  const searchActive = search.searched || search.query.trim().length > 0;
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-3 px-4 py-3">
+          <h1 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100">
+            <span aria-hidden="true">🔍</span>
+            PhotoText Search
+          </h1>
+          {stats ? (
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              {stats.totalImages.toLocaleString()} images · {stats.ocrDone.toLocaleString()}{' '}
+              searchable
+            </span>
+          ) : null}
+          <div className="ml-auto flex items-center gap-2">
+            <Button size="sm" onClick={() => void chooseFolder()} disabled={importing}>
+              {importing ? 'Importing…' : 'Import folder'}
+            </Button>
+          </div>
+        </div>
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 pb-3">
+          <SearchBar
+            value={search.query}
+            onChange={search.setQuery}
+            onSearchNow={() => void search.searchNow()}
+            onClear={search.clear}
+            recent={search.recent}
+            onSelectRecent={(query) => search.setQuery(query)}
+            loading={search.loading}
+          />
+          <SearchFiltersPanel
+            filters={search.filters}
+            folders={folders}
+            onChange={search.setFilter}
+          />
+        </div>
+      </header>
 
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
+      <main className="mx-auto w-full max-w-7xl flex-1 overflow-auto px-4 py-4">
+        {searchActive ? (
+          <SearchResults
+            results={search.results}
+            loading={search.loading}
+            error={search.error}
+            searched={search.searched}
+            hasMore={search.nextCursor !== null}
+            onLoadMore={() => void search.loadMore()}
+            onSelect={(result) => void openSearchResult(result)}
+          />
+        ) : items.length === 0 && !loading ? (
+          <EmptyLibrary onImportFolder={(path) => void importFolder(path)} importing={importing} />
+        ) : (
+          <div className="flex flex-col gap-4">
+            {libraryError ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+              >
+                {libraryError}
+              </div>
+            ) : null}
+            <ImageGrid images={items} loading={loading} onOpen={(image) => setSelected(image)} />
+          </div>
+        )}
+      </main>
 
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
+      <footer className="mx-auto w-full max-w-7xl px-4 pb-4">
+        <OcrQueuePanel
+          progress={ocr.progress}
+          queue={ocr.queue}
+          onStart={() => void ocr.start()}
+          onPause={() => void ocr.pause()}
+          onResume={() => void ocr.resume()}
+          onRetryFailed={() => void ocr.retryFailed()}
         />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+      </footer>
+
+      <ImageDetail
+        image={selected}
+        onClose={() => setSelected(null)}
+        onDeleted={(id) => {
+          void deleteImage(id);
+          void getStats()
+            .then(setStats)
+            .catch(() => undefined);
+        }}
+      />
+    </div>
   );
 }
-
-export default App;

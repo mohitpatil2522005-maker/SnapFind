@@ -19,6 +19,19 @@
 | `security-plan.md` | Threat model, encryption, auth, privacy controls, compliance, incident response | Security, Legal, Engineering |
 | `ad-copy.md` | Headlines, value props, pricing, objection handling, launch assets | Marketing, Sales |
 | `research-summary.md` | Idea-refine session output: competitors, validation, 12-week plan, risks, name ideas | All (reference) |
+| `architecture.md` | System context, process boundaries, module map, data flows, IPC contract, ADRs | Engineering, Architecture |
+| `database.md` | Implementation quick reference for the local SQLite/FTS5 layer | Backend |
+| `ocr.md` | Engine matrix, pipeline, normalized blocks, queue states, accuracy targets | Backend, ML |
+| `sync.md` | PowerSync buckets, pairing, conflict resolution, failure modes | Backend, Security |
+| `search-subsystem.md` | Search engine contract, integration steps, ranking & pagination | Backend, Frontend |
+| `contributing.md` | Dev setup, conventions, branching/commits/PR review checklist | All contributors |
+| `onboarding-plan.md` | First-run flow, platform permissions, activation metrics | Product, Frontend, Mobile |
+| `accessibility-plan.md` | WCAG 2.2 AA, keyboard contract, screen-reader matrix, CI gate | Design, Frontend, QA |
+| `i18n-plan.md` | Locales, Intl formatting, OCR language mapping, translation workflow | Product, Frontend |
+| `observability-plan.md` | Opt-in telemetry, metrics, logs, Sentry scrubbing, alerts | Engineering, Ops |
+| `support-plan.md` | FAQ, ticket taxonomy/SLAs, diagnostics bundle, escalation | Support, Product |
+| `billing-plan.md` | Tiers, Stripe products/webhooks, entitlements, upgrade UX (design only) | Product, Legal, Backend |
+| `legal-plan.md` | Privacy policy outline, compliance mapping, store disclosures, launch gates | Legal, Product, Release |
 
 ---
 

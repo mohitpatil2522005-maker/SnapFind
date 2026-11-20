@@ -1,0 +1,71 @@
+//! Search results grid with loading, empty and error states + cursor paging.
+
+import type { SearchResult } from '@/lib/db/types';
+import { ResultCard } from '@/components/search/ResultCard';
+import { Button } from '@/components/ui/button';
+
+export interface SearchResultsProps {
+  results: SearchResult[];
+  loading: boolean;
+  error: string | null;
+  searched: boolean;
+  hasMore: boolean;
+  onLoadMore: () => void;
+  onSelect: (result: SearchResult) => void;
+}
+
+export function SearchResults({
+  results,
+  loading,
+  error,
+  searched,
+  hasMore,
+  onLoadMore,
+  onSelect,
+}: SearchResultsProps) {
+  if (error) {
+    return (
+      <div
+        role="alert"
+        className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+      >
+        {error}
+      </div>
+    );
+  }
+  if (!searched && !loading) {
+    return (
+      <p className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+        Type to search the text inside your images.
+      </p>
+    );
+  }
+  if (searched && results.length === 0 && !loading) {
+    return (
+      <p className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+        No images matched your search.
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {results.map((result) => (
+          <ResultCard key={result.imageId} result={result} onSelect={onSelect} />
+        ))}
+      </div>
+      <div className="flex items-center justify-center gap-3">
+        {loading ? (
+          <span role="status" aria-label="Loading results" className="text-sm text-slate-500">
+            Searching…
+          </span>
+        ) : hasMore ? (
+          <Button variant="secondary" onClick={onLoadMore}>
+            Load more
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}

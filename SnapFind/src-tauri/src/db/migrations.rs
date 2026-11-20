@@ -26,16 +26,28 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         return Ok(());
     }
 
-    let tx = conn.transaction()?;
-    if current < 1 {
-        tx.execute_batch(include_str!("migrations/001_core.sql"))?;
+    // Use a savepoint instead of `Connection::transaction` so the public
+    // signature stays `&Connection` (rusqlite 0.31 requires `&mut` for
+    // transactions, which would ripple into `db/search.rs` tests).
+    conn.execute_batch("SAVEPOINT snapfind_migration")?;
+    let result = (|| -> Result<()> {
+        if current < 1 {
+            conn.execute_batch(include_str!("migrations/001_core.sql"))?;
+        }
+        if current < 2 {
+            conn.execute_batch(include_str!("migrations/002_tags.sql"))?;
+        }
+        if current < 3 {
+            conn.execute_batch(include_str!("migrations/003_sync.sql"))?;
+        }
+        Ok(())
+    })();
+    match result {
+        Ok(()) => conn.execute_batch("RELEASE SAVEPOINT snapfind_migration")?,
+        Err(err) => {
+            let _ = conn.execute_batch("ROLLBACK TO SAVEPOINT snapfind_migration");
+            return Err(err);
+        }
     }
-    if current < 2 {
-        tx.execute_batch(include_str!("migrations/002_tags.sql"))?;
-    }
-    if current < 3 {
-        tx.execute_batch(include_str!("migrations/003_sync.sql"))?;
-    }
-    tx.commit()?;
     Ok(())
 }

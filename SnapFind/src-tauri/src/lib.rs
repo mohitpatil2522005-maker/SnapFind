@@ -1,4 +1,23 @@
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
+//
+// Module wiring: `capture`, `commands`, `db`, `error`, `ocr`, `utils` are all
+// wired here. Previously these directories existed as orphaned files that were
+// not compiled; this crate roots them so `cargo check` covers the whole app.
+
+mod capture;
+mod commands;
+mod db;
+mod error;
+mod ocr;
+mod utils;
+
+use std::sync::Arc;
+
+use tauri::Manager;
+
+use crate::db::{open, DbState};
+use crate::ocr::OcrControl;
+
 #[tauri::command]
 fn greet(name: &str) -> String {
     format!("Hello, {}! You've been greeted from Rust!", name)
@@ -8,7 +27,49 @@ fn greet(name: &str) -> String {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_device_ai_apis::init())
+        .setup(|app| {
+            let _ = tracing_subscriber::fmt()
+                .with_env_filter(
+                    tracing_subscriber::EnvFilter::try_from_default_env()
+                        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+                )
+                .try_init();
+
+            let data_dir = app.path().app_data_dir().expect("no app data dir");
+            std::fs::create_dir_all(&data_dir)?;
+            let conn = open(&data_dir.join("snapfind.db"), None)?;
+            let db = DbState(Arc::new(std::sync::Mutex::new(conn)));
+
+            let ocr_control = Arc::new(OcrControl::new());
+            app.manage(db.clone());
+            app.manage(ocr_control.clone());
+            app.manage(capture::CaptureState::new());
+
+            ocr::orchestrator::start_worker(app.handle(), &db, &ocr_control);
+            let capture_state = app.state::<capture::CaptureState>().inner().clone();
+            capture::smart::register_hotkey(app.handle(), capture_state.clone(), db.clone());
+            capture::watcher::start_watcher(app.handle().clone(), db, capture_state);
+
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            greet,
+            commands::capture::get_capture_settings,
+            commands::capture::set_capture_setting,
+            commands::capture::list_watched_folders,
+            commands::capture::add_watched_folder,
+            commands::capture::remove_watched_folder,
+            commands::capture::capture_screen_now,
+            commands::capture::save_captured_screenshot,
+            commands::capture::discard_captured,
+            commands::capture::apply_filename_suggestion,
+            commands::capture::dismiss_suggestion,
+            commands::search::search_images,
+            commands::search::list_search_folders,
+            commands::search::rebuild_search_index,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

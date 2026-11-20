@@ -28,15 +28,15 @@ pub fn extract_metadata(path: &Path) -> serde_json::Value {
         }
     }
     if let (Some(lat), Some(lon)) = (
-        exif.get_field(Tag::GpsLatitude, In::PRIMARY),
-        exif.get_field(Tag::GpsLongitude, In::PRIMARY),
+        exif.get_field(Tag::GPSLatitude, In::PRIMARY),
+        exif.get_field(Tag::GPSLongitude, In::PRIMARY),
     ) {
         let lat_ref = exif
-            .get_field(Tag::GpsLatitudeRef, In::PRIMARY)
+            .get_field(Tag::GPSLatitudeRef, In::PRIMARY)
             .map(|f| f.display_value().to_string())
             .unwrap_or_default();
         let lon_ref = exif
-            .get_field(Tag::GpsLongitudeRef, In::PRIMARY)
+            .get_field(Tag::GPSLongitudeRef, In::PRIMARY)
             .map(|f| f.display_value().to_string())
             .unwrap_or_default();
         meta.insert(

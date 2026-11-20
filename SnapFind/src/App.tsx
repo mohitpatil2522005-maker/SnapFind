@@ -15,6 +15,7 @@ import { toAppError } from '@/lib/errors';
 import { useImages } from '@/hooks/use-images';
 import { useSearch } from '@/hooks/use-search';
 import { useOcrQueue } from '@/hooks/use-ocr';
+import { useCapture } from '@/hooks/use-capture';
 
 import { Button } from '@/components/ui/button';
 import { SearchBar } from '@/components/search/SearchBar';
@@ -24,6 +25,8 @@ import { ImageGrid } from '@/components/image-grid/ImageGrid';
 import { EmptyLibrary } from '@/components/image-grid/EmptyLibrary';
 import { ImageDetail } from '@/components/image-detail/ImageDetail';
 import { OcrQueuePanel } from '@/components/settings/OcrQueuePanel';
+import { SuggestionToast } from '@/components/capture/SuggestionToast';
+import { CaptureModal } from '@/components/capture/CaptureModal';
 
 export default function App() {
   const {
@@ -38,6 +41,7 @@ export default function App() {
   } = useImages();
   const search = useSearch();
   const ocr = useOcrQueue();
+  const capture = useCapture();
 
   const [selected, setSelected] = useState<ImageRecord | null>(null);
   const [folders, setFolders] = useState<FolderInfo[]>([]);
@@ -98,6 +102,21 @@ export default function App() {
       setSelected(null);
     }
   }, []);
+
+  const handleCaptureSave = useCallback(
+    async (name: string) => {
+      const result = await capture.acceptCustomName(name);
+      if (result) {
+        void refresh();
+        void getStats().then(setStats).catch(() => undefined);
+      }
+    },
+    [capture, refresh, setStats],
+  );
+
+  const handleCaptureDismiss = useCallback(() => {
+    capture.dismiss();
+  }, [capture]);
 
   const searchActive = search.searched || search.query.trim().length > 0;
 
@@ -188,6 +207,17 @@ export default function App() {
             .catch(() => undefined);
         }}
       />
+
+      {capture.showing && capture.request && (
+        <CaptureModal onClose={() => capture.dismiss()} />
+      )}
+
+      {capture.showing && capture.request && capture.request.origin === 'watch' && (
+        <SuggestionToast
+          onClose={handleCaptureDismiss}
+          onSave={handleCaptureSave}
+        />
+      )}
     </div>
   );
 }

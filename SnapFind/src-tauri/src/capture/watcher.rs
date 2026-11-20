@@ -1,0 +1,231 @@
+//! Filesystem watcher for OS-native screenshots (Win+PrtScn, Snipping Tool
+//! save, macOS Cmd+Shift+3/4, …).
+//!
+//! NOTE: this path cannot intercept the OS save itself — the file lands in
+//! the watched folder first and we detect it afterwards. These are the
+//! suggestions offered *after* the fact (one-click rename); the true
+//! "name before save" flow lives in `smart.rs`.
+
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Receiver};
+use std::time::Duration;
+
+use notify::{Config, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use tauri::{AppHandle, Emitter, Manager};
+use uuid::Uuid;
+
+use crate::capture::suggest::generate_suggestions;
+use crate::capture::{
+    CaptureRequest, CaptureState, FILENAME_SUGGESTIONS_EVENT,
+};
+use crate::db::models::ImageRecord;
+use crate::db::queries::{ensure_device, enqueue_ocr, insert_image, now_ms};
+use crate::db::DbState;
+use crate::error::AppError;
+use crate::utils::exif::{created_at_ms, extract_metadata};
+use crate::utils::hash::sha256_file;
+use crate::utils::image::probe;
+use crate::utils::{classify_source, is_supported_image, mime_type};
+
+/// How long to wait after the last filesystem event before processing a batch,
+/// letting the OS finish writing the file.
+const DEBOUNCE_MS: u64 = 500;
+const MAX_PENDING_EVENTS: usize = 256;
+
+/// Start the watcher on a background thread. No-ops when watch mode is
+/// disabled or no folders can be determined. Never panics the app: the thread
+/// body is wrapped in `catch_unwind`.
+pub fn start_watcher(app: AppHandle, db: DbState, state: CaptureState) {
+    let settings = state.settings();
+    if !settings.enabled || !settings.watch_enabled {
+        tracing::info!("watch disabled; not starting filesystem watcher");
+        return;
+    }
+    let folders = resolve_watched_folders(&app, &settings.watched_folders);
+    if folders.is_empty() {
+        tracing::warn!("no watched folders available; not starting filesystem watcher");
+        return;
+    }
+
+    std::thread::spawn(move || {
+        if let Err(panic) = catch_unwind(AssertUnwindSafe(|| run_watcher(app.clone(), db.clone(), folders))) {
+            tracing::error!("watcher thread panicked: {panic:?}");
+        }
+    });
+}
+
+fn resolve_watched_folders(app: &AppHandle, configured: &[String]) -> Vec<PathBuf> {
+    if !configured.is_empty() {
+        return configured.iter().map(PathBuf::from).collect();
+    }
+    // Default: the platform screenshot folder.
+    let mut out = Vec::new();
+    if let Ok(pictures) = app.path().picture_dir() {
+        let screenshots = pictures.join("Screenshots");
+        if screenshots.is_dir() {
+            out.push(screenshots);
+        } else if pictures.is_dir() {
+            out.push(pictures);
+        }
+    }
+    out
+}
+
+fn run_watcher(app: AppHandle, db: DbState, folders: Vec<PathBuf>) {
+    let (tx, rx) = channel::<notify::Result<Event>>();
+    let mut watcher = match RecommendedWatcher::new(
+        move |res: notify::Result<Event>| {
+            let _ = tx.send(res);
+        },
+        Config::default(),
+    ) {
+        Ok(w) => w,
+        Err(err) => {
+            tracing::error!("failed to create filesystem watcher: {err}");
+            return;
+        }
+    };
+
+    for folder in &folders {
+        if let Err(err) = watcher.watch(folder, RecursiveMode::NonRecursive) {
+            tracing::warn!("failed to watch {}: {err}", folder.display());
+        }
+    }
+    tracing::info!(
+        folders = ?folders.iter().map(|f| f.display().to_string()).collect::<Vec<_>>(),
+        "filesystem watcher started"
+    );
+
+    debounce_loop(rx, &app, &db);
+}
+
+fn debounce_loop(rx: Receiver<notify::Result<Event>>, app: &AppHandle, db: &DbState) {
+    loop {
+        // Block for the first event, then drain any that queued up behind it.
+        let first = match rx.recv() {
+            Ok(res) => res,
+            Err(_) => {
+                tracing::debug!("watcher channel closed; stopping");
+                return;
+            }
+        };
+        let mut pending: Vec<PathBuf> = Vec::new();
+        let push = |res: notify::Result<Event>, pending: &mut Vec<PathBuf>| match res {
+            Ok(event) => collect_paths(&event, pending),
+            Err(err) => tracing::debug!("watcher event error: {err}"),
+        };
+        push(first, &mut pending);
+        while let Ok(res) = rx.try_recv() {
+            push(res, &mut pending);
+            if pending.len() >= MAX_PENDING_EVENTS {
+                break;
+            }
+        }
+        if pending.is_empty() {
+            continue;
+        }
+
+        // Debounce: let the file finish writing before touching it.
+        std::thread::sleep(Duration::from_millis(DEBOUNCE_MS));
+        handle_batch(app, db, std::mem::take(&mut pending));
+    }
+}
+
+fn collect_paths(event: &Event, out: &mut Vec<PathBuf>) {
+    let relevant = matches!(
+        event.kind,
+        EventKind::Create(_)
+            | EventKind::Modify(notify::event::ModifyKind::Data(_))
+            | EventKind::Modify(notify::event::ModifyKind::Name(_))
+    );
+    if relevant {
+        out.extend(event.paths.iter().cloned());
+    }
+}
+
+fn handle_batch(app: &AppHandle, db: &DbState, paths: Vec<PathBuf>) {
+    let mut seen = std::collections::HashSet::new();
+    for path in paths {
+        if !path.is_file() || !is_supported_image(&path) {
+            continue;
+        }
+        let canon = path.canonicalize().unwrap_or_else(|_| path.clone());
+        if !seen.insert(canon) {
+            continue;
+        }
+        if let Err(err) = handle_new_file(app, db, &path) {
+            tracing::warn!("failed to index new file {}: {err}", path.display());
+        }
+    }
+}
+
+/// Index a newly-arrived image and emit filename suggestions (OCR is not ready
+/// yet on this path — suggestions come from the stem + date).
+fn handle_new_file(app: &AppHandle, db: &DbState, path: &Path) -> Result<(), AppError> {
+    let conn = db.lock()?;
+    let device_id = ensure_device(&conn, &crate::capture::device_name(), crate::capture::platform_name())?;
+    let hash = sha256_file(path)?;
+    let (width, height, size) = probe(path)?;
+    let created = created_at_ms(path);
+    let metadata = extract_metadata(path);
+    let id = Uuid::new_v4().to_string();
+
+    let record = ImageRecord {
+        id: id.clone(),
+        device_id,
+        file_hash: hash,
+        file_path: path.to_string_lossy().into_owned(),
+        thumbnail_path: None,
+        width: width as i64,
+        height: height as i64,
+        mime_type: mime_type(path).to_string(),
+        file_size: size as i64,
+        created_at: created,
+        modified_at: now_ms(),
+        imported_at: now_ms(),
+        source: classify_source(path).to_string(),
+        folder: path
+            .parent()
+            .and_then(Path::file_name)
+            .map(|f| f.to_string_lossy().into_owned()),
+        metadata: Some(metadata.to_string()),
+        is_deleted: false,
+        deleted_at: None,
+    };
+
+    let added = insert_image(&conn, &record)?;
+    if added {
+        enqueue_ocr(&conn, &id, 10)?;
+    }
+    drop(conn);
+
+    // Duplicate — already indexed, nothing new to suggest.
+    if !added {
+        tracing::debug!("duplicate image skipped: {}", path.display());
+        return Ok(());
+    }
+
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let created = if created > 0 { created } else { now_ms() };
+    let suggestions = generate_suggestions(&record.source, &stem, created, None);
+    let request = CaptureRequest {
+        id,
+        origin: "watch".into(),
+        image_path: Some(record.file_path.clone()),
+        temp_path: None,
+        preview_data_url: None,
+        width,
+        height,
+        created_at: created,
+        source: record.source.clone(),
+        suggestions,
+        ocr_text: None,
+    };
+    app.emit(FILENAME_SUGGESTIONS_EVENT, &request)
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    Ok(())
+}

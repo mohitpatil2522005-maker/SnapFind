@@ -144,6 +144,16 @@ pub fn set_thumbnail_path(conn: &Connection, id: &str, thumbnail_path: &str) -> 
     Ok(())
 }
 
+/// Update the on-disk path of an image (after a rename). Also refreshes
+/// `modified_at` so downstream consumers notice the change.
+pub fn update_image_path(conn: &Connection, id: &str, new_path: &str) -> Result<(), AppError> {
+    conn.execute(
+        "UPDATE images SET file_path = ?1, modified_at = ?2 WHERE id = ?3",
+        params![new_path, now_ms(), id],
+    )?;
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // OCR results
 // ---------------------------------------------------------------------------
@@ -250,7 +260,7 @@ pub struct OcrJob {
 
 /// Atomically claim the highest-priority pending job. Returns `None` when the
 /// queue is empty. Jobs stuck in `processing` (crash mid-run) are reclaimed.
-pub fn claim_next_job(conn: &Connection, languages: Vec<String>) -> Result<Option<OcrJob>, AppError> {
+pub fn claim_next_job(conn: &mut Connection, languages: Vec<String>) -> Result<Option<OcrJob>, AppError> {
     let tx = conn.transaction()?;
     let job: Option<(i64, String, String)> = tx
         .query_row(
@@ -519,7 +529,7 @@ mod tests {
 
     #[test]
     fn queue_claims_by_priority_and_completes() {
-        let conn = setup();
+        let mut conn = setup();
         let device = ensure_device(&conn, "Test Device", "linux").unwrap();
         for (id, hash, path) in [
             ("img-1", "h1", "/p/1.png"),
@@ -534,23 +544,23 @@ mod tests {
         enqueue_ocr(&conn, "img-2", 10).unwrap();
         enqueue_ocr(&conn, "img-3", 5).unwrap();
 
-        let first = claim_next_job(&conn, vec!["en".into()]).unwrap().unwrap();
+        let first = claim_next_job(&mut conn, vec!["en".into()]).unwrap().unwrap();
         assert_eq!(first.image_id, "img-2", "highest priority first");
         complete_job(&conn, first.queue_id).unwrap();
 
         // img-3 (priority 5) is retried before img-1 (priority 0) until its
         // attempts are exhausted.
         for expected_failures in 1..=3 {
-            let job = claim_next_job(&conn, vec!["en".into()]).unwrap().unwrap();
+            let job = claim_next_job(&mut conn, vec!["en".into()]).unwrap().unwrap();
             assert_eq!(job.image_id, "img-3", "failure {expected_failures}");
             fail_job(&conn, job.queue_id, "engine unavailable").unwrap();
         }
         assert_eq!(queue_status(&conn).unwrap().failed, 1);
 
-        let last = claim_next_job(&conn, vec!["en".into()]).unwrap().unwrap();
+        let last = claim_next_job(&mut conn, vec!["en".into()]).unwrap().unwrap();
         assert_eq!(last.image_id, "img-1");
         complete_job(&conn, last.queue_id).unwrap();
-        assert!(claim_next_job(&conn, vec!["en".into()]).unwrap().is_none());
+        assert!(claim_next_job(&mut conn, vec!["en".into()]).unwrap().is_none());
 
         let status = queue_status(&conn).unwrap();
         assert_eq!(status.done, 2);
@@ -566,5 +576,18 @@ mod tests {
         soft_delete_image(&conn, "img-1").unwrap();
         assert!(list_images(&conn, 10, 0).unwrap().is_empty());
         assert!(get_image(&conn, "img-1").unwrap().unwrap().is_deleted);
+    }
+
+    #[test]
+    fn update_image_path_changes_path_and_modified_at() {
+        let conn = setup();
+        let mut img = test_image("img-1", "hash1", "/p/1.png");
+        img.device_id = ensure_device(&conn, "Test Device", "linux").unwrap();
+        insert_image(&conn, &img).unwrap();
+
+        update_image_path(&conn, "img-1", "/p/renamed.png").unwrap();
+        let updated = get_image(&conn, "img-1").unwrap().unwrap();
+        assert_eq!(updated.file_path, "/p/renamed.png");
+        assert!(updated.modified_at >= img.modified_at);
     }
 }

@@ -157,3 +157,41 @@ export const DEFAULT_FILTERS: SearchFilters = {
   confidenceMin: null,
   source: null,
 };
+
+// ---------------------------------------------------------------------------
+// Smart capture / filename suggestions
+// ---------------------------------------------------------------------------
+
+export interface FilenameSuggestion {
+  name: string;
+  reason: string;
+  score: number;
+}
+
+export interface CaptureRequest {
+  id: string;
+  origin: 'watch' | 'smart';
+  imagePath: string | null;
+  tempPath: string | null;
+  previewDataUrl: string | null;
+  width: number;
+  height: number;
+  createdAt: number;
+  source: string;
+  suggestions: FilenameSuggestion[];
+  ocrText: string | null;
+}
+
+export interface CaptureSettings {
+  enabled: boolean;
+  watchEnabled: boolean;
+  smartCaptureEnabled: boolean;
+  hotkey: string;
+  watchedFolders: string[];
+  maxSuggestions: number;
+}
+
+export interface CaptureError {
+  id: string | null;
+  message: string;
+}

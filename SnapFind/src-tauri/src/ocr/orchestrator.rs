@@ -84,8 +84,8 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>) {
 
         let languages = languages_from_settings(&db);
         let job = {
-            let Ok(conn) = db.lock() else { break };
-            match claim_next_job(&conn, languages.clone()) {
+            let Ok(mut conn) = db.lock() else { break };
+            match claim_next_job(&mut conn, languages.clone()) {
                 Ok(job) => job,
                 Err(err) => {
                     tracing::error!("failed to claim OCR job: {err}");

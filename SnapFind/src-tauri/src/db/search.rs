@@ -51,6 +51,18 @@ fn tokenize(input: &str) -> Vec<Token> {
                 term.push(chars[i]);
                 i += 1;
             }
+            if i < chars.len() && chars[i] == '"' {
+                term.push('"');
+                i += 1;
+                while i < chars.len() && chars[i] != '"' {
+                    term.push(chars[i]);
+                    i += 1;
+                }
+                if i < chars.len() {
+                    term.push('"');
+                    i += 1;
+                }
+            }
             if !term.is_empty() {
                 tokens.push(Token::Term(term));
             }
@@ -117,14 +129,18 @@ pub fn parse_query(input: &str, mut filters: super::search_models::SearchFilters
             Token::Term(value) => value,
         };
         let lower = raw.to_ascii_lowercase();
-        if let Some(value) = lower.strip_prefix("in:") {
-            if !value.is_empty() { filters.folder = Some(raw[3..].trim_matches('"').to_string()); }
-        } else if let Some(value) = lower.strip_prefix("after:") {
+        if lower.starts_with("in:") {
+            let value = raw[3..].trim().trim_matches('"').trim();
+            if !value.is_empty() { filters.folder = Some(value.to_string()); }
+        } else if lower.starts_with("after:") {
+            let value = raw[6..].trim_matches('"').trim();
             if let Some(date) = parse_date(value, false) { filters.date_from = Some(date); }
-        } else if let Some(value) = lower.strip_prefix("before:") {
+        } else if lower.starts_with("before:") {
+            let value = raw[7..].trim_matches('"').trim();
             if let Some(date) = parse_date(value, true) { filters.date_to = Some(date); }
-        } else if let Some(value) = lower.strip_prefix("like:") {
-            if !value.is_empty() { text.push(raw[5..].to_string()); }
+        } else if lower.starts_with("like:") {
+            let value = raw[5..].trim_matches('"').trim();
+            if !value.is_empty() { text.push(value.to_string()); }
         } else if raw.starts_with('~') && raw.len() > 1 {
             text.push(raw[1..].to_string());
         } else {
@@ -137,6 +153,18 @@ pub fn parse_query(input: &str, mut filters: super::search_models::SearchFilters
 fn parse_date(value: &str, end_of_day: bool) -> Option<i64> {
     let mut parts = value.split('-').map(|p| p.parse::<i64>().ok());
     let (year, month, day) = (parts.next()??, parts.next()??, parts.next()??);
+    if parts.next().is_some() {
+        return None;
+    }
+    let max_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) { 29 } else { 28 },
+        _ => return None,
+    };
+    if !(1..=max_day).contains(&day) {
+        return None;
+    }
     let days = days_from_civil(year, month, day)?;
     Some((days * 86_400_000) + if end_of_day { 86_399_999 } else { 0 })
 }
@@ -632,5 +660,20 @@ mod tests {
         let page = search(&conn, &q).unwrap();
         assert_eq!(page.results.len(), 1);
         assert_eq!(page.results[0].image_id, "img1");
+    }
+
+    #[test]
+    fn parser_handles_quoted_filters_and_malformed_dates() {
+        let (text, filters) =
+            parse_query(r#"invoice in:"Tax Receipts" after:2024-02-30 before:2024-13-01 like:"total amount""#, SearchFilters::default());
+        assert_eq!(text, "invoice total amount");
+        assert_eq!(filters.folder.as_deref(), Some("Tax Receipts"));
+        assert!(filters.date_from.is_none());
+        assert!(filters.date_to.is_none());
+
+        let (text, filters) =
+            parse_query("~scan after:2024-02-29", SearchFilters::default());
+        assert_eq!(text, "scan");
+        assert!(filters.date_from.is_some());
     }
 }

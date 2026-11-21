@@ -3,23 +3,27 @@
 //! Library grid (browse), search view (FTS5 results), import via native
 //! folder dialog, OCR queue status and the image detail dialog.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 
-import { listenIndexProgress } from '@/tauri/events';
+import {
+  listenIndexProgress,
+  listenSearchSummoned,
+  listenSettingsSummoned,
+  listenTrayCapture,
+  listenTrayReindex,
+} from '@/tauri/events';
 import {
   addWatchedFolder,
   clearThumbnailCache,
   getImage,
-  getSettings,
   getStats,
   getThumbnailCacheStats,
   listSearchFolders,
   listWatchedFolders,
   rebuildSearchIndex,
   removeWatchedFolder,
-  setSetting,
 } from '@/tauri/commands';
 import type { FolderInfo, ImageRecord, LibraryStats, SearchResult } from '@/lib/db/types';
 import { toAppError } from '@/lib/errors';
@@ -40,6 +44,25 @@ import { OcrQueuePanel } from '@/components/settings/OcrQueuePanel';
 import { SuggestionToast } from '@/components/capture/SuggestionToast';
 import { CaptureModal } from '@/components/capture/CaptureModal';
 
+export function DesktopSettingsAvailability() {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <span className="text-slate-500 dark:text-slate-400">
+        Parallel OCR: unavailable in this runtime
+      </span>
+      {(['visual_search_enabled', 'meaning_search_enabled'] as const).map((key) => (
+        <label key={key} className="flex items-center gap-2">
+          <input type="checkbox" checked={false} disabled aria-describedby={`${key}-unavailable`} />
+          <span id={`${key}-unavailable`}>
+            {key === 'visual_search_enabled' ? 'Visual search' : 'Meaning search'} (local model
+            unavailable)
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export default function App() {
   const {
     items,
@@ -58,10 +81,10 @@ export default function App() {
   const [selected, setSelected] = useState<ImageRecord | null>(null);
   const [folders, setFolders] = useState<FolderInfo[]>([]);
   const [stats, setStats] = useState<LibraryStats | null>(null);
-  const [settings, setSettings] = useState<Record<string, string>>({});
   const [watched, setWatched] = useState<string[]>([]);
   const [cache, setCache] = useState<{ files: number; bytes: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     void refresh();
@@ -71,9 +94,12 @@ export default function App() {
     void listSearchFolders()
       .then(setFolders)
       .catch(() => setFolders([]));
-    void getSettings().then(setSettings).catch(() => undefined);
-    void listWatchedFolders().then(setWatched).catch(() => undefined);
-    void getThumbnailCacheStats().then(setCache).catch(() => undefined);
+    void listWatchedFolders()
+      .then(setWatched)
+      .catch(() => undefined);
+    void getThumbnailCacheStats()
+      .then(setCache)
+      .catch(() => undefined);
   }, [refresh]);
 
   // Import progress events from the backend scanner.
@@ -91,6 +117,38 @@ export default function App() {
       unlisten?.();
     };
   }, [onImportProgress]);
+
+  useEffect(() => {
+    const unlisteners: UnlistenFn[] = [];
+    let cancelled = false;
+    const register = (registration: Promise<UnlistenFn>) => {
+      void registration.then((unlisten) => {
+        if (cancelled) unlisten();
+        else unlisteners.push(unlisten);
+      });
+    };
+    register(
+      listenTrayCapture(() => {
+        void capture.captureNow().catch(() => undefined);
+      }),
+    );
+    register(
+      listenTrayReindex(() => {
+        void rebuildSearchIndex();
+      }),
+    );
+    register(
+      listenSearchSummoned(() => {
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }),
+    );
+    register(listenSettingsSummoned(() => setSettingsOpen(true)));
+    return () => {
+      cancelled = true;
+      unlisteners.forEach((unlisten) => unlisten());
+    };
+  }, [capture, searchInputRef]);
 
   const chooseFolder = useCallback(async () => {
     const selectedPath = await openDialog({
@@ -157,6 +215,7 @@ export default function App() {
         </div>
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 pb-3">
           <SearchBar
+            ref={searchInputRef}
             value={search.query}
             onChange={search.setQuery}
             onSearchNow={() => void search.searchNow()}
@@ -174,35 +233,7 @@ export default function App() {
         {settingsOpen ? (
           <div className="mx-auto w-full max-w-7xl border-t border-slate-200 px-4 py-3 text-sm dark:border-slate-800">
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2">
-                Workers
-                <input
-                  className="w-16 rounded border px-2 py-1 dark:bg-slate-800"
-                  type="number"
-                  min={1}
-                  max={8}
-                  value={settings.ocr_workers ?? '1'}
-                  onChange={(event) => {
-                    const value = String(Math.max(1, Math.min(8, Number(event.target.value) || 1)));
-                    setSettings((current) => ({ ...current, ocr_workers: value }));
-                    void setSetting('ocr_workers', value);
-                  }}
-                />
-              </label>
-              {(['visual_search_enabled', 'meaning_search_enabled'] as const).map((key) => (
-                <label key={key} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={settings[key] === 'true'}
-                    onChange={(event) => {
-                      const value = String(event.target.checked);
-                      setSettings((current) => ({ ...current, [key]: value }));
-                      void setSetting(key, value);
-                    }}
-                  />
-                  {key === 'visual_search_enabled' ? 'Visual search' : 'Meaning search'}
-                </label>
-              ))}
+              <DesktopSettingsAvailability />
               <Button size="sm" variant="secondary" onClick={() => void rebuildSearchIndex()}>
                 Rebuild index
               </Button>
@@ -235,7 +266,11 @@ export default function App() {
                   <button
                     key={folder}
                     className="rounded bg-slate-100 px-2 py-1 dark:bg-slate-800"
-                    onClick={() => void removeWatchedFolder(folder).then(() => setWatched(watched.filter((item) => item !== folder)))}
+                    onClick={() =>
+                      void removeWatchedFolder(folder).then(() =>
+                        setWatched(watched.filter((item) => item !== folder)),
+                      )
+                    }
                   >
                     {folder} ×
                   </button>

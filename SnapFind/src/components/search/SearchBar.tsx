@@ -1,7 +1,7 @@
 //! Search bar: debounced-as-you-type input with Cmd/Ctrl+K focus, Escape
 //! clear, Enter immediate search and a recent-queries dropdown.
 
-import { useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { cn } from '@/lib/utils/cn';
 
 export interface SearchBarProps {
@@ -14,17 +14,21 @@ export interface SearchBarProps {
   loading?: boolean;
 }
 
-export function SearchBar({
-  value,
-  onChange,
-  onSearchNow,
-  onClear,
-  recent = [],
-  onSelectRecent,
-  loading = false,
-}: SearchBarProps) {
+export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function SearchBar(
+  {
+    value,
+    onChange,
+    onSearchNow,
+    onClear,
+    recent = [],
+    onSelectRecent,
+    loading = false,
+  }: SearchBarProps,
+  forwardedRef,
+) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [showRecent, setShowRecent] = useState(false);
+  useImperativeHandle(forwardedRef, () => inputRef.current as HTMLInputElement);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -125,4 +129,4 @@ export function SearchBar({
       ) : null}
     </div>
   );
-}
+});

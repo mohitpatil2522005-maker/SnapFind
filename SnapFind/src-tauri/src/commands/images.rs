@@ -182,9 +182,9 @@ pub fn get_stats(db: State<'_, DbState>) -> Result<LibraryStats, AppError> {
 pub fn get_thumbnail(
     id: String,
     db: State<'_, DbState>,
-    _app: AppHandle,
+    app: AppHandle,
 ) -> Result<Option<String>, AppError> {
-    let conn = db.lock()?;
+    let mut conn = db.lock()?;
     let image = match get_image_q(&conn, &id)? {
         Some(image) => image,
         None => return Ok(None),
@@ -203,6 +203,13 @@ pub fn get_thumbnail(
     let thumb = img.thumbnail(THUMBNAIL_MAX_DIM, THUMBNAIL_MAX_DIM);
     let mut buf = Vec::new();
     thumb.write_to(&mut std::io::Cursor::new(&mut buf), ::image::ImageFormat::Jpeg)?;
+    let dir = thumbnail_dir(&app)?;
+    std::fs::create_dir_all(&dir)?;
+    let dest = dir.join(format!("{id}.jpg"));
+    thumb.save(&dest).map_err(AppError::from)?;
+    let tx = conn.transaction()?;
+    set_thumbnail_path(&tx, &id, &dest.to_string_lossy())?;
+    tx.commit()?;
     Ok(Some(data_url("image/jpeg", &buf)))
 }
 
@@ -231,8 +238,15 @@ pub fn get_ocr_result(
 #[tauri::command]
 pub fn get_thumbnail_cache_stats(app: AppHandle) -> Result<crate::db::models::CacheStats, AppError> {
     let dir = thumbnail_dir(&app)?;
+    Ok(cache_metrics(&dir)?)
+}
+
+fn cache_metrics(dir: &Path) -> Result<crate::db::models::CacheStats, AppError> {
     let mut files = 0;
     let mut bytes = 0;
+    if !dir.exists() {
+        return Ok(crate::db::models::CacheStats { files, bytes });
+    }
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         if entry.file_type()?.is_file() {
@@ -246,10 +260,15 @@ pub fn get_thumbnail_cache_stats(app: AppHandle) -> Result<crate::db::models::Ca
 #[tauri::command]
 pub fn clear_thumbnail_cache(app: AppHandle, db: State<'_, DbState>) -> Result<(), AppError> {
     let dir = thumbnail_dir(&app)?;
-    if dir.exists() { std::fs::remove_dir_all(&dir)?; }
-    std::fs::create_dir_all(&dir)?;
+    clear_cache_dir(&dir)?;
     let conn = db.lock()?;
     conn.execute("UPDATE images SET thumbnail_path = NULL", [])?;
+    Ok(())
+}
+
+fn clear_cache_dir(dir: &Path) -> Result<(), AppError> {
+    if dir.exists() { std::fs::remove_dir_all(&dir)?; }
+    std::fs::create_dir_all(&dir)?;
     Ok(())
 }
 
@@ -286,4 +305,29 @@ fn data_url(mime: &str, bytes: &[u8]) -> String {
         "data:{mime};base64,{}",
         base64::engine::general_purpose::STANDARD.encode(bytes)
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cache_metrics_and_clear_are_accurate() {
+        let dir = std::env::current_dir()
+            .unwrap()
+            .join(format!(".snapfind-cache-test-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("one.jpg"), vec![1, 2, 3]).unwrap();
+        std::fs::write(dir.join("two.jpg"), vec![4, 5, 6, 7]).unwrap();
+
+        let stats = cache_metrics(&dir).unwrap();
+        assert_eq!(stats.files, 2);
+        assert_eq!(stats.bytes, 7);
+
+        clear_cache_dir(&dir).unwrap();
+        let stats = cache_metrics(&dir).unwrap();
+        assert_eq!(stats.files, 0);
+        assert_eq!(stats.bytes, 0);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

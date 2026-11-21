@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createRef } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { SearchBar } from './SearchBar';
 
@@ -13,6 +14,22 @@ describe('SearchBar', () => {
       />,
     );
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    expect(screen.getByRole('searchbox')).toHaveFocus();
+  });
+
+  it('supports external focus for the global desktop shortcut', () => {
+    const ref = createRef<HTMLInputElement>();
+    render(
+      <SearchBar
+        ref={ref}
+        value="wifi"
+        onChange={() => undefined}
+        onSearchNow={() => undefined}
+        onClear={() => undefined}
+      />,
+    );
+    ref.current?.focus();
+    ref.current?.select();
     expect(screen.getByRole('searchbox')).toHaveFocus();
   });
 

@@ -8,6 +8,10 @@ export const INDEX_PROGRESS_EVENT = 'index-progress';
 export const OCR_PROGRESS_EVENT = 'ocr-progress';
 export const FILENAME_SUGGESTIONS_EVENT = 'filename-suggestions';
 export const CAPTURE_ERROR_EVENT = 'capture-error';
+export const TRAY_CAPTURE_EVENT = 'tray-capture';
+export const TRAY_REINDEX_EVENT = 'tray-reindex';
+export const SEARCH_SUMMONED_EVENT = 'search-summoned';
+export const SETTINGS_SUMMONED_EVENT = 'settings-summoned';
 
 export function listenIndexProgress(
   handler: (payload: IndexProgress) => void,
@@ -27,4 +31,20 @@ export function listenFilenameSuggestions(
 
 export function listenCaptureError(handler: (payload: CaptureError) => void): Promise<UnlistenFn> {
   return listen<CaptureError>(CAPTURE_ERROR_EVENT, (event) => handler(event.payload));
+}
+
+export function listenTrayCapture(handler: () => void): Promise<UnlistenFn> {
+  return listen(TRAY_CAPTURE_EVENT, () => handler());
+}
+
+export function listenTrayReindex(handler: () => void): Promise<UnlistenFn> {
+  return listen(TRAY_REINDEX_EVENT, () => handler());
+}
+
+export function listenSearchSummoned(handler: () => void): Promise<UnlistenFn> {
+  return listen(SEARCH_SUMMONED_EVENT, () => handler());
+}
+
+export function listenSettingsSummoned(handler: () => void): Promise<UnlistenFn> {
+  return listen(SETTINGS_SUMMONED_EVENT, () => handler());
 }

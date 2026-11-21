@@ -575,6 +575,28 @@ mod tests {
     }
 
     #[test]
+    fn stale_processing_row_is_recovered() {
+        let mut conn = setup();
+        let device = ensure_device(&conn, "Test Device", "linux").unwrap();
+        let mut img = test_image("stale-1", "stale-hash", "/p/stale.png");
+        img.device_id = device;
+        insert_image(&conn, &img).unwrap();
+        enqueue_ocr(&conn, "stale-1", 0).unwrap();
+
+        let queued = claim_next_job(&mut conn, vec!["en".into()]).unwrap().unwrap();
+        conn.execute(
+            "UPDATE ocr_queue SET started_at = ?1 WHERE id = ?2",
+            params![now_ms() - 16 * 60 * 1000, queued.queue_id],
+        )
+        .unwrap();
+
+        let recovered = claim_next_job(&mut conn, vec!["en".into()])
+            .unwrap()
+            .expect("stale row should be reclaimed");
+        assert_eq!(recovered.image_id, "stale-1");
+    }
+
+    #[test]
     fn soft_delete_hides_from_listing() {
         let conn = setup();
         let mut img = test_image("img-1", "hash1", "/p/1.png");

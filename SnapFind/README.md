@@ -1,6 +1,6 @@
 ---
-title: "SnapFind README"
-description: "Project README for the SnapFind Tauri 2.0 desktop app: what it is, layout, dev/build/test commands, and doc links."
+title: 'SnapFind README'
+description: 'Project README for the SnapFind Tauri 2.0 desktop app: what it is, layout, dev/build/test commands, and doc links.'
 status: implemented
 last_updated: 2026-11-21
 tags: [readme, tauri, react, rust]

@@ -228,6 +228,31 @@ pub fn get_ocr_result(
     get_ocr(&conn, &image_id)
 }
 
+#[tauri::command]
+pub fn get_thumbnail_cache_stats(app: AppHandle) -> Result<crate::db::models::CacheStats, AppError> {
+    let dir = thumbnail_dir(&app)?;
+    let mut files = 0;
+    let mut bytes = 0;
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        if entry.file_type()?.is_file() {
+            files += 1;
+            bytes += entry.metadata()?.len();
+        }
+    }
+    Ok(crate::db::models::CacheStats { files, bytes })
+}
+
+#[tauri::command]
+pub fn clear_thumbnail_cache(app: AppHandle, db: State<'_, DbState>) -> Result<(), AppError> {
+    let dir = thumbnail_dir(&app)?;
+    if dir.exists() { std::fs::remove_dir_all(&dir)?; }
+    std::fs::create_dir_all(&dir)?;
+    let conn = db.lock()?;
+    conn.execute("UPDATE images SET thumbnail_path = NULL", [])?;
+    Ok(())
+}
+
 fn thumbnail_dir(app: &AppHandle) -> Result<PathBuf, AppError> {
     let dir = app
         .path()

@@ -262,6 +262,13 @@ pub struct OcrJob {
 /// queue is empty. Jobs stuck in `processing` (crash mid-run) are reclaimed.
 pub fn claim_next_job(conn: &mut Connection, languages: Vec<String>) -> Result<Option<OcrJob>, AppError> {
     let tx = conn.transaction()?;
+    // A process can exit after claiming a row. Reclaim stale work before
+    // selecting the next item so a crash never strands the queue.
+    tx.execute(
+        "UPDATE ocr_queue SET status = 'pending', started_at = NULL
+         WHERE status = 'processing' AND started_at < ?1",
+        params![now_ms() - 15 * 60 * 1000],
+    )?;
     let job: Option<(i64, String, String)> = tx
         .query_row(
             "SELECT q.id, q.image_id, i.file_path FROM ocr_queue q \

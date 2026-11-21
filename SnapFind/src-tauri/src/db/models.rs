@@ -124,3 +124,10 @@ pub struct LibraryStats {
     pub ocr_failed: u64,
     pub avg_confidence: Option<f64>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CacheStats {
+    pub files: u64,
+    pub bytes: u64,
+}

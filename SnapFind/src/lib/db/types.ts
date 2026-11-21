@@ -150,6 +150,11 @@ export interface LibraryStats {
   avgConfidence: number | null;
 }
 
+export interface CacheStats {
+  files: number;
+  bytes: number;
+}
+
 export const DEFAULT_FILTERS: SearchFilters = {
   dateFrom: null,
   dateTo: null,

@@ -26,6 +26,10 @@ pub fn get_capture_settings(state: State<'_, CaptureState>) -> Result<CaptureSet
     Ok(state.settings())
 }
 
+pub fn load_settings(state: &CaptureState, conn: &Connection) {
+    reload_settings(state, conn);
+}
+
 #[tauri::command]
 pub fn set_capture_setting(
     key: String,

@@ -3,9 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{named_params, Connection};
 
-use super::search_models::{
-    FolderInfo, SearchCursor, SearchError, SearchPage, SearchQuery, SearchResult,
-};
+use super::search_models::{FolderInfo, SearchCursor, SearchError, SearchPage, SearchQuery, SearchResult};
 
 /// Tauri-managed state for the search commands. The integrator should register
 /// this in `lib.rs` setup with `.manage(SearchState { db: Mutex::new(conn) })`.
@@ -108,10 +106,57 @@ fn now_ms() -> i64 {
         .as_millis() as i64
 }
 
+/// Parse the desktop search language without allowing filter syntax to leak
+/// into FTS. Unsupported visual/semantic operators intentionally fall back to
+/// lexical search until an optional local model provider is available.
+pub fn parse_query(input: &str, mut filters: super::search_models::SearchFilters) -> (String, super::search_models::SearchFilters) {
+    let mut text = Vec::new();
+    for token in tokenize(input) {
+        let raw = match token {
+            Token::Phrase(value) => { text.push(format!("\"{value}\"")); continue; }
+            Token::Term(value) => value,
+        };
+        let lower = raw.to_ascii_lowercase();
+        if let Some(value) = lower.strip_prefix("in:") {
+            if !value.is_empty() { filters.folder = Some(raw[3..].trim_matches('"').to_string()); }
+        } else if let Some(value) = lower.strip_prefix("after:") {
+            if let Some(date) = parse_date(value, false) { filters.date_from = Some(date); }
+        } else if let Some(value) = lower.strip_prefix("before:") {
+            if let Some(date) = parse_date(value, true) { filters.date_to = Some(date); }
+        } else if let Some(value) = lower.strip_prefix("like:") {
+            if !value.is_empty() { text.push(raw[5..].to_string()); }
+        } else if raw.starts_with('~') && raw.len() > 1 {
+            text.push(raw[1..].to_string());
+        } else {
+            text.push(raw.to_string());
+        }
+    }
+    (text.join(" "), filters)
+}
+
+fn parse_date(value: &str, end_of_day: bool) -> Option<i64> {
+    let mut parts = value.split('-').map(|p| p.parse::<i64>().ok());
+    let (year, month, day) = (parts.next()??, parts.next()??, parts.next()??);
+    let days = days_from_civil(year, month, day)?;
+    Some((days * 86_400_000) + if end_of_day { 86_399_999 } else { 0 })
+}
+
+fn days_from_civil(year: i64, month: i64, day: i64) -> Option<i64> {
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) { return None; }
+    let y = year - i64::from(month <= 2);
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = month + if month > 2 { -3 } else { 9 };
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146097 + doe - 719468)
+}
+
 /// Search OCR text with FTS5 ranking, optional filters, snippets and
 /// cursor-based pagination.
 pub fn search(conn: &Connection, query: &SearchQuery) -> Result<SearchPage, SearchError> {
-    let parts = match_parts(&query.text);
+    let (search_text, parsed_filters) = parse_query(&query.text, query.filters.clone());
+    let parts = match_parts(&search_text);
     if parts.is_empty() {
         return Ok(SearchPage {
             results: Vec::new(),
@@ -121,7 +166,7 @@ pub fn search(conn: &Connection, query: &SearchQuery) -> Result<SearchPage, Sear
     }
 
     let match_query = parts.join(" AND ");
-    let phrase = exact_phrase(&query.text);
+    let phrase = exact_phrase(&search_text);
     let term_count = parts.len() as i64;
     let recent_cutoff = now_ms() - RECENT_WINDOW_MS;
     let limit = query.limit.clamp(1, 200);
@@ -193,11 +238,11 @@ pub fn search(conn: &Connection, query: &SearchQuery) -> Result<SearchPage, Sear
             ":phrase": phrase.as_deref(),
             ":term_count": term_count,
             ":recent_cutoff": recent_cutoff,
-            ":date_from": query.filters.date_from,
-            ":date_to": query.filters.date_to,
-            ":folder": query.filters.folder.as_deref(),
-            ":confidence_min": query.filters.confidence_min,
-            ":source": query.filters.source.as_deref(),
+            ":date_from": parsed_filters.date_from,
+            ":date_to": parsed_filters.date_to,
+            ":folder": parsed_filters.folder.as_deref(),
+            ":confidence_min": parsed_filters.confidence_min,
+            ":source": parsed_filters.source.as_deref(),
             ":cursor_score": cursor.map(|c| c.score),
             ":cursor_created_at": cursor.map(|c| c.created_at),
             ":cursor_image_id": cursor.map(|c| c.image_id.as_str()),
@@ -377,6 +422,15 @@ mod tests {
             "\"wifi\"* AND \"OR\"* AND \"password\"*"
         );
         assert_eq!(build_match_query("   "), "");
+    }
+
+    #[test]
+    fn parser_extracts_desktop_filters_and_keeps_lexical_fallback() {
+        let (text, filters) = parse_query("invoice in:Receipts after:2024-01-02 before:2024-01-03 ~scan", SearchFilters::default());
+        assert_eq!(text, "invoice scan");
+        assert_eq!(filters.folder.as_deref(), Some("Receipts"));
+        assert!(filters.date_from.is_some());
+        assert!(filters.date_to.unwrap() > filters.date_from.unwrap());
     }
 
     #[test]

@@ -8,7 +8,7 @@ use std::path::Path;
 
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_device_ai_apis::{DeviceAiApisExt, ImageSource, OcrOptions};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
@@ -123,11 +123,12 @@ pub fn register_hotkey(app: &AppHandle, state: CaptureState, db: DbState) {
         return;
     };
     tracing::info!(?shortcut, "registering global smart-capture hotkey");
+    let capture_db = db.clone();
     let result = app.global_shortcut().on_shortcut(shortcut, move |app, _sc, event| {
         if event.state != ShortcutState::Pressed {
             return;
         }
-        match capture_now(app, &db, &state) {
+        match capture_now(app, &capture_db, &state) {
             Ok(request) => {
                 if let Err(err) = app.emit(FILENAME_SUGGESTIONS_EVENT, &request) {
                     tracing::warn!("failed to emit filename-suggestions: {err}");
@@ -146,6 +147,20 @@ pub fn register_hotkey(app: &AppHandle, state: CaptureState, db: DbState) {
     });
     if let Err(err) = result {
         tracing::error!("failed to register hotkey {shortcut:?}: {err}");
+    }
+    let search_key = db.lock().ok()
+        .and_then(|conn| crate::db::queries::get_setting(&conn, "search_hotkey").ok().flatten())
+        .unwrap_or_else(|| "CmdOrCtrl+Shift+F".into());
+    if let Some(search_shortcut) = parse_shortcut(&search_key) {
+        let _ = app.global_shortcut().on_shortcut(search_shortcut, move |app, _, event| {
+            if event.state == ShortcutState::Pressed {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+                let _ = app.emit("search-summoned", ());
+            }
+        });
     }
 }
 

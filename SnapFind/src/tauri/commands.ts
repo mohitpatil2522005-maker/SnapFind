@@ -5,6 +5,7 @@ import { invoke } from '@tauri-apps/api/core';
 import type {
   CaptureRequest,
   CaptureSettings,
+  CacheStats,
   FolderInfo,
   ImageRecord,
   ImportReport,
@@ -47,6 +48,14 @@ export function getImageDataUrl(id: string): Promise<string> {
 
 export function getStats(): Promise<LibraryStats> {
   return invoke<LibraryStats>('get_stats');
+}
+
+export function getThumbnailCacheStats(): Promise<CacheStats> {
+  return invoke<CacheStats>('get_thumbnail_cache_stats');
+}
+
+export function clearThumbnailCache(): Promise<void> {
+  return invoke('clear_thumbnail_cache');
 }
 
 // ---------------------------------------------------------------------------

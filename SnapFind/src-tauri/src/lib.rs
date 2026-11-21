@@ -13,7 +13,9 @@ mod utils;
 
 use std::sync::Arc;
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
+use tauri::menu::MenuBuilder;
+use tauri::tray::TrayIconBuilder;
 
 use crate::db::{open, DbState};
 use crate::ocr::OcrControl;
@@ -47,11 +49,44 @@ pub fn run() {
             app.manage(db.clone());
             app.manage(ocr_control.clone());
             app.manage(capture::CaptureState::new());
+            let capture_state = app.state::<capture::CaptureState>().inner().clone();
+            if let Ok(conn) = app.state::<DbState>().lock() {
+                commands::capture::load_settings(&capture_state, &conn);
+            }
 
             ocr::orchestrator::start_worker(app.handle(), &db, &ocr_control);
-            let capture_state = app.state::<capture::CaptureState>().inner().clone();
             capture::smart::register_hotkey(app.handle(), capture_state.clone(), db.clone());
             capture::watcher::start_watcher(app.handle().clone(), db, capture_state);
+
+            let menu = MenuBuilder::new(app)
+                .text("search", "Search SnapFind")
+                .text("capture", "Smart capture")
+                .text("settings", "Settings")
+                .text("reindex", "Re-index")
+                .separator()
+                .text("quit", "Quit")
+                .build()?;
+            TrayIconBuilder::new()
+                .menu(&menu)
+                .on_menu_event(|app, event| {
+                    match event.id().as_ref() {
+                        "quit" => app.exit(0),
+                        "search" | "settings" => {
+                            if let Some(window) = app.get_webview_window("main") {
+                                let _ = window.show();
+                                let _ = window.set_focus();
+                            }
+                        }
+                        "capture" => {
+                            let _ = app.emit("tray-capture", ());
+                        }
+                        "reindex" => {
+                            let _ = app.emit("tray-reindex", ());
+                        }
+                        _ => {}
+                    }
+                })
+                .build(app)?;
 
             Ok(())
         })
@@ -75,6 +110,8 @@ pub fn run() {
             commands::images::get_thumbnail,
             commands::images::get_image_data_url,
             commands::images::get_ocr_result,
+            commands::images::get_thumbnail_cache_stats,
+            commands::images::clear_thumbnail_cache,
             commands::ocr::get_queue_status,
             commands::ocr::start_ocr_queue,
             commands::ocr::pause_ocr_queue,

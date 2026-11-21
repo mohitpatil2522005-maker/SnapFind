@@ -1,6 +1,30 @@
+---
+title: Features Comparison — Local-First OCR Image Search Projects
+description: Competitive feature comparison of local-first OCR image search products and gaps/opportunities for PhotoText Search / SnapFind.
+status: reference
+last_updated: 2026-11-21
+tags: [comparison, competitors, features, gap-analysis, reference]
+---
+
 # Features Comparison — Local-First OCR Image Search Projects
 
 Organized by source repository/product. Overlapping features listed once per project; noted where implementation/scope differs.
+
+## Table of contents
+
+- [1. Glimpse (cgranier/glimpse)](#1-glimpse-cgranierglimpse)
+- [2. gyotaku (xevrion/gyotaku)](#2-gyotaku-xevriongyotaku)
+- [3. Kensaku (yjid/kensaku)](#3-kensaku-yjidkensaku)
+- [4. eSearch (xushengfeng/eSearch)](#4-esearch-xushengfengesearch)
+- [5. macos-visual-search (AmandaClarke61/macos-visual-search)](#5-macos-visual-search-amandaclarke61macos-visual-search)
+- [6. ocr-image-search (brayvid/ocr-image-search)](#6-ocr-image-search-brayvidocr-image-search)
+- [7. SnapSearch (nascenture-official/SnapSearch)](#7-snapsearch-nascenture-officialsnapsearch)
+- [8. FrameScout (bobgsning/FrameScout)](#8-framescout-bobgsningframescout)
+- [9. Commercial / Built-in Alternatives (Reference)](#9-commercial--built-in-alternatives-reference)
+- [Feature Matrix Summary](#feature-matrix-summary)
+- [Notable Implementation Differences](#notable-implementation-differences)
+- [Gaps / Opportunities for PhotoText Search](#gaps--opportunities-for-phototext-search)
+- [Sources](#sources)
 
 ---
 
@@ -32,6 +56,7 @@ Organized by source repository/product. Overlapping features listed once per pro
 - **Thumbnail cache**: 256px thumbnails served as bytes over named pipe (packaged app virtualization)
 
 ### Search Syntax
+
 | Syntax | Meaning |
 |--------|---------|
 | `moca network` | both fragments (text or filename) + visual |
@@ -56,6 +81,7 @@ Organized by source repository/product. Overlapping features listed once per pro
 - **One-time model downloads** to `%LOCALAPPDATA%\Glimpse\models\`
 
 ### Performance (10,038 images, i9-10980HK + RTX 2080 Super Max-Q)
+
 | Metric | Value |
 |--------|-------|
 | Text search median | 1.8 ms |
@@ -111,11 +137,12 @@ Organized by source repository/product. Overlapping features listed once per pro
 - **On open screenshot**: drag box to copy selected lines only
 
 ### CLI
+
 | Command | Description |
 |---------|-------------|
 | `gyotaku search <words>` | matching paths + matched lines; filters: `in:"my shots"`, `-n/--limit` |
 | `gyotaku stats` | file locations + indexed count |
-| `gyotaku ocr <image>` | read one image; `--boxes` = bounding boxes + confidence |
+| `gyotaku ocr ` | read one image; `--boxes` = bounding boxes + confidence |
 | `gyotaku index [folders]` | index then exit |
 | `gyotaku watch [folders]` | index + monitor |
 
@@ -125,6 +152,7 @@ Organized by source repository/product. Overlapping features listed once per pro
 - **Model downloads** at runtime (PaddleOCR + ONNX Runtime), SHA-256 verified
 
 ### Performance
+
 | Metric | Value |
 |--------|-------|
 | Search latency (5K+) | 1-10 ms/keystroke |
@@ -326,6 +354,7 @@ Organized by source repository/product. Overlapping features listed once per pro
 - **Natural language search**: "error message in VS Code", "blue chart from sales report"
 
 ### Configuration
+
 | Parameter | Default | Effect |
 |-----------|---------|--------|
 | `top_k` | 9 | Results returned (1-50) |
@@ -433,6 +462,8 @@ Based on the above, underserved areas:
 8. **Video frame extraction + OCR** — only FrameScout; others images-only
 9. **Highlighted match overlay on original image** — Glimpse outlines; gyotaku drag-box; others text-only
 10. **Perceptual dedup across devices** — none (no cross-device sync exists)
+
+These gaps map to the PhotoText Search differentiation described in [`design-plan.md`](./design-plan.md) (cross-platform desktop + mobile, privacy-first sync, highlighted snippets).
 
 ---
 

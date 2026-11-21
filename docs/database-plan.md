@@ -1,10 +1,36 @@
+---
+title: Database Schema & Migration Plan
+description: Local SQLite schema, migrations 001–003, FTS5 index, queries, performance tuning, and post-MVP Supabase/PowerSync design for PhotoText Search.
+status: partial
+last_updated: 2026-11-21
+tags: [database, sqlite, fts5, migration, schema, sqlcipher, queries]
+---
+
 # Database Schema & Migration Plan
 
+## Table of contents
+
+- [Overview](#overview)
+- [Schema (Current Version: 3)](#schema-current-version-3)
+- [Migration System (Rust)](#migration-system-rust)
+- [Migration Files](#migration-files)
+- [Query Patterns (Optimized)](#query-patterns-optimized)
+- [Performance Tuning](#performance-tuning)
+- [Backup & Restore](#backup--restore)
+- [Supabase Schema (Post-MVP Sync)](#supabase-schema-post-mvp-sync)
+- [PowerSync Config (`powersync.yml`)](#powersync-config-powersyncyml)
+- [Data Retention & Cleanup](#data-retention--cleanup)
+- [Testing Checklist](#testing-checklist)
+- [Related Documents](#related-documents)
+
+---
+
 ## Overview
-- **Engine**: SQLite 3.45+ (native via `rusqlite` on desktop/mobile, `sql.js` WASM for web)
-- **Full-text**: FTS5 (built-in)
-- **Encryption**: SQLCipher (AES-256) for local DB; optional, enabled in Plus tier
-- **Migrations**: Rust-based, versioned, run on startup
+
+- **Engine**: SQLite 3.45+ (native via `rusqlite` on desktop/mobile). There is no web build, so `sql.js` WASM is not used.
+- **Full-text**: FTS5 (built-in).
+- **Encryption**: SQLCipher (AES-256) support is stubbed (`encrypted` feature); the local DB is **plaintext today**. Encryption is planned for the Plus tier and is deferred.
+- **Migrations**: Rust-based, versioned, run on startup.
 
 ---
 
@@ -71,7 +97,7 @@ CREATE TABLE ocr_results (
     confidence_min REAL NOT NULL,
     word_count INTEGER NOT NULL,
     line_count INTEGER NOT NULL,
-    is_handwriting INTEGER DEFAULT 0,       -- Detected handwriting blocks > 0
+    is_handwriting INTEGER DEFAULT 0,       -- Detected handwriting blocks > 0 (Plus tier)
     is_structured INTEGER DEFAULT 0,        -- Tables, forms, receipts detected
     error TEXT                              -- Null if success
 );
@@ -180,12 +206,14 @@ CREATE TABLE settings (
 -- max_thumbnail_size: '256'
 ```
 
+Tags, smart collections, and the settings UI have tables but **no commands or UI code yet** (deferred). `azure_read` engine and `user_id`/`sync` columns are part of deferred cloud/sync work.
+
 ---
 
 ## Migration System (Rust)
 
 ```rust
-// src-tauri/src/db/migrations.rs
+// SnapFind/src-tauri/src/db/migrations.rs
 use rusqlite::{Connection, Result};
 
 pub const CURRENT_VERSION: i32 = 3;
@@ -226,9 +254,17 @@ pub fn migrate(conn: &Connection) -> Result<()> {
 }
 ```
 
-### Migration Files
+Migration files live in
+[`SnapFind/src-tauri/src/db/migrations/`](../SnapFind/src-tauri/src/db/migrations/):
+`001_core.sql`, `002_tags.sql`, `003_sync.sql`. Downgrades are not supported.
+When adding `004_*`, bump `CURRENT_VERSION` and add a guarded block.
+
+---
+
+## Migration Files
 
 **`migrations/002_tags.sql`**
+
 ```sql
 CREATE TABLE tags (
     id TEXT PRIMARY KEY,
@@ -280,6 +316,7 @@ INSERT INTO settings (key, value) VALUES
 ```
 
 **`migrations/003_sync.sql`**
+
 ```sql
 CREATE TABLE powersync_metadata (
     key TEXT PRIMARY KEY,
@@ -302,16 +339,17 @@ CREATE TABLE ocr_queue (
 
 CREATE INDEX idx_ocr_queue_status ON ocr_queue(status, priority DESC);
 CREATE INDEX idx_ocr_queue_image ON ocr_queue(image_id);
-
--- Add device_id to images if not present (SQLite doesn't support ADD COLUMN with FK easily)
--- Handled by recreating table in code if needed
 ```
+
+> The `ocr_queue` and `powersync_metadata` tables exist, but sync itself
+> (PowerSync + Supabase) is **deferred**.
 
 ---
 
 ## Query Patterns (Optimized)
 
 ### Search (Core)
+
 ```sql
 -- Exact phrase + filters + ranking
 WITH ranked AS (
@@ -346,12 +384,14 @@ LIMIT 50;
 ```
 
 ### Snippet Generation (Rust-side)
+
 ```rust
 // Use FTS5 highlight() function or custom
 // SELECT highlight(image_search, 1, '<mark>', '</mark>') FROM image_search WHERE ...
 ```
 
 ### Pagination (Cursor-based)
+
 ```sql
 -- First page
 SELECT * FROM ranked ORDER BY score DESC, created_at DESC LIMIT 50;
@@ -363,6 +403,7 @@ ORDER BY score DESC, created_at DESC LIMIT 50;
 ```
 
 ### Duplicate Detection
+
 ```sql
 -- Find dupes across devices
 SELECT file_hash, COUNT(*) as count, GROUP_CONCAT(device_id) as devices
@@ -373,6 +414,7 @@ HAVING COUNT(*) > 1;
 ```
 
 ### Stats (Dashboard)
+
 ```sql
 -- Total images, OCR coverage, languages
 SELECT
@@ -398,7 +440,11 @@ WHERE i.is_deleted = 0;
 | `PRAGMA mmap_size = 268435456` | 256MB | Memory-mapped I/O |
 | `PRAGMA page_size = 4096` | Default | Optimal for SSD |
 
+Pragmas are applied in [`SnapFind/src-tauri/src/db/mod.rs`](../SnapFind/src-tauri/src/db/mod.rs)
+`configure()`.
+
 ### Index Maintenance
+
 - `ANALYZE` after bulk inserts (run weekly via background job)
 - `VACUUM` monthly (reclaims space from soft deletes)
 - FTS5 `integrity-check` on startup (dev only)
@@ -408,6 +454,7 @@ WHERE i.is_deleted = 0;
 ## Backup & Restore
 
 ### Export (User-Initiated)
+
 ```sql
 -- Full backup: images + ocr + tags + collections
 -- Format: JSONL (streaming, memory-efficient)
@@ -420,13 +467,19 @@ SELECT json_group_array(json_object(
 ```
 
 ### Restore
+
 - Transactional: `BEGIN; DELETE FROM ...; INSERT ...; COMMIT;`
 - Verify row counts match
-- Rebuild FTS5: `INSERT INTO image_search(...) SELECT ... FROM ocr_results;`
+- Rebuild FTS5: `INSERT INTO image_search(image_search) VALUES('rebuild');`
+
+> Backup/restore is designed here but not yet exposed as a Tauri command (deferred).
 
 ---
 
 ## Supabase Schema (Post-MVP Sync)
+
+> Deferred: there is no `supabase/` directory and no sync commands. This schema
+> is the design for the optional cloud sync tier.
 
 ```sql
 -- profiles (extends auth.users)
@@ -528,6 +581,8 @@ CREATE POLICY "Users see own image_tags" ON image_tags
 
 ## PowerSync Config (`powersync.yml`)
 
+> Deferred: no `powersync.yml` exists in the repo; sync is not implemented.
+
 ```yaml
 config:
   edition: 2
@@ -590,18 +645,32 @@ buckets:
 | OCR queue failed | 7 days | Daily: `DELETE FROM ocr_queue WHERE status='failed' AND completed_at < now()-7d` |
 | Powersync metadata | Forever | N/A |
 | Settings | Forever | N/A |
-| Supabase thumbnails | 90 days after image delete | Via Storage lifecycle policy |
+| Supabase thumbnails | 90 days after image delete | Via Storage lifecycle policy (deferred) |
 
 ---
 
 ## Testing Checklist
 
-- [ ] Migration 1→2→3 runs clean on fresh DB
-- [ ] Migration 1→3 runs clean (skip intermediate)
-- [ ] Downgrade not supported (document)
-- [ ] FTS5 triggers fire on INSERT/UPDATE/DELETE
-- [ ] WAL mode enabled, no locking issues under concurrent load
-- [ ] 100K images: search <100ms, index <2h
-- [ ] Backup/restore roundtrip preserves all data
-- [ ] RLS policies block cross-user access (Supabase)
-- [ ] PowerSync buckets sync correct subsets
+- [x] Migration 1→2→3 runs clean on fresh DB
+- [x] Migration 1→3 runs clean (skip intermediate)
+- [x] Downgrade not supported (documented)
+- [x] FTS5 triggers fire on INSERT/UPDATE/DELETE
+- [x] WAL mode enabled, no locking issues under concurrent load
+- [ ] 100K images: search <100ms, index <2h — not yet measured
+- [ ] Backup/restore roundtrip preserves all data — command not implemented
+- [ ] RLS policies block cross-user access (Supabase) — deferred
+- [ ] PowerSync buckets sync correct subsets — deferred
+
+---
+
+## Related Documents
+
+| Topic | File |
+|-------|------|
+| Database implementation reference | [`./database.md`](./database.md) |
+| Migration policy | [`./../AGENTS.md`](./../AGENTS.md), [`./contributing.md`](./contributing.md) |
+| Search subsystem | [`./search-subsystem.md`](./search-subsystem.md) |
+| System context & IPC | [`./architecture.md`](./architecture.md) |
+| Testing strategy | [`./testing-plan.md`](./testing-plan.md) |
+| Security/encryption | [`./security-plan.md`](./security-plan.md) |
+| Week-by-week delivery | [`./implementation-plan.md`](./implementation-plan.md) |

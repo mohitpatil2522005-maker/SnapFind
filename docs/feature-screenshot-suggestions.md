@@ -1,8 +1,31 @@
+---
+title: "Screenshot Filename Suggestions — Design Document"
+description: "Smart capture and watch-based screenshot filename suggestions with OCR, global hotkey, capture modal, and rename toasts"
+status: implemented
+last_updated: 2026-11-21
+tags: [feature, screenshots, OCR, UX]
+---
+
 # Screenshot Filename Suggestions — Design Document
 
 > **Feature**: detect screenshot capture / image-save events, analyze content via OCR, and offer three filename suggestions **before** the file is committed to disk where possible.
 >
 > **Scope**: desktop only (Windows / macOS / Linux). Mobile is out of scope — see §12.
+
+## Table of contents
+
+- [1. Goals & non-goals](#1-goals-non-goals)
+- [2. Architecture](#2-architecture)
+- [3. Event detection & interception strategy](#3-event-detection-interception-strategy)
+- [4. Image analysis approach](#4-image-analysis-approach)
+- [5. User-facing suggestion flow](#5-user-facing-suggestion-flow)
+- [6. IPC contract](#6-ipc-contract)
+- [7. Error handling](#7-error-handling)
+- [8. Performance considerations](#8-performance-considerations)
+- [9. Privacy & permissions](#9-privacy-permissions)
+- [10. Testing strategy](#10-testing-strategy)
+- [11. Implementation status / file map](#11-implementation-status-file-map)
+- [12. Risks & follow-ups](#12-risks-follow-ups)
 
 ---
 
@@ -10,7 +33,7 @@
 
 **Goals**
 - Give screenshot-heavy users (target segment #1) a memorable, searchable filename at the moment of capture.
-- Reuse existing OCR (`ocr/orchestrator.rs`), DB (`images`, `ocr_queue`), and utility (`utils/{hash,image,exif}.rs`) modules — no new data stores.
+- Reuse existing OCR (`../SnapFind/src-tauri/src/ocr/orchestrator.rs`), DB (`images`, `ocr_queue`), and utility (`../SnapFind/src-tauri/src/utils/{hash,image,exif}.rs`) modules — no new data stores.
 - Zero new network access; all OCR on-device via `tauri-plugin-device-ai-apis`.
 - Respect existing settings keys `auto_import_enabled` and `screenshot_folder_auto_detect`.
 
@@ -34,7 +57,7 @@ flowchart LR
   BUF --> OCR[OCR<br/>tauri-plugin-device-ai-apis]
   OCR --> SG[suggest.rs<br/>generate_suggestions()]
   SG --> EVT{{filename-suggestions<br/>Tauri event}}
-  EVT --> ST[src/state/capture.ts<br/>useCapture hook]
+  EVT --> ST[../SnapFind/src/state/capture.ts<br/>useCapture hook]
   ST --> UI[CaptureModal /<br/>SuggestionToast]
   UI --> SAVE[save_captured_screenshot]
   UI --> APPLY[apply_filename_suggestion]
@@ -48,12 +71,12 @@ flowchart LR
 
 | Existing module | How it's reused |
 |-----------------|-----------------|
-| `db/queries.rs` | `insert_image`, `enqueue_ocr` (priority 10), settings read/write |
-| `ocr/orchestrator.rs` | On-demand single-image OCR for smart capture |
-| `utils/hash.rs` | SHA256 dedupe before insert |
-| `utils/image.rs` | Thumbnail + base64 preview generation |
-| `utils/exif.rs` | `created_at_ms` fallback when file mtime missing |
-| `commands/*.rs` | Thin IPC wrappers; no SQL in commands |
+| `../SnapFind/src-tauri/src/db/queries.rs` | `insert_image`, `enqueue_ocr` (priority 10), settings read/write |
+| `../SnapFind/src-tauri/src/ocr/orchestrator.rs` | On-demand single-image OCR for smart capture |
+| `../SnapFind/src-tauri/src/utils/hash.rs` | SHA256 dedupe before insert |
+| `../SnapFind/src-tauri/src/utils/image.rs` | Thumbnail + base64 preview generation |
+| `../SnapFind/src-tauri/src/utils/exif.rs` | `created_at_ms` fallback when file mtime missing |
+| `../SnapFind/src-tauri/src/commands/*.rs` | Thin IPC wrappers; no SQL in commands |
 
 ---
 
@@ -102,7 +125,7 @@ flowchart LR
 **Pure algorithm**
 
 ```rust
-// src-tauri/src/capture/suggest.rs
+// ../SnapFind/src-tauri/src/capture/suggest.rs
 pub fn generate_suggestions(
     source: &str,            // "screenshot" | "import" | ...
     file_stem: &str,         // original stem, may be empty
@@ -178,7 +201,7 @@ Steps:
 ### Types
 
 ```ts
-// src/lib/db/types.ts additions
+// ../SnapFind/src/lib/db/types.ts additions
 interface CaptureRequest {
   request_id: string;        // UUID
   origin: 'smart' | 'watch';
@@ -246,7 +269,7 @@ interface CaptureError {
 - Watch path does **not** generate thumbnails or run OCR synchronously; it only emits suggestions from filename/date.
 - Suggestion work is O(n) over ≤3 candidates — negligible.
 - Preview is a single base64 PNG (max 1920×1080, ~200 KB) held in memory only until save/discard.
-- Dedupe by SHA256 (`utils/hash.rs`) prevents re-indexing the same bytes after a rename.
+- Dedupe by SHA256 (`../SnapFind/src-tauri/src/utils/hash.rs`) prevents re-indexing the same bytes after a rename.
 - Watcher skips paths already present in `images.file_path` to avoid re-index loops.
 
 ---
@@ -255,7 +278,7 @@ interface CaptureError {
 
 - **Local-first**: images never leave the device; OCR is on-device only (`tauri-plugin-device-ai-apis`). No new network access.
 - **New deps**: `notify`, `screenshots`, `tauri-plugin-global-shortcut`.
-- **Capability additions** in `capabilities/default.json`:
+- **Capability additions** in `../SnapFind/capabilities/default.json`:
   - `global-shortcut:default`
   - `global-shortcut:allow-register`
   - (no new FS capability beyond existing scoped access)
@@ -279,35 +302,37 @@ interface CaptureError {
 
 ### Rust (new)
 
-```
-src-tauri/src/capture/
+```text
+../SnapFind/src-tauri/src/capture/
 ├── mod.rs          # CaptureState, request registry
 ├── suggest.rs      # generate_suggestions (pure, unit-tested)
 ├── watcher.rs      # notify debouncer, watched-folder management
 └── smart.rs        # screenshots crate capture, base64 preview
-src-tauri/src/commands/capture.rs   # 10 commands
+../SnapFind/src-tauri/src/commands/capture.rs   # 10 commands
 ```
 
 ### Frontend (new)
 
-```
-src/state/capture.ts
-src/hooks/use-capture.ts
-src/components/capture/CaptureModal.tsx
-src/components/capture/SuggestionCard.tsx
-src/components/capture/SuggestionToast.tsx
+```text
+../SnapFind/src/state/capture.ts
+../SnapFind/src/hooks/use-capture.ts
+../SnapFind/src/components/capture/CaptureModal.tsx
+../SnapFind/src/components/capture/SuggestionCard.tsx
+../SnapFind/src/components/capture/SuggestionToast.tsx
 ```
 
 ### Modified
 
+```text
+../SnapFind/src/tauri/commands.ts        # +10 wrappers
+../SnapFind/src/tauri/events.ts          # +2 typed listeners
+../SnapFind/src/lib/db/types.ts          # +CaptureRequest, FilenameSuggestion, CaptureSettings, CaptureError
+../SnapFind/src-tauri/src/lib.rs         # plugin registration, command registry, shortcut setup
+../SnapFind/src-tauri/Cargo.toml         # notify, screenshots, tauri-plugin-global-shortcut
+../SnapFind/capabilities/default.json     # global-shortcut permissions (to be added)
 ```
-src/tauri/commands.ts        # +10 wrappers
-src/tauri/events.ts          # +2 typed listeners
-src/lib/db/types.ts          # +CaptureRequest, FilenameSuggestion, CaptureSettings, CaptureError
-src-tauri/src/lib.rs         # plugin registration, command registry, shortcut setup
-src-tauri/Cargo.toml         # notify, screenshots, tauri-plugin-global-shortcut
-capabilities/default.json     # global-shortcut permissions
-```
+
+Status: implemented & verified — smart capture + watch, global hotkey (`CmdOrCtrl+Shift+S`), capture modal with suggestion cards, and rename toasts all implemented on desktop.
 
 ---
 
@@ -316,7 +341,7 @@ capabilities/default.json     # global-shortcut permissions
 | Risk | Mitigation |
 |------|------------|
 | Pre-save impossible for OS-native saves | Hybrid approach; honest UX copy; smart capture is the "true" path |
-| `tauri-plugin-device-ai-apis` availability on Linux | Tesseract fallback; document per-platform in `docs/ocr.md` |
+| `tauri-plugin-device-ai-apis` availability on Linux | Tesseract fallback; document per-platform in `./ocr.md` |
 | Watcher quirks across OS (debounce, rename events) | Per-OS integration tests; `notify` is the de-facto standard |
 | Hotkey conflicts with other apps | Configurable; show conflict warning in settings |
 | Memory for preview base64 | Cap at 1920×1080; discard on modal close |

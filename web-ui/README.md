@@ -1,4 +1,21 @@
+---
+title: "SnapFind Web UI"
+description: "Next.js 15 + React 19 prototype UI for SnapFind, running on mock data without a Tauri backend."
+status: partial
+last_updated: 2026-11-21
+tags: [web-ui, nextjs, react, prototype]
+---
+
 # SnapFind Web UI
+
+## Table of contents
+
+- [Overview](#snapfind-web-ui)
+- [Run locally](#run-locally)
+- [Scripts](#scripts)
+- [Structure](#structure)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Notes](#notes)
 
 A standalone, production-style interface for **SnapFind** (local-first OCR image
 search), built by following the conventions of

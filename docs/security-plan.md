@@ -1,8 +1,36 @@
+---
+title: Security & Privacy Plan
+description: Threat model, security controls, encryption, privacy settings, incident response, compliance mapping, and vendor security for PhotoText Search.
+status: partial
+last_updated: 2026-11-21
+tags: [security, privacy, encryption, threat-model]
+---
+
+## Table of contents
+
+- [Threat Model](#threat-model)
+- [Security Controls](#security-controls)
+- [Privacy Controls](#privacy-controls)
+- [Incident Response Plan](#incident-response-plan)
+- [Compliance Mapping](#compliance-mapping)
+- [Security Testing](#security-testing)
+- [Key Management](#key-management)
+- [Audit Log (Security Events)](#audit-log-security-events)
+- [Vendor Security](#vendor-security)
+- [Security Checklist (Per Release)](#security-checklist-per-release)
+- [Implementation Status](#implementation-status)
+- [Related Documents](#related-documents)
+
+---
+
 # Security & Privacy Plan
+
+> **Implementation status** — Local-first architecture and on-device OCR are implemented; images stay on the device by default. SQLCipher encryption is a **stub** (plaintext DB today), capabilities are limited to `core:default`, `opener:default`, `global-shortcut:default`, `dialog:default`, CSP is `null`, and there is **no CI, no code signing/notarization, and no updater block** yet. Sync/RLS is not implemented (boundary-guarded — see [sync plan](./sync.md)). This document remains the target specification; see the per-section status notes below.
 
 ## Threat Model
 
 ### Assets to Protect
+
 | Asset | Sensitivity | Impact if Compromised |
 |-------|-------------|----------------------|
 | User images (local files) | **Critical** | Personal photos, screenshots, documents, credentials |
@@ -13,6 +41,7 @@
 | Device identifiers | **Low** | Tracking, fingerprinting |
 
 ### Threat Actors
+
 | Actor | Capability | Motivation |
 |-------|------------|------------|
 | Malicious app/extension | Local code execution | Steal images/text |
@@ -26,28 +55,37 @@
 ## Security Controls
 
 ### 1. Local-First Architecture (Primary Defense)
+
 - **Images never leave device** unless user explicitly enables cloud OCR or sync
 - **OCR runs on-device** by default (Windows OCR, Apple Vision, ML Kit, Tesseract)
 - **Cloud OCR is opt-in**, paid feature, with explicit consent per batch
 - **Sync is opt-in**, encrypts index before upload, user controls pairing
 
+> **Status:** Implemented for on-device OCR and local-only operation. Sync and cloud OCR are not implemented (deferred boundary).
+
 ### 2. Encryption
 
 #### At Rest (Local)
+
 | Data | Method | Key Management |
 |------|--------|----------------|
 | SQLite DB | SQLCipher (AES-256) | PBKDF2-HMAC-SHA256, 100k iterations, per-device random salt |
 | Thumbnails | Encrypted in DB (BLOB) | Same as DB |
 | Settings | Plaintext (non-sensitive) | N/A |
 
+> **Status:** SQLCipher is a **stub** today — the `encrypted` feature exists but the DB is plaintext at rest. Encryption wiring is planned ([SQLCipher wiring](./deployment-plan.md) is planned). Do not rely on at-rest encryption yet.
+
 **Key Derivation**:
-```
+
+```text
 master_key = PBKDF2(user_passphrase || device_id, salt, 100000, 32)
 ```
+
 - Free tier: Optional passphrase (stored in OS keychain/Keystore)
 - Plus tier: Required passphrase, biometric unlock (FaceID/TouchID/Windows Hello/Android BiometricPrompt)
 
 #### In Transit
+
 | Channel | Protocol | Verification |
 |---------|----------|--------------|
 | Supabase API | HTTPS (TLS 1.3) | Certificate pinning (SHA256 of leaf cert) |
@@ -55,8 +93,11 @@ master_key = PBKDF2(user_passphrase || device_id, salt, 100000, 32)
 | PowerSync | WSS (TLS 1.3) | JWT auth + TLS |
 | Tauri Updater | HTTPS | Minisign signature verification |
 
+> **Status:** No updater is configured today (no updater block in `tauri.conf.json`), and there is no CI to run dependency audits. These are planned.
+
 #### In Use (Cloud OCR)
-```
+
+```text
 User enables cloud OCR
     ↓
 Image uploaded to Supabase Storage (SSE-AES256)
@@ -70,9 +111,12 @@ Edge Function deletes image from Storage
 Result stored locally + optionally synced (encrypted)
 ```
 
+> **Status:** Cloud OCR (Azure) is a stub only; deferred.
+
 ### 3. Authentication & Authorization
 
 #### Supabase Auth
+
 - Email/password (bcrypt, 12 rounds)
 - OAuth: Google, Apple (no password stored)
 - Magic links (email, 15-min expiry)
@@ -80,7 +124,10 @@ Result stored locally + optionally synced (encrypted)
 - Session: JWT (1 hour access, 30 day refresh)
 - RLS: All queries filtered by `auth.uid()`
 
+> **Status:** Supabase Auth / RLS are not implemented — no `supabase/` dir, no `user_id` column in local `images`. Boundary-guarded ([security plan boundary](./AGENTS.md#boundaries)).
+
 #### Device Pairing (Sync)
+
 ```
 Desktop: Generate QR code (ephemeral keypair + user_id)
     ↓
@@ -90,6 +137,8 @@ Both: Derive shared secret (X25519) → encrypt sync payloads
     ↓
 PowerSync uses JWT (user-scoped) for server auth
 ```
+
+> **Status:** Device pairing and sync are not implemented (deferred).
 
 ### 4. Data Minimization
 
@@ -135,15 +184,19 @@ rust-version = "1.77"
 ```
 
 **Policy**:
+
 - `cargo audit` in CI (fail on HIGH/CRITICAL)
 - `npm audit` in CI (fail on HIGH/CRITICAL)
 - Dependabot alerts → auto-PR within 24h
 - Pin transitive deps via `Cargo.lock` + `package-lock.json`
 - No `git` dependencies without pinned rev (except `tauri-plugin-device-ai-apis`)
 
+> **Status:** No CI exists today; dependency audits are not automated. Planned.
+
 ### 7. Platform Hardening
 
 #### Tauri Capabilities (Minimal)
+
 ```json
 // tauri.conf.json
 "capabilities": [
@@ -151,49 +204,60 @@ rust-version = "1.77"
     "identifier": "core",
     "permissions": [
       "core:default",
-      "fs:allow-read",
-      "fs:allow-write",
-      "dialog:allow-open",
-      "dialog:allow-save",
-      "http:allow-request",
-      "shell:allow-execute",
-      "notification:allow-show",
-      "updater:default"
+      "opener:default",
+      "global-shortcut:default",
+      "dialog:default"
     ]
   }
 ]
 ```
 
+> **Status:** Actual capabilities today are exactly `core:default`, `opener:default`, `global-shortcut:default`, `dialog:default`. The broader permission set shown previously (`fs:allow-read`, `http:allow-request`, etc.) is not used. CSP is `null` today (no content security policy configured).
+
 #### Windows
+
 - MSIX: `runFullTrust` only for file system access
 - No registry writes outside AppData
 - Firewall: No inbound listeners
 
+> **Status:** No code signing/MSIX publishing exists yet (deployment planned).
+
 #### macOS
+
 - Hardened Runtime enabled
 - Entitlements: `com.apple.security.files.user-selected.read-write`, `com.apple.security.network.client`
 - No `com.apple.security.cs.allow-unsigned-executable-memory`
 
+> **Status:** Notarization not configured yet.
+
 #### Linux
+
 - AppImage: No sandbox escape (runs unprivileged)
 - Flatpak: `--filesystem=home:ro` for watched folders only
 
 #### iOS
+
 - App Sandbox enforced
 - Keychain for credentials (kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
 - No background modes except `BGProcessingTask`
 
+> **Status:** iOS not implemented (mobile deferred).
+
 #### Android
+
 - `android:allowBackup="false"` (encrypted DB not backup-safe)
 - `android:networkSecurityConfig` (cert pinning)
 - Scoped Storage (MediaStore only, no raw paths)
 - No `android:exported="true"` without permission
+
+> **Status:** Android not implemented (mobile deferred).
 
 ---
 
 ## Privacy Controls
 
 ### User-Facing Settings
+
 | Setting | Default | Description |
 |---------|---------|-------------|
 | Telemetry | **Off** | Anonymous usage stats (Plausible, no IP) |
@@ -205,7 +269,10 @@ rust-version = "1.77"
 | Local Encryption | **Off (Free) / On (Plus)** | Passphrase + biometric |
 | Data Retention | **Forever** | Auto-delete after 30/90/365 days |
 
+> **Status:** Settings keys `theme`, `language`, `auto_import_enabled`, `auto_import_folders`, `ocr_languages`, `ocr_confidence_threshold`, `screenshot_folder_auto_detect`, `telemetry_enabled`, `crash_reporting_enabled`, `sync_enabled`, `sync_mode`, `max_thumbnail_size` are seeded in `002_tags.sql`. `onboarding_completed` / `onboarding_step` are **not** seeded.
+
 ### Data Access & Portability
+
 | Right | Implementation |
 |-------|----------------|
 | Access | Settings → "Export My Data" → JSONL (images, OCR, tags, settings) |
@@ -214,6 +281,7 @@ rust-version = "1.77"
 | Portability | Export format documented, import supported |
 
 ### Children's Privacy
+
 - App rated 13+ (no COPPA/GDPR-K concerns)
 - No targeted advertising
 - No profiling
@@ -223,6 +291,7 @@ rust-version = "1.77"
 ## Incident Response Plan
 
 ### Severity Levels
+
 | Level | Definition | Response Time | Examples |
 |-------|------------|---------------|----------|
 | **SEV-1** | Active data breach, RCE, mass data loss | 1 hour | SQLCipher key leak, Supabase RLS bypass |
@@ -231,6 +300,7 @@ rust-version = "1.77"
 | **SEV-4** | Minor info leak, no user impact | 1 week | Version number in error message |
 
 ### Response Process
+
 1. **Detect**: Sentry alert, user report, security@ email, dependency scan
 2. **Triage**: Assign severity, owner, communication channel
 3. **Contain**: Revoke keys, disable feature flag, block IPs, rollback release
@@ -240,6 +310,7 @@ rust-version = "1.77"
 7. **Postmortem**: Blameless, timeline, action items, share summary
 
 ### Communication Templates
+
 - **User Notification** (email + in-app): "We detected [issue]. Your [data] was [not] affected. We've [fixed]. No action needed / Please [action]."
 - **Regulator Notification** (GDPR Art. 33): Within 72h of awareness
 - **Public Disclosure**: Blog post + GitHub Security Advisory (after fix deployed)
@@ -258,6 +329,7 @@ rust-version = "1.77"
 | SOC 2 | Future | Security, availability, confidentiality | 📋 Planned |
 
 ### DPIA (Data Protection Impact Assessment)
+
 - **Conducted**: Design phase
 - **High Risk**: Local processing of sensitive images (passwords, medical, financial)
 - **Mitigations**: Local-first, encryption, user control, no cloud by default
@@ -268,6 +340,7 @@ rust-version = "1.77"
 ## Security Testing
 
 ### Automated (CI)
+
 | Test | Tool | Frequency |
 |------|------|-----------|
 | SAST (Rust) | `cargo audit`, `cargo geiger` | Every PR |
@@ -276,7 +349,10 @@ rust-version = "1.77"
 | Secret Scan | `gitleaks`, `trufflehog` | Every PR |
 | Container Scan | `trivy` (if Docker used) | Weekly |
 
+> **Status:** No CI exists today; all automated testing is planned.
+
 ### Manual (Per Release)
+
 | Test | Scope |
 |------|-------|
 | Penetration Test | Auth, sync, file handling, IPC |
@@ -285,6 +361,7 @@ rust-version = "1.77"
 | Threat Model Review | New features, architecture changes |
 
 ### Bug Bounty
+
 - Platform: GitHub Security Advisories (private)
 - Scope: `phototextsearch.com`, `api.phototextsearch.com`, desktop apps, mobile apps
 - Rewards: $100–$5000 based on severity
@@ -305,6 +382,7 @@ rust-version = "1.77"
 | iOS Distribution Cert | App Store | Annual | Apple Developer Portal |
 
 ### Emergency Rotation
+
 - Documented runbook for each key type
 - Tested quarterly
 - Max 4 hours to rotate all critical keys
@@ -350,3 +428,33 @@ rust-version = "1.77"
 - [ ] Telemetry opt-in confirmed
 - [ ] DPIA reviewed for new features
 - [ ] Incident response contacts current
+
+---
+
+## Implementation Status
+
+| Area | Implemented | Planned / Deferred |
+|------|-------------|--------------------|
+| Local-first (images stay on device) | ✅ Yes | — |
+| On-device OCR | ✅ Yes | — |
+| SQLCipher at-rest encryption | — | Stub only (plaintext today) |
+| Capabilities (`core`, `opener`, `global-shortcut`, `dialog`) | ✅ Yes | — |
+| CSP | — | `null` today (not configured) |
+| CI / dependency audits | — | Not present |
+| Code signing / notarization | — | Planned |
+| Tauri Updater | — | No updater block |
+| Sync / RLS / Supabase | — | Not implemented (deferred boundary) |
+| Cloud OCR (Azure) | — | Stub only (deferred) |
+
+---
+
+## Related Documents
+
+| Topic | File |
+|-------|------|
+| Sync design (PowerSync + Supabase) | `./sync.md` |
+| Billing & entitlements | `./billing-plan.md` |
+| Legal & compliance launch | `./legal-plan.md` |
+| Database schema & migrations | `./database-plan.md` |
+| Threat model context | `./architecture.md` |
+| Week-by-week delivery | `./implementation-plan.md` |

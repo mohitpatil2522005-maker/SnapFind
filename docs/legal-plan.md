@@ -1,3 +1,23 @@
+---
+title: Legal & Compliance Launch Plan
+description: Privacy policy, terms of service, compliance mapping, store disclosures, and launch gates (pre-release design).
+status: planned
+last_updated: 2026-11-21
+tags: [legal, compliance, gdpr, ccpa, privacy, launch]
+---
+
+## Table of contents
+
+- [1. Required artifacts](#1-required-artifacts)
+- [2. Privacy policy outline](#2-privacy-policy-outline)
+- [3. Compliance mapping](#3-compliance-mapping)
+- [4. Store disclosures](#4-store-disclosures)
+- [5. Launch gates](#5-launch-gates)
+- [6. Status](#6-status)
+- [7. Related documents](#7-related-documents)
+
+---
+
 # Legal & Compliance Launch Plan
 
 > **Purpose**: checklist of legal artifacts and compliance posture required
@@ -60,6 +80,8 @@
 | Microsoft Store | Privacy statement URL, local processing description |
 
 Exact labels are in `deployment-plan.md` §Launch Checklist.
+
+> **Status:** No store submissions exist yet; deployment and store assets are planned.
 
 ---
 

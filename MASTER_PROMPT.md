@@ -1,9 +1,30 @@
+---
+title: "Master Prompt: Build PhotoText Search (SnapFind)"
+description: "Master prompt and agent context for building PhotoText Search (SnapFind)."
+status: reference
+last_updated: 2026-11-21
+tags: [master-prompt, agents, build]
+---
+
 # Master Prompt: Build PhotoText Search (SnapFind)
+
+## Table of contents
+
+- [Project Overview](#project-overview)
+- [Repository Structure](#repository-structure)
+- [Before Editing Checklist](#before-editing-checklist)
+- [Conventions](#conventions)
+- [Boundaries — Do Not Change Without Explicit Task](#boundaries--do-not-change-without-explicit-task)
+- [Verification Checks](#verification-checks)
+- [Completion Evidence (when reporting done)](#completion-evidence-when-reporting-done)
+- [Security Notes](#security-notes)
+- [Where to Find More](#where-to-find-more)
+- [Master Prompt for AI Coding Agent](#master-prompt-for-ai-coding-agent)
 
 ## Project Overview
 **PhotoText Search** (aka **SnapFind**) is a cross-platform (Windows/macOS/Linux/iOS/Android) desktop + mobile app for searching text inside images using local-first OCR.
 
-- **Tauri 2.0** app with **React 18** + TypeScript frontend and Rust backend
+- **Tauri 2.0** app with **React 19** + TypeScript frontend and Rust backend
 - **Freemium model**: Free (1K images), Plus (₹299/mo), Pro (₹899/mo)
 - **Local-first OCR**: Windows OCR, Apple Vision, ML Kit, Tesseract
 - **Storage**: SQLite + FTS5 with SQLCipher (AES-256 encryption)
@@ -21,7 +42,7 @@
 
 When using this prompt with an AI coding agent, include the following context:
 
-> "You are an AI coding agent tasked with building **PhotoText Search** (aka **SnapFind**), a cross-platform desktop + mobile app for searching text inside images using local-first OCR. The tech stack is Tauri 2.0, React 18, TypeScript, and Rust. Follow the AGENTS.md conventions, patterns, and boundaries defined in the project. Create the app from scratch or add specified features, ensuring all code follows the established conventions."
+> "You are an AI coding agent tasked with building **PhotoText Search** (aka **SnapFind**), a cross-platform desktop + mobile app for searching text inside images using local-first OCR. The tech stack is Tauri 2.0, React 19, TypeScript, and Rust. Follow the AGENTS.md conventions, patterns, and boundaries defined in the project. Create the app from scratch or add specified features, ensuring all code follows the established conventions."
 | Topic | File |
 |-------|------|
 | Architecture & data model | `docs/design-plan.md` |
@@ -114,35 +135,13 @@ When using this prompt with an AI coding agent, include the following context:
 4. State assumptions and ask before changing unclear public contracts
 5. Keep changes scoped — one logical change per task
 ```
-phototext-search/
-├── src/                    # Frontend (React + TypeScript)
-│   ├── components/         # UI components
-│   ├── hooks/            # Custom hooks (use-images.ts, use-ocr.ts, use-search.ts, use-sync.ts)
-│   ├── lib/              # Core logic (db/, ocr/, sync/, utils/)
-│   ├── state/            # Legend-State stores (images.ts, ocr.ts, search.ts, sync.ts)
-│   ├── tauri/            # Tauri IPC wrappers (commands.ts, events.ts)
-│   ├── styles/           # Tailwind + global CSS
-│   ├── App.tsx
-│   └── main.tsx
-├── src-tauri/             # Backend (Rust)
-│   ├── src/
-│   │   ├── main.rs       # Entry point
-│   │   ├── lib.rs        # Tauri plugin registration
-│   │   ├── ocr/          # OCR orchestration
-│   │   ├── db/           # SQLite schema, migrations, queries
-│   │   ├── commands/     # Tauri commands (images.rs, ocr.rs, search.rs, sync.rs)
-│   │   └── utils/        # Hash, image processing, EXIF
-│   ├── Cargo.toml
-│   ├── tauri.conf.json
-│   └── icons/
-├── supabase/              # Backend (Post-MVP)
-│   ├── migrations/       # PostgreSQL schema
-│   └── functions/        # Edge Functions (ocr-proxy, stripe-webhook, pair-device)
-├── docs/                  # Design, implementation, database, testing, deployment, security plans
-├── package.json
-├── tsconfig.json
-├── tailwind.config.js
-└── README.md
+SnapFind/                        # Tauri app (frontend + Rust backend)
+├── src/                         # Frontend (React 19 + TypeScript, Vite)
+├── src-tauri/                   # Backend (Rust)
+├── docs/                        # Design, implementation, database, testing, deployment, security plans (at repo root)
+├── web-ui/                      # Next.js 15 + React 19 prototype (mock data)
+├── AGENTS.md
+└── MASTER_PROMPT.md
 ```
 
 ## Commands (from AGENTS.md)

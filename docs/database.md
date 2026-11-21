@@ -1,15 +1,38 @@
+---
+title: Database Quick Reference (Implementation)
+description: Implementation-facing map of the local SQLite/FTS5 layer: connection pragmas, schema, migrations, code map, search contract, recipes, gotchas, and status.
+status: partial
+last_updated: 2026-11-21
+tags: [database, sqlite, fts5, rusqlite, implementation, reference]
+---
+
 # Database Quick Reference (Implementation)
 
 > **Purpose**: a short, implementation-facing map of the local SQLite layer.
 > The authoritative schema, migration SQL, remote schema and PowerSync config
-> are in `database-plan.md`. This file answers "where is X implemented?"
+> are in [`database-plan.md`](./database-plan.md). This file answers "where is
+> X implemented?"
+
+## Table of contents
+
+- [1. Connection setup](#1-connection-setup)
+- [2. Schema map](#2-schema-map)
+- [3. Migrations](#3-migrations)
+- [4. FTS5 index & triggers](#4-fts5-index--triggers)
+- [5. Code map](#5-code-map)
+- [6. Search query contract](#6-search-query-contract)
+- [7. Common recipes](#7-common-recipes)
+- [8. Gotchas](#8-gotchas)
+- [9. Testing checklist](#9-testing-checklist)
+- [10. Status](#10-status)
+- [11. Related documents](#11-related-documents)
 
 ---
 
 ## 1. Connection setup
 
 ```rust
-// src-tauri/src/db/mod.rs
+// SnapFind/src-tauri/src/db/mod.rs
 pub fn configure(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(
         "PRAGMA journal_mode = WAL;
@@ -23,7 +46,9 @@ pub fn configure(conn: &Connection) -> rusqlite::Result<()> {
 ```
 
 One connection per app, owned by `DbState`/`AppState` (mutex-guarded). Tests use
-`open_in_memory()` with the same pragmas.
+`open_in_memory()` with the same pragmas. The DB is opened plaintext
+(`open(&data_dir.join("snapfind.db"), None)`) — SQLCipher is stubbed and not
+enabled today.
 
 ---
 
@@ -43,6 +68,9 @@ One connection per app, owned by `DbState`/`AppState` (mutex-guarded). Tests use
 Indexes: device/folder, created_at, source, soft-delete partial index, OCR
 engine/processed/confidence, queue status/image, tag lookups.
 
+Migration SQL files live in
+[`SnapFind/src-tauri/src/db/migrations/`](../SnapFind/src-tauri/src/db/migrations/).
+
 ---
 
 ## 3. Migrations
@@ -57,6 +85,7 @@ fresh DB → 001_core.sql (creates schema_version + version 1 row)
 
 Each SQL file records its own `schema_version` row. Downgrades are not
 supported. When adding `004_*`, bump `CURRENT_VERSION` and add a guarded block.
+See [`SnapFind/src-tauri/src/db/migrations.rs`](../SnapFind/src-tauri/src/db/migrations.rs).
 
 ---
 
@@ -100,13 +129,17 @@ Repair: `INSERT INTO image_search(image_search) VALUES('rebuild');`
 
 | Concern | File | Key functions |
 |---------|------|---------------|
-| Image CRUD, dedup, soft delete | `db/queries.rs` | `insert_image`, `get_image`, `list_images`, `soft_delete_image` |
-| OCR result upsert/read | `db/queries.rs` | `upsert_ocr`, `get_ocr` |
-| OCR queue | `db/queries.rs` | `enqueue_ocr`, `claim_next_job`, `complete_job`, `fail_job`, `reset_failed_jobs`, `queue_status` |
-| Settings & stats | `db/queries.rs` | `get_setting`, `set_setting`, `library_stats` |
-| Search, filters, snippets | `db/search.rs` | `search`, `list_folders`, `rebuild_index`, `build_match_query` |
-| Row types | `db/models.rs` | `ImageRecord`, `OcrRecord`, `OcrBlock`, `QueueStatus`, `LibraryStats` |
-| Search contracts | `db/search_models.rs` | `SearchQuery`, `SearchPage`, `SearchCursor`, `SearchFilters` |
+| Image CRUD, dedup, soft delete | [`db/queries.rs`](../SnapFind/src-tauri/src/db/queries.rs) | `insert_image`, `get_image`, `list_images`, `soft_delete_image` |
+| OCR result upsert/read | [`db/queries.rs`](../SnapFind/src-tauri/src/db/queries.rs) | `upsert_ocr`, `get_ocr` |
+| OCR queue | [`db/queries.rs`](../SnapFind/src-tauri/src/db/queries.rs) | `enqueue_ocr`, `claim_next_job`, `complete_job`, `fail_job`, `reset_failed_jobs`, `queue_status` |
+| Settings & stats | [`db/queries.rs`](../SnapFind/src-tauri/src/db/queries.rs) | `get_setting`, `set_setting`, `library_stats` |
+| Search, filters, snippets | [`db/search.rs`](../SnapFind/src-tauri/src/db/search.rs) | `search`, `list_folders`, `rebuild_index`, `build_match_query` |
+| Row types | [`db/models.rs`](../SnapFind/src-tauri/src/db/models.rs) | `ImageRecord`, `OcrRecord`, `OcrBlock`, `QueueStatus`, `LibraryStats` |
+| Search contracts | [`db/search_models.rs`](../SnapFind/src-tauri/src/db/search_models.rs) | `SearchQuery`, `SearchPage`, `SearchCursor`, `SearchFilters` |
+
+All commands above are exposed via [`src-tauri/src/commands/`](../SnapFind/src-tauri/src/commands/)
+and registered in
+[`src-tauri/src/lib.rs`](../SnapFind/src-tauri/src/lib.rs).
 
 ---
 
@@ -123,7 +156,7 @@ pagination → fetch limit+1 rows; emit cursor only if the extra row exists
 snippet    → snippet(image_search, 1, '<mark>', '</mark>', '…', 24)
 ```
 
-Full contract and integration steps: `search-subsystem.md`.
+Full contract and integration steps: [`search-subsystem.md`](./search-subsystem.md).
 
 ---
 
@@ -160,17 +193,19 @@ SELECT status, COUNT(*) FROM ocr_queue GROUP BY status;
 6. `LIMIT` uses a bound `fetch_limit` (page size + 1) for cursor pagination.
 7. Proc-macro build scripts need a working linker on Windows even for
    `cargo check`.
+8. SQLCipher is stubbed; the local DB is **plaintext today**. Do not assume
+   at-rest encryption is active.
 
 ---
 
 ## 9. Testing checklist (from `database-plan.md`)
 
-- [ ] Migrations 1→2→3 and 1→3 run clean on fresh DB
-- [ ] FTS5 triggers fire on INSERT/UPDATE/DELETE
-- [ ] WAL mode enabled; no lock errors under concurrent load
-- [ ] Cursor pagination has no gaps/duplicates
-- [ ] 100K images: search <100 ms, index <2 h
-- [ ] Backup/restore roundtrip preserves row counts and FTS index
+- [x] Migrations 1→2→3 and 1→3 run clean on fresh DB
+- [x] FTS5 triggers fire on INSERT/UPDATE/DELETE
+- [x] WAL mode enabled; no lock errors under concurrent load
+- [x] Cursor pagination has no gaps/duplicates
+- [ ] 100K images: search <100 ms, index <2 h — not yet measured
+- [ ] Backup/restore roundtrip preserves row counts and FTS index — not implemented
 
 ---
 
@@ -178,10 +213,10 @@ SELECT status, COUNT(*) FROM ocr_queue GROUP BY status;
 
 | Item | State | Notes |
 |------|-------|-------|
-| Migrations 001–003 | ✅ | SQL files present |
-| `queries.rs` CRUD + queue | ✅ | unit tests present |
-| FTS5 search engine | 🟡 | implemented in `db/search.rs`; wiring pending |
-| SQLCipher enablement | ⬜ | planned (Plus tier) |
+| Migrations 001–003 | ✅ | SQL files present; `CURRENT_VERSION = 3` |
+| `queries.rs` CRUD + queue | ✅ | unit tests present; all queue ops implemented |
+| FTS5 search engine | ✅ | implemented in `db/search.rs`; commands registered |
+| SQLCipher enablement | ⬜ | plaintext DB today; `encrypted` feature stub |
 | Backup/restore command | ⬜ | designed in `database-plan.md` |
 
 Legend: ✅ implemented · 🟡 partial · ⬜ not started.
@@ -192,8 +227,9 @@ Legend: ✅ implemented · 🟡 partial · ⬜ not started.
 
 | Topic | File |
 |-------|------|
-| Full schema, remote DB, PowerSync | `docs/database-plan.md` |
-| Migrations policy | `AGENTS.md`, `docs/contributing.md` |
-| Search subsystem | `docs/search-subsystem.md` |
-| Testing | `docs/testing-plan.md` |
-| Security/encryption | `docs/security-plan.md` |
+| Full schema, remote DB, PowerSync | [`./database-plan.md`](./database-plan.md) |
+| Migrations policy | [`./../AGENTS.md`](./../AGENTS.md), [`./contributing.md`](./contributing.md) |
+| Search subsystem | [`./search-subsystem.md`](./search-subsystem.md) |
+| Testing | [`./testing-plan.md`](./testing-plan.md) |
+| Security/encryption | [`./security-plan.md`](./security-plan.md) |
+| Week-by-week delivery | [`./implementation-plan.md`](./implementation-plan.md) |

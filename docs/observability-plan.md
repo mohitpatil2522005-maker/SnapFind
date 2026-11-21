@@ -1,3 +1,26 @@
+---
+title: Observability Plan — Metrics, Logs, Crashes
+description: Privacy-preserving telemetry, event catalogue, logging policy, scrubbing, alerts, and Sentry/Plausible integration (opt-in only).
+status: partial
+last_updated: 2026-11-21
+tags: [observability, telemetry, sentry, logging, metrics]
+---
+
+## Table of contents
+
+- [1. Principles](#1-principles)
+- [2. Stack](#2-stack)
+- [3. Event catalogue (opt-in only)](#3-event-catalogue-opt-in-only)
+- [4. Metrics & targets](#4-metrics--targets)
+- [5. Logging policy](#5-logging-policy)
+- [6. Scrubbing & consent](#6-scrubbing--consent)
+- [7. Alerts](#7-alerts)
+- [8. Test checklist](#8-test-checklist)
+- [9. Status](#9-status)
+- [10. Related documents](#10-related-documents)
+
+---
+
 # Observability Plan — Metrics, Logs, Crashes (Privacy-Preserving)
 
 > **Purpose**: make production behavior visible without violating the
@@ -27,6 +50,8 @@
 | Release dashboard | Grafana + Prometheus (post-launch) | from `deployment-plan.md` |
 | Health endpoint | app-side `sync_status` / `get_stats` | no network service in MVP |
 
+> **Status:** `tracing` logging is used in the Rust OCR orchestrator and `telemetry_enabled` / `crash_reporting_enabled` settings are defined in `002_tags.sql`, but Plausible/Sentry SDKs are not wired and no Grafana dashboard exists.
+
 ---
 
 ## 3. Event catalogue (opt-in only)
@@ -46,6 +71,8 @@
 
 Implementation: `src/lib/telemetry.ts` (frontend) and `tracing` macros
 (Rust). A shared allow-list of event names prevents accidental additions.
+
+> **Status:** `src/lib/telemetry.ts` not implemented; allow-list not enforced in code.
 
 ---
 
@@ -88,6 +115,8 @@ Log rotation: 5 MB × 3 files in app data dir; 7-day retention; never log
 - Opting out stops all forwarding immediately; local logs remain local.
 - A "Export diagnostics" button lets users inspect what would be sent.
 
+> **Status:** Sentry scrubbing not wired; no network requests are made on fresh install with telemetry off (by design, since no SDK is integrated).
+
 ---
 
 ## 7. Alerts
@@ -98,6 +127,8 @@ Log rotation: 5 MB × 3 files in app data dir; 7-day retention; never log
 | Search p95 >200 ms | 15 min | engineering channel |
 | Sync error rate >5% | 15 min | on-call |
 | New dependency CVE | on publish | security channel (`security-plan.md`) |
+
+> **Status:** No alerting infrastructure exists yet (no CI, no Sentry project configured).
 
 ---
 
@@ -134,3 +165,4 @@ Legend: ✅ present · 🟡 partial · ⬜ not started.
 | Release health & on-call | `docs/deployment-plan.md` |
 | Beta metrics | `docs/design-plan.md`, `docs/research-summary.md` |
 | Test strategy | `docs/testing-plan.md` |
+| Support metrics | `docs/support-plan.md` |

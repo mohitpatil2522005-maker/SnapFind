@@ -111,7 +111,11 @@ mod tests {
     #[test]
     fn normalize_maps_bbox_and_confidence() {
         let (_, blocks) = normalize_result(&sample_result());
-        assert_eq!(blocks[0].bbox, [0.1, 0.2, 0.5, 0.1]);
+        let bbox = blocks[0].bbox;
+        let expected_bbox = [0.1, 0.2, 0.5, 0.1];
+        for (got, expected) in bbox.iter().zip(expected_bbox.iter()) {
+            assert!((got - expected).abs() < 1e-6, "got {got}, expected {expected}");
+        }
         assert!((blocks[0].confidence - 0.9).abs() < 1e-6);
         assert_eq!(blocks[1].confidence, 1.0, "missing confidence defaults to 1.0");
         assert_eq!(blocks[1].reading_order, 1);

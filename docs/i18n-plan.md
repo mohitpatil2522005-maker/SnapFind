@@ -1,3 +1,26 @@
+---
+title: Internationalization Plan — en, hi
+description: UI localization strategy, i18next setup, date/number formatting, OCR language mapping, typography, and translation workflow.
+status: planned
+last_updated: 2026-11-21
+tags: [i18n, localization, hindi, translation]
+---
+
+## Table of contents
+
+- [1. Scope & locales](#1-scope--locales)
+- [2. Stack & configuration](#2-stack--configuration)
+- [3. Date, number & currency formatting](#3-date-number--currency-formatting)
+- [4. OCR language mapping](#4-ocr-language-mapping)
+- [5. Typography & layout](#5-typography--layout)
+- [6. Translation workflow](#6-translation-workflow)
+- [7. Test checklist](#7-test-checklist)
+- [8. Example strings](#8-example-strings)
+- [9. Implementation status (snapshot)](#9-implementation-status-snapshot)
+- [10. Related documents](#10-related-documents)
+
+---
+
 # Internationalization Plan — en, hi first
 
 > **Purpose**: define how UI copy, dates/numbers, and OCR languages are
@@ -16,6 +39,8 @@
 
 **Non-goals**: translating OCR output (engines return text in the detected
 language); visual/semantic search; changing tier pricing by locale.
+
+> **Status:** i18n is not implemented — `i18next` is not added. The `language` setting key is defined in `002_tags.sql` but resource bundles do not exist yet.
 
 ---
 
@@ -41,6 +66,8 @@ i18n.use(initReactI18next).init({
   `search.bar.placeholder`, `settings.ocr.confidenceLabel`.
 - No concatenated sentences in code; use interpolation:
   `"Found {{count}} results"`.
+
+> **Status:** `i18next` / `react-i18next` dependencies not added; `en` / `hi` resource bundles not created.
 
 ---
 
@@ -86,6 +113,8 @@ hint when the suggested languages are not installed.
 - RTL (later): use logical CSS properties (`ps`/`pe`, `start`/`end`) and mirror
   icons; audit dialogs and the sidebar first.
 
+> **Status:** Devanagari font loading not configured; `web-ui` uses `Intl` ad hoc.
+
 ---
 
 ## 6. Translation workflow
@@ -100,6 +129,8 @@ extract keys (i18next parser) → en/source.json
 - Never machine-translate privacy/legal copy without human review.
 - Keep `errorCodes` stable (`AppError.code`) and translate only the message.
 - Missing keys fall back to `en` and log a `debug!`-level warning in dev.
+
+> **Status:** Pseudo-locale CI check not configured.
 
 ---
 

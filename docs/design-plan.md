@@ -1,4 +1,32 @@
+---
+title: PhotoText Search — Design Plan
+description: Product definition, MVP scope, technical architecture, data model, search logic, quality targets, and business model for PhotoText Search / SnapFind.
+status: partial
+last_updated: 2026-11-21
+tags: [design, product, mvp, architecture, data-model, business-model]
+---
+
 # PhotoText Search — Design Plan
+
+## Table of contents
+
+- [Product Definition](#product-definition)
+- [Target Users (Priority Order)](#target-users-priority-order)
+- [Problem Statement](#problem-statement)
+- [MVP Scope (12 Weeks)](#mvp-scope-12-weeks)
+- [Technical Architecture](#technical-architecture)
+- [Data Model (SQLite)](#data-model-sqlite)
+- [Search Logic](#search-logic)
+- [Quality Targets (Measurable)](#quality-targets-measurable)
+- [Business Model](#business-model)
+- [Validation Gates (Must Pass Before Next Phase)](#validation-gates-must-pass-before-next-phase)
+- [Risks & Mitigations](#risks--mitigations)
+- [File Structure (Tauri 2.0)](#file-structure-tauri-20)
+- [Success Metrics (MVP Launch)](#success-metrics-mvp-launch)
+- [Name Ideas (from Research)](#name-ideas-from-research)
+- [Related Documents](#related-documents)
+
+---
 
 ## Product Definition
 
@@ -47,6 +75,7 @@ Existing tools fail at **searchable library + cross-device + privacy** simultane
 **Gap**: No product offers local-first indexing across Windows/macOS/Linux + iOS/Android with text+date+folder search, highlighted results, and original image restore — all offline.
 
 ### Closest Competitors (Local-First Desktop Apps)
+
 | Tool | Source | Features |
 |------|--------|----------|
 | **Glimpse** | GitHub: cgranier/glimpse | Local indexing, offline OCR, screenshots/search |
@@ -73,6 +102,8 @@ These prove the technical approach works — our differentiation is **cross-plat
 - Duplicate detection (SHA256)
 - Incremental indexing (pause/resume, battery-aware)
 
+> Implementation status: import/index core, OCR queue, and search are implemented on desktop per [`implementation-plan.md`](./implementation-plan.md). Mobile OCR (Tesseract on Linux, ML Kit/Vision on mobile) is deferred.
+
 ### Phase 2: Mobile MVP (Weeks 5–6)
 - Camera roll / selected albums permission
 - Screenshots album priority
@@ -81,6 +112,8 @@ These prove the technical approach works — our differentiation is **cross-plat
 - Local processing only
 - Share result (image + text)
 
+> Mobile (iOS/Android) is **deferred**; not implemented.
+
 ### Phase 3: Sync & Polish (Weeks 7–10)
 - Optional encrypted index sync (not original images)
 - Manual device linking via QR/code
@@ -88,31 +121,39 @@ These prove the technical approach works — our differentiation is **cross-plat
 - Crash/memory profiling
 - Beta: 20 users, 500–50K images each
 
+> Sync (PowerSync + Supabase) and encryption are **deferred** per AGENTS.md boundary.
+
 ### Phase 4: Launch Prep (Weeks 11–12)
 - Paid beta with Stripe
 - Onboarding flow
 - Landing page
 - Waitlist → public release
 
+> Billing/Stripe/entitlements are **deferred** per AGENTS.md boundary.
+
 ---
 
 ## Technical Architecture
 
 ### Desktop
+
 | Layer | Choice | Rationale |
 |-------|--------|-----------|
 | Framework | **Tauri 2.0** | 600KB–10MB bundle, system WebView, Rust backend, iOS/Android support |
-| UI | React 18 + TypeScript + Tailwind + Radix | Familiar, accessible, small |
+| UI | React 19 + TypeScript + Tailwind + Radix | Familiar, accessible, small |
 | State | Legend-State | Local-first reactive, Supabase sync built-in |
 | DB | SQLite (native via rusqlite) | Zero-dep, FTS5, works offline |
 | OCR | tauri-plugin-device-ai-apis | Apple Vision, ML Kit, Windows OCR via single API |
 | Image processing | Rust `image` crate | Thumbnails, EXIF, rotation correction |
 
 ### Mobile
+
 | Platform | OCR | Background |
 |----------|-----|------------|
 | Android | ML Kit Text Recognition | WorkManager |
 | iOS | Vision Framework + Core ML | BGProcessingTask |
+
+> Mobile is **deferred**; the shipping build is desktop-only (Windows/macOS/Linux).
 
 ### Sync (Post-MVP)
 - PowerSync + Supabase (PostgreSQL source of truth)
@@ -120,6 +161,8 @@ These prove the technical approach works — our differentiation is **cross-plat
 - Sync index + thumbnails only — never original images
 - Last-write-wins conflict resolution
 - Optional cloud backup (user-controlled)
+
+> Sync is **deferred**: no `supabase/` directory, no `user_id` column, no sync commands.
 
 ---
 
@@ -176,6 +219,8 @@ CREATE TRIGGER ocr_au AFTER UPDATE ON ocr_results BEGIN
 END;
 ```
 
+> The full schema, migrations `001_core`/`002_tags`/`003_sync.sql`, and `CURRENT_VERSION = 3` are in [`database-plan.md`](./database-plan.md). The implementation quick reference is [`database.md`](./database.md). Tags, smart collections, and settings tables exist but have no commands or UI yet (deferred).
+
 ---
 
 ## Search Logic
@@ -193,20 +238,22 @@ END;
 11. Sort by score DESC, then created_at DESC
 12. Return top 50 with highlighted snippets
 
+> The shipped contract (ranking, filters, cursor pagination, `<mark>` snippets) is implemented; see [`search-subsystem.md`](./search-subsystem.md).
+
 ---
 
 ## Quality Targets (Measurable)
 
-| Metric | Target | Test Method |
-|--------|--------|-------------|
-| English printed text accuracy | ≥95% | 100 screenshots + 100 receipts |
-| Screenshot OCR accuracy | ≥98% | 200 synthetic screenshots |
-| Search latency (10K images) | <100ms p95 | Automated benchmark |
-| 10K images indexing time | <2 hours | Cold start on M1/ryzen |
-| Top-5 recall | ≥85% | Labeled test set |
-| Hindi printed text | ≥90% | 100 mixed Hindi/English images |
-| Duplicate merge rate | 100% | SHA256 collision test |
-| Zero image uploads | Verified | Network monitor during indexing |
+| Metric | Target | Test Method | Status |
+|--------|--------|-------------|--------|
+| English printed text accuracy | ≥95% | 100 screenshots + 100 receipts | Not measured |
+| Screenshot OCR accuracy | ≥98% | 200 synthetic screenshots | Not measured |
+| Search latency (10K images) | <100ms p95 | Automated benchmark | Not measured |
+| 10K images indexing time | <2 hours | Cold start on M1/ryzen | Not measured |
+| Top-5 recall | ≥85% | Labeled test set | Not measured |
+| Hindi printed text | ≥90% | 100 mixed Hindi/English images | Not measured |
+| Duplicate merge rate | 100% | SHA256 collision test | Implemented (dedup) |
+| Zero image uploads | Verified | Network monitor during indexing | Implemented (local-only OCR) |
 
 ---
 
@@ -219,6 +266,8 @@ END;
 | **Professional** | ₹899/mo | Team search, shared folders, audit log, document categories, invoice/receipt extraction, export, API |
 
 **Note**: Lifetime plan optional at launch — indexing/AI costs are recurring. Test as experiment only.
+
+> Billing/Stripe/entitlements are **deferred** per AGENTS.md boundary.
 
 ---
 
@@ -272,59 +321,38 @@ END;
 ## File Structure (Tauri 2.0)
 
 ```
-phototext-search/
-├── src/
-│   ├── components/
-│   │   ├── ui/              # Radix primitives
-│   │   ├── image-grid/
-│   │   ├── image-detail/
-│   │   ├── search/
-│   │   ├── settings/
-│   │   └── onboarding/
-│   ├── hooks/
-│   │   ├── use-images.ts
-│   │   ├── use-ocr.ts
-│   │   ├── use-search.ts
-│   │   └── use-sync.ts
-│   ├── lib/
-│   │   ├── db/              # SQLite schema, migrations
-│   │   ├── ocr/             # OCR types, normalization
-│   │   ├── sync/            # PowerSync config
-│   │   └── utils/
-│   ├── state/               # Legend-State stores
-│   ├── styles/
-│   ├── tauri/               # invoke() wrappers, event listeners
+SnapFind/
+├── src/                          # Frontend (React + TypeScript)
+│   ├── components/               # UI components (ui/, image-grid/, image-detail/, search/, settings/, onboarding/)
+│   ├── hooks/                    # Custom hooks (use-images.ts, use-ocr.ts, use-search.ts, use-sync.ts)
+│   ├── lib/                      # Core logic (db/, ocr/, sync/, utils/)
+│   ├── state/                    # Legend-State stores (images.ts, ocr.ts, search.ts, sync.ts)
+│   ├── tauri/                    # Tauri IPC wrappers (commands.ts, events.ts)
+│   ├── styles/                   # Tailwind + global CSS
 │   ├── App.tsx
 │   └── main.tsx
-├── src-tauri/
-│   ├── src/
-│   │   ├── main.rs
-│   │   ├── lib.rs
-│   │   ├── ocr/
-│   │   │   ├── mod.rs
-│   │   │   ├── orchestrator.rs
-│   │   │   ├── on_device.rs
-│   │   │   └── cloud.rs
-│   │   ├── db/
-│   │   │   ├── mod.rs
-│   │   │   ├── models.rs
-│   │   │   ├── queries.rs
-│   │   │   └── migrations/
-│   │   └── commands/
-│   │       ├── images.rs
-│   │       ├── ocr.rs
-│   │       ├── search.rs
-│   │       └── sync.rs
+├── src-tauri/                    # Backend (Rust)
 │   ├── Cargo.toml
 │   ├── tauri.conf.json
-│   └── icons/
-├── supabase/                # Post-MVP
-│   ├── migrations/
-│   └── functions/
-├── powersync.yml
+│   ├── icons/
+│   └── src/
+│       ├── main.rs               # Entry point
+│       ├── lib.rs                # Tauri plugin registration, command registry
+│       ├── ocr/                  # OCR orchestration (orchestrator.rs, on_device.rs, cloud.rs)
+│       ├── db/                   # SQLite schema, migrations, queries (models.rs, queries.rs, migrations/)
+│       ├── commands/             # Tauri commands (images.rs, ocr.rs, search.rs, sync.rs, settings.rs, capture.rs)
+│       └── utils/                # Hash, image processing, EXIF
+├── supabase/                     # Backend (Post-MVP; does not exist — deferred)
+│   ├── migrations/               # PostgreSQL schema
+│   └── functions/                # Edge Functions (ocr-proxy, stripe-webhook, pair-device)
+├── docs/                         # Design, implementation, database, testing, deployment, security plans
 ├── package.json
+├── tsconfig.json
+├── tailwind.config.js
 └── README.md
 ```
+
+> The app code lives under `SnapFind/` (repo root is `SnapFind/`). The `supabase/` directory does not exist; sync is deferred.
 
 ---
 
@@ -366,24 +394,24 @@ phototext-search/
 
 | Topic | File |
 |-------|------|
-| Week-by-week implementation | `docs/implementation-plan.md` |
-| Database schema & migrations | `docs/database-plan.md` |
-| Testing strategy | `docs/testing-plan.md` |
-| Build & release pipelines | `docs/deployment-plan.md` |
-| Threat model & compliance | `docs/security-plan.md` |
-| Marketing copy | `docs/ad-copy.md` |
-| Research summary (idea-refine session) | `docs/research-summary.md` |
-| Architecture & data flow | `docs/architecture.md` |
-| Database implementation reference | `docs/database.md` |
-| OCR engines & benchmarks | `docs/ocr.md` |
-| Sync design | `docs/sync.md` |
-| Search subsystem contract | `docs/search-subsystem.md` |
-| Contributing | `docs/contributing.md` |
-| Onboarding | `docs/onboarding-plan.md` |
-| Accessibility | `docs/accessibility-plan.md` |
-| Internationalization | `docs/i18n-plan.md` |
-| Observability | `docs/observability-plan.md` |
-| Support & FAQ | `docs/support-plan.md` |
-| Billing (design) | `docs/billing-plan.md` |
-| Legal & compliance | `docs/legal-plan.md` |
-| Project index | `docs/README.md` |
+| Week-by-week implementation | [`./implementation-plan.md`](./implementation-plan.md) |
+| Database schema & migrations | [`./database-plan.md`](./database-plan.md) |
+| Database implementation reference | [`./database.md`](./database.md) |
+| Testing strategy | [`./testing-plan.md`](./testing-plan.md) |
+| Build & release pipelines | [`./deployment-plan.md`](./deployment-plan.md) |
+| Threat model & compliance | [`./security-plan.md`](./security-plan.md) |
+| Marketing copy | [`./ad-copy.md`](./ad-copy.md) |
+| Research summary (idea-refine session) | [`./research-summary.md`](./research-summary.md) |
+| Architecture & data flow | [`./architecture.md`](./architecture.md) |
+| OCR engines & benchmarks | [`./ocr.md`](./ocr.md) |
+| Sync design | [`./sync.md`](./sync.md) |
+| Search subsystem contract | [`./search-subsystem.md`](./search-subsystem.md) |
+| Contributing | [`./contributing.md`](./contributing.md) |
+| Onboarding | [`./onboarding-plan.md`](./onboarding-plan.md) |
+| Accessibility | [`./accessibility-plan.md`](./accessibility-plan.md) |
+| Internationalization | [`./i18n-plan.md`](./i18n-plan.md) |
+| Observability | [`./observability-plan.md`](./observability-plan.md) |
+| Support & FAQ | [`./support-plan.md`](./support-plan.md) |
+| Billing (design) | [`./billing-plan.md`](./billing-plan.md) |
+| Legal & compliance | [`./legal-plan.md`](./legal-plan.md) |
+| Project index | [`./README.md`](./README.md) |

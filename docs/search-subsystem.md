@@ -1,42 +1,54 @@
+---
+title: Search Subsystem — Integration Notes
+description: FTS5 search IPC contract, query builder, ranking, filters, snippets, and cursor pagination for PhotoText Search / SnapFind.
+status: implemented
+last_updated: 2026-11-21
+tags: [search, fts5, ipc, rust, typescript, ranking, pagination]
+---
+
 # Search subsystem — integration notes
 
-This subsystem was implemented in isolation because another work stream owns
-the shared DB foundation. It deliberately does **not** modify `lib.rs`,
-`Cargo.toml`, `db/mod.rs`, `db/models.rs`, or the migration files.
+The search subsystem is implemented and wired into the app. Commands
+`search_images`, `list_search_folders`, and `rebuild_search_index` are
+registered in [`SnapFind/src-tauri/src/lib.rs`](../SnapFind/src-tauri/src/lib.rs).
+It does not modify `Cargo.toml` or the migration files (FTS5 tables and
+triggers are created by `001_core.sql`).
+
+## Table of contents
+
+- [Files owned by this subsystem](#files-owned-by-this-subsystem)
+- [Integration steps (reference)](#integration-steps-reference)
+- [IPC contract](#ipc-contract)
+- [Behavior notes](#behavior-notes)
+- [Related documents](#related-documents)
+
+---
 
 ## Files owned by this subsystem
 
 | File | Purpose |
 |------|---------|
-| `src-tauri/src/db/search.rs` | FTS5 query builder, ranking, filters, snippets, pagination, `SearchState`, unit tests |
-| `src-tauri/src/db/search_models.rs` | Request/response types and `SearchError` |
-| `src-tauri/src/commands/search.rs` | Tauri commands |
+| [`src-tauri/src/db/search.rs`](../SnapFind/src-tauri/src/db/search.rs) | FTS5 query builder, ranking, filters, snippets, pagination, `SearchState`, unit tests |
+| [`src-tauri/src/db/search_models.rs`](../SnapFind/src-tauri/src/db/search_models.rs) | Request/response types and `SearchError` |
+| [`src-tauri/src/commands/search.rs`](../SnapFind/src-tauri/src/commands/search.rs) | Tauri commands |
 
-## Integration steps (for whoever owns `lib.rs` / `Cargo.toml`)
+---
 
-1. Add the `rusqlite` and `thiserror` dependencies if the foundation has not
-   already done so:
-   ```toml
-   rusqlite = { version = "0.32", features = ["bundled"] }
-   thiserror = "2"
-   ```
-2. Declare the modules:
-   ```rust
-   pub mod search;          // in src-tauri/src/db/mod.rs
-   pub mod search_models;   // in src-tauri/src/db/mod.rs
-   mod commands;            // in src-tauri/src/lib.rs (if not already present)
-   pub mod search;          // in src-tauri/src/commands/mod.rs
-   ```
-3. Manage the state in `lib.rs` `setup`, using the **same** connection the rest
-   of the app uses (the search tables are created by the existing migration
-   `001_core.sql`):
-   ```rust
-   app.manage(db::search::SearchState { db: Mutex::new(conn) });
-   ```
-   If you already manage a `AppState`-style struct with the connection, change
-   `SearchState` in `db/search.rs` to a type alias / wrapper around it instead
-   of managing a second connection.
-4. Register the commands:
+## Integration steps (reference)
+
+These steps have been applied to the codebase; they are retained here as a
+reference for how the subsystem was integrated.
+
+1. `rusqlite` and `thiserror` are already dependencies of `Cargo.toml`.
+2. Modules are declared:
+   - `pub mod search;` and `pub mod search_models;` in
+     [`src-tauri/src/db/mod.rs`](../SnapFind/src-tauri/src/db/mod.rs)
+   - `pub mod commands;` in `lib.rs`
+   - `pub mod search;` in `src-tauri/src/commands/mod.rs`
+3. The search state shares the same connection used by the rest of the app (the
+   search tables are created by migration `001_core.sql`). A single `DbState`
+   connection is used rather than managing a second connection.
+4. Commands are registered in `lib.rs` `invoke_handler`:
    ```rust
    .invoke_handler(tauri::generate_handler![
        commands::search::search_images,
@@ -44,6 +56,8 @@ the shared DB foundation. It deliberately does **not** modify `lib.rs`,
        commands::search::rebuild_search_index,
    ])
    ```
+
+---
 
 ## IPC contract
 
@@ -73,6 +87,8 @@ and `fullText`. Pass `nextCursor` back unchanged to fetch the next page;
 Other commands: `list_search_folders()` → `FolderInfo[]`;
 `rebuild_search_index()` → `void`.
 
+All commands live in [`src-tauri/src/commands/search.rs`](../SnapFind/src-tauri/src/commands/search.rs).
+
 ## Behavior notes
 
 - Bare words become FTS5 **prefix** queries (`invoi` matches `invoice`).
@@ -84,5 +100,16 @@ Other commands: `list_search_folders()` → `FolderInfo[]`;
 - Soft-deleted images (`is_deleted = 1`) are always excluded.
 - The FTS index is external-content over `ocr_results`; triggers in
   `001_core.sql` keep it in sync. `rebuild_search_index()` repairs it.
-- Verification: `cd src-tauri && cargo test db::search` (not run here — no
-  Rust toolchain installed in this environment).
+
+Verification: `cd SnapFind/src-tauri && cargo test db::search`.
+
+---
+
+## Related documents
+
+| Topic | File |
+|-------|------|
+| Database implementation reference | [`./database.md`](./database.md) |
+| Database schema & migrations | [`./database-plan.md`](./database-plan.md) |
+| System context & IPC contract | [`./architecture.md`](./architecture.md) |
+| Week 3 delivery tasks | [`./implementation-plan.md`](./implementation-plan.md) |

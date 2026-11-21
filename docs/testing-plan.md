@@ -1,22 +1,65 @@
+---
+title: "Testing Plan"
+description: "Unit, integration, E2E, performance, accessibility, and visual test strategy for PhotoText Search"
+status: partial
+last_updated: 2026-11-21
+tags: [testing, QA, verification]
+---
+
 # Testing Plan
 
-## Test Strategy Overview
+## Table of contents
 
-| Layer | Tool | Scope | Target Coverage |
-|-------|------|-------|-----------------|
-| Unit (Rust) | `cargo test` + `proptest` | DB, OCR orchestration, hash, image utils | 85% |
-| Unit (TypeScript) | Vitest + React Testing Library | Hooks, components, state, utils | 80% |
-| Integration | Playwright (Tauri) | Critical user flows | 100% of happy paths |
-| E2E Mobile | Appium + WebdriverIO | Android/iOS native flows | Core flows |
-| Performance | Custom bench + k6 | Search latency, index throughput | <100ms p95, 500 img/min |
-| Accessibility | axe-core + manual | WCAG 2.1 AA | 0 violations |
-| Visual | Chromatic | UI components | All interactive states |
+- [Test Strategy Overview](#test-strategy-overview)
+- [Unit Tests (Rust)](#unit-tests-rust)
+- [Unit Tests (TypeScript)](#unit-tests-typescript)
+- [Integration Tests (Playwright + Tauri)](#integration-tests-playwright-tauri)
+- [Mobile (Appium)](#mobile-appium)
+- [Performance Benchmarks](#performance-benchmarks)
+- [Accessibility Testing](#accessibility-testing)
+- [Visual Regression (Chromatic)](#visual-regression-chromatic)
+- [Test Data Management](#test-data-management)
+- [CI/CD Integration](#cicd-integration)
+- [Release Gates](#release-gates)
+- [Bug Triage Labels](#bug-triage-labels)
 
 ---
 
+| Layer | Tool | Scope | Target Coverage | Installed |
+|-------|------|-------|-----------------|-----------|
+| Unit (Rust) | `cargo test` + `proptest` | DB, OCR orchestration, hash, image utils | 85% | `cargo test`: yes (50/50 pass); `proptest`: example only |
+| Unit (TypeScript) | Vitest + React Testing Library | Hooks, components, state, utils | 80% | yes (56 pass) |
+| Integration | Playwright (Tauri) | Critical user flows | 100% of happy paths | no |
+| E2E Mobile | Appium + WebdriverIO | Android/iOS native flows | Core flows | no |
+| Performance | Custom bench + k6 | Search latency, index throughput | <100ms p95, 500 img/min | no (criterion/k6 not installed) |
+| Accessibility | axe-core + manual | WCAG 2.1 AA | 0 violations | no |
+| Visual | Chromatic | UI components | All interactive states | no |
+
+---
+
+## Local verification (passes)
+
+All commands below run from `../SnapFind/`.
+
+| Check | Command | Result |
+|-------|---------|--------|
+| Rust compile | `cargo check` | pass |
+| Rust unit + integration tests | `cargo test` | 50/50 pass |
+| TypeScript types | `npm run typecheck` | 0 errors |
+| TypeScript unit tests | `npm run test` | 56 pass |
+| Release bundle | `npm run tauri build` | success |
+
+### Not yet installed (unchecked)
+
+- Playwright — desktop integration tests not runnable yet
+- Appium + WebdriverIO — mobile E2E not set up
+- axe-core — automated a11y gating not set up
+- Chromatic — visual regression not set up
+- k6 / criterion — performance benchmarks not runnable yet
+
 ## Unit Tests (Rust)
 
-### Database Layer (`src-tauri/src/db/`)
+### Database Layer (`../SnapFind/src-tauri/src/db/`)
 ```rust
 // queries_test.rs
 #[test]
@@ -55,7 +98,7 @@ proptest! {
 }
 ```
 
-### OCR Orchestration (`src-tauri/src/ocr/`)
+### OCR Orchestration (`../SnapFind/src-tauri/src/ocr/`)
 ```rust
 // orchestrator_test.rs
 #[tokio::test]
@@ -81,7 +124,7 @@ async fn queue_processes_in_priority_order() {
 }
 ```
 
-### Image Utils (`src-tauri/src/utils/`)
+### Image Utils (`../SnapFind/src-tauri/src/utils/`)
 ```rust
 // image_test.rs
 #[test]
@@ -102,7 +145,7 @@ fn exif_orientation_corrects_rotation() {
 
 ## Unit Tests (TypeScript)
 
-### Hooks (`src/hooks/`)
+### Hooks (`../SnapFind/src/hooks/`)
 ```typescript
 // useSearch.test.ts
 import { renderHook, act } from '@testing-library/react';
@@ -134,7 +177,7 @@ test('progress updates from Tauri events', () => {
 });
 ```
 
-### Components (`src/components/`)
+### Components (`../SnapFind/src/components/`)
 ```typescript
 // SearchBar.test.tsx
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -161,7 +204,7 @@ test('copies highlighted text on button click', async () => {
 });
 ```
 
-### State (`src/state/`)
+### State (`../SnapFind/src/state/`)
 ```typescript
 // images.test.ts
 import { images$ } from './images';
@@ -254,7 +297,7 @@ test('pause/resume indexing', async ({ page }) => {
 ### Mobile (Appium)
 
 ```typescript
-// tests/mobile/android-search.spec.ts
+// ../SnapFind/tests/mobile/android-search.spec.ts
 import { remote } from 'webdriverio';
 
 const caps = {
@@ -332,7 +375,7 @@ cargo bench --bench index_bench
 
 ### Automated (axe-core)
 ```typescript
-// tests/a11y/a11y.spec.ts
+// ../SnapFind/tests/a11y/a11y.spec.ts
 import { injectAxe, checkA11y } from 'axe-playwright';
 
 test('image grid has no violations', async ({ page }) => {
@@ -346,16 +389,17 @@ test('image grid has no violations', async ({ page }) => {
 ```
 
 ### Manual Checklist (Per Release)
-| Feature | NVDA (Win) | VoiceOver (Mac) | TalkBack (Android) |
-|---------|------------|-----------------|-------------------|
-| Search bar focus + announce | ✅ | ✅ | ✅ |
-| Results grid navigation | ✅ | ✅ | ✅ |
-| Result card: thumbnail alt text | ✅ | ✅ | ✅ |
-| Highlighted snippet read correctly | ✅ | ✅ | ✅ |
-| Date/folder filters accessible | ✅ | ✅ | ✅ |
-| Detail view pan/zoom | ✅ | ✅ | ✅ |
-| Settings toggles | ✅ | ✅ | ✅ |
-| Error toasts announced | ✅ | ✅ | ✅ |
+
+Accessibility tooling is not yet installed, so these manual checks are not yet verified:
+
+- [ ] Search bar focus + announce — NVDA, VoiceOver, TalkBack
+- [ ] Results grid navigation — NVDA, VoiceOver, TalkBack
+- [ ] Result card: thumbnail alt text — NVDA, VoiceOver, TalkBack
+- [ ] Highlighted snippet read correctly — NVDA, VoiceOver, TalkBack
+- [ ] Date/folder filters accessible — NVDA, VoiceOver, TalkBack
+- [ ] Detail view pan/zoom — NVDA, VoiceOver, TalkBack
+- [ ] Settings toggles — NVDA, VoiceOver, TalkBack
+- [ ] Error toasts announced — NVDA, VoiceOver, TalkBack
 
 ### Color Contrast
 - All text: ≥4.5:1 (AA), ≥7:1 (AAA for body)
@@ -388,7 +432,7 @@ export const Error = { args: { error: 'Index not ready' } };
 ## Test Data Management
 
 ### Fixtures
-```
+```text
 tests/fixtures/
 ├── images/
 │   ├── screenshot-code.png       // High-contrast code
@@ -423,7 +467,8 @@ pub fn seed_test_db(conn: &Connection, count: usize) {
 
 ## CI/CD Integration
 
-### GitHub Actions
+GitHub Actions CI is planned (Week 0); workflows are not yet present in the repo, so these gates are not enforced yet. The example below is the target configuration.
+
 ```yaml
 # .github/workflows/test.yml
 jobs:
@@ -476,6 +521,8 @@ jobs:
 ---
 
 ## Release Gates
+
+CI gates are planned, not enforced yet (workflows not yet present). Targets below apply once CI is added.
 
 | Gate | Criteria | Blocker? |
 |------|----------|----------|

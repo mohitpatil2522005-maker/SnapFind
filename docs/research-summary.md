@@ -1,4 +1,31 @@
+---
+title: "Research Summary — Idea Refine Session"
+description: "Output from the idea-refine session for PhotoText Search / SnapFind: product definition, market, MVP scope, architecture, and validation plan."
+status: reference
+last_updated: 2026-11-21
+tags: [research, product, market]
+---
+
 # Research Summary — Idea Refine Session
+
+## Table of contents
+
+- [1. Product Definition](#1-product-definition)
+- [2. Problem Statement](#2-problem-statement)
+- [3. Competitive Landscape](#3-competitive-landscape-detailed)
+- [4. Market Demand Analysis](#4-market-demand-analysis)
+- [5. Business Model](#5-business-model-from-research)
+- [6. MVP Scope](#6-mvp-scope-from-research)
+- [7. Technical Architecture](#7-technical-architecture-from-research)
+- [8. Indexing Business Logic](#8-indexing-business-logic-from-research)
+- [9. Quality Targets](#9-quality-targets-measurable)
+- [10. Validation Plan](#10-validation-plan-from-research)
+- [11. 12-Week MVP Plan](#11-12-week-mvp-plan-from-research)
+- [12. Risks & Mitigations](#12-risks--mitigations-from-research)
+- [13. Name Ideas](#13-name-ideas)
+- [14. Recommended Starting Direction](#14-recommended-starting-direction)
+- [15. Final Decision Framework](#15-final-decision-framework)
+- [Action Items from Session](#action-items-from-session)
 
 ## Session Output
 This document captures the output from the `idea-refine` skill session (2026-11-19) for **PhotoText Search / SnapFind**.

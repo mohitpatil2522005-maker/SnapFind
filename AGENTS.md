@@ -1,4 +1,25 @@
+---
+title: "AGENTS.md"
+description: "Instructions for AI coding agents working on PhotoText Search (SnapFind)."
+status: reference
+last_updated: 2026-11-21
+tags: [agents, instructions, conventions]
+---
+
 # AGENTS.md
+
+## Table of contents
+
+- [Project Overview](#project-overview)
+- [Repository Map](#repository-map)
+- [Commands](#commands)
+- [Before Editing](#before-editing)
+- [Conventions](#conventions)
+- [Boundaries](#boundaries)
+- [Verification](#verification)
+- [Completion Evidence](#completion-evidence)
+- [Security Notes](#security-notes)
+- [Where to Find More](#where-to-find-more)
 
 Instructions for AI coding agents working on **PhotoText Search** — a cross-platform (Windows/macOS/Linux/iOS/Android) desktop + mobile app for searching text inside images using local-first OCR.
 
@@ -8,45 +29,40 @@ Applies to the whole repository unless a nested AGENTS.md in a subproject overri
 
 ## Project Overview
 
-**PhotoText Search** (aka SnapFind) is a Tauri 2.0 app with React 18 + TypeScript frontend and Rust backend. It indexes local images (screenshots, photos, receipts) with on-device OCR (Windows OCR, Apple Vision, ML Kit, Tesseract), stores results in SQLite + FTS5, and enables instant text/date/folder search. Optional encrypted sync via PowerSync + Supabase. Freemium: Free (1K images), Plus (₹299/mo), Pro (₹899/mo).
+**PhotoText Search** (aka SnapFind) is a Tauri 2.0 app with React 19 + TypeScript frontend and Rust backend. It indexes local images (screenshots, photos, receipts) with on-device OCR (Windows OCR, Apple Vision, ML Kit, Tesseract), stores results in SQLite + FTS5, and enables instant text/date/folder search. Optional encrypted sync via PowerSync + Supabase. Freemium: Free (1K images), Plus (₹299/mo), Pro (₹899/mo).
 
-**Stack**: Tauri 2.0, React 18, TypeScript, Tailwind CSS, Radix UI, Legend-State, SQLite (rusqlite + SQLCipher), FTS5, tauri-plugin-device-ai-apis, PowerSync, Supabase, Azure AI Vision (cloud OCR fallback).
+**Stack**: Tauri 2.0, React 19, TypeScript, Tailwind CSS v4 (via `@tailwindcss/vite`), Radix UI, Legend-State, SQLite (rusqlite + SQLCipher), FTS5, tauri-plugin-device-ai-apis, PowerSync, Supabase, Azure AI Vision (cloud OCR fallback). Rust edition 2024.
 
 ---
 
 ## Repository Map
 
 ```
-phototext-search/
-├── src/                          # Frontend (React + TypeScript)
-│   ├── components/               # UI components (ui/, image-grid/, image-detail/, search/, settings/, onboarding/)
-│   ├── hooks/                    # Custom hooks (use-images.ts, use-ocr.ts, use-search.ts, use-sync.ts)
-│   ├── lib/                      # Core logic (db/, ocr/, sync/, utils/)
-│   ├── state/                    # Legend-State stores (images.ts, ocr.ts, search.ts, sync.ts)
-│   ├── tauri/                    # Tauri IPC wrappers (commands.ts, events.ts)
-│   ├── styles/                   # Tailwind + global CSS
-│   ├── App.tsx
-│   └── main.tsx
-├── src-tauri/                    # Backend (Rust)
+SnapFind/                        # Tauri app (frontend + Rust backend)
+├── src/                         # Frontend (React 19 + TypeScript, Vite)
+│   ├── components/              # UI components
+│   ├── hooks/                   # Custom hooks
+│   ├── lib/                     # Core logic
+│   ├── state/                   # Legend-State stores
+│   ├── tauri/                   # Tauri IPC wrappers
+│   └── styles/                  # Tailwind v4 + global CSS
+├── src-tauri/                   # Backend (Rust)
 │   ├── src/
-│   │   ├── main.rs               # Entry point
-│   │   ├── lib.rs                # Tauri plugin registration
-│   │   ├── ocr/                  # OCR orchestration (orchestrator.rs, on_device.rs, cloud.rs)
-│   │   ├── db/                   # SQLite schema, migrations, queries (models.rs, queries.rs, migrations/)
-│   │   ├── commands/             # Tauri commands (images.rs, ocr.rs, search.rs, sync.rs)
-│   │   └── utils/                # Hash, image processing, EXIF
+│   │   ├── main.rs              # Entry point
+│   │   ├── lib.rs               # Tauri plugin registration
+│   │   ├── commands/            # images.rs, ocr.rs, settings.rs, capture.rs, search.rs
+│   │   ├── db/                  # SQLite schema, migrations, queries
+│   │   ├── ocr/                 # OCR orchestration
+│   │   └── utils/               # Hash, image processing, EXIF
 │   ├── Cargo.toml
-│   ├── tauri.conf.json
-│   └── icons/
-├── supabase/                     # Backend (Post-MVP)
-│   ├── migrations/               # PostgreSQL schema
-│   └── functions/                # Edge Functions (ocr-proxy, stripe-webhook, pair-device)
-├── docs/                         # Design, implementation, database, testing, deployment, security plans
-├── package.json
-├── tsconfig.json
-├── tailwind.config.js
-└── README.md
+│   └── tauri.conf.json
+├── docs/                        # Design, implementation, database, testing, deployment, security plans (at repo root)
+├── web-ui/                      # Next.js 15 + React 19 prototype (mock data)
+├── AGENTS.md                    # This file
+└── MASTER_PROMPT.md             # Master prompt for AI agents
 ```
+
+Migrations: `001_core.sql`, `002_tags.sql`, `003_sync.sql`; `CURRENT_VERSION = 3`.
 
 ---
 
@@ -70,6 +86,8 @@ Run from repo root unless noted.
 | **Run mobile e2e** | `npm run test:mobile` | Appium (requires emulator/simulator) |
 | **Check Rust** | `cd src-tauri && cargo check` | Fast compile check |
 | **Update deps** | `npm update && cd src-tauri && cargo update` | Review before committing |
+
+Implemented Tauri commands: `import_folder`, `list_images`, `get_image`, `delete_image`, `get_thumbnail`, `get_image_data_url`, `get_stats`, `get_settings`, `set_setting`, `get_ocr_result`, `start_ocr_queue`, `pause_ocr_queue`, `resume_ocr_queue`, `retry_failed_ocr`, `get_queue_status`, plus capture + search commands. Registered in `src-tauri/src/lib.rs`.
 
 ---
 
@@ -97,7 +115,7 @@ Run from repo root unless noted.
 
 ### Backend (Rust)
 
-- **Edition**: 2021, MSRV 1.77.
+- **Edition**: 2024, MSRV 1.77.
 - **Error handling**: `anyhow::Result` for internal, `thiserror` for public Tauri command errors.
 - **Async**: `tokio` with `#[tauri::command]` for IPC.
 - **Database**: `rusqlite` with `sqlcipher` feature. Migrations in `src-tauri/src/db/migrations/`.

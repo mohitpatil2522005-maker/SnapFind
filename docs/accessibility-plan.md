@@ -1,3 +1,25 @@
+---
+title: Accessibility Plan — WCAG 2.2 AA
+description: Keyboard contract, component requirements, contrast/motion, screen reader matrix, automated testing, and release checklist.
+status: planned
+last_updated: 2026-11-21
+tags: [accessibility, a11y, wcag, keyboard, screen-reader]
+---
+
+## Table of contents
+
+- [1. Standard & scope](#1-standard--scope)
+- [2. Keyboard contract](#2-keyboard-contract)
+- [3. Component requirements](#3-component-requirements)
+- [4. Contrast & motion](#4-contrast--motion)
+- [5. Screen reader matrix](#5-screen-reader-matrix)
+- [6. Automated testing](#6-automated-testing)
+- [7. Release checklist](#7-release-checklist)
+- [8. Implementation status (snapshot)](#8-implementation-status-snapshot)
+- [9. Related documents](#9-related-documents)
+
+---
+
 # Accessibility Plan — WCAG 2.2 AA
 
 > **Purpose**: make every core flow usable with keyboard, screen reader, and
@@ -20,6 +42,8 @@ search, detail view, settings, dialogs).
 | OCR queue progress | Live-region updates without spam |
 | Mobile photo grid | Touch target size, TalkBack/VoiceOver labels |
 
+> **Status:** Accessibility tooling (jest-axe/axe-core) is not implemented; screen-reader passes not run.
+
 ---
 
 ## 2. Keyboard contract
@@ -35,10 +59,13 @@ search, detail view, settings, dialogs).
 | `Space` | Toggle switch / checkbox | Controls |
 
 Implementation notes:
+
 - Never remove focus outlines; use `focus-visible` styles from shadcn primitives.
 - Dialogs must trap focus and restore it to the trigger on close (Radix default).
 - Debounced search results are announced via a polite `aria-live="polite"`
   region containing only the result count — not the entire result list.
+
+> **Status:** Global `Cmd/Ctrl+K` is a prototype in `web-ui` app shell; Tauri app pending.
 
 ---
 
@@ -85,6 +112,8 @@ Manual script (per release): navigate entirely with keyboard/reader; confirm
 every control has a meaningful name, current state, and predictable order;
 confirm no focus is lost after dialog close or result navigation.
 
+> **Status:** Platform screen-reader passes not run.
+
 ---
 
 ## 6. Automated testing
@@ -99,6 +128,8 @@ expect(await axe(render(<SearchBar />).container)).toHaveNoViolations()
 - `web-ui/`: run Lighthouse accessibility audit on the running dev server.
 - CI gate: no new axe violations on the component test suite.
 - Visual regression (Chromatic) includes focus states and dark theme.
+
+> **Status:** axe-core CI gate not configured; `jest-axe`/`axe-core` not added.
 
 ---
 

@@ -1,9 +1,30 @@
+---
+title: "PhotoText Search — Documentation Index"
+description: "Index hub for the PhotoText Search (SnapFind) project documentation"
+status: reference
+last_updated: 2026-11-21
+tags: [index, documentation, project]
+---
+
 # PhotoText Search — Project Documentation Index
 
 ## Overview
 **Product**: PhotoText Search (aka SnapFind)  
 **Tagline**: Find any image by what's written in it.  
 **Core Value**: Private, cross-device search for text inside your images — screenshots, receipts, notes, photos.
+
+## Table of contents
+
+- [Documentation Structure](#documentation-structure)
+- [Quick Reference](#quick-reference)
+- [Development Phases](#development-phases)
+- [Key Differentiators](#key-differentiators)
+- [Validation Gates](#validation-gates)
+- [Risks & Mitigations](#risks-mitigations)
+- [Team Roles (Suggested)](#team-roles-suggested)
+- [Budget Estimate (Year 1)](#budget-estimate-year-1)
+- [Next Steps](#next-steps)
+- [Contact & Links](#contact-links)
 
 ---
 
@@ -26,6 +47,7 @@
 | `search-subsystem.md` | Search engine contract, integration steps, ranking & pagination | Backend, Frontend |
 | `contributing.md` | Dev setup, conventions, branching/commits/PR review checklist | All contributors |
 | `onboarding-plan.md` | First-run flow, platform permissions, activation metrics | Product, Frontend, Mobile |
+| `feature-screenshot-suggestions.md` | UX design: smart capture, filename suggestions, global hotkey, capture modal, rename toasts | Product, Frontend, Design |
 | `accessibility-plan.md` | WCAG 2.2 AA, keyboard contract, screen-reader matrix, CI gate | Design, Frontend, QA |
 | `i18n-plan.md` | Locales, Intl formatting, OCR language mapping, translation workflow | Product, Frontend |
 | `observability-plan.md` | Opt-in telemetry, metrics, logs, Sentry scrubbing, alerts | Engineering, Ops |
@@ -40,9 +62,9 @@
 ### Tech Stack
 | Layer | Choice |
 |-------|--------|
-| Framework | Tauri 2.0 (React + TypeScript + Rust) |
+| Framework | Tauri 2.0 (React 19 + TypeScript + Rust) |
 | UI | Tailwind CSS + Radix UI |
-| State | Legend-State (local-first, Supabase sync) |
+| State | Legend-State (local-first; PowerSync + Supabase sync planned) |
 | Local DB | SQLite + SQLCipher + FTS5 |
 | Sync | PowerSync + Supabase (PostgreSQL) |
 | Auth | Supabase Auth (Email, Google, Apple) |
@@ -83,33 +105,33 @@
 ## Development Phases
 
 ### Phase 0: Foundation (Week 0)
-- Tauri 2.0 hello world on all 6 platforms
-- OCR plugin prototype
-- SQLite + FTS5 benchmark
-- CI/CD setup
+- [x] Tauri 2.0 desktop app foundation
+- [x] OCR plugin prototype (on-device OCR)
+- [x] SQLite + FTS5 benchmark
+- [ ] CI/CD setup (workflows not yet present)
 
 ### Phase 1: Desktop Core (Weeks 1–4)
-- Folder import + deduplication + thumbnails
-- On-device OCR pipeline (all platforms)
-- Search with FTS5 + highlighted snippets
-- Image detail view + settings + platform polish
+- [x] Folder import + deduplication + thumbnails
+- [x] On-device OCR pipeline (desktop platforms)
+- [x] Search with FTS5 + highlighted snippets
+- [x] Image detail view + settings + platform polish
 
-### Phase 2: Mobile MVP (Weeks 5–6)
-- Android: MediaStore picker, WorkManager indexing, ML Kit OCR
-- iOS: PHPicker, BGProcessingTask, Vision Framework
-- Shared search UI (responsive)
+### Phase 2: Mobile MVP (Weeks 5–6) — deferred
+- [ ] Android: MediaStore picker, WorkManager indexing, ML Kit OCR
+- [ ] iOS: PHPicker, BGProcessingTask, Vision Framework
+- [ ] Shared search UI (responsive)
 
-### Phase 3: Sync & Beta (Weeks 7–10)
-- PowerSync + Supabase setup
-- Encrypted index sync (device pairing via QR)
-- Load testing (10K–100K images)
-- Closed beta (20 users, 7-day retention ≥40%)
+### Phase 3: Sync & Beta (Weeks 7–10) — deferred
+- [ ] PowerSync + Supabase setup
+- [ ] Encrypted index sync (device pairing via QR)
+- [ ] Load testing (10K–100K images)
+- [ ] Closed beta (20 users, 7-day retention ≥40%)
 
-### Phase 4: Launch (Weeks 11–12)
-- Stripe billing (Personal Plus, Professional)
-- Landing page, docs, support channels
-- App Store / Play Store submission
-- Public launch + monitoring
+### Phase 4: Launch (Weeks 11–12) — deferred
+- [ ] Stripe billing (Personal Plus, Professional)
+- [ ] Landing page, docs, support channels
+- [ ] App Store / Play Store submission
+- [ ] Public launch + monitoring
 
 ---
 
@@ -196,10 +218,10 @@
 
 - **Repo**: `github.com/yourorg/phototext-search` (private until launch)
 - **Issue Tracker**: GitHub Issues (Security: `security@phototextsearch.com`)
-- **CI/CD**: GitHub Actions
+- **CI/CD**: GitHub Actions (planned; workflows not yet added)
 - **Monitoring**: Sentry (crashes), Grafana (performance), Plausible (analytics)
 - **Communication**: Discord (team), Linear (tasks), Notion (specs)
 
 ---
 
-*Last Updated: 2026-11-19 | Version: 1.0*
+*Last Updated: 2026-11-21 | Version: 1.0*

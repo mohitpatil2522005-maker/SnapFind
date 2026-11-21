@@ -1,3 +1,27 @@
+---
+title: Billing & Monetization Plan
+description: Freemium tiers, Stripe products, webhook contract, entitlements, and upgrade UX (deferred; boundary-guarded).
+status: planned
+last_updated: 2026-11-21
+tags: [billing, stripe, entitlements, monetization, deferred]
+---
+
+> **Status: DEFERRED** — Billing/auth/payment is boundary-guarded per `AGENTS.md` and is **not implemented**. No billing/auth/payment code may be changed without an explicit task. This document is a design record, not an implementation. Prices and tiers come from `design-plan.md` and `ad-copy.md`. Checklists below are intentionally unchecked.
+
+## Table of contents
+
+- [1. Tiers](#1-tiers)
+- [2. Stripe products (planned)](#2-stripe-products-planned)
+- [3. Webhook contract (planned)](#3-webhook-contract-planned)
+- [4. Credit deduction boundary](#4-credit-deduction-boundary)
+- [5. Entitlement checks](#5-entitlement-checks)
+- [6. Upgrade UX](#6-upgrade-ux)
+- [7. Test checklist](#7-test-checklist)
+- [8. Status](#8-status)
+- [9. Related documents](#9-related-documents)
+
+---
+
 # Billing & Monetization Plan (Design)
 
 > **Purpose**: define the intended product/pricing surface and the ownership
@@ -33,6 +57,8 @@ Flow: Checkout Session (hosted, client-initiated) → Stripe webhook → update
 `profiles.tier` → Billing Portal for self-service. Test in sandbox before
 launch; never store card data locally.
 
+> **Status:** Stripe products not created; webhook not implemented.
+
 ---
 
 ## 3. Webhook contract (planned)
@@ -47,6 +73,8 @@ launch; never store card data locally.
 Webhook verification: Stripe signature check with secret in Supabase Vault;
 idempotency key = event ID. All operations are transactional.
 
+> **Status:** Edge Function webhook not implemented (explicit task required).
+
 ---
 
 ## 4. Credit deduction boundary
@@ -54,6 +82,8 @@ idempotency key = event ID. All operations are transactional.
 Cloud OCR credits are **only** deducted after a successful Azure Read response
 and on the server side (Edge Function). Failed/partial OCR must not consume
 credits. Credit changes are a billing subsystem — do not implement here.
+
+> **Status:** Cloud OCR (Azure) is a stub only; deferred.
 
 ---
 
@@ -72,6 +102,8 @@ credits. Credit changes are a billing subsystem — do not implement here.
 Client shows upgrade prompts but **server enforces** entitlements via RLS and
 Edge Functions. A downgrade never deletes local data.
 
+> **Status:** Entitlement enforcement not implemented.
+
 ---
 
 ## 6. Upgrade UX
@@ -82,6 +114,8 @@ Edge Functions. A downgrade never deletes local data.
 - Trial: 5 cloud OCR credits on first upgrade click (per `implementation-plan.md`).
 - Graceful downgrade message: "Your local library and search still work. Sync
   is paused until you resubscribe."
+
+> **Status:** Upgrade UI is a prototype in `web-ui/` settings (mock toasts only); not wired to billing.
 
 ---
 
@@ -118,3 +152,4 @@ Legend: 🟡 partial · 📐 designed only · ⬜ not started.
 | Week 11 delivery | `docs/implementation-plan.md` |
 | Auth/RLS design | `docs/security-plan.md`, `docs/database-plan.md` |
 | Support for billing questions | `docs/support-plan.md` |
+| Sync boundary | `docs/sync.md` |

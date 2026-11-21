@@ -1,3 +1,26 @@
+---
+title: Support & FAQ Operations Plan
+description: Support principles, issue taxonomy, FAQ, in-app help routing, diagnostics, metrics, and test checklist.
+status: planned
+last_updated: 2026-11-21
+tags: [support, faq, diagnostics, SLA]
+---
+
+## Table of contents
+
+- [1. Support principles](#1-support-principles)
+- [2. Issue taxonomy](#2-issue-taxonomy)
+- [3. First-response macro (privacy-safe)](#3-first-response-macro-privacy-safe)
+- [4. FAQ (launch set)](#4-faq-launch-set)
+- [5. In-app help routing](#5-in-app-help-routing)
+- [6. Diagnostics bundle](#6-diagnostics-bundle)
+- [7. Metrics](#7-metrics)
+- [8. Test checklist](#8-test-checklist)
+- [9. Status](#9-status)
+- [10. Related documents](#10-related-documents)
+
+---
+
 # Support & FAQ Operations Plan
 
 > **Purpose**: define how users get unstuck without exposing their private
@@ -31,6 +54,8 @@ GitHub Issues (public bugs, no user data).
 
 Escalation path: support → triage owner → engineering on-call
 (`deployment-plan.md` §On-Call Rotation).
+
+> **Status:** On-call rotation and ticket tracker are not configured yet.
 
 ---
 
@@ -68,6 +93,8 @@ We'll take it from there.
 
 Keep the canonical FAQ in the docs site; this table is the source list.
 
+> **Status:** FAQ content is defined here but not yet published in-app or on a docs site.
+
 ---
 
 ## 5. In-app help routing
@@ -80,6 +107,8 @@ Keep the canonical FAQ in the docs site; this table is the source list.
 | Sync error | FAQ "sync two devices" + `sync.md` |
 | Settings → Account | billing FAQ + support email |
 
+> **Status:** In-app Help links not implemented yet.
+
 ---
 
 ## 6. Diagnostics bundle
@@ -89,6 +118,8 @@ Keep the canonical FAQ in the docs site; this table is the source list.
   log tail (5 MB), queue counters, DB schema version.
 - Excludes: file paths, filenames, hashes, OCR text, thumbnails, JWTs.
 - Bundle is plain JSON + log text; user chooses where to send it.
+
+> **Status:** Diagnostics export not implemented yet (planned for Privacy/Advanced settings).
 
 ---
 
@@ -137,3 +168,4 @@ Legend: 📐 designed only · ⬜ not started.
 | On-call rotation | `docs/deployment-plan.md` |
 | Metrics/alerts | `docs/observability-plan.md` |
 | Onboarding copy | `docs/onboarding-plan.md` |
+| Sync errors | `docs/sync.md` |

@@ -1,3 +1,30 @@
+---
+title: Sync Plan — PowerSync + Supabase
+description: Optional, deferred sync of the encrypted index across devices via PowerSync and Supabase (not implemented; boundary-guarded).
+status: planned
+last_updated: 2026-11-21
+tags: [sync, powersync, supabase, deferred]
+---
+
+> **Status: DEFERRED** — Sync is boundary-guarded per `AGENTS.md` and is **not implemented**. There is no `supabase/` directory, no `user_id` column in the local `images` table, no sync commands, and no device pairing. This document is a design record only; do not implement sync without an explicit task. Checklists below are intentionally unchecked.
+
+## Table of contents
+
+- [1. Goals & non-goals](#1-goals--non-goals)
+- [2. Architecture](#2-architecture)
+- [3. What is synced](#3-what-is-synced)
+- [4. Buckets (PowerSync config)](#4-buckets-powersync-config)
+- [5. Auth & device pairing](#5-auth--device-pairing)
+- [6. Conflict resolution](#6-conflict-resolution)
+- [7. Sync lifecycle](#7-sync-lifecycle)
+- [8. Privacy & security controls](#8-privacy--security-controls)
+- [9. Failure modes](#9-failure-modes)
+- [10. Test plan](#10-test-plan)
+- [11. Implementation status (snapshot)](#11-implementation-status-snapshot)
+- [12. Related documents](#12-related-documents)
+
+---
+
 # Sync Plan — PowerSync + Supabase (Optional, Post-MVP)
 
 > **Purpose**: define how an encrypted *index* is synchronized across a user's
@@ -10,6 +37,7 @@
 ## 1. Goals & non-goals
 
 **Goals**
+
 - Sync search metadata (image records, OCR text, tags, collections) across
   devices owned by one user.
 - Work offline-first: every device has a full local copy and can search without
@@ -18,6 +46,7 @@
 - Require explicit opt-in and user-controlled pairing.
 
 **Non-goals**
+
 - Syncing original images or camera rolls.
 - Sharing libraries between different users (Pro "team search" is separate).
 - Cloud OCR (different opt-in, different cost center — see `ocr.md`).
@@ -51,6 +80,8 @@ flowchart LR
 
 **Source of truth**: Supabase Postgres. **Offline authority**: the local
 SQLite mirror; PowerSync queues writes and replays them on reconnect.
+
+> **Status:** Not implemented — no Rust `commands/sync.rs`, no `src/lib/sync/`, no `use-sync.ts`.
 
 ---
 
@@ -111,6 +142,8 @@ config:
 All remote tables enforce `user_id = auth.uid()` via RLS. The sync service
 authenticates with a user-scoped JWT — no cross-user reads are possible.
 
+> **Status:** Bucket SQL is designed only; no local `user_id` column exists in `images` (migrations 001–003 only).
+
 ---
 
 ## 5. Auth & device pairing
@@ -129,6 +162,8 @@ Supabase Auth issues JWT (1h access / 30d refresh) → PowerSync session
   recommended for Plus.
 - Pairing is user-controlled; a device can be unpaired from Settings.
 - Sync payload encryption uses the derived shared secret in addition to TLS 1.3.
+
+> **Status:** Pairing crypto and auth are designed only; not implemented.
 
 ---
 
@@ -198,12 +233,12 @@ See `security-plan.md` for key derivation, rotation, and incident response.
 
 ## 10. Test plan
 
-- Fresh DB → migrate 001→003 → enable sync → assert all four buckets hydrate.
-- Two devices, divergent edits → assert LWW/union outcomes per §6.
-- Offline writes → reconnect → assert replay exactly once (idempotency).
-- RLS test: user B cannot read user A's rows via direct Supabase queries.
-- Network monitor: assert no original image bytes are uploaded.
-- Load test: 1,000 changes sync in <5 s (implementation-plan Week 8 target).
+- [ ] Fresh DB → migrate 001→003 → enable sync → assert all four buckets hydrate.
+- [ ] Two devices, divergent edits → assert LWW/union outcomes per §6.
+- [ ] Offline writes → reconnect → assert replay exactly once (idempotency).
+- [ ] RLS test: user B cannot read user A's rows via direct Supabase queries.
+- [ ] Network monitor: assert no original image bytes are uploaded.
+- [ ] Load test: 1,000 changes sync in <5 s (implementation-plan Week 8 target).
 
 ---
 
@@ -232,3 +267,4 @@ Legend: ✅ implemented · 🟡 partial · 📐 designed only · ⬜ not started
 | Week 7 delivery tasks | `docs/implementation-plan.md` |
 | Sync test cases | `docs/testing-plan.md` |
 | Release & rollout | `docs/deployment-plan.md` |
+| Billing boundary | `docs/billing-plan.md` |

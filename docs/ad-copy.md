@@ -1,4 +1,28 @@
+---
+title: "PhotoText Search — Ad Copy"
+description: "Marketing copy, headlines, pricing, objection handling, and launch announcement for PhotoText Search / SnapFind."
+status: reference
+last_updated: 2026-11-21
+tags: [marketing, ad-copy, pricing]
+---
+
 # PhotoText Search — Ad Copy
+
+## Table of contents
+
+- [Headlines](#headlines)
+- [Subheads](#subheads)
+- [Problem Statement (Pain)](#problem-statement-pain)
+- [Solution (Product)](#solution-product)
+- [Key Differentiators](#key-differentiators)
+- [Pricing](#pricing)
+- [Social Proof (Beta)](#social-proof-beta)
+- [Objection Handling](#objection-handling)
+- [CTA Variations](#cta-variations)
+- [Taglines (Short)](#taglines-short)
+- [FAQ (Landing Page)](#faq-landing-page)
+- [Launch Announcement (Blog/Twitter)](#launch-announcement-blogtwitter)
+- [Metrics to Track (Post-Launch)](#metrics-to-track-post-launch)
 
 ## Headlines
 
@@ -48,7 +72,7 @@ You waste minutes scrolling. Or give up and re-screenshot.
 5. **Open original** — one click opens the actual image file
 
 ### Example searches that just work
-```
+```text
 "password wifi"           → café photo from March
 "₹1499"                   → Amazon receipt, January
 "Pune railway"            → ticket screenshot, last week

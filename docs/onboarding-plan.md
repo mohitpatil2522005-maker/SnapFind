@@ -1,3 +1,25 @@
+---
+title: Onboarding Plan — First Run to First Useful Search
+description: Onboarding flow, screen specifications, platform specifics, telemetry, success metrics, and test checklist.
+status: planned
+last_updated: 2026-11-21
+tags: [onboarding, activation, first-run, import]
+---
+
+## Table of contents
+
+- [1. Principles](#1-principles)
+- [2. Flow](#2-flow)
+- [3. Screen specification](#3-screen-specification)
+- [4. Platform specifics](#4-platform-specifics)
+- [5. Telemetry (opt-in only)](#5-telemetry-opt-in-only)
+- [6. Success metrics & validation gates](#6-success-metrics--validation-gates)
+- [7. Test checklist](#7-test-checklist)
+- [8. Implementation status (snapshot)](#8-implementation-status-snapshot)
+- [9. Related documents](#9-related-documents)
+
+---
+
 # Onboarding Plan — First Run to First Useful Search
 
 > **Purpose**: turn a fresh install into a user who has imported images and
@@ -39,6 +61,10 @@ State is persisted in the `settings` table:
 `onboarding_completed = 'true'|'false'`, `onboarding_step = '1'..'6'`.
 Changing either from Settings → General → "Replay setup" restarts the flow.
 
+> **Status:** `onboarding_completed` / `onboarding_step` settings keys exist in
+> the `settings` table but are **not seeded**; the onboarding UI directory is
+> planned but not created.
+
 ---
 
 ## 3. Screen specification
@@ -56,11 +82,14 @@ Changing either from Settings → General → "Replay setup" restarts the flow.
 Visual language follows `web-ui/`: same Button/Card/Badge primitives, generous
 spacing, one primary action, no inline styles, focus ring always visible.
 
+> **Status:** Onboarding flow not implemented; desktop folder suggestion logic in progress.
+
 ---
 
 ## 4. Platform specifics
 
 ### Desktop (Windows/macOS/Linux)
+
 - Folder picker via Tauri dialog (`@tauri-apps/plugin-dialog`) — never ask for
   broad filesystem capability in the webview.
 - Suggested folders: `~/Pictures/Screenshots`, `~/Downloads`,
@@ -68,17 +97,23 @@ spacing, one primary action, no inline styles, focus ring always visible.
 - Show incremental `ImportReport`: found / added / duplicates / failed.
 
 ### Android
+
 - `READ_MEDIA_IMAGES` (API 33+), `READ_EXTERNAL_STORAGE` (legacy).
 - Explain why before the system prompt; handle "Don't allow" with a
   limited-access path and a Settings deep link.
 - Prioritize the Screenshots album.
 
+> **Status:** Android/iOS not implemented (mobile deferred); platform config not generated.
+
 ### iOS
+
 - `NSPhotoLibraryUsageDescription` with the exact local-first wording from
   screen 3b.
 - Use `PHPickerViewController` for one-time selection if full library access
   is denied.
 - Handle restricted/photos-not-ready states without crashing.
+
+> **Status:** iOS not implemented (mobile deferred).
 
 ---
 
@@ -94,6 +129,8 @@ spacing, one primary action, no inline styles, focus ring always visible.
 
 Telemetry is disabled unless the user opts in (Privacy settings). See
 `security-plan.md` §Data Minimization.
+
+> **Status:** Telemetry SDK not wired; events not emitted yet.
 
 ---
 

@@ -3,195 +3,254 @@ title: "AGENTS.md"
 description: "Instructions for AI coding agents working on PhotoText Search (SnapFind)."
 status: reference
 last_updated: 2026-11-21
-tags: [agents, instructions, conventions]
+tags: [agents, instructions, conventions, tauri, rust, local-first]
 ---
 
 # AGENTS.md
 
 ## Table of contents
 
+- [Core Behavior Framework](#core-behavior-framework)
+- [Role, Scope & Precedence](#role-scope--precedence)
 - [Project Overview](#project-overview)
 - [Repository Map](#repository-map)
 - [Commands](#commands)
 - [Before Editing](#before-editing)
 - [Conventions](#conventions)
-- [Boundaries](#boundaries)
+- [Scope & Boundaries](#scope--boundaries)
 - [Verification](#verification)
 - [Completion Evidence](#completion-evidence)
+- [Planned / Not Implemented](#planned--not-implemented)
 - [Security Notes](#security-notes)
 - [Where to Find More](#where-to-find-more)
 
-Instructions for AI coding agents working on **PhotoText Search** — a cross-platform (Windows/macOS/Linux/iOS/Android) desktop + mobile app for searching text inside images using local-first OCR.
+Instructions for AI coding agents working on **PhotoText Search** — a cross-platform
+(Windows/macOS/Linux/iOS/Android) desktop + mobile app for searching text inside images using
+local-first OCR.
 
-Applies to the whole repository unless a nested AGENTS.md in a subproject overrides it.
+## Core Behavior Framework
 
----
+Identical in every project file under this workspace. Project sections below may only *narrow*
+these rules, never relax them.
+
+| # | Principle | Rule |
+|---|-----------|------|
+| C1 | **Autonomy** | Act without asking on routine, reversible, in-scope work. Read, search and explore freely; make local edits inside the scope defined in *Scope & Boundaries*. Outside that scope, the human decides. Never invent files, commands, results, or test output. |
+| C2 | **Escalation** | Three tiers, used everywhere: **Do not change** (needs an explicit task) · **Ask first** (propose the exact change and wait for a yes) · **Never** (blocked; explain why). If a requirement, public contract, or decision owner is unclear, state the assumption you are about to make in one line, ask exactly one specific question, and continue independent in-scope work meanwhile. Any external side effect — publishing, pushing, spending, credential use, contacting a third party — needs explicit human confirmation at the moment of action, even if it was discussed before. Never guess silently, and never ask a question the repository can answer. |
+| C3 | **Scope** | *Scope & Boundaries* is this project's contract. Enforce it through the project's own mechanism (capability file, IPC boundary, OS sandbox, database schema) — not through general caution. |
+| C4 | **Interaction** | Be concise, direct and evidence-first. Concise markdown; read before editing; explain non-trivial changes in one or two sentences; keep product or content voice strictly separate from your own voice to the user. Report only checks you actually ran in this session; name the ones you skipped and why. |
+| C5 | **Proof** | Every factual claim in this file is unverified until you confirm it against the code in this session. When this file and the code disagree, the code is right: fix the file as part of the task and say that you did. |
+
+**Reporting done** (same five lines everywhere): 1) behaviour changed 2) files changed
+3) commands run and their results 4) checks skipped and why 5) remaining risk / follow-ups.
+
+**Precedence.** Nested instruction files override their parent. A sibling `MASTER_PROMPT.md` that
+only delegates adds nothing; follow the file it points at.
+
+## Role, Scope & Precedence
+
+- Applies to the whole repository unless a nested `AGENTS.md` in a subproject overrides it.
+- **This file is authoritative.** `MASTER_PROMPT.md` is a degraded copy — its *Repository
+  Structure*, *Before Editing Checklist*, *Conventions*, *Boundaries*, *Verification Checks*,
+  *Completion Evidence*, *Security Notes* and *Where to Find More* sections are **empty**. Do not
+  derive rules from it.
+- **`plan.md` narrows scope**: desktop implementation first. Sync, mobile, billing, and cloud OCR
+  are explicitly separated as deferred work.
+- **Evidence rule**: report a feature as `Missing` unless source code proves it exists. A design
+  document, a screenshot, or a marketing plan is not implementation. Do not describe work as complete
+  because a plan mentions it.
+- **Provenance**: `docs/features.md` is a competitive/reference document (Glimpse, gyotaku,
+  Kensaku, eSearch). SnapFind's capture UX follows the repository's own modules and was not
+  confirmed to derive from Glimpse source. Write: *"Glimpse is an external product mentioned as
+  inspiration/reference"* — never claim SnapFind copied it.
 
 ## Project Overview
 
-**PhotoText Search** (aka SnapFind) is a Tauri 2.0 app with React 19 + TypeScript frontend and Rust backend. It indexes local images (screenshots, photos, receipts) with on-device OCR (Windows OCR, Apple Vision, ML Kit, Tesseract), stores results in SQLite + FTS5, and enables instant text/date/folder search. Optional encrypted sync via PowerSync + Supabase. Freemium: Free (1K images), Plus (₹299/mo), Pro (₹899/mo).
+**PhotoText Search** (aka SnapFind) is a Tauri 2 app with a React 19 + TypeScript frontend and a Rust
+backend. It indexes local images (screenshots, photos, receipts) with on-device OCR (Windows OCR,
+Apple Vision, ML Kit, Tesseract), stores recognised text in SQLite with FTS5 for instant text, date
+and folder search, and can capture new images (screen/window/file) and index folders with SHA-256
+deduplication and EXIF handling. Freemium model is planned (Free 1K images, Plus ₹299/mo, Pro
+₹899/mo) — see *Planned / Not Implemented*.
 
-**Stack**: Tauri 2.0, React 19, TypeScript, Tailwind CSS v4 (via `@tailwindcss/vite`), Radix UI, Legend-State, SQLite (rusqlite + SQLCipher), FTS5, tauri-plugin-device-ai-apis, PowerSync, Supabase, Azure AI Vision (cloud OCR fallback). Rust edition 2024.
-
----
+**Actual stack**: Tauri 2, React 19, TypeScript, Vite, Tailwind CSS v4 (`@tailwindcss/vite`), Radix UI,
+Legend-State (`@legendapp/state`), SQLite via `rusqlite` (`bundled` feature) + FTS5,
+`tauri-plugin-device-ai-apis` for on-device OCR, `tauri-plugin-dialog`, `tauri-plugin-opener`,
+`tauri-plugin-global-shortcut`, `exif`, `notify`, `sha2`, `uuid`, `walkdir`, `image`. Rust
+**edition 2024** (toolchain ≥ 1.85).
 
 ## Repository Map
 
 ```
-SnapFind/                        # Tauri app (frontend + Rust backend)
-├── src/                         # Frontend (React 19 + TypeScript, Vite)
-│   ├── components/              # UI components
-│   ├── hooks/                   # Custom hooks
-│   ├── lib/                     # Core logic
-│   ├── state/                   # Legend-State stores
-│   ├── tauri/                   # Tauri IPC wrappers
-│   └── styles/                  # Tailwind v4 + global CSS
-├── src-tauri/                   # Backend (Rust)
-│   ├── src/
-│   │   ├── main.rs              # Entry point
-│   │   ├── lib.rs               # Tauri plugin registration
-│   │   ├── commands/            # images.rs, ocr.rs, settings.rs, capture.rs, search.rs
-│   │   ├── db/                  # SQLite schema, migrations, queries
-│   │   ├── ocr/                 # OCR orchestration
-│   │   └── utils/               # Hash, image processing, EXIF
-│   ├── Cargo.toml
-│   └── tauri.conf.json
-├── docs/                        # Design, implementation, database, testing, deployment, security plans (at repo root)
-├── web-ui/                      # Next.js 15 + React 19 prototype (mock data)
-├── AGENTS.md                    # This file
-└── MASTER_PROMPT.md             # Master prompt for AI agents
+SnapFind/                        # repo root
+├── AGENTS.md                    # this file
+├── MASTER_PROMPT.md             # degraded copy — see Role, Scope & Precedence
+├── plan.md                      # desktop-first implementation plan (scope authority)
+├── docs/                        # ~25 design/implementation plans
+├── web-ui/                      # Next.js 15 + React 19 prototype (mock data — not the shipped app)
+└── SnapFind/                    # the Tauri app
+    ├── src/                     # Frontend (React 19 + TS, Vite)
+    │   ├── components/          # UI components (colocated *.test.tsx)
+    │   ├── hooks/               # Custom hooks
+    │   ├── lib/                 # Core logic — errors.ts, utils/{highlight,format}.ts
+    │   ├── state/               # Legend-State stores
+    │   ├── tauri/               # commands.ts (invoke wrappers), events.ts (listen)
+    │   └── styles/              # Tailwind v4 + global CSS
+    ├── src-tauri/               # Backend (Rust, edition 2024)
+    │   ├── src/
+    │   │   ├── main.rs          # Entry point
+    │   │   ├── lib.rs           # Tauri plugin registration + command registry
+    │   │   ├── error.rs         # Public error type
+    │   │   ├── commands/        # images.rs, ocr.rs, settings.rs, capture.rs, search.rs, mod.rs
+    │   │   ├── db/              # schema, migrations.rs, queries.rs, search.rs, models.rs
+    │   │   ├── ocr/             # orchestrator.rs, on_device.rs, cloud.rs
+    │   │   ├── capture/         # watcher.rs, smart.rs, suggest.rs
+    │   │   └── utils/           # hash, image processing, EXIF
+    │   ├── capabilities/        # default.json — the real permission allow-list
+    │   └── tauri.conf.json
+    └── package.json
 ```
 
-Migrations: `001_core.sql`, `002_tags.sql`, `003_sync.sql`; `CURRENT_VERSION = 3`.
+**All npm commands run from `SnapFind/`** (the app directory). There is no root `package.json`.
 
----
+Migrations: `001_core.sql`, `002_tags.sql`, `003_sync.sql`; `CURRENT_VERSION = 3`
+(`src-tauri/src/db/migrations.rs`). The next migration is `004_*.sql`.
+
+Implemented Tauri commands: `import_folder`, `list_images`, `get_image`, `delete_image`,
+`get_thumbnail`, `get_image_data_url`, `get_stats`, `get_settings`, `set_setting`, `get_ocr_result`,
+`start_ocr_queue`, `pause_ocr_queue`, `resume_ocr_queue`, `retry_failed_ocr`, `get_queue_status`,
+plus capture and search commands. Registered in `src-tauri/src/lib.rs`.
 
 ## Commands
 
-Run from repo root unless noted.
+Run from `SnapFind/` unless noted.
 
 | Task | Command | Notes |
 |------|---------|-------|
-| **Install deps** | `npm ci` | Uses lockfile; run after clone |
-| **Dev (desktop)** | `npm run tauri dev` | Hot reload React + Rust |
-| **Build (desktop)** | `npm run tauri build` | Produces MSIX/DMG/AppImage in `src-tauri/target/release/bundle/` |
-| **Build (iOS)** | `npm run tauri ios build` | Requires macOS, Xcode, CocoaPods |
-| **Build (Android)** | `npm run tauri android build` | Requires Android SDK, JDK 17 |
-| **Test (Rust)** | `cd src-tauri && cargo test` | Unit + integration tests |
-| **Test (TypeScript)** | `npm run test` | Vitest + React Testing Library |
-| **Test (single file)** | `npm run test -- path/to/file.test.ts` | Fast feedback loop |
-| **Lint + Format** | `npm run lint && npm run format` | ESLint + Prettier |
-| **Typecheck** | `npm run typecheck` | `tsc --noEmit` |
-| **Run e2e** | `npm run test:e2e` | Playwright (desktop) |
-| **Run mobile e2e** | `npm run test:mobile` | Appium (requires emulator/simulator) |
-| **Check Rust** | `cd src-tauri && cargo check` | Fast compile check |
-| **Update deps** | `npm update && cd src-tauri && cargo update` | Review before committing |
+| Install deps | `npm ci` | Uses the lockfile; run after clone |
+| Dev (desktop) | `npm run tauri dev` | Hot reload React + Rust |
+| Build (desktop) | `npm run tauri build` | Produces MSIX/DMG/AppImage in `src-tauri/target/release/bundle/` |
+| Build (iOS) | `npm run tauri ios build` | Requires macOS, Xcode, CocoaPods |
+| Build (Android) | `npm run tauri android build` | Requires Android SDK, JDK 17 |
+| Test (Rust) | `cd src-tauri && cargo test` | Unit + integration; narrow with e.g. `cargo test db::search` |
+| Test (TypeScript) | `npm run test` | Vitest + React Testing Library; single file: `npm run test -- path/to/file.test.ts` |
+| Lint / Format | `npm run lint` · `npm run format` | ESLint (flat config) + Prettier (`npm run format:check` to verify) |
+| Typecheck | `npm run typecheck` | `tsc --noEmit` |
+| Rust format check | `cd src-tauri && cargo fmt --check` | |
+| Check Rust | `cd src-tauri && cargo check` | Fast compile check |
+| Update deps | `npm update && cd src-tauri && cargo update` | Review before committing |
 
-Implemented Tauri commands: `import_folder`, `list_images`, `get_image`, `delete_image`, `get_thumbnail`, `get_image_data_url`, `get_stats`, `get_settings`, `set_setting`, `get_ocr_result`, `start_ocr_queue`, `pause_ocr_queue`, `resume_ocr_queue`, `retry_failed_ocr`, `get_queue_status`, plus capture + search commands. Registered in `src-tauri/src/lib.rs`.
-
----
+There is **no working e2e command**: `npm run test:e2e` and `npm run test:mobile` are placeholder
+scripts that print "not set up yet" and exit 1. Do not report them as verification; use
+`npm run test` + `cd src-tauri && cargo test`.
 
 ## Before Editing
 
 1. **Read the request** and identify the smallest affected behavior.
-2. **Inspect** the nearest implementation, test, and repository guidance (this file + relevant `docs/` plan).
-3. **Reuse established patterns** — check `src/lib/`, `src-tauri/src/utils/`, `src/hooks/` before adding new code.
-4. **State assumptions** and ask before changing unclear public contracts (Tauri commands, DB schema, sync protocol).
+2. **Inspect** the nearest implementation, test, and repository guidance (this file + the relevant
+   `docs/` plan).
+3. **Reuse established patterns** — check `src/lib/`, `src-tauri/src/utils/`, `src/hooks/` before
+   adding new code.
+4. **State assumptions** and ask before changing unclear public contracts (Tauri commands, DB
+   schema, sync protocol).
 5. **Keep changes scoped** — one logical change per task.
-
----
 
 ## Conventions
 
 ### Frontend (TypeScript/React)
 
-- **State**: Legend-State (`@legendapp/state`) — use `observable`, `computed`, `synced` for persistence.
-- **Components**: Functional, TypeScript strict, colocated tests (`*.test.tsx`).
+- **State**: Legend-State (`@legendapp/state`) — `observable`, `computed`, `synced` for persistence.
+- **Components**: functional, TypeScript strict, colocated tests (`*.test.tsx`).
 - **Styling**: Tailwind CSS + Radix UI primitives. No inline styles.
-- **Imports**: `@/` alias for `src/`, `@tauri/` for `src-tauri/` bindings.
-- **Async**: `async/await`, no bare promises. Tauri commands via `invoke()` from `src/tauri/commands.ts`.
-- **Events**: Listen via `listen()` from `src/tauri/events.ts` (typed payloads).
-- **Error handling**: `Result<T, AppError>` pattern; user-facing errors through `AppError` with stable codes.
+- **Imports**: the `@/` alias maps to `src/` (`vite.config.ts`). There is **no `@tauri/` alias** —
+  import from `src/tauri/` (e.g. `@/tauri/commands`) or use relative paths.
+- **Async**: `async/await`, no bare promises. Tauri commands via `invoke()` from
+  `src/tauri/commands.ts`; events via `listen()` from `src/tauri/events.ts` (typed payloads).
+- **Error handling**: `Result<T, AppError>` pattern; user-facing errors flow through `AppError`
+  with stable codes (`src/lib/errors.ts`).
+- **Tests**: colocated next to source — `src/components/search/HighlightText.test.tsx`,
+  `src/tauri/commands.test.ts`, `src/lib/errors.test.ts`, and so on.
 
 ### Backend (Rust)
 
-- **Edition**: 2024, MSRV 1.77.
-- **Error handling**: `anyhow::Result` for internal, `thiserror` for public Tauri command errors.
+- **Edition**: 2024 — requires Rust ≥ 1.85.
+- **Error handling**: `anyhow::Result` internally, `thiserror` for public Tauri command errors.
 - **Async**: `tokio` with `#[tauri::command]` for IPC.
-- **Database**: `rusqlite` with `sqlcipher` feature. Migrations in `src-tauri/src/db/migrations/`.
-- **OCR**: Orchestrator in `src-tauri/src/ocr/orchestrator.rs` — platform engines via `tauri-plugin-device-ai-apis`.
-- **Serialization**: `serde` with `serde_json` for Tauri IPC.
-- **Logging**: `tracing` with `tracing-subscriber`; `info!` for user-visible, `debug!` for diagnostics.
+- **Database**: `rusqlite` (`bundled` feature). Schema lives in `src-tauri/src/db/migrations/`;
+  queries in `src-tauri/src/db/queries.rs` and `search.rs`.
+- **OCR**: orchestration in `src-tauri/src/ocr/orchestrator.rs`; platform engines through
+  `tauri-plugin-device-ai-apis` (`on_device.rs`); optional cloud path in `cloud.rs`.
+- **Serialization**: `serde` + `serde_json` for Tauri IPC.
+- **Logging**: `tracing` + `tracing-subscriber`; `info!` for user-visible events, `debug!` for
+  diagnostics.
 
 ### Database
 
-- **Schema changes**: Add migration file in `src-tauri/src/db/migrations/` (sequential: `004_*.sql`).
-- **Run migrations**: Automatically on app startup via `migrate()` in `src-tauri/src/db/migrations.rs`.
-- **FTS5**: Triggers in `image_search` virtual table — do not edit manually.
-- **Indexes**: Add via migration; verify with `EXPLAIN QUERY PLAN`.
-
-### Testing
-
-- **Unit**: Colocated `*.test.ts` / `*.test.tsx` next to source.
-- **Integration**: Playwright (desktop) in `tests/integration/`, Appium (mobile) in `tests/mobile/`.
-- **Fixtures**: `tests/fixtures/` — images, OCR results, search queries.
-- **Run before done**: Full test suite + lint + typecheck.
+- **Schema changes**: add a sequential migration file in `src-tauri/src/db/migrations/` (`004_*.sql`
+  next) and bump `CURRENT_VERSION` in `src-tauri/src/db/migrations.rs`.
+- **Migrations run** automatically on startup via `migrate()` in `src-tauri/src/db/migrations.rs`.
+- **FTS5**: the `image_search` virtual table and its triggers are maintained by migration — do not
+  hand-edit them.
+- **Indexes**: add via migration, then verify with `EXPLAIN QUERY PLAN`.
 
 ### Git & Commits
 
 - **Branches**: `feat/`, `fix/`, `chore/`, `refactor/` from `main`.
-- **Commits**: Conventional (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
-- **PRs**: Focused, include behavior changed, verification steps, screenshots for UI.
-- **No direct pushes** to `main` — require PR + CI pass.
+- **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
+- **PRs**: focused; include behavior changed, verification steps, screenshots for UI changes.
+- **No direct pushes to `main`** — PR + CI pass required, and pushing needs explicit confirmation at
+  the moment of the push.
 
----
+## Scope & Boundaries
 
-## Boundaries
+### Do not change without an explicit task
 
-### Do Not Change Without Explicit Task
+- **Database schema and migrations** (`src-tauri/src/db/`) — requires a migration file + review.
+- **Public Tauri command signatures** — breaking changes need a version bump.
+- **The sync protocol** (`src-tauri/src/db/migrations/003_sync.sql` and anything built on it).
+- **The Tauri capability allow-list** (`src-tauri/capabilities/default.json`) — currently
+  `core:default`, `opener:default`, `dialog:default`, `global-shortcut:default`.
+- **OCR engine selection** and the **cloud OCR path** (provider choice, credit/cost behaviour).
+- **Billing, entitlements and tier logic** — deferred; contract lives in `docs/billing-plan.md`.
+- **Code signing, notarization and release pipelines.**
+- **Generated files**: `src-tauri/target/`, `dist/`, `node_modules/`, `Cargo.lock` (except through
+  `cargo update`).
 
-- **Authentication / billing / payments** (Supabase Auth, Stripe webhooks, tier logic)
-- **Database migrations** (schema changes require migration file + review)
-- **Public Tauri command signatures** (breaking changes need version bump)
-- **Sync protocol** (PowerSync buckets, conflict resolution)
-- **Cloud OCR pricing / credit deduction**
-- **Code signing / notarization / release pipelines**
-- **Generated files**: `src-tauri/target/`, `dist/`, `node_modules/`, `Cargo.lock` (except via `cargo update`)
-- **Secrets**: Never commit `.env`, API keys, certificates. Use OS keychain / Supabase Vault.
+### Ask first
 
-### Ask First
-
-- Adding new Rust / npm dependencies
-- Changing file format (e.g., DB schema, config structure)
-- Modifying platform-specific code (iOS/Android entitlements, Windows MSIX)
-- Refactoring across >3 files
+- Adding new Rust or npm dependencies.
+- Changing a file format (DB schema, config structure, on-disk cache layout).
+- Modifying platform-specific code (iOS/Android entitlements, Windows MSIX packaging).
+- Refactoring across more than 3 files.
+- Any change to `web-ui/` — it is a prototype with mock data, not the shipped app.
 
 ### Never
 
-- Expose, log, or commit credentials, API keys, or user data
-- Expand filesystem, network, or tool access beyond `tauri.conf.json` capabilities
-- Disable security features (SQLCipher, TLS, RLS, CSP)
-- Skip tests or lint to "save time"
-
----
+- Expose, log, or commit credentials, API keys, or user image/OCR data.
+- Expand filesystem, network, or tool access beyond the capability file.
+- Disable TLS, the RLS model used by the planned sync path, or any local encryption you add — if you
+  add encryption, it must be opt-in-correct, never silently off.
+- Skip `npm run test` / `cargo test` to "save time".
+- Describe the local database as encrypted: it is plain SQLite today (see *Planned / Not
+  Implemented*).
+- Describe a feature as implemented when only a design document covers it.
 
 ## Verification
 
-Run the narrowest check that can falsify the change first.
+Run the narrowest check that can falsify the change first, then widen it.
 
 | Check | Command | When |
 |-------|---------|------|
-| **Rust compile** | `cd src-tauri && cargo check` | After any Rust change |
-| **TypeScript types** | `npm run typecheck` | After any TS change |
-| **Lint + Format** | `npm run lint && npm run format` | Before PR |
-| **Unit tests (Rust)** | `cd src-tauri && cargo test` | After Rust logic change |
-| **Unit tests (TS)** | `npm run test` | After TS logic change |
-| **Integration (desktop)** | `npm run test:e2e` | After UI/flow change |
-| **Full build** | `npm run tauri build` | Before release tag |
+| TypeScript types | `npm run typecheck` | After any TS change |
+| Rust compile | `cd src-tauri && cargo check` | After any Rust change |
+| Unit tests (TS) | `npm run test` | After TS logic change |
+| Unit tests (Rust) | `cd src-tauri && cargo test` | After Rust logic change |
+| Lint + Format | `npm run lint` && `npm run format` | Before PR |
+| Rust format | `cd src-tauri && cargo fmt --check` | Before PR |
+| Frontend build | `npm run build` | Before release |
+| Full desktop build | `npm run tauri build` | Before a release tag |
 
-**Report**: List each command run and its result. Identify skipped checks and why.
-
----
+**Report** each command run and its result. Identify skipped checks and why.
 
 ## Completion Evidence
 
@@ -203,53 +262,51 @@ When reporting done, include:
 4. **Skipped checks** — which and why.
 5. **Remaining risk** — unresolved assumptions, follow-up tasks.
 
----
+## Planned / Not Implemented
+
+These are **not** in the codebase today. Do not describe them as shipped, and do not write code
+against their APIs without asking.
+
+| Item | Actual state | Plan / contract |
+|------|---------------|----------------|
+| Local DB encryption | `rusqlite` with the `bundled` feature — **no SQLCipher**; the DB file is plain SQLite | `plan.md` lists SQLCipher encryption as missing |
+| Cloud sync | Only migration `003_sync.sql` exists; no PowerSync/Supabase dependency | `docs/sync.md` |
+| Billing / Stripe | No dependency, no routes | `docs/billing-plan.md` (deferred) |
+| E2E (Playwright / Appium) | `test:e2e` and `test:mobile` are stubs that exit 1; no `tests/` directory | `docs/testing-plan.md` |
+| Crash reporting / telemetry | None in the repo | `docs/observability-plan.md` |
+| Auto-updater | No updater plugin configured in `tauri.conf.json` | `docs/deployment-plan.md` |
+| i18n | No i18n layer in `src/` yet | `docs/i18n-plan.md` |
+| Visual / semantic search | Not implemented (no embeddings pipeline, no RRF) | `plan.md` |
+| Mobile clients | Deferred | `plan.md` |
+
+An earlier version of this file stated "MSRV 1.77". Rust edition 2024 requires a newer toolchain
+(≥ 1.85); treat the exact toolchain as unconfirmed until you check `rustc --version`.
 
 ## Security Notes
 
-- **Local-first**: Images never upload unless user enables cloud OCR (opt-in, paid) or sync (opt-in, Plus).
-- **Encryption**: SQLCipher (AES-256) for local DB; TLS 1.3 for all network; Minisign for updater signatures.
-- **Secrets**: Supabase keys in Vault; Azure key in Vault; code signing certs offline (YubiKey).
-- **RLS**: All Supabase tables enforce `user_id = auth.uid()`.
-- **Privacy**: Telemetry opt-in only (Plausible, no PII); crash reports scrubbed (Sentry, no paths/text).
-
----
+- **Local-first**: images never leave the machine unless the user explicitly enables cloud OCR or
+  sync (both deferred).
+- **Transport**: TLS for all network calls; cloud OCR is the only outbound image path.
+- **Permissions**: the real allow-list is `src-tauri/capabilities/default.json` — core, opener,
+  dialog and global-shortcut only. Adding a Tauri plugin means adding its permission there too.
+- **Secrets**: no keys are embedded in the app; cloud-provider credentials are supplied by the user
+  at runtime and must never be written into the repo or logs.
+- **Privacy**: no telemetry is implemented; do not add any without an explicit opt-in.
 
 ## Where to Find More
 
 | Topic | File |
 |-------|------|
-| Architecture & data model | `docs/design-plan.md` |
+| Scope and roadmap | `plan.md` |
+| Architecture & data model | `docs/design-plan.md`, `docs/architecture.md` |
+| OCR engines | `docs/ocr.md` |
+| Search subsystem | `docs/search-subsystem.md` |
 | Week-by-week implementation | `docs/implementation-plan.md` |
-| Database schema & migrations | `docs/database-plan.md` |
+| Database schema & migrations | `docs/database-plan.md`, `docs/database.md` |
 | Testing strategy | `docs/testing-plan.md` |
 | Build & release pipelines | `docs/deployment-plan.md` |
 | Threat model & compliance | `docs/security-plan.md` |
-| Marketing copy | `docs/ad-copy.md` |
+| Sync design | `docs/sync.md` |
+| Accessibility | `docs/accessibility-plan.md` |
+| Legal & copy | `docs/legal-plan.md`, `docs/ad-copy.md` |
 | Project index | `docs/README.md` |
-
----
-
-## Tool-Specific Setup (if needed)
-
-### Claude Code
-No extra config — reads `AGENTS.md` automatically.
-
-### Gemini CLI
-Create `.gemini/settings.json`:
-```json
-{ "context": { "fileName": "AGENTS.md" } }
-```
-
-### Aider
-Create `.aider.conf.yml`:
-```yaml
-read: AGENTS.md
-```
-
-### Cursor / VS Code / Zed / Warp / Copilot Agent
-Read `AGENTS.md` automatically from repo root.
-
----
-
-*Keep this file under ~150 lines. Long procedures belong in `docs/` with a one-line link here.*

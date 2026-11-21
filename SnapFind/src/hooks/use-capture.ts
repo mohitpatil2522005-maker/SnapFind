@@ -1,110 +1,88 @@
-//! `useCapture` — subscribes to `filename-suggestions` / `capture-error`
-//! Tauri events and exposes capture state + actions.
+//! `useCapture` — reactive smart-capture state + event subscriptions.
+//!
+//! Subscribes to `filename-suggestions` (watch-origin toasts) and
+//! `capture-error` events from the backend, with the cancelled/unlisten
+//! cleanup pattern used by `use-ocr.ts`.
 
 import { useCallback, useEffect } from 'react';
 import { useSelector } from '@legendapp/state/react';
 import type { UnlistenFn } from '@tauri-apps/api/event';
+import { listenCaptureError, listenFilenameSuggestions } from '@/tauri/events';
 import {
-  listenCaptureError,
-  listenFilenameSuggestions,
-} from '@/tauri/events';
-import {
-  acceptCustomName as acceptCustomNameFn,
-  acceptSuggestion as acceptSuggestionFn,
+  apply,
   capture$,
-  discardSmartCapture,
-  dismissCurrent,
+  captureNow as storeCaptureNow,
+  dismiss,
+  discardSmart,
+  enqueueSuggestion,
   loadSettings,
-  startSmartCapture,
-  updateSetting,
+  refreshSettings,
+  saveSmart,
+  setCaptureError,
 } from '@/state/capture';
-import type { CaptureRequest, CaptureSettings } from '@/lib/db/types';
+import type { CaptureRequest, CaptureSettings, ImageRecord } from '@/lib/db/types';
 
 export interface UseCapture {
-  request: CaptureRequest | null;
-  showing: boolean;
-  settings: CaptureSettings | null;
+  pending: CaptureRequest[];
+  smart: CaptureRequest | null;
   error: string | null;
-  acceptSuggestion: (index: number) => Promise<{ filePath: string } | null>;
-  acceptCustomName: (name: string) => Promise<{ filePath: string } | null>;
-  dismiss: () => void;
-  startSmartCapture: (
-    region?: { x: number; y: number; width: number; height: number },
-  ) => Promise<CaptureRequest | null>;
-  discardSmartCapture: () => Promise<void>;
-  updateSetting: (key: string, value: string) => Promise<void>;
+  settings: CaptureSettings | null;
+  settingsLoading: boolean;
+  dismiss: (id: string) => Promise<void>;
+  apply: (id: string, name: string) => Promise<ImageRecord>;
+  saveSmart: (id: string, name: string) => Promise<ImageRecord>;
+  discardSmart: (id: string) => Promise<void>;
+  captureNow: () => Promise<CaptureRequest>;
   refreshSettings: () => Promise<void>;
 }
 
 export function useCapture(): UseCapture {
-  const request = useSelector(() => capture$.request.get());
-  const showing = useSelector(() => capture$.showing.get());
-  const settings = useSelector(() => capture$.settings.get());
+  const pending = useSelector(() => capture$.pending.get());
+  const smart = useSelector(() => capture$.smart.get());
   const error = useSelector(() => capture$.error.get());
+  const settings = useSelector(() => capture$.settings.get());
+  const settingsLoading = useSelector(() => capture$.settingsLoading.get());
 
   useEffect(() => {
+    let unlisten: UnlistenFn | undefined;
     let cancelled = false;
-    let unlistenSuggestions: UnlistenFn | undefined;
-    let unlistenErrors: UnlistenFn | undefined;
-
     void listenFilenameSuggestions((payload) => {
-      if (cancelled) return;
-      capture$.request.set(payload);
-      capture$.showing.set(true);
+      enqueueSuggestion(payload);
     }).then((fn) => {
       if (cancelled) fn();
-      else unlistenSuggestions = fn;
+      else unlisten = fn;
     });
-
     void listenCaptureError((payload) => {
-      if (cancelled) return;
-      capture$.error.set(payload.message);
+      setCaptureError(payload);
     }).then((fn) => {
       if (cancelled) fn();
-      else unlistenErrors = fn;
+      else unlisten = fn;
     });
-
     void loadSettings();
-
     return () => {
       cancelled = true;
-      unlistenSuggestions?.();
-      unlistenErrors?.();
+      unlisten?.();
     };
   }, []);
 
-  const acceptSuggestion = useCallback(
-    (index: number) => acceptSuggestionFn(index),
-    [],
-  );
-  const acceptCustomName = useCallback(
-    (name: string) => acceptCustomNameFn(name),
-    [],
-  );
-  const dismiss = useCallback(() => dismissCurrent(), []);
-  const startSmart = useCallback(
-    (region?: { x: number; y: number; width: number; height: number }) =>
-      startSmartCapture(region),
-    [],
-  );
-  const discardSmart = useCallback(() => discardSmartCapture(), []);
-  const updateSettingCb = useCallback(
-    (key: string, value: string) => updateSetting(key, value),
-    [],
-  );
-  const refreshSettings = useCallback(() => loadSettings(), []);
+  const dismissCb = useCallback((id: string) => dismiss(id), []);
+  const applyCb = useCallback((id: string, name: string) => apply(id, name), []);
+  const saveSmartCb = useCallback((id: string, name: string) => saveSmart(id, name), []);
+  const discardSmartCb = useCallback((id: string) => discardSmart(id), []);
+  const captureNowCb = useCallback(() => storeCaptureNow(), []);
+  const refreshSettingsCb = useCallback(() => refreshSettings(), []);
 
   return {
-    request,
-    showing,
-    settings,
+    pending,
+    smart,
     error,
-    acceptSuggestion,
-    acceptCustomName,
-    dismiss,
-    startSmartCapture: startSmart,
-    discardSmartCapture: discardSmart,
-    updateSetting: updateSettingCb,
-    refreshSettings,
+    settings,
+    settingsLoading,
+    dismiss: dismissCb,
+    apply: applyCb,
+    saveSmart: saveSmartCb,
+    discardSmart: discardSmartCb,
+    captureNow: captureNowCb,
+    refreshSettings: refreshSettingsCb,
   };
 }

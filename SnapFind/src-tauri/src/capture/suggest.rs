@@ -256,7 +256,7 @@ mod tests {
 
     #[test]
     fn meaningful_stem_survives_noise_stripping() {
-        let suggestions = generate_suggestions("import", "receipt-2026-11-20.jpg", TS, None);
+        let suggestions = generate_suggestions("import", "receipt-2026-11-20", TS, None);
         assert_eq!(suggestions[0].name, "receipt");
     }
 

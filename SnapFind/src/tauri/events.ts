@@ -2,12 +2,7 @@
 //! `src/tauri/events.ts` with typed payloads).
 
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type {
-  CaptureRequest,
-  CaptureError,
-  IndexProgress,
-  OcrProgress,
-} from '@/lib/db/types';
+import type { CaptureRequest, CaptureError, IndexProgress, OcrProgress } from '@/lib/db/types';
 
 export const INDEX_PROGRESS_EVENT = 'index-progress';
 export const OCR_PROGRESS_EVENT = 'ocr-progress';
@@ -27,14 +22,9 @@ export function listenOcrProgress(handler: (payload: OcrProgress) => void): Prom
 export function listenFilenameSuggestions(
   handler: (payload: CaptureRequest) => void,
 ): Promise<UnlistenFn> {
-  return listen<CaptureRequest>(
-    FILENAME_SUGGESTIONS_EVENT,
-    (event) => handler(event.payload),
-  );
+  return listen<CaptureRequest>(FILENAME_SUGGESTIONS_EVENT, (event) => handler(event.payload));
 }
 
-export function listenCaptureError(
-  handler: (payload: CaptureError) => void,
-): Promise<UnlistenFn> {
+export function listenCaptureError(handler: (payload: CaptureError) => void): Promise<UnlistenFn> {
   return listen<CaptureError>(CAPTURE_ERROR_EVENT, (event) => handler(event.payload));
 }

@@ -113,10 +113,7 @@ export function getCaptureSettings(): Promise<CaptureSettings> {
   return invoke<CaptureSettings>('get_capture_settings');
 }
 
-export function setCaptureSetting(
-  key: string,
-  value: string,
-): Promise<void> {
+export function setCaptureSetting(key: string, value: string): Promise<void> {
   return invoke('set_capture_setting', { key, value });
 }
 
@@ -132,36 +129,20 @@ export function removeWatchedFolder(path: string): Promise<void> {
   return invoke('remove_watched_folder', { path });
 }
 
-export function captureScreenNow(
-  region?: { x: number; y: number; width: number; height: number },
-): Promise<CaptureRequest> {
-  return invoke<CaptureRequest>('capture_screen_now', { region });
+export function captureScreenNow(): Promise<CaptureRequest> {
+  return invoke<CaptureRequest>('capture_screen_now');
 }
 
-export function saveCapturedScreenshot(
-  id: string,
-  name: string,
-  folder?: string,
-): Promise<{ imageId: string; filePath: string }> {
-  return invoke<{ imageId: string; filePath: string }>('save_captured_screenshot', {
-    id,
-    name,
-    folder,
-  });
+export function saveCapturedScreenshot(id: string, name: string): Promise<ImageRecord> {
+  return invoke<ImageRecord>('save_captured_screenshot', { id, name });
 }
 
 export function discardCaptured(id: string): Promise<void> {
   return invoke('discard_captured', { id });
 }
 
-export function applyFilenameSuggestion(
-  id: string,
-  name: string,
-): Promise<{ filePath: string }> {
-  return invoke<{ filePath: string }>('apply_filename_suggestion', {
-    id,
-    name,
-  });
+export function applyFilenameSuggestion(id: string, name: string): Promise<ImageRecord> {
+  return invoke<ImageRecord>('apply_filename_suggestion', { id, name });
 }
 
 export function dismissSuggestion(id: string): Promise<void> {

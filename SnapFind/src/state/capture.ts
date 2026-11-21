@@ -1,128 +1,138 @@
-//! Capture state: filename suggestions from smart capture + watcher
-//! (Legend-State). Consumes the `filename-suggestions` Tauri event.
+//! Smart capture / filename-suggestion state (Legend-State).
+//!
+//! Two origins:
+//!   - `watch`  → toast-style cards in a fixed bottom-right stack (`pending`).
+//!   - `smart`  → modal dialog (`smart`). Only one smart capture is active at a time.
 
 import { observable } from '@legendapp/state';
 import * as commands from '@/tauri/commands';
 import { toAppError } from '@/lib/errors';
-import type { CaptureRequest, CaptureSettings } from '@/lib/db/types';
+import type {
+  CaptureError,
+  CaptureRequest,
+  CaptureSettings,
+  FilenameSuggestion,
+  ImageRecord,
+} from '@/lib/db/types';
 
 interface CaptureState {
-  /** The most-recently received suggestion set (null when none pending). */
-  request: CaptureRequest | null;
-  /** Whether a suggestion bar/modal is currently visible. */
-  showing: boolean;
-  /** Capture settings from the backend. */
-  settings: CaptureSettings | null;
-  /** Last error, if any. */
+  pending: CaptureRequest[];
+  smart: CaptureRequest | null;
   error: string | null;
+  settings: CaptureSettings | null;
+  settingsLoading: boolean;
 }
 
 export const capture$ = observable<CaptureState>({
-  request: null,
-  showing: false,
-  settings: null,
+  pending: [],
+  smart: null,
   error: null,
+  settings: null,
+  settingsLoading: false,
 });
 
-export function setCaptureRequest(request: CaptureRequest | null): void {
-  capture$.request.set(request);
-  capture$.showing.set(request !== null);
+export function enqueueSuggestion(request: CaptureRequest): void {
+  if (request.origin === 'watch') {
+    capture$.pending.set((prev) => [...prev, request]);
+  } else {
+    capture$.smart.set(request);
+  }
+  capture$.error.set(null);
 }
 
-export function dismissCurrent(): void {
-  const id = capture$.request.get()?.id;
-  if (id) {
-    void commands.dismissSuggestion(id);
-  }
-  capture$.request.set(null);
-  capture$.showing.set(false);
+export function removePending(id: string): void {
+  capture$.pending.set((prev) => prev.filter((r) => r.id !== id));
 }
 
-export async function acceptSuggestion(
-  index: number,
-): Promise<{ filePath: string } | null> {
-  const request = capture$.request.get();
-  if (!request) return null;
-  const suggestion = request.suggestions[index];
-  if (!suggestion) return null;
-
-  try {
-    if (request.origin === 'watch') {
-      // Rename an already-indexed file in place.
-      return await commands.applyFilenameSuggestion(request.id, suggestion.name);
-    }
-    // Smart capture: move temp file to final location with chosen name.
-    return await commands.saveCapturedScreenshot(
-      request.id,
-      suggestion.name,
-    );
-  } catch (err) {
-    capture$.error.set(toAppError(err).userMessage);
-    return null;
-  }
+export function clearSmart(): void {
+  capture$.smart.set(null);
 }
 
-export async function acceptCustomName(
-  name: string,
-): Promise<{ filePath: string } | null> {
-  const request = capture$.request.get();
-  if (!request) return null;
-
-  try {
-    if (request.origin === 'watch') {
-      return await commands.applyFilenameSuggestion(request.id, name);
-    }
-    return await commands.saveCapturedScreenshot(request.id, name);
-  } catch (err) {
-    capture$.error.set(toAppError(err).userMessage);
-    return null;
-  }
+export function clearError(): void {
+  capture$.error.set(null);
 }
 
 export async function loadSettings(): Promise<void> {
+  capture$.settingsLoading.set(true);
   try {
-    const settings = await commands.getCaptureSettings();
-    capture$.settings.set(settings);
+    capture$.settings.set(await commands.getCaptureSettings());
+    capture$.error.set(null);
+  } catch (err) {
+    capture$.error.set(toAppError(err).userMessage);
+  } finally {
+    capture$.settingsLoading.set(false);
+  }
+}
+
+export async function refreshSettings(): Promise<void> {
+  return loadSettings();
+}
+
+export async function dismiss(id: string): Promise<void> {
+  try {
+    await commands.dismissSuggestion(id);
+    removePending(id);
+    capture$.error.set(null);
   } catch (err) {
     capture$.error.set(toAppError(err).userMessage);
   }
 }
 
-export async function updateSetting(
-  key: string,
-  value: string,
-): Promise<void> {
+export async function apply(id: string, name: string): Promise<ImageRecord> {
   try {
-    await commands.setCaptureSetting(key, value);
-    await loadSettings();
+    const record = await commands.applyFilenameSuggestion(id, name);
+    removePending(id);
+    capture$.error.set(null);
+    return record;
+  } catch (err) {
+    capture$.error.set(toAppError(err).userMessage);
+    throw err;
+  }
+}
+
+export async function saveSmart(id: string, name: string): Promise<ImageRecord> {
+  try {
+    const record = await commands.saveCapturedScreenshot(id, name);
+    capture$.smart.set(null);
+    capture$.error.set(null);
+    return record;
+  } catch (err) {
+    capture$.error.set(toAppError(err).userMessage);
+    throw err;
+  }
+}
+
+export async function discardSmart(id: string): Promise<void> {
+  try {
+    await commands.discardCaptured(id);
+    capture$.smart.set(null);
+    capture$.error.set(null);
   } catch (err) {
     capture$.error.set(toAppError(err).userMessage);
   }
 }
 
-export async function startSmartCapture(
-  region?: { x: number; y: number; width: number; height: number },
-): Promise<CaptureRequest | null> {
+export async function captureNow(): Promise<CaptureRequest> {
   try {
-    const request = await commands.captureScreenNow(region);
-    capture$.request.set(request);
-    capture$.showing.set(true);
+    const request = await commands.captureScreenNow();
+    capture$.error.set(null);
     return request;
   } catch (err) {
     capture$.error.set(toAppError(err).userMessage);
-    return null;
+    throw err;
   }
 }
 
-export async function discardSmartCapture(): Promise<void> {
-  const id = capture$.request.get()?.id;
-  if (id) {
-    try {
-      await commands.discardCaptured(id);
-    } catch {
-      // Ignore errors on discard — best effort.
-    }
+/** Update the suggestion list for an existing request (watch or smart). */
+export function patchSuggestions(id: string, suggestions: FilenameSuggestion[]): void {
+  capture$.pending.set((prev) => prev.map((r) => (r.id === id ? { ...r, suggestions } : r)));
+  const smart = capture$.smart.get();
+  if (smart && smart.id === id) {
+    capture$.smart.set({ ...smart, suggestions });
   }
-  capture$.request.set(null);
-  capture$.showing.set(false);
+}
+
+/** Record a backend-emitted capture error into the store. */
+export function setCaptureError(err: CaptureError): void {
+  capture$.error.set(err.message);
 }

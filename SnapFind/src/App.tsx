@@ -103,21 +103,6 @@ export default function App() {
     }
   }, []);
 
-  const handleCaptureSave = useCallback(
-    async (name: string) => {
-      const result = await capture.acceptCustomName(name);
-      if (result) {
-        void refresh();
-        void getStats().then(setStats).catch(() => undefined);
-      }
-    },
-    [capture, refresh, setStats],
-  );
-
-  const handleCaptureDismiss = useCallback(() => {
-    capture.dismiss();
-  }, [capture]);
-
   const searchActive = search.searched || search.query.trim().length > 0;
 
   return (
@@ -135,6 +120,14 @@ export default function App() {
             </span>
           ) : null}
           <div className="ml-auto flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void capture.captureNow().catch(() => undefined)}
+              disabled={capture.settingsLoading}
+            >
+              Smart capture
+            </Button>
             <Button size="sm" onClick={() => void chooseFolder()} disabled={importing}>
               {importing ? 'Importing…' : 'Import folder'}
             </Button>
@@ -208,16 +201,8 @@ export default function App() {
         }}
       />
 
-      {capture.showing && capture.request && (
-        <CaptureModal onClose={() => capture.dismiss()} />
-      )}
-
-      {capture.showing && capture.request && capture.request.origin === 'watch' && (
-        <SuggestionToast
-          onClose={handleCaptureDismiss}
-          onSave={handleCaptureSave}
-        />
-      )}
+      <SuggestionToast />
+      <CaptureModal />
     </div>
   );
 }

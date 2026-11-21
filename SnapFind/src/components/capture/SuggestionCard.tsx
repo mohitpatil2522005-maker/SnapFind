@@ -1,41 +1,57 @@
-//! Single filename suggestion card: clickable name + reason + score badge.
+//! `SuggestionCard` — one filename suggestion button (name + reason + confidence).
 
 import type { FilenameSuggestion } from '@/lib/db/types';
-import { Button } from '@/components/ui/button';
+
+function confidenceColor(score: number): string {
+  if (score >= 0.75) return 'bg-emerald-500';
+  if (score >= 0.5) return 'bg-amber-500';
+  return 'bg-slate-400 dark:bg-slate-600';
+}
 
 export interface SuggestionCardProps {
   suggestion: FilenameSuggestion;
   index: number;
-  onSelect: (index: number) => void;
+  onSelect: (name: string) => void;
+  disabled?: boolean;
 }
 
 export function SuggestionCard({
   suggestion,
   index,
   onSelect,
+  disabled = false,
 }: SuggestionCardProps) {
-  const scorePct = Math.round(suggestion.score * 100);
+  const pct = Math.max(0, Math.min(1, suggestion.score)) * 100;
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="w-full flex items-center justify-between gap-2 text-left border border-slate-200 rounded-lg bg-white hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700/50"
-      onClick={() => onSelect(index)}
-      aria-label={`Use suggestion: ${suggestion.name}`}
+    <button
+      type="button"
+      onClick={() => onSelect(suggestion.name)}
+      disabled={disabled}
+      aria-label={`Use filename ${suggestion.name}, ${Math.round(pct)} percent confidence`}
+      className="group flex w-full flex-col gap-1 rounded-lg border border-slate-200 bg-slate-50 p-2 text-left transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
     >
-      <div className="flex-1 min-w-0">
-        <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate font-mono text-xs text-slate-900 dark:text-slate-100">
           {suggestion.name}
-        </p>
-        <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-          {suggestion.reason}
-        </p>
+        </span>
+        <span className="shrink-0 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+          {Math.round(pct)}%
+        </span>
       </div>
-      <span
-        className="inline-flex items-center justify-center min-w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold dark:bg-indigo-900/30 dark:text-indigo-300"
+      <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{suggestion.reason}</p>
+      <div
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(pct)}
+        aria-label={`Suggestion ${index + 1} confidence`}
+        className="h-1 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
       >
-        {scorePct}%
-      </span>
-    </Button>
+        <div
+          className={`h-full ${confidenceColor(suggestion.score)}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </button>
   );
 }

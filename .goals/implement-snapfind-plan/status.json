@@ -1,0 +1,17 @@
+{
+  "goal_id": "implement-snapfind-plan",
+  "status": "failed",
+  "iteration": 1,
+  "builder_model": "GPT:5.6-Luna",
+  "inspector_model": "GPT:5.6-Sol",
+  "initial_sha": "5200c09eff6e6fdda8bc330b3b9299832813692c",
+  "created_at": "2026-11-21T17:53:25.875+05:30",
+  "history": [
+    {
+      "iteration": 1,
+      "verdict": "FAIL",
+      "feedback": "inspector-feedback-1.md",
+      "reason": "Tray and global shortcut events are emitted but not consumed; worker/model settings are persistence-only; cache and recovery coverage is incomplete."
+    }
+  ]
+}

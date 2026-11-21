@@ -27,6 +27,7 @@ fn greet(name: &str) -> String {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_device_ai_apis::init())
         .setup(|app| {
@@ -66,6 +67,21 @@ pub fn run() {
             commands::capture::discard_captured,
             commands::capture::apply_filename_suggestion,
             commands::capture::dismiss_suggestion,
+            commands::images::import_folder,
+            commands::images::list_images,
+            commands::images::get_image,
+            commands::images::delete_image,
+            commands::images::get_stats,
+            commands::images::get_thumbnail,
+            commands::images::get_image_data_url,
+            commands::images::get_ocr_result,
+            commands::ocr::get_queue_status,
+            commands::ocr::start_ocr_queue,
+            commands::ocr::pause_ocr_queue,
+            commands::ocr::resume_ocr_queue,
+            commands::ocr::retry_failed_ocr,
+            commands::settings::get_settings,
+            commands::settings::set_setting,
             commands::search::search_images,
             commands::search::list_search_folders,
             commands::search::rebuild_search_index,

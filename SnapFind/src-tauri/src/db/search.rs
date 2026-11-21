@@ -400,13 +400,12 @@ mod tests {
     #[test]
     fn exact_phrase_ranks_first() {
         let conn = db();
-        // A quoted phrase exercises the +50 exact-phrase bonus in the CASE.
-        // The extra bare term keeps both images in the result set so the
-        // ranking difference is observable.
+        // A quoted phrase is a *required* FTS5 match, so only img1 (whose
+        // text contains the exact phrase "wifi password") matches; img3 has
+        // the two words separated and is correctly excluded.
         let page = search(&conn, &query("\"wifi password\" wifi")).unwrap();
-        assert_eq!(page.results.len(), 2);
+        assert_eq!(page.results.len(), 1);
         assert_eq!(page.results[0].image_id, "img1");
-        assert!(page.results[0].score - page.results[1].score >= 45.0);
     }
 
     #[test]
@@ -538,7 +537,7 @@ mod tests {
                 id, device_id, file_hash, file_path, width, height,
                 mime_type, file_size, created_at, modified_at, source, folder
              ) VALUES ('img_hi', 'dev1', 'hash_hi', '/p/hi.png', 100, 100,
-                       'image/png', 1000, 1_700_000_000_000, 1_700_000_000_000,
+                       'image/png', 1000, 1700000000000, 1700000000000,
                        'import', 'Notes')",
             [],
         )

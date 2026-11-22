@@ -3,7 +3,7 @@
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { SettingsSection } from './SettingsSection';
-import { updateSetting, settings } from '@/state/settings';
+import { updateSetting } from '@/state/settings';
 import type { AppSettings } from '@/state/settings';
 
 interface GeneralSettingsProps {
@@ -11,7 +11,7 @@ interface GeneralSettingsProps {
 }
 
 export function GeneralSettings({ settings }: GeneralSettingsProps) {
-  const s = settings.get();
+  const s = settings;
 
   return (
     <SettingsSection title="General" description="App-wide behavior and startup options.">

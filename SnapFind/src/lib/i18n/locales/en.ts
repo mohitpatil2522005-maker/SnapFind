@@ -19,6 +19,9 @@ export const en = {
   'section.indexing': 'Indexing',
   'section.language': 'Language & region',
   'section.about': 'About',
+  'section.ai': 'AI ranking',
+  'ai.desc':
+    'Cloud ranking for search results: embeddings and reranking through Jina.',
 
   // Shared ----------------------------------------------------------------------
   'common.on': 'On',
@@ -77,7 +80,7 @@ export const en = {
   // Visual search ---------------------------------------------------------------
   'visual.toggle.title': 'Search by what images look like',
   'visual.toggle.desc':
-    'Finds “network diagram” or “bar chart” even when the image contains no such words. Runs entirely on this PC.',
+    'Finds “network diagram” or “bar chart” even when the image contains no such words. When this is on, image previews are uploaded to Jina to build the index.',
   'visual.gpu.title': 'Use the graphics card',
   'visual.gpu.desc':
     'Much faster visual indexing through DirectX 12. Falls back to the processor when no suitable GPU is found.',
@@ -85,7 +88,7 @@ export const en = {
   // Search by meaning -----------------------------------------------------------
   'meaning.toggle.title': 'Search the text in images by what it means',
   'meaning.toggle.desc':
-    '“invoice” also finds “receipt” and “factura”; “sign in” finds “log on”. Works across 100+ languages. Runs entirely on this PC.',
+    '“invoice” also finds “receipt” and “factura”; “sign in” finds “log on”. Works across 100+ languages. When this is on, the text read from your images is uploaded to Jina to build the index.',
 
   // Indexing --------------------------------------------------------------------
   'indexing.onedrive.title': 'Include OneDrive online-only files',
@@ -121,7 +124,7 @@ export const en = {
   // About -----------------------------------------------------------------------
   'about.title': 'About SnapFind',
   'about.desc':
-    'Find any screenshot or image by the text in it or by what it looks like. Everything stays on this PC.',
+    'Find any screenshot or image by the text in it or by what it looks like. Your images stay on this PC; the AI ranking options send text or previews to Jina only when you enable them.',
   'about.version': 'SnapFind {version}',
   'about.openData': 'Open data folder',
   'about.openLog': 'Open log',

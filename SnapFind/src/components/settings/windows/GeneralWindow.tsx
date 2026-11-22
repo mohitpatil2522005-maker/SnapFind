@@ -12,10 +12,7 @@ import { openSettingsWindow } from '@/tauri/settings-windows';
 import { KeyboardIcon, PowerIcon } from '@/components/ui/icons';
 import { useFocusRequests } from '../focus';
 import { FOCUS } from '../focusIds';
-import {
-  SettingsWindowShell,
-  type SectionWindowProps,
-} from '../SettingsWindowShell';
+import { SettingsWindowShell, type SectionWindowProps } from '../SettingsWindowShell';
 import { SettingRow } from '../controls/SettingRow';
 import { ToggleSwitch } from '../controls/ToggleSwitch';
 import {
@@ -43,30 +40,22 @@ export function GeneralWindow({ focusId }: SectionWindowProps) {
       .then(() => setHotkeyStatus('registered'))
       .catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
-        setHotkeyStatus(
-          /conflict|in use|already/i.test(message) ? 'conflict' : 'error',
-        );
+        setHotkeyStatus(/conflict|in use|already/i.test(message) ? 'conflict' : 'error');
       });
   };
 
   return (
-    <SettingsWindowShell
-      title={t('section.general')}
-      onBack={() =>
-        void openSettingsWindow('hub', { title: t('app.title') })
-      }
-    >
+    <SettingsWindowShell title={t('section.general')} onBack={() => void openSettingsWindow('hub')}>
       <div className="mt-8 space-y-3">
         <SettingRow
+          as="div"
           icon={<KeyboardIcon />}
-          focusId={FOCUS.generalShortcut}
+          testId={FOCUS.generalShortcut}
           title={t('general.shortcut.title')}
           description={t('general.shortcut.desc')}
-          footer={
+          extra={
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-sf-positive">
-                {t('general.shortcut.current')}
-              </span>
+              <span className="text-sf-positive">{t('general.shortcut.current')}</span>
               <bdi dir="ltr" className="text-sf-muted">
                 {formatShortcut(shortcut)}
               </bdi>
@@ -76,18 +65,14 @@ export function GeneralWindow({ focusId }: SectionWindowProps) {
                 </span>
               ) : null}
               {hotkeyStatus === 'conflict' ? (
-                <span className="text-sf-danger">
-                  · {t('general.shortcut.status.conflict')}
-                </span>
+                <span className="text-sf-danger">· {t('general.shortcut.status.conflict')}</span>
               ) : null}
               {hotkeyStatus === 'error' ? (
-                <span className="text-sf-danger">
-                  · {t('general.shortcut.status.error')}
-                </span>
+                <span className="text-sf-danger">· {t('general.shortcut.status.error')}</span>
               ) : null}
             </span>
           }
-          trailing={
+          children={
             <ShortcutPicker
               value={shortcut}
               onChange={onShortcutChange}
@@ -97,18 +82,17 @@ export function GeneralWindow({ focusId }: SectionWindowProps) {
         />
 
         <SettingRow
+          as="div"
           icon={<PowerIcon />}
-          focusId={FOCUS.generalStartup}
+          testId={FOCUS.generalStartup}
           title={t('general.start.title')}
           description={t('general.start.desc')}
-          trailing={
+          children={
             <ToggleSwitch
               checked={startWithWindows}
-              label={t('general.start.title')}
-              statusLabel={startWithWindows ? t('common.on') : t('common.off')}
-              onCheckedChange={(checked) =>
-                void updateSetting('start_with_windows', String(checked))
-              }
+              label={startWithWindows ? t('common.on') : t('common.off')}
+              accessibleName={t('general.start.title')}
+              onChange={(checked) => void updateSetting('start_with_windows', String(checked))}
             />
           }
         />

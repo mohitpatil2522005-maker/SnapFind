@@ -41,11 +41,7 @@ export function FolderRow({
       as="div"
       icon={<FolderIcon />}
       testId={focusId}
-      title={
-        <bdi dir="ltr" className="break-all text-[15px]">
-          {path}
-        </bdi>
-      }
+      title={path}
       description={t('folders.images', { count })}
       children={
         <>

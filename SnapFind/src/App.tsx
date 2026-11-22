@@ -13,12 +13,8 @@ import {
   listenTrayCapture,
   listenTrayReindex,
 } from '@/tauri/events';
-import {
-  getImage,
-  getStats,
-  listSearchFolders,
-  rebuildSearchIndex,
-} from '@/tauri/commands';
+import { getImage, getStats, listSearchFolders, rebuildSearchIndex } from '@/tauri/commands';
+import { openSettingsWindow } from '@/tauri/settings-windows';
 import type { FolderInfo, ImageRecord, LibraryStats, SearchResult } from '@/lib/db/types';
 import { toAppError } from '@/lib/errors';
 
@@ -28,6 +24,7 @@ import { useOcrQueue } from '@/hooks/use-ocr';
 import { useCapture } from '@/hooks/use-capture';
 
 import { Button } from '@/components/ui/button';
+import { GearIcon } from '@/components/ui/icons';
 import { SearchBar } from '@/components/search/SearchBar';
 import { SearchFiltersPanel } from '@/components/search/SearchFilters';
 import { SearchResults } from '@/components/search/SearchResults';
@@ -35,7 +32,6 @@ import { ImageGrid } from '@/components/image-grid/ImageGrid';
 import { EmptyLibrary } from '@/components/image-grid/EmptyLibrary';
 import { ImageDetail } from '@/components/image-detail/ImageDetail';
 import { OcrQueuePanel } from '@/components/settings/OcrQueuePanel';
-import { SettingsModal } from '@/components/settings/SettingsModal';
 import { SuggestionToast } from '@/components/capture/SuggestionToast';
 import { CaptureModal } from '@/components/capture/CaptureModal';
 
@@ -110,7 +106,7 @@ export default function App() {
         searchInputRef.current?.select();
       }),
     );
-    // Settings is summoned via SettingsModal's own trigger button
+    // Settings open in a separate hub window (gear button in the header).
     return () => {
       cancelled = true;
       unlisteners.forEach((unlisten) => unlisten());
@@ -175,6 +171,14 @@ export default function App() {
             <Button size="sm" onClick={() => void chooseFolder()} disabled={importing}>
               {importing ? 'Importing…' : 'Import folder'}
             </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => void openSettingsWindow('hub')}
+              aria-label="Settings"
+            >
+              <GearIcon className="size-4" />
+            </Button>
           </div>
         </div>
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 pb-3">
@@ -194,7 +198,6 @@ export default function App() {
             onChange={search.setFilter}
           />
         </div>
-        <SettingsModal />
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 overflow-auto px-4 py-4">

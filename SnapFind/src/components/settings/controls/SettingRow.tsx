@@ -2,44 +2,52 @@
 //! rows). Logical CSS (`text-start`) so RTL mirrors without overrides
 //! (docs/settings-windows-plan.md §4).
 //!
-//! Hub rows are `<button>`s (keyboard reachable). Rows with a live control
-//! (`trailing`) render a `<div>` — never nest a switch inside a button.
+//! Hub rows are `<button>`s (keyboard reachable, open a section window). Rows
+//! hosting live controls render a `<div>` — a switch or stepper is never nested
+//! inside a button.
 
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils/cn';
 
 export function SettingRow({
   icon,
-  focusId,
   title,
   description,
-  footer,
-  trailing,
+  children,
+  extra,
+  as,
+  testId,
   className,
   onClick,
 }: {
   icon?: ReactNode;
-  /** Deep-link target (`data-focus-id`); must be set for clickable rows. */
-  focusId?: string;
+  /** Row heading — plain string or rich text (e.g. a bidi-wrapped path). */
   title: ReactNode;
   description?: ReactNode;
+  /** Trailing control (switch, stepper, buttons…). Makes the row a `<div>`. */
+  children?: ReactNode;
   /** Extra content under the description (status lines, progress, links). */
-  footer?: ReactNode;
-  /** Trailing control. Its presence turns the row into a static `<div>`. */
-  trailing?: ReactNode;
+  extra?: ReactNode;
+  /** Force `button`/`div`; default: button only when clickable without controls. */
+  as?: 'button' | 'div';
+  /** Row id, exposed as `data-focus-id` for hub deep links. */
+  testId?: string;
   className?: string;
-  /** Only used when there is no `trailing` control (hub rows). */
   onClick?: () => void;
 }) {
-  const interactive = onClick !== undefined && trailing === undefined;
+  const interactive = as
+    ? as === 'button'
+    : onClick !== undefined && children === undefined;
   const Tag = (interactive ? 'button' : 'div') as 'button';
   return (
     <Tag
       {...(interactive ? { type: 'button' as const, onClick } : {})}
-      data-focus-id={focusId}
-      data-testid={focusId}
+      data-focus-id={testId}
+      data-testid={testId}
+      tabIndex={interactive ? undefined : -1}
       className={cn(
         'flex w-full items-center gap-3 rounded-2xl bg-sf-card px-4 py-3.5 text-start',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent',
         interactive && 'cursor-pointer hover:bg-sf-card-hover',
         className,
       )}
@@ -56,10 +64,10 @@ export function SettingRow({
             {description}
           </span>
         )}
-        {footer !== undefined && <span className="mt-2 block">{footer}</span>}
+        {extra !== undefined && <span className="mt-2 block">{extra}</span>}
       </span>
-      {trailing !== undefined && (
-        <span className="flex shrink-0 items-center gap-2">{trailing}</span>
+      {children !== undefined && (
+        <span className="flex shrink-0 items-center gap-2">{children}</span>
       )}
       {interactive && (
         <svg

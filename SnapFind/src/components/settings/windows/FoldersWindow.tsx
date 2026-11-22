@@ -15,10 +15,7 @@ import { openSettingsWindow } from '@/tauri/settings-windows';
 import { PlusIcon } from '@/components/ui/icons';
 import { useFocusRequests } from '../focus';
 import { FOCUS } from '../focusIds';
-import {
-  SettingsWindowShell,
-  type SectionWindowProps,
-} from '../SettingsWindowShell';
+import { SettingsWindowShell, type SectionWindowProps } from '../SettingsWindowShell';
 import { FolderRow } from '../controls/FolderRow';
 import { SettingsButton } from '../controls/SettingsButton';
 import { useSettingsData } from '../useSettingsData';
@@ -60,12 +57,9 @@ export function FoldersWindow({ focusId }: SectionWindowProps) {
 
   const options = readOptions(stored);
 
-  const saveOptions = useCallback(
-    (next: FolderOptions) => {
-      void updateSetting('folder_options', JSON.stringify(next));
-    },
-    [],
-  );
+  const saveOptions = useCallback((next: FolderOptions) => {
+    void updateSetting('folder_options', JSON.stringify(next));
+  }, []);
 
   const optionFor = (path: string, taken: ReadonlySet<string>): FolderOption =>
     options[path] ?? {
@@ -100,16 +94,11 @@ export function FoldersWindow({ focusId }: SectionWindowProps) {
   });
 
   const taken = new Set(
-    folders.map((folder) =>
-      (options[folder.folder]?.name ?? '').trim().toLowerCase(),
-    ),
+    folders.map((folder) => (options[folder.folder]?.name ?? '').trim().toLowerCase()),
   );
 
   return (
-    <SettingsWindowShell
-      title={t('section.folders')}
-      onBack={() => void openSettingsWindow('hub', { title: t('app.title') })}
-    >
+    <SettingsWindowShell title={t('section.folders')} onBack={() => void openSettingsWindow('hub')}>
       <p className="mt-4 max-w-[80ch] text-[15px] leading-relaxed text-sf-muted">
         {t('folders.intro')}
       </p>
@@ -131,11 +120,7 @@ export function FoldersWindow({ focusId }: SectionWindowProps) {
             return (
               <FolderRow
                 key={folder.folder}
-                focusId={
-                  folder.folder === folders[0]?.folder
-                    ? FOCUS.foldersList
-                    : undefined
-                }
+                focusId={folder.folder === folders[0]?.folder ? FOCUS.foldersList : undefined}
                 path={folder.folder}
                 count={folder.count}
                 name={option.name}
@@ -156,10 +141,7 @@ export function FoldersWindow({ focusId }: SectionWindowProps) {
                   void revealItemInDir(folder.folder).catch((cause: unknown) =>
                     setError(
                       t('common.error', {
-                        message:
-                          cause instanceof Error
-                            ? cause.message
-                            : String(cause),
+                        message: cause instanceof Error ? cause.message : String(cause),
                       }),
                     ),
                   );
@@ -171,10 +153,7 @@ export function FoldersWindow({ focusId }: SectionWindowProps) {
                     .catch((cause: unknown) =>
                       setError(
                         t('common.error', {
-                          message:
-                            cause instanceof Error
-                              ? cause.message
-                              : String(cause),
+                          message: cause instanceof Error ? cause.message : String(cause),
                         }),
                       ),
                     );

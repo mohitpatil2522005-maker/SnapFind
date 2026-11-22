@@ -11,7 +11,7 @@ import {
   rebuildSearchIndex,
   getStats,
 } from '@/tauri/commands';
-import { updateSetting, settings } from '@/state/settings';
+import { updateSetting } from '@/state/settings';
 import type { AppSettings } from '@/state/settings';
 
 interface IndexingSettingsProps {
@@ -19,7 +19,7 @@ interface IndexingSettingsProps {
 }
 
 export function IndexingSettings({ settings }: IndexingSettingsProps) {
-  const s = settings.get();
+  const s = settings;
   const [cache, setCache] = useState<{ files: number; bytes: number } | null>(null);
   const [stats, setStats] = useState<{
     totalImages: number;

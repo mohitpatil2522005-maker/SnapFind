@@ -1,239 +1,203 @@
-//! Inline SVG glyphs for the settings surface (stroke style, 24×24 grid).
-//! No icon dependency: these are the shapes the settings design calls for.
+//! Inline SVG glyph set for the settings windows (no new dependency,
+//! docs/settings-windows-plan.md §8). All icons are 24×24 stroke glyphs sized
+//! via `className`; `currentColor` inherits text colour.
 
 import type { SVGProps } from 'react';
-import { cn } from '@/lib/utils/cn';
 
 type IconProps = SVGProps<SVGSVGElement>;
 
-function Glyph({ className, children, ...props }: IconProps) {
+function base(props: IconProps): IconProps {
+  return {
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.8,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    'aria-hidden': true,
+    ...props,
+  };
+}
+
+export function AppLogo({ className, ...props }: IconProps) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.7}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-      className={cn('size-6', className)}
-      {...props}
-    >
-      {children}
+    <svg viewBox="0 0 32 32" aria-hidden className={className ?? 'size-8'} {...props}>
+      <rect width="32" height="32" rx="8" fill="#4db8ff" />
+      <path
+        d="M10 13.5a6 6 0 0 1 12 0M22 18.5a6 6 0 0 1-12 0"
+        stroke="#10161c"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <circle cx="16" cy="16" r="2.2" fill="#10161c" />
+    </svg>
+  );
+}
+
+export function ChevronDownIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
+export function ChevronRightIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m9 6 6 6-6 6" />
     </svg>
   );
 }
 
 export function KeyboardIcon(props: IconProps) {
   return (
-    <Glyph {...props}>
-      <rect x="2" y="6" width="20" height="12" rx="2.5" />
-      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" />
-    </Glyph>
+    <svg {...base(props)}>
+      <rect x="3" y="6" width="18" height="12" rx="2" />
+      <path d="M7 10h.01M11 10h.01M15 10h.01M17 10h.01M7 14h10" />
+    </svg>
   );
 }
 
 export function PowerIcon(props: IconProps) {
   return (
-    <Glyph {...props}>
+    <svg {...base(props)}>
       <path d="M12 3v9" />
-      <path d="M7.4 6.6a7 7 0 1 0 9.2 0" />
-    </Glyph>
+      <path d="M18.4 6.6a9 9 0 1 1-12.8 0" />
+    </svg>
   );
 }
 
 export function FolderIcon(props: IconProps) {
   return (
-    <Glyph {...props}>
+    <svg {...base(props)}>
       <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-    </Glyph>
+    </svg>
   );
 }
 
 export function FolderOpenIcon(props: IconProps) {
   return (
-    <Glyph {...props}>
-      <path d="M2.5 8V6.5a2 2 0 0 1 2-2h4L11 6.5h6.5a2 2 0 0 1 2 2V9" />
-      <path d="M2.5 8.5h19l-2.1 8.6a2 2 0 0 1-1.95 1.5H5.8a2 2 0 0 1-1.95-1.6z" />
-    </Glyph>
+    <svg {...base(props)}>
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H6.5a2 2 0 0 0-1.9 1.4L3 17z" />
+      <path d="M3 17 4.6 11.4A2 2 0 0 1 6.5 10H21l-1.6 5.6a2 2 0 0 1-1.9 1.4z" />
+    </svg>
   );
 }
 
 export function TrashIcon(props: IconProps) {
   return (
-    <Glyph {...props}>
-      <path d="M4 7h16M9.5 7V4.8h5V7" />
-      <path d="M6.3 7l.9 12a2 2 0 0 0 2 1.9h5.6a2 2 0 0 0 2-1.9l.9-12" />
-      <path d="M10 11v6M14 11v6" />
-    </Glyph>
+    <svg {...base(props)}>
+      <path d="M4 7h16M10 11v6M14 11v6" />
+      <path d="M6 7v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7" />
+      <path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
   );
 }
 
 export function PlusIcon(props: IconProps) {
   return (
-    <Glyph {...props}>
+    <svg {...base(props)}>
       <path d="M12 5v14M5 12h14" />
-    </Glyph>
-  );
-}
-
-export function ChevronRightIcon(props: IconProps) {
-  return (
-    <Glyph {...props}>
-      <path d="m9.5 6 6 6-6 6" />
-    </Glyph>
-  );
-}
-
-export function ChevronUpIcon(props: IconProps) {
-  return (
-    <Glyph {...props}>
-      <path d="m6 14.5 6-6 6 6" />
-    </Glyph>
-  );
-}
-
-export function ChevronDownIcon(props: IconProps) {
-  return (
-    <Glyph {...props}>
-      <path d="m6 9.5 6 6 6-6" />
-    </Glyph>
+    </svg>
   );
 }
 
 export function EyeIcon(props: IconProps) {
   return (
-    <Glyph {...props}>
-      <path d="M2.5 12c2.6-4.6 5.8-6.9 9.5-6.9s6.9 2.3 9.5 6.9" />
-      <circle cx="12" cy="13.2" r="2.7" />
-    </Glyph>
-  );
-}
-
-export function DownloadIcon(props: IconProps) {
-  return (
-    <Glyph {...props}>
-      <path d="M12 4v10.5" />
-      <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
-      <path d="M5 20h14" />
-    </Glyph>
-  );
-}
-
-export function ChipIcon(props: IconProps) {
-  return (
-    <Glyph {...props}>
-      <rect x="6" y="6" width="12" height="12" rx="2" />
-      <rect x="9.5" y="9.5" width="5" height="5" rx="1" />
-      <path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3" />
-    </Glyph>
+    <svg {...base(props)}>
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
   );
 }
 
 export function TypeIcon(props: IconProps) {
   return (
-    <Glyph {...props}>
-      <path d="M2.5 18.5 6.8 6.5l4.3 12" />
-      <path d="M4 14.6h5.6" />
-      <path d="M21.5 18.5l-3-8-3 8" />
-      <path d="M19.5 15.7h-4" />
-    </Glyph>
+    <svg {...base(props)}>
+      <path d="M4 7V5h16v2M9 19h6M12 5v14" />
+    </svg>
+  );
+}
+
+export function ChipIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="7" y="7" width="10" height="10" rx="2" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
+    </svg>
+  );
+}
+
+export function ModelIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="M9 9h6v6H9zM9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2" />
+    </svg>
+  );
+}
+
+export function DownloadIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 3v12m0 0 4-4m-4 4-4-4" />
+      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+    </svg>
   );
 }
 
 export function CloudIcon(props: IconProps) {
   return (
-    <Glyph {...props}>
-      <path d="M17.4 18.5a3.6 3.6 0 0 0 .5-7.16A5.6 5.6 0 0 0 7.4 9.9a4.3 4.3 0 0 0 .3 8.6z" />
-    </Glyph>
+    <svg {...base(props)}>
+      <path d="M17.5 19a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.3 2A4 4 0 0 0 7 19z" />
+    </svg>
   );
 }
 
 export function ActivityIcon(props: IconProps) {
   return (
-    <Glyph {...props}>
-      <rect x="3" y="4.5" width="18" height="15" rx="3" />
-      <path d="M7 12.2h2.3l1.6-3.2 2.2 6 1.5-2.8H17" />
-    </Glyph>
-  );
-}
-
-export function LayersIcon(props: IconProps) {
-  return (
-    <Glyph {...props}>
-      <path d="m12 3.5 8.5 4.6-8.5 4.6-8.5-4.6z" />
-      <path d="m3.5 13.2 8.5 4.6 8.5-4.6" />
-    </Glyph>
+    <svg {...base(props)}>
+      <path d="M3 12h4l2.5-7 5 14L17 12h4" />
+    </svg>
   );
 }
 
 export function ImageIcon(props: IconProps) {
   return (
-    <Glyph {...props}>
-      <rect x="3" y="5" width="18" height="14" rx="2.5" />
-      <circle cx="8.8" cy="10" r="1.5" />
-      <path d="m4.2 17.2 4.6-3.9 3.3 2.7 3.4-3.2 4.3 3.9" />
-    </Glyph>
+    <svg {...base(props)}>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <circle cx="9" cy="9" r="2" />
+      <path d="m21 15-4.5-4.5L7 20" />
+    </svg>
+  );
+}
+
+export function LayersIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m12 2 9 5-9 5-9-5z" />
+      <path d="m3 12 9 5 9-5" />
+      <path d="m3 17 9 5 9-5" />
+    </svg>
   );
 }
 
 export function GlobeIcon(props: IconProps) {
   return (
-    <Glyph {...props}>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M3.6 12h16.8" />
-      <path d="M12 3.5c2.4 2.5 3.6 5.3 3.6 8.5s-1.2 6-3.6 8.5c-2.4-2.5-3.6-5.3-3.6-8.5s1.2-6 3.6-8.5" />
-    </Glyph>
-  );
-}
-
-export function ExternalLinkIcon(props: IconProps) {
-  return (
-    <Glyph {...props}>
-      <path d="M14 4.5h5.5V10" />
-      <path d="M19.5 4.5 11 13" />
-      <path d="M18 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4.5" />
-    </Glyph>
-  );
-}
-
-export function GearIcon(props: IconProps) {
-  return (
-    <Glyph {...props}>
-      <circle cx="12" cy="12" r="3.2" />
-      <path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7" />
-    </Glyph>
-  );
-}
-
-export function CheckIcon(props: IconProps) {
-  return (
-    <Glyph {...props}>
-      <path d="m5 12.6 4.6 4.6L19 7.4" />
-    </Glyph>
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+    </svg>
   );
 }
 
 export function SearchIcon(props: IconProps) {
   return (
-    <Glyph {...props}>
+    <svg {...base(props)}>
       <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.8-3.8" />
-    </Glyph>
-  );
-}
-
-/** Product mark: rounded tile with a magnifier (app icon in the title bar). */
-export function AppLogo({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-indigo-500 text-white',
-        className,
-      )}
-    >
-      <SearchIcon className="size-5" />
-    </span>
+      <path d="m21 21-4.3-4.3" />
+    </svg>
   );
 }

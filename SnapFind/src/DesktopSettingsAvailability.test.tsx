@@ -1,9 +1,7 @@
-import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { describe as describeSkip } from 'vitest';
 
-// DesktopSettingsAvailability was removed; settings now live in SettingsModal.
-// Keep this file as a placeholder to avoid breaking the test suite.
+// DesktopSettingsAvailability was removed; settings now live in the settings
+// windows. Keep this placeholder so the suite stays green.
 describe.skip('desktop settings availability', () => {
   it('placeholder', () => {
     expect(true).toBe(true);

@@ -1,21 +1,25 @@
-//! Accessible toggle with a visible On/Off word (colour-independent state,
-//! docs/settings-windows-plan.md §6.5). Wraps `ui/switch` styling into the
-//! dark sf-* theme. `aria-checked` comes from the native checkbox.
+//! Accessible toggle with a visible On/Off status word (colour-independent
+//! state, docs/settings-windows-plan.md §6.5). Dark sf-* theme; `aria-checked`
+//! comes from the `role="switch"` button. Logical layout — RTL mirrors free.
 
 import { useId } from 'react';
 import { cn } from '@/lib/utils/cn';
 
 export function ToggleSwitch({
   checked,
-  onChange,
+  onCheckedChange,
   label,
+  statusLabel,
   disabled,
   className,
 }: {
   checked: boolean;
-  onChange: (checked: boolean) => void;
-  /** Visible state word (On/Off); also the switch's accessible name. */
+  /** Called with the next state when the switch is activated. */
+  onCheckedChange: (checked: boolean) => void;
+  /** Accessible name of the switch (row title). */
   label: string;
+  /** Visible state word under the switch (On/Off from the catalog). */
+  statusLabel: string;
   disabled?: boolean;
   className?: string;
 }) {
@@ -29,12 +33,12 @@ export function ToggleSwitch({
         aria-checked={checked}
         aria-label={label}
         disabled={disabled}
-        onClick={() => onChange(!checked)}
+        onClick={() => onCheckedChange(!checked)}
         className={cn(
           'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent',
           checked ? 'bg-sf-accent' : 'bg-sf-field',
-          disabled && 'bg-sf-disabled cursor-not-allowed opacity-70',
+          disabled && 'cursor-not-allowed bg-sf-disabled opacity-70',
         )}
       >
         <span
@@ -54,7 +58,7 @@ export function ToggleSwitch({
           disabled ? 'text-sf-disabled-text' : 'text-sf-muted',
         )}
       >
-        {label}
+        {statusLabel}
       </span>
     </span>
   );

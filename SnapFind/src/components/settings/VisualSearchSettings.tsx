@@ -3,7 +3,7 @@
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { SettingsSection } from './SettingsSection';
-import { updateSetting, settings } from '@/state/settings';
+import { updateSetting } from '@/state/settings';
 import type { AppSettings } from '@/state/settings';
 
 interface VisualSearchSettingsProps {
@@ -11,7 +11,7 @@ interface VisualSearchSettingsProps {
 }
 
 export function VisualSearchSettings({ settings }: VisualSearchSettingsProps) {
-  const s = settings.get();
+  const s = settings;
 
   return (
     <SettingsSection

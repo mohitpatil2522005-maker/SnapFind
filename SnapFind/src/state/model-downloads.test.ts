@@ -1,3 +1,8 @@
+//! Model download store tests. These exercise the **verified** backend
+//! contract (`commands/models.rs`): `get_model_status` takes `{ modelId }` and
+//! returns a camelCase `ModelStatus`; `save_model_chunk` takes a raw
+//! octet-stream body with `x-model-id` / `x-offset` headers.
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@tauri-apps/api/core', () => ({
@@ -8,101 +13,124 @@ import { invoke } from '@tauri-apps/api/core';
 import {
   cancelModelDownload,
   modelDownloads,
-  refreshModelStatus,
+  modelState,
+  refreshModel,
   startModelDownload,
 } from './model-downloads';
 
 const invokeMock = vi.mocked(invoke);
-
-const INITIAL = { status: 'not-installed', receivedBytes: 0, totalBytes: 0 } as const;
+const CLIP = 'clip-vit-base-patch16';
+const GEMMA = 'embeddinggemma-2-text';
 
 function resetDownloads(): void {
-  modelDownloads['clip-vit-base-patch16'].set({ ...INITIAL });
-  modelDownloads['embeddinggemma-2-text'].set({ ...INITIAL });
+  modelDownloads.set({});
 }
 
 describe('model downloads store', () => {
   beforeEach(() => {
     invokeMock.mockReset();
     resetDownloads();
+    vi.unstubAllGlobals();
   });
 
-  it('starts every model as not-installed with zero bytes', () => {
-    expect(modelDownloads['clip-vit-base-patch16'].get()).toEqual(INITIAL);
-    expect(modelDownloads['embeddinggemma-2-text'].get()).toEqual(INITIAL);
+  it('starts from the registry defaults', () => {
+    expect(modelState(CLIP).status).toBe('unknown');
+    expect(modelState(CLIP).downloadedBytes).toBe(0);
+    expect(modelState(GEMMA).downloadAvailable).toBe(false);
   });
 
-  it('marks a model unavailable when get_model_status is missing', async () => {
-    invokeMock.mockRejectedValue(new Error('command get_model_status not found'));
-    await refreshModelStatus('clip-vit-base-patch16');
-    expect(modelDownloads['clip-vit-base-patch16'].get().status).toBe('unavailable');
+  it('maps get_model_status onto the row state', async () => {
+    invokeMock.mockResolvedValue({
+      id: CLIP,
+      displayName: 'CLIP ViT-B/16',
+      totalBytes: 391_000_000,
+      downloadedBytes: 137_000_000,
+      installed: false,
+      sourceUrl: 'https://huggingface.co/Xenova/clip-vit-base-patch16',
+      downloadUrl:
+        'https://huggingface.co/Xenova/clip-vit-base-patch16/resolve/main/onnx/model.onnx',
+      license: 'MIT (OpenAI CLIP)',
+      downloadAvailable: true,
+    });
+    await refreshModel(CLIP);
     expect(invokeMock).toHaveBeenCalledWith('get_model_status', {
-      model: 'clip-vit-base-patch16',
+      modelId: CLIP,
+    });
+    expect(modelState(CLIP)).toMatchObject({
+      status: 'not-installed',
+      totalBytes: 391_000_000,
+      downloadedBytes: 137_000_000,
+      downloadAvailable: true,
     });
   });
 
-  it('maps an installed backend response', async () => {
-    const totalBytes = 391 * 1024 * 1024;
-    invokeMock.mockResolvedValue({ status: 'installed', receivedBytes: totalBytes, totalBytes });
-    await refreshModelStatus('clip-vit-base-patch16');
-    expect(modelDownloads['clip-vit-base-patch16'].get()).toEqual({
-      status: 'installed',
-      receivedBytes: totalBytes,
-      totalBytes,
+  it('falls back to "unknown" when the backend command is missing', async () => {
+    invokeMock.mockRejectedValue(new Error('command get_model_status not found'));
+    await refreshModel(CLIP);
+    expect(modelState(CLIP).status).toBe('unknown');
+  });
+
+  it('refuses to download a model the registry marks unavailable', async () => {
+    await startModelDownload(GEMMA);
+    expect(modelState(GEMMA).status).toBe('unavailable');
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it('streams chunks with raw bodies and reports real progress', async () => {
+    invokeMock.mockResolvedValue(4);
+    const chunks = [new Uint8Array([1, 2, 3, 4]), new Uint8Array([5, 6])];
+    let index = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        body: {
+          getReader: () => ({
+            read: async () =>
+              index < chunks.length
+                ? { done: false, value: chunks[index++] }
+                : { done: true, value: undefined },
+          }),
+        },
+      })),
+    );
+    modelState(CLIP); // ensure defaults
+    await refreshModel(CLIP).catch(() => undefined);
+    // Without a backend the registry marks CLIP downloadable via fallback only
+    // after refresh; force the verified URL for this test:
+    modelDownloads.set({
+      ...modelDownloads.get(),
+      [CLIP]: {
+        ...modelState(CLIP),
+        downloadAvailable: true,
+        downloadUrl: 'https://example.test/model.onnx',
+      },
     });
+
+    await startModelDownload(CLIP);
+
+    expect(invokeMock).toHaveBeenCalledWith(
+      'save_model_chunk',
+      expect.any(Uint8Array),
+      {
+        headers: { 'x-model-id': CLIP, 'x-offset': '0' },
+      },
+    );
+    expect(modelState(CLIP).status).toBe('installed');
+    expect(modelState(CLIP).downloadedBytes).toBe(6);
   });
 
-  it('maps a downloading backend response', async () => {
-    invokeMock.mockResolvedValue({ status: 'downloading', receivedBytes: 100, totalBytes: 1000 });
-    await refreshModelStatus('embeddinggemma-2-text');
-    expect(modelDownloads['embeddinggemma-2-text'].get()).toEqual({
-      status: 'downloading',
-      receivedBytes: 100,
-      totalBytes: 1000,
+  it('resets to not-installed after a cancel', () => {
+    modelDownloads.set({
+      ...modelDownloads.get(),
+      [GEMMA]: {
+        ...modelState(GEMMA),
+        status: 'downloading',
+        downloadedBytes: 50,
+      },
     });
-  });
-
-  it('treats unknown backend statuses as unavailable', async () => {
-    invokeMock.mockResolvedValue({ status: 'weird' });
-    await refreshModelStatus('clip-vit-base-patch16');
-    expect(modelDownloads['clip-vit-base-patch16'].get().status).toBe('unavailable');
-  });
-
-  it('marks a model unavailable when download_model is missing', async () => {
-    invokeMock.mockRejectedValue(new Error('command download_model not found'));
-    await startModelDownload('embeddinggemma-2-text');
-    expect(modelDownloads['embeddinggemma-2-text'].get().status).toBe('unavailable');
-  });
-
-  it('transitions to downloading when the download starts', async () => {
-    invokeMock.mockResolvedValue(undefined);
-    await startModelDownload('clip-vit-base-patch16');
-    expect(modelDownloads['clip-vit-base-patch16'].get().status).toBe('downloading');
-  });
-
-  it('resets a model after a successful cancel', async () => {
-    invokeMock.mockResolvedValue(undefined);
-    modelDownloads['embeddinggemma-2-text'].set({
-      status: 'downloading',
-      receivedBytes: 50,
-      totalBytes: 200,
-    });
-    await cancelModelDownload('embeddinggemma-2-text');
-    expect(modelDownloads['embeddinggemma-2-text'].get()).toEqual(INITIAL);
-  });
-
-  it('leaves state untouched when cancel_model_download is unavailable', async () => {
-    invokeMock.mockRejectedValue(new Error('command cancel_model_download not found'));
-    modelDownloads['clip-vit-base-patch16'].set({
-      status: 'downloading',
-      receivedBytes: 50,
-      totalBytes: 200,
-    });
-    await cancelModelDownload('clip-vit-base-patch16');
-    expect(modelDownloads['clip-vit-base-patch16'].get()).toEqual({
-      status: 'downloading',
-      receivedBytes: 50,
-      totalBytes: 200,
-    });
+    cancelModelDownload(GEMMA);
+    expect(modelState(GEMMA).status).toBe('not-installed');
+    expect(modelState(GEMMA).downloadedBytes).toBe(50); // partial kept for resume
   });
 });

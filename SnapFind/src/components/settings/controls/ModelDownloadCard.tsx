@@ -9,7 +9,7 @@
 //! stringified by `interpolate`.
 
 import { useI18n } from '@/lib/i18n';
-import { DownloadIcon, ModelIcon } from '@/components/ui/icons';
+import { CloudIcon, DownloadIcon } from '@/components/ui/icons';
 import { SettingRow } from './SettingRow';
 import { SettingsButton } from './SettingsButton';
 import { ProgressBar } from './ProgressBar';
@@ -32,6 +32,20 @@ export function ModelDownloadCard({
 }: ModelDownloadCardProps) {
   const { t, fmt } = useI18n();
   const { status } = model;
+  const sourceUrl = model.sourceUrl;
+  // Model hubs list sizes in decimal megabytes ("391 MB"), so model sizes use
+  // 1000-based steps here while the thumbnail cache keeps 1024-based ones.
+  const modelSize = (bytes: number): string => {
+    const units = ['b', 'kb', 'mb', 'gb', 'tb'] as const;
+    let value = Math.max(0, bytes);
+    let index = 0;
+    while (value >= 1000 && index < units.length - 1) {
+      value /= 1000;
+      index += 1;
+    }
+    const digits = index === 0 || value >= 100 ? 0 : 1;
+    return `${fmt.number(value, { maximumFractionDigits: digits })}\u00A0${t(`unit.${units[index]}`)}`;
+  };
   const total = model.totalBytes;
   const done = model.downloadedBytes;
   const downloading = status === 'downloading';
@@ -41,26 +55,27 @@ export function ModelDownloadCard({
 
   const description = (() => {
     if (downloading) return t('model.downloading');
-    if (installed) return t('model.installed', { size: fmt.bytes(total) });
+    if (installed) return t('model.installed', { size: modelSize(total) });
     if (status === 'error') {
       return t('model.error', { message: model.error ?? '' });
     }
     if (unavailable) return t('model.unavailable');
-    return t('model.notInstalled', { size: fmt.bytes(total) });
+    return t('model.notInstalled', { size: modelSize(total) });
   })();
 
   const progressLine = t('model.progress', {
-    done: fmt.bytes(done),
-    total: fmt.bytes(total),
+    done: modelSize(done),
+    total: modelSize(total),
   });
 
   return (
     <SettingRow
-      icon={<ModelIcon />}
-      focusId={focusId}
+      as="div"
+      icon={<CloudIcon />}
+      testId={focusId}
       title={t('model.title', { name: model.displayName })}
       description={description}
-      footer={
+      extra={
         <>
           {withProgress && total > 0 ? (
             <div className="max-w-[520px]">
@@ -68,19 +83,21 @@ export function ModelDownloadCard({
               <p className="mt-1 text-xs text-sf-muted">{progressLine}</p>
             </div>
           ) : null}
-          <span className="block text-xs text-sf-muted">
-            {model.displayName} · {model.license} ·{' '}
-            <button
-              type="button"
-              className="text-sf-accent underline decoration-dotted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent"
-              onClick={() => void openExternal(model.sourceUrl)}
-            >
-              {model.sourceLabel}
-            </button>
-          </span>
+          {sourceUrl ? (
+            <span className="block text-xs text-sf-muted">
+              {model.displayName} · {model.license} ·{' '}
+              <button
+                type="button"
+                className="text-sf-accent underline decoration-dotted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent"
+                onClick={() => void openExternal(sourceUrl)}
+              >
+                {model.sourceLabel}
+              </button>
+            </span>
+          ) : null}
         </>
       }
-      trailing={
+      children={
         downloading ? (
           <SettingsButton onClick={onCancel}>{t('model.cancel')}</SettingsButton>
         ) : installed || unavailable ? null : (

@@ -16,10 +16,7 @@ import { openSettingsWindow } from '@/tauri/settings-windows';
 import { TypeIcon } from '@/components/ui/icons';
 import { useFocusRequests } from '../focus';
 import { FOCUS } from '../focusIds';
-import {
-  SettingsWindowShell,
-  type SectionWindowProps,
-} from '../SettingsWindowShell';
+import { SettingsWindowShell, type SectionWindowProps } from '../SettingsWindowShell';
 import { SettingRow } from '../controls/SettingRow';
 import { ToggleSwitch } from '../controls/ToggleSwitch';
 import { ModelDownloadCard } from '../controls/ModelDownloadCard';
@@ -36,24 +33,20 @@ export function MeaningSearchWindow({ focusId }: SectionWindowProps) {
   const model = models[EMBEDDING_MODEL_ID] ?? modelState(EMBEDDING_MODEL_ID);
 
   return (
-    <SettingsWindowShell
-      title={t('section.meaning')}
-      onBack={() => void openSettingsWindow('hub', { title: t('app.title') })}
-    >
+    <SettingsWindowShell title={t('section.meaning')} onBack={() => void openSettingsWindow('hub')}>
       <div className="mt-8 space-y-3">
         <SettingRow
+          as="div"
           icon={<TypeIcon />}
-          focusId={FOCUS.meaningToggle}
+          testId={FOCUS.meaningToggle}
           title={t('meaning.toggle.title')}
           description={t('meaning.toggle.desc')}
-          trailing={
+          children={
             <ToggleSwitch
               checked={meaningEnabled}
-              label={t('meaning.toggle.title')}
-              statusLabel={meaningEnabled ? t('common.on') : t('common.off')}
-              onCheckedChange={(checked) =>
-                void updateSetting('meaning_search_enabled', String(checked))
-              }
+              label={meaningEnabled ? t('common.on') : t('common.off')}
+              accessibleName={t('meaning.toggle.title')}
+              onChange={(checked) => void updateSetting('meaning_search_enabled', String(checked))}
             />
           }
         />

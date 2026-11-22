@@ -6,8 +6,7 @@ use rusqlite::{Connection, named_params};
 
 use super::hybrid::{self, ChannelRanks, FusedCandidate};
 use super::search_models::{
-    FolderInfo, SearchCursor, SearchError, SearchPage, SearchQuery, SearchResult,
-    SearchFilters,
+    FolderInfo, SearchCursor, SearchError, SearchFilters, SearchPage, SearchQuery, SearchResult,
 };
 use super::semantic_models::EmbeddingKind;
 use crate::jina::client;
@@ -20,10 +19,11 @@ pub const CHANNEL_WINDOW: usize = 200;
 /// Characters of OCR text sent to the reranker per candidate.
 const RERANK_DOC_CHARS: usize = 1200;
 
-/// Tauri-managed state for the search commands. The integrator should register
-/// this in `lib.rs` setup with `.manage(SearchState { db: Mutex::new(conn) })`.
+/// Tauri-managed state for the search commands: a dedicated read connection so
+/// a slow semantic query never blocks the OCR/import writer. Registered in
+/// `lib.rs` setup with `.manage(SearchState { db: Arc::new(Mutex::new(conn)) })`.
 pub struct SearchState {
-    pub db: Mutex<Connection>,
+    pub db: std::sync::Arc<Mutex<Connection>>,
 }
 
 /// Everything the hybrid path needs from the Jina subsystem.
@@ -142,10 +142,7 @@ fn now_ms() -> i64 {
 /// Parse the desktop search language without allowing filter syntax to leak
 /// into FTS. Unsupported visual/semantic operators intentionally fall back to
 /// lexical search until an optional local model provider is available.
-pub fn parse_query(
-    input: &str,
-    mut filters: SearchFilters,
-) -> (String, SearchFilters) {
+pub fn parse_query(input: &str, mut filters: SearchFilters) -> (String, SearchFilters) {
     let mut text = Vec::new();
     for token in tokenize(input) {
         let raw = match token {
@@ -225,6 +222,9 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> Option<i64> {
 
 /// Search OCR text with FTS5, plus optional semantic/visual channels and
 /// reranking. Everything is local unless a `SemanticContext` is supplied.
+///
+/// Kept as the context-free entry point for tests and future callers.
+#[allow(dead_code)]
 pub fn search(conn: &Connection, query: &SearchQuery) -> Result<SearchPage, SearchError> {
     search_with(conn, query, None)
 }
@@ -249,7 +249,12 @@ pub fn search_with(
     let (text_ranks, visual_ranks, semantic_used, visual_used) =
         semantic_channels(conn, &search_text, &parsed_filters, semantic);
 
-    if lexical_ranks.is_empty() && text_ranks.is_empty() && visual_ranks.is_empty() {
+    let ranks = ChannelRanks {
+        lexical: lexical_ranks,
+        text: text_ranks,
+        visual: visual_ranks,
+    };
+    if ranks.is_empty() {
         return Ok(SearchPage {
             results: Vec::new(),
             next_cursor: None,
@@ -259,11 +264,6 @@ pub fn search_with(
         });
     }
 
-    let ranks = ChannelRanks {
-        lexical: lexical_ranks,
-        text: text_ranks,
-        visual: visual_ranks,
-    };
     let fused = hybrid::fuse(&ranks);
 
     let (ordered, reranked) = rerank(
@@ -306,10 +306,13 @@ pub fn search_with(
 
     let mut results = Vec::with_capacity(page_ids.len());
     for (image_id, score, created_at) in &page_ids {
-        let Some(row) = rows.remove(image_id) else { continue };
-        let snippet = snippets.get(image_id).cloned().unwrap_or_else(|| {
-            hybrid::best_snippet(&row.full_text, &terms, 140)
-        });
+        let Some(row) = rows.remove(image_id) else {
+            continue;
+        };
+        let snippet = snippets
+            .get(image_id)
+            .cloned()
+            .unwrap_or_else(|| hybrid::best_snippet(&row.full_text, &terms, 140));
         results.push(SearchResult {
             image_id: row.image_id,
             file_path: row.file_path,
@@ -407,7 +410,12 @@ fn lexical_channel(
             ":source": filters.source.as_deref(),
             ":limit": CHANNEL_WINDOW as i64,
         },
-        |row| Ok((row.get::<_, String>("image_id")?, row.get::<_, String>("snippet")?)),
+        |row| {
+            Ok((
+                row.get::<_, String>("image_id")?,
+                row.get::<_, String>("snippet")?,
+            ))
+        },
     )?;
 
     let mut out = Vec::new();
@@ -418,10 +426,7 @@ fn lexical_channel(
 }
 
 /// Image ids allowed by the active filters (also the semantic channel universe).
-fn allowed_ids(
-    conn: &Connection,
-    filters: &SearchFilters,
-) -> Result<HashSet<String>, SearchError> {
+fn allowed_ids(conn: &Connection, filters: &SearchFilters) -> Result<HashSet<String>, SearchError> {
     let mut stmt = conn.prepare(
         "SELECT i.id FROM images AS i JOIN ocr_results AS o ON o.image_id = i.id
          WHERE i.is_deleted = 0
@@ -514,7 +519,12 @@ fn semantic_channels(
         }
     }
 
-    (text_ids, visual_ids, text_on && text_ok, visual_on && visual_ok)
+    (
+        text_ids,
+        visual_ids,
+        text_on && text_ok,
+        visual_on && visual_ok,
+    )
 }
 
 fn query_vector(
@@ -556,8 +566,7 @@ fn query_vector(
     if !normalize(&mut vector) {
         return None;
     }
-    ctx.cache
-        .store_query_embedding(cache_key, vector.clone());
+    ctx.cache.store_query_embedding(cache_key, vector.clone());
     Some(vector)
 }
 
@@ -584,7 +593,11 @@ fn rerank(
         return (hybrid::apply_rerank(fused, &[]), false);
     }
 
-    let ids: Vec<String> = fused.iter().take(window).map(|c| c.image_id.clone()).collect();
+    let ids: Vec<String> = fused
+        .iter()
+        .take(window)
+        .map(|c| c.image_id.clone())
+        .collect();
     let texts = match fetch_texts(conn, &ids) {
         Ok(texts) => texts,
         Err(err) => {
@@ -623,7 +636,9 @@ fn rerank(
                 let mapped: Vec<(usize, f32)> = hits
                     .into_iter()
                     .filter_map(|(doc_index, score)| {
-                        documents.get(doc_index).map(|(candidate, _)| (*candidate, score))
+                        documents
+                            .get(doc_index)
+                            .map(|(candidate, _)| (*candidate, score))
                     })
                     .collect();
                 ctx.cache.store_rerank_result(key, mapped.clone());
@@ -681,10 +696,7 @@ fn created_at_map<'a>(
 }
 
 /// Full text for the rerank window, in fused order.
-fn fetch_texts(
-    conn: &Connection,
-    ids: &[String],
-) -> Result<Vec<(usize, String)>, SearchError> {
+fn fetch_texts(conn: &Connection, ids: &[String]) -> Result<Vec<(usize, String)>, SearchError> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -1150,8 +1162,15 @@ mod tests {
         // img2 ("Invoice total 1234 at cafe") is close to the query vector.
         let mut vector = vec![0.0f32; TEXT_DIMENSIONS];
         vector[0] = 1.0;
-        upsert_embedding(&conn, "img2", EmbeddingKind::Text, &config.text_model, "h", &vector)
-            .unwrap();
+        upsert_embedding(
+            &conn,
+            "img2",
+            EmbeddingKind::Text,
+            &config.text_model,
+            "h",
+            &vector,
+        )
+        .unwrap();
 
         let text = "bill";
         let key = format!("Text|{}|{text}", config.text_model);
@@ -1183,12 +1202,16 @@ mod tests {
 
         let mut vector = vec![0.0f32; TEXT_DIMENSIONS];
         vector[0] = 1.0;
-        upsert_embedding(&conn, "img1", EmbeddingKind::Text, &config.text_model, "h", &vector)
-            .unwrap();
-        cache.store_query_embedding(
-            format!("Text|{}|bill", config.text_model),
-            vector,
-        );
+        upsert_embedding(
+            &conn,
+            "img1",
+            EmbeddingKind::Text,
+            &config.text_model,
+            "h",
+            &vector,
+        )
+        .unwrap();
+        cache.store_query_embedding(format!("Text|{}|bill", config.text_model), vector);
 
         let ctx = SemanticContext {
             config: &config,

@@ -1,5 +1,46 @@
 @import 'tailwindcss';
 
+/* Settings-window design tokens (dark surfaces, cyan accent) — see
+   docs/settings-windows-plan.md §4. Named `sf-*` so the main window theme is
+   untouched. */
+@theme {
+  --color-sf-canvas: #1b1b1d;
+  --color-sf-card: #2a2a2c;
+  --color-sf-card-hover: #323234;
+  --color-sf-text: #f2f2f5;
+  --color-sf-muted: #a5a5ab;
+  --color-sf-accent: #4db8ff;
+  --color-sf-accent-strong: #2f9fe8;
+  --color-sf-on-accent: #10161c;
+  --color-sf-positive: #7ad97a;
+  --color-sf-button: #3a3a3c;
+  --color-sf-button-hover: #454547;
+  --color-sf-field: #1f1f21;
+  --color-sf-line: #48484a;
+  --color-sf-disabled: #2e2e30;
+  --color-sf-disabled-text: #6a6a6e;
+  --color-sf-danger: #ff7a70;
+}
+
+@layer components {
+  /* Determinate progress for model downloads. Native <progress> keeps real
+     semantics (no aria plumbing) and needs no inline styles. */
+  .sf-progress {
+    @apply h-1.5 w-full appearance-none overflow-hidden rounded-full bg-sf-line;
+  }
+  .sf-progress::-webkit-progress-bar {
+    background: var(--color-sf-line);
+  }
+  .sf-progress::-webkit-progress-value {
+    background: var(--color-sf-accent);
+    border-radius: 9999px;
+  }
+  .sf-progress::-moz-progress-bar {
+    background: var(--color-sf-accent);
+    border-radius: 9999px;
+  }
+}
+
 @layer base {
   html,
   body,

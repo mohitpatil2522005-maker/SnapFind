@@ -23,10 +23,7 @@ use crate::jina::load_config;
 use crate::jina::vector::EmbeddingCache;
 
 /// Build the status payload from settings, counters and worker flags.
-fn build_status(
-    db: &DbState,
-    control: &EmbeddingControl,
-) -> Result<SemanticStatus, AppError> {
+fn build_status(db: &DbState, control: &EmbeddingControl) -> Result<SemanticStatus, AppError> {
     let conn = db.lock()?;
     let config = load_config(&conn);
     let counts = counts(&conn)?;
@@ -62,7 +59,6 @@ fn status_from(
 #[tauri::command]
 pub fn get_semantic_status(
     db: State<'_, DbState>,
-    cache: State<'_, Arc<EmbeddingCache>>,
     control: State<'_, Arc<EmbeddingControl>>,
 ) -> Result<SemanticStatus, AppError> {
     status_from(&db, &control)
@@ -82,7 +78,6 @@ pub fn start_semantic_index(
 #[tauri::command]
 pub fn pause_semantic_index(
     db: State<'_, DbState>,
-    cache: State<'_, Arc<EmbeddingCache>>,
     control: State<'_, Arc<EmbeddingControl>>,
 ) -> Result<SemanticStatus, AppError> {
     control.paused.store(true, Ordering::SeqCst);
@@ -152,7 +147,6 @@ pub fn retry_failed_embeddings(
 pub fn set_jina_api_key(
     key: String,
     db: State<'_, DbState>,
-    cache: State<'_, Arc<EmbeddingCache>>,
     control: State<'_, Arc<EmbeddingControl>>,
 ) -> Result<SemanticStatus, AppError> {
     let trimmed = key.trim();
@@ -168,7 +162,6 @@ pub fn set_jina_api_key(
 #[tauri::command]
 pub fn clear_jina_api_key(
     db: State<'_, DbState>,
-    cache: State<'_, Arc<EmbeddingCache>>,
     control: State<'_, Arc<EmbeddingControl>>,
 ) -> Result<SemanticStatus, AppError> {
     {

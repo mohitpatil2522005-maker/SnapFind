@@ -2,8 +2,8 @@
 //! navigation. Mirrors Glimpse Settings layout: General, Folders, Visual
 //! Search, Search by Meaning, Indexing, About.
 
+import { get } from '@legendapp/state';
 import { useEffect, useState } from 'react';
-import { useObservable } from '@legendapp/state/react';
 import {
   Dialog,
   DialogContent,
@@ -13,12 +13,11 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { settings, loadSettings, type AppSettings } from '@/state/settings';
+import { settings, loadSettings } from '@/state/settings';
 import { GeneralSettings } from './GeneralSettings';
 import { FolderSettings } from './FolderSettings';
 import { VisualSearchSettings } from './VisualSearchSettings';
 import { MeaningSearchSettings } from './MeaningSearchSettings';
-import { JinaRankingSettings } from './JinaRankingSettings';
 import { IndexingSettings } from './IndexingSettings';
 import { AboutSettings } from './AboutSettings';
 
@@ -27,7 +26,6 @@ type SectionId =
   | 'folders'
   | 'visual'
   | 'meaning'
-  | 'ai'
   | 'indexing'
   | 'about';
 
@@ -36,13 +34,12 @@ const SECTIONS: { id: SectionId; label: string }[] = [
   { id: 'folders', label: 'Folders' },
   { id: 'visual', label: 'Visual search' },
   { id: 'meaning', label: 'Search by meaning' },
-  { id: 'ai', label: 'AI ranking' },
   { id: 'indexing', label: 'Indexing' },
   { id: 'about', label: 'About' },
 ];
 
 export function SettingsModal() {
-  const s = useObservableState(settings);
+  const s = settings.get();
   const [open, setOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<SectionId>('general');
 
@@ -76,7 +73,7 @@ export function SettingsModal() {
                 <Button
                   key={section.id}
                   variant={
-                    activeSection === section.id ? 'default' : 'ghost'
+                    activeSection === section.id ? 'secondary' : 'ghost'
                   }
                   size="sm"
                   className="w-full text-left justify-start"
@@ -96,9 +93,8 @@ export function SettingsModal() {
             {activeSection === 'meaning' && (
               <MeaningSearchSettings settings={s} />
             )}
-            {activeSection === 'ai' && <JinaRankingSettings />}
             {activeSection === 'indexing' && <IndexingSettings settings={s} />}
-            {activeSection === 'about' && <AboutSettings settings={s} />}
+            {activeSection === 'about' && <AboutSettings />}
           </div>
         </div>
       </DialogContent>

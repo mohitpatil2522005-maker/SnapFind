@@ -20,14 +20,6 @@ impl EmbeddingKind {
             EmbeddingKind::Image => "image",
         }
     }
-
-    pub fn from_str(value: &str) -> Option<Self> {
-        match value {
-            "text" => Some(EmbeddingKind::Text),
-            "image" => Some(EmbeddingKind::Image),
-            _ => None,
-        }
-    }
 }
 
 /// One row of `embedding_queue` claimed by the indexer.

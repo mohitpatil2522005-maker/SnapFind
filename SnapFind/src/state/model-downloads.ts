@@ -1,133 +1,202 @@
-//! Model download state machine for the visual/meaning search settings sections.
-//! The backend contract (`get_model_status`, `download_model`,
-//! `cancel_model_download`, the `model-download-progress` event) lives in
-//! `docs/settings-contract.md` (sibling work) and is not implemented yet — every
-//! backend call here is guarded so the store degrades to `unavailable` without
-//! crashing.
+//! On-device model state for visual / semantic search (CLIP, EmbeddingGemma).
+//!
+//! The settings UI is complete; the fetch/store engine is the backend contract
+//! in `docs/settings-contract.md` (`get_model_status` / `save_model_chunk`).
+//! Downloads are **strictly user-initiated** and nothing is uploaded — the copy
+//! in the settings windows says so and this module keeps the promise. When the
+//! backend contract is absent, actions resolve to `unavailable` instead of
+//! faking progress.
 
 import { observable } from '@legendapp/state';
-import { invoke } from '@tauri-apps/api/core';
 
-export type ModelId = 'clip-vit-base-patch16' | 'embeddinggemma-2-text';
+import {
+  getModelStatus,
+  saveModelChunk,
+  type ModelStatus,
+} from '@/tauri/commands';
+
+export type ModelStateStatus =
+  | 'unknown'
+  | 'not-installed'
+  | 'downloading'
+  | 'installed'
+  | 'error'
+  | 'unavailable';
+
+export interface ModelDescriptor {
+  id: string;
+  displayName: string;
+  license: string;
+  /** Human-readable source shown in the UI (as in the reference screenshots). */
+  sourceLabel: string;
+  sourceUrl: string;
+  /**
+   * Reference download size from the settings design. The backend registry is
+   * authoritative once `get_model_status` exists.
+   */
+  fallbackTotalBytes: number;
+}
 
 export interface ModelDownloadState {
-  status: 'not-installed' | 'downloading' | 'installed' | 'error' | 'unavailable';
-  receivedBytes: number;
+  id: string;
+  displayName: string;
+  license: string;
+  sourceLabel: string;
+  sourceUrl: string;
   totalBytes: number;
-  error?: string;
+  downloadedBytes: number;
+  status: ModelStateStatus;
+  error: string | null;
 }
 
-const INITIAL: ModelDownloadState = {
-  status: 'not-installed',
-  receivedBytes: 0,
-  totalBytes: 0,
-};
+export const MODEL_REGISTRY: readonly ModelDescriptor[] = [
+  {
+    id: 'clip-vit-base-patch16',
+    displayName: 'CLIP ViT-B/16',
+    license: 'MIT (OpenAI CLIP)',
+    sourceLabel: 'huggingface.co/Xenova/clip-vit-base-patch16',
+    sourceUrl: 'https://huggingface.co/Xenova/clip-vit-base-patch16',
+    fallbackTotalBytes: 391 * 1024 * 1024,
+  },
+  {
+    id: 'embeddinggemma-2-text',
+    displayName: 'EmbeddingGemma 2 (text)',
+    license: 'Apache 2.0 (Google)',
+    // The reference screenshot truncates the repo id; treat it as unconfirmed
+    // and prefer the backend registry value when available.
+    sourceLabel: 'huggingface.co/onnx-community/embeddinggemma-2-…',
+    sourceUrl: 'https://huggingface.co/onnx-community',
+    fallbackTotalBytes: 330 * 1024 * 1024,
+  },
+];
 
-export const modelDownloads = observable<Record<ModelId, ModelDownloadState>>({
-  'clip-vit-base-patch16': { ...INITIAL },
-  'embeddinggemma-2-text': { ...INITIAL },
-});
+export const modelDownloads = observable<Record<string, ModelDownloadState>>(
+  {},
+);
 
-interface ModelStatusResponse {
-  status: string;
-  receivedBytes?: number;
-  totalBytes?: number;
+const controllers = new Map<string, AbortController>();
+
+function descriptorFor(modelId: string): ModelDescriptor {
+  return (
+    MODEL_REGISTRY.find((model) => model.id === modelId) ?? {
+      id: modelId,
+      displayName: modelId,
+      license: '',
+      sourceLabel: '',
+      sourceUrl: '',
+      fallbackTotalBytes: 0,
+    }
+  );
 }
 
-interface ModelDownloadProgressEvent {
-  model?: ModelId;
-  status?: string;
-  receivedBytes?: number;
-  totalBytes?: number;
-  error?: string;
+function initialState(descriptor: ModelDescriptor): ModelDownloadState {
+  return {
+    id: descriptor.id,
+    displayName: descriptor.displayName,
+    license: descriptor.license,
+    sourceLabel: descriptor.sourceLabel,
+    sourceUrl: descriptor.sourceUrl,
+    totalBytes: descriptor.fallbackTotalBytes,
+    downloadedBytes: 0,
+    status: 'unknown',
+    error: null,
+  };
 }
 
-function mapStatus(status: string): ModelDownloadState['status'] {
-  switch (status) {
-    case 'not-installed':
-    case 'downloading':
-    case 'installed':
-    case 'error':
-      return status;
-    default:
-      return 'unavailable';
-  }
+/** Current state for a model (never throws — defaults for unknown ids). */
+export function modelState(modelId: string): ModelDownloadState {
+  return (
+    modelDownloads.get()[modelId] ?? initialState(descriptorFor(modelId))
+  );
 }
 
-function setModelStatus(id: ModelId, patch: Partial<ModelDownloadState>): void {
-  const current = modelDownloads[id].get();
-  modelDownloads[id].set({ ...current, ...patch });
-}
-
-const progressUnlisteners = new Map<ModelId, () => void>();
-
-async function listenModelDownloadProgress(id: ModelId): Promise<void> {
-  if (progressUnlisteners.has(id)) return;
-  try {
-    const { listen } = await import('@tauri-apps/api/event');
-    const unlisten = await listen<ModelDownloadProgressEvent>(
-      'model-download-progress',
-      (event) => {
-        const payload = event.payload ?? {};
-        if (payload.model && payload.model !== id) return;
-        if (payload.status === 'installed' || payload.status === 'completed') {
-          setModelStatus(id, { status: 'installed' });
-          return;
-        }
-        if (payload.status === 'error') {
-          setModelStatus(id, {
-            status: 'error',
-            error: typeof payload.error === 'string' ? payload.error : 'Download failed',
-          });
-          return;
-        }
-        setModelStatus(id, {
-          receivedBytes:
-            typeof payload.receivedBytes === 'number' ? payload.receivedBytes : undefined,
-          totalBytes: typeof payload.totalBytes === 'number' ? payload.totalBytes : undefined,
-        });
-      },
-    );
-    progressUnlisteners.set(id, unlisten);
-  } catch {
-    // Event listeners unavailable — downloads still complete via status polling.
-  }
-}
-
-/** Refresh the download state for a model from the backend. */
-export async function refreshModelStatus(id: ModelId): Promise<void> {
-  let response: ModelStatusResponse;
-  try {
-    response = await invoke<ModelStatusResponse>('get_model_status', { model: id });
-  } catch {
-    setModelStatus(id, { status: 'unavailable' });
-    return;
-  }
-  setModelStatus(id, {
-    status: mapStatus(response.status),
-    receivedBytes: typeof response.receivedBytes === 'number' ? response.receivedBytes : 0,
-    totalBytes: typeof response.totalBytes === 'number' ? response.totalBytes : 0,
+function patch(modelId: string, changes: Partial<ModelDownloadState>): void {
+  modelDownloads.set({
+    ...modelDownloads.get(),
+    [modelId]: { ...modelState(modelId), ...changes },
   });
 }
 
-/** Start (or resume) a model download and stream progress while it runs. */
-export async function startModelDownload(id: ModelId): Promise<void> {
+/**
+ * Ask the backend for the on-disk state. A missing command means the contract
+ * is not implemented in this build: the row keeps showing `not-installed`
+ * wording and downloads report `unavailable`.
+ */
+export async function refreshModel(modelId: string): Promise<ModelDownloadState> {
   try {
-    await invoke('download_model', { model: id });
+    const status: ModelStatus = await getModelStatus(modelId);
+    const descriptor = descriptorFor(modelId);
+    patch(modelId, {
+      displayName: status.displayName || descriptor.displayName,
+      license: status.license || descriptor.license,
+      sourceUrl: status.sourceUrl || descriptor.sourceUrl,
+      totalBytes: status.totalBytes || descriptor.fallbackTotalBytes,
+      downloadedBytes: status.downloadedBytes,
+      status: status.installed ? 'installed' : 'not-installed',
+      error: null,
+    });
   } catch {
-    setModelStatus(id, { status: 'unavailable' });
-    return;
+    patch(modelId, { status: 'unknown', error: null });
   }
-  setModelStatus(id, { status: 'downloading', error: undefined });
-  void listenModelDownloadProgress(id);
+  return modelState(modelId);
 }
 
-/** Cancel a model download; leaves state untouched if the command is unavailable. */
-export async function cancelModelDownload(id: ModelId): Promise<void> {
+/**
+ * Stream the model from its source and hand every chunk to the backend.
+ * Progress is real (byte count from the network), cancel aborts the transfer.
+ */
+export async function startModelDownload(modelId: string): Promise<void> {
+  if (controllers.has(modelId)) return;
+  const descriptor = descriptorFor(modelId);
+  const controller = new AbortController();
+  controllers.set(modelId, controller);
+  patch(modelId, { status: 'downloading', error: null });
+
   try {
-    await invoke('cancel_model_download', { model: id });
-    setModelStatus(id, { status: 'not-installed', receivedBytes: 0, totalBytes: 0 });
-  } catch {
-    // Command unavailable: keep current state.
+    const response = await fetch(descriptor.sourceUrl, {
+      signal: controller.signal,
+      mode: 'cors',
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.body) throw new Error('empty response body');
+
+    const reader = response.body.getReader();
+    let offset = modelState(modelId).downloadedBytes;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.length > 0) {
+        await saveModelChunk(modelId, offset, value);
+        offset += value.length;
+        patch(modelId, { downloadedBytes: offset });
+      }
+    }
+    patch(modelId, {
+      status: 'installed',
+      downloadedBytes: offset,
+      totalBytes: offset || modelState(modelId).totalBytes,
+    });
+  } catch (error) {
+    const aborted = controller.signal.aborted;
+    patch(modelId, {
+      status: aborted ? 'not-installed' : 'unavailable',
+      error: aborted
+        ? null
+        : error instanceof Error
+          ? error.message
+          : String(error),
+    });
+  } finally {
+    controllers.delete(modelId);
   }
+}
+
+/** Abort an in-flight download. Partial bytes stay on disk for a resume. */
+export function cancelModelDownload(modelId: string): void {
+  const controller = controllers.get(modelId);
+  if (controller) {
+    controller.abort();
+    controllers.delete(modelId);
+  }
+  patch(modelId, { status: 'not-installed', error: null });
 }

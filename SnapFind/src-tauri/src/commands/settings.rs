@@ -41,10 +41,11 @@ pub fn set_search_hotkey(
 ) -> Result<(), AppError> {
     let accelerator = shortcut.trim();
     if accelerator.is_empty() {
-        return Err(AppError::InvalidInput("the shortcut cannot be empty".into()));
+        return Err(AppError::InvalidInput(
+            "the shortcut cannot be empty".into(),
+        ));
     }
-    crate::capture::smart::validate_shortcut(accelerator)
-        .map_err(AppError::InvalidInput)?;
+    crate::capture::smart::validate_shortcut(accelerator).map_err(AppError::InvalidInput)?;
 
     {
         let conn = db.lock()?;
@@ -63,7 +64,10 @@ pub fn set_search_hotkey(
 /// direction and the `Intl` locale never disagree between processes.
 #[tauri::command]
 pub fn get_supported_locales() -> Result<Vec<LocaleInfo>, AppError> {
-    Ok(i18n::SUPPORTED_LOCALES.to_vec())
+    Ok(i18n::SUPPORTED_LOCALES
+        .iter()
+        .filter_map(|spec| i18n::locale_info(spec.code))
+        .collect())
 }
 
 /// OCR engine languages suggested for a UI locale.

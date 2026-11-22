@@ -277,6 +277,10 @@ describe('I18nProvider', () => {
   });
 
   it('throws outside the provider', () => {
-    expect(() => useI18n()).toThrow(/I18nProvider/);
+    function OutOfProvider() {
+      useI18n();
+      return null;
+    }
+    expect(() => render(<OutOfProvider />)).toThrow(/I18nProvider/);
   });
 });

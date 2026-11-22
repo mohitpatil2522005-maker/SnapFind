@@ -391,7 +391,7 @@ settings and what is actually available in the DB:
 | Key present, semantic index not built yet | FTS5 + rerank only (rerank works on OCR text alone) |
 | Key present, semantic index built | FTS5 + dense + RRF + rerank |
 | Any Jina call fails | Degrade to the previous stage's ordering; never fail the search |
-| `jina_multimodal_enabled = false` | No image bytes ever leave the machine |
+| `visual_search_enabled = false` | No image bytes ever leave the machine |
 
 ---
 
@@ -608,13 +608,14 @@ $0.05/1M, `jina-ocr-v1` $0.50/1M prompt + $2.00/1M completion.
 | `jina-embeddings-v5-text-nano` | **$0.05** |
 | `jina-embeddings-v5-text-small` | $0.125 |
 
-**Per query** (rerank 50 candidates × 250 tokens + query ≈ 12.5K tokens):
+**Per query** (rerank 20 candidates — the shipped default `jina_rerank_top_n` —
+× 250 tokens + query ≈ 5K tokens):
 
 | Action | Cost |
 |---|---|
 | Query embedding (1 call, ~10 tokens) | $0.0000002 |
-| Rerank 50 candidates | $0.00063 |
-| **Per search, uncached** | **≈ $0.0006** |
+| Rerank 20 candidates | $0.00025 |
+| **Per search, uncached** | **≈ $0.00025** |
 | Same search, C2+C3 hit | **$0** |
 
 10,000 searches/month ≈ **$6.30/month** on the paid tier. The free tier
@@ -1240,7 +1241,7 @@ pub struct RankingInfo {
 }
 ```
 
-**Exit criteria:** with `jina_semantic_enabled = false`, results are
+**Exit criteria:** with `meaning_search_enabled = false` (and no key), results are
 byte-identical to today's; with it on and a mocked Jina, the dense channel
 contributes candidates that pure FTS5 would never return.
 
@@ -1338,90 +1339,104 @@ If `window_offset` is `None`, treat the cursor as a legacy lexical cursor.
 
 ### Phase 6 — frontend surface
 
-**TypeScript types** (`src/lib/db/types.ts`):
+**TypeScript types** (`src/lib/db/types.ts` — as implemented):
 
 ```ts
-export type JinaIndexStatus = 'idle' | 'running' | 'stale' | 'error';
-
-export interface JinaStatus {
-  configured: boolean;
-  keyPreview: string | null;
-  semanticEnabled: boolean;
-  multimodalEnabled: boolean;
-  cloudOcrEnabled: boolean;
-  embeddingModel: string;
-  embeddingDimensions: number;
-  rerankerModel: string;
+export interface SemanticStatus {
+  enabled: boolean;
+  keyConfigured: boolean;
+  meaningEnabled: boolean;
+  visualEnabled: boolean;
   rerankEnabled: boolean;
-  indexedImages: number;
-  totalImages: number;
-  indexStatus: JinaIndexStatus;
+  textModel: string;
+  imageModel: string;
+  rerankerModel: string;
+  textIndexed: number;
+  imageIndexed: number;
+  pending: number;
+  failed: number;
+  isRunning: boolean;
+  isPaused: boolean;
   lastError: string | null;
-  usageRequests: number;
-  usageTokens: number;
-  usageCostUsd: number;
-  cooldownUntil: number | null;
 }
 
 export interface JinaTestResult {
   ok: boolean;
-  message: string;
   latencyMs: number;
+  textDim: number;
+  imageDim: number;
+  message: string;
 }
 
-export interface RankingInfo {
-  mode: 'lexical' | 'hybrid' | 'reranked';
-  reason: string | null;
+export interface EmbeddingProgress {
+  status: 'started' | 'processing' | 'paused' | 'done' | 'error';
+  kind: 'text' | 'image';
+  processed: number;
+  total: number;
+  failed: number;
 }
 ```
 
-**Command wrappers** (`src/tauri/commands.ts`):
+`SearchPage` gains two optional booleans (`semantic`, `reranked`) so the UI
+can say how a result set was ordered without inventing a new ranking object.
+
+**Command wrappers** (`src/tauri/commands.ts` — as implemented):
 
 ```ts
-export function jinaStatus(): Promise<JinaStatus> {
-  return invoke<JinaStatus>('jina_status');
+export function getSemanticStatus(): Promise<SemanticStatus> {
+  return invoke<SemanticStatus>('get_semantic_status');
 }
 
-export function jinaSetApiKey(key: string): Promise<JinaStatus> {
-  return invoke<JinaStatus>('jina_set_api_key', { key });
+export function setJinaApiKey(key: string): Promise<SemanticStatus> {
+  return invoke<SemanticStatus>('set_jina_api_key', { key });
 }
 
-export function jinaTestApiKey(): Promise<JinaTestResult> {
-  return invoke<JinaTestResult>('jina_test_api_key');
+export function clearJinaApiKey(): Promise<SemanticStatus> {
+  return invoke<SemanticStatus>('clear_jina_api_key');
 }
 
-export function jinaStartIndexing(): Promise<void> {
-  return invoke('jina_start_indexing');
+export function testJinaConnection(): Promise<JinaTestResult> {
+  return invoke<JinaTestResult>('test_jina_connection');
 }
 
-export function jinaStopIndexing(): Promise<void> {
-  return invoke('jina_stop_indexing');
+export function startSemanticIndex(): Promise<SemanticStatus> {
+  return invoke<SemanticStatus>('start_semantic_index');
 }
+// pauseSemanticIndex / resumeSemanticIndex / rebuildSemanticIndex — same shape
+```
 
-export function jinaClearIndex(): Promise<void> {
-  return invoke('jina_clear_index');
+**Event wrapper** (`src/tauri/events.ts`):
+
+```ts
+export const EMBEDDING_PROGRESS_EVENT = 'embedding-progress';
+
+export function listenEmbeddingProgress(
+  handler: (payload: EmbeddingProgress) => void,
+): Promise<UnlistenFn> {
+  return listen<EmbeddingProgress>(EMBEDDING_PROGRESS_EVENT, (event) => handler(event.payload));
 }
 ```
 
-**Settings UI.** Add a `JinaRankingSettings` section to the settings modal
-(new component file `src/components/settings/JinaRankingSettings.tsx`,
-following the existing `SettingsSection` + `Switch` pattern):
+**Settings UI.** `src/components/settings/JinaRankingSettings.tsx` (new
+component, following the existing `SettingsSection` + `Switch` pattern):
 
-- API key field (password input, write-only, "Test connection" button showing
-  latency and the exact error on failure).
-- "Rank results with AI (Jina)" toggle — off by default.
-- "Search images by what they show" toggle — **clearly labelled as uploading
-  images to Jina**; disabled with an explanation while the key is unset.
-- Model pickers (embedding, reranker) with the pricing shown next to each.
-- "Semantic index: 812 of 1,204 images" + progress bar + Build/Stop/Rebuild
-  buttons.
-- Usage meter: requests, tokens, estimated cost, and a "Reset counter" button.
+- API key field — password input, write-only, with "Test connection"
+  (shows latency) and "Remove".
+- "Search the text in images by what it means" toggle — reuses the existing
+  `meaning_search_enabled` key, and states plainly that the OCR text is
+  uploaded to Jina.
+- "Search by what images look like" toggle — reuses `visual_search_enabled`,
+  and states plainly that thumbnails are uploaded.
+- "Re-rank the top results" toggle — `jina_rerank_enabled`.
+- Model pickers for text embeddings, image embeddings and the reranker.
+- Index panel: vectors stored, pending, failed, plus Build / Pause / Resume /
+  Rebuild, and live progress from `embedding-progress`.
 
-**Search UI.** The result header should show the ranking mode so a degraded
-search is visible:
+**Search UI.** The results header can use the new booleans so a degraded
+search stays visible:
 
 ```tsx
-{page.ranking.mode === 'reranked' && (
+{page.reranked && (
   <span className="text-xs text-slate-500">Ranked by AI relevance</span>
 )}
 ```
@@ -1454,7 +1469,8 @@ transcription recovers it.
 
 **Flow** (mirrors the documented cloud-OCR flow in `docs/security-plan.md`):
 
-1. The user has enabled `jina_cloud_ocr_enabled` (Plus tier, explicit consent).
+1. The user has enabled a cloud OCR switch (not implemented; would be
+   `jina_cloud_ocr_enabled`) — Plus tier, explicit consent.
 2. The local OCR result is empty **or** `confidence_avg < jina_ocr_confidence_threshold`
    (default `0.6`).
 3. The app sends the image to `POST /v1/chat/completions` (`jina-ocr-v1`) with
@@ -1464,7 +1480,8 @@ transcription recovers it.
    the image immediately becomes searchable with **zero changes to the search
    path**.
 5. The image bytes are discarded; only text is retained.
-6. Usage is metered (`jina_usage_tokens`, `jina_usage_cost_usd`) and the
+6. Usage is metered (the implementation does not meter yet — the cost meter
+   is a follow-up) and the
    image *is* an outbound request — the consent dialog says so.
 
 ```rust
@@ -1555,12 +1572,15 @@ Two ways to use it:
 - **Multimodal rerank** (`jina-reranker-m0`) — text query against candidate
   images, with the images inlined as base64 in the request body.
 
-Both are **separate, explicit, default-off switches** (`jina_multimodal_enabled`),
-and both are the strongest privacy trade-off in this document: after this is
-enabled, the user's images leave the machine. The UI must state that plainly
-("Your images are uploaded to Jina's servers to build the visual index"), and
-the app should offer to use thumbnails (256 px) instead of full-resolution
-files to reduce bandwidth.
+Both are **separate, explicit, default-off switches** (the image channel uses
+the existing `visual_search_enabled`), and both are the strongest privacy
+trade-off in this document: after this is enabled, the user's images leave the
+machine. The UI must state that plainly ("Your images are uploaded to Jina's
+servers to build the visual index"), and the app should offer to use
+thumbnails (256 px) instead of full-resolution files to reduce bandwidth.
+
+**As implemented:** the image channel sends a **256 px thumbnail** (or a 448 px
+downscale), never the original file.
 
 **Cost/bandwidth note:** `jina-embeddings-v5-omni-nano` charges $0.02/1M
 tokens and *tokens are counted for the image* — a 1024×1024 image is roughly
@@ -1574,7 +1594,7 @@ upload traffic. Still cheap in money, expensive in bandwidth and privacy.
 | Concern | Mitigation |
 |---|---|
 | **Key leakage** | Never logged; never returned in full to the webview (`mask_secret`); write-only from the frontend; stored in the local DB which is *plain SQLite* today (see AGENTS.md — do not describe it as encrypted). A follow-up should move it to the OS keychain (new dependency → needs approval). |
-| **Image exfiltration** | Image bytes leave the machine **only** if `jina_multimodal_enabled` or `jina_cloud_ocr_enabled` is on, both default off, both explicit in the UI. The text path sends text only. |
+| **Image exfiltration** | Image bytes leave the machine **only** if `visual_search_enabled` is on (256 px thumbnails), and never at all in the current build, since the cloud OCR path is deferred. The text path sends text only. |
 | **Secret in logs** | `tracing` fields around requests log `model`, `status`, `request_id`, token counts — never headers, never bodies, never the key. Add a redaction test. |
 | **Untrusted content in the reranker** | OCR text is attacker-controlled (an image can contain anything). It is sent to Jina as *documents*, never as instructions. The reranker is a scoring model, so this is low-risk, but do not send OCR text to a chat model without a system prompt that forbids following it. |
 | **Prompt injection via `jina-ocr-v1`** | §11.1 uses a fixed instruction and `temperature: 0`. Never interpolate user text into that instruction. |
@@ -1615,9 +1635,17 @@ dependency and keeps the test hermetic.
 
 - `src/tauri/commands.test.ts` — the new wrappers invoke the right command
   names and arguments.
-- `src/components/settings/JinaRankingSettings.test.tsx` — the key field is a
-  password input; "Test connection" surfaces the error message; the
-  multimodal toggle shows the privacy warning.
+- `src/components/settings/JinaRankingSettings.test.tsx` — **implemented**:
+  the key field is a password input that never renders the key; saving calls
+  the write-only `set_jina_api_key`; the channel toggles write through the
+  shared `set_setting`; "Test connection" surfaces a rejected key with the
+  exact Jina error code; the index panel reports the vector counts.
+
+**i18n follow-up.** `JinaRankingSettings` currently ships plain English copy,
+like the other settings sections did before the i18n layer landed. Its strings
+(section titles, the two upload warnings, button labels) need moving into the
+`en` / `hi` / `ar` catalogs — the privacy warnings in particular must not be
+English-only.
 
 **Manual verification (no e2e harness exists yet).** `test:e2e` is a stub in
 this repo, so verification is:
@@ -1675,8 +1703,8 @@ expensive stage per query.
       in `ranking.reason`.
 - [ ] The 429 path is exercised by a test; the app never exceeds its own
       configured RPM.
-- [ ] No image bytes are sent unless `jina_multimodal_enabled` or
-      `jina_cloud_ocr_enabled` is on.
+- [ ] No image bytes are sent unless `visual_search_enabled` is on, and only
+      256 px thumbnails are sent.
 - [ ] `cargo test`, `npm run test`, `npm run typecheck`, `npm run lint`,
       `cargo fmt --check` all pass.
 

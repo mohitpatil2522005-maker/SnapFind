@@ -42,13 +42,6 @@ impl ChannelRanks {
     pub fn is_empty(&self) -> bool {
         self.lexical.is_empty() && self.text.is_empty() && self.visual.is_empty()
     }
-
-    pub fn active_channels(&self) -> usize {
-        [&self.lexical, &self.text, &self.visual]
-            .into_iter()
-            .filter(|channel| !channel.is_empty())
-            .count()
-    }
 }
 
 /// Reciprocal rank fusion over the three channels. Result is sorted by score
@@ -206,7 +199,9 @@ pub fn best_snippet(full_text: &str, terms: &[String], width: usize) -> String {
     let suffix = if window_end < chars.len() { "…" } else { "" };
 
     let before: String = chars[window_start..start].iter().collect();
-    let marked: String = chars[start..(start + len).min(chars.len())].iter().collect();
+    let marked: String = chars[start..(start + len).min(chars.len())]
+        .iter()
+        .collect();
     let after: String = chars[(start + len).min(chars.len())..window_end]
         .iter()
         .collect();
@@ -307,11 +302,7 @@ mod tests {
 
     #[test]
     fn best_snippet_marks_the_first_term() {
-        let snippet = best_snippet(
-            "Invoice total 1234 at cafe",
-            &["invoice".to_string()],
-            40,
-        );
+        let snippet = best_snippet("Invoice total 1234 at cafe", &["invoice".to_string()], 40);
         assert!(snippet.contains("<mark>Invoice</mark>"));
     }
 
@@ -331,7 +322,10 @@ mod tests {
 
     #[test]
     fn query_terms_lowercase_and_split() {
-        assert_eq!(query_terms("WiFi \"password\" 123"), vec!["wifi", "password", "123"]);
+        assert_eq!(
+            query_terms("WiFi \"password\" 123"),
+            vec!["wifi", "password", "123"]
+        );
         assert!(query_terms("   ").is_empty());
     }
 }

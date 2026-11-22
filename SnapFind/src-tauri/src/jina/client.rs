@@ -37,19 +37,14 @@ pub enum JinaError {
 }
 
 impl JinaError {
-    /// A rejected key must not be retried.
-    pub fn is_auth_error(&self) -> bool {
-        matches!(self, JinaError::Api { status, .. } if *status == 401 || *status == 403)
-    }
-
     /// Safe, short text for the settings panel.
     pub fn user_message(&self) -> String {
         match self {
             JinaError::MissingKey => "Add a Jina API key first.".into(),
             JinaError::RateLimited => "Jina rate limit reached — retry in a minute.".into(),
-            JinaError::Api { status: 401 | 403, .. } => {
-                "Jina rejected the API key. Check it and try again.".into()
-            }
+            JinaError::Api {
+                status: 401 | 403, ..
+            } => "Jina rejected the API key. Check it and try again.".into(),
             other => other.to_string(),
         }
     }
@@ -255,12 +250,7 @@ pub fn rerank(
         "top_n": top_n.clamp(1, documents.len()),
     });
 
-    let response = send_with_timeout(
-        config,
-        &config.endpoint("rerank"),
-        &body,
-        RERANK_TIMEOUT,
-    )?;
+    let response = send_with_timeout(config, &config.endpoint("rerank"), &body, RERANK_TIMEOUT)?;
     let parsed: RerankResponse = serde_json::from_str(&response)
         .map_err(|err| JinaError::Decode(format!("rerank: {err}")))?;
 
@@ -280,13 +270,7 @@ pub fn test_connection(config: &JinaConfig) -> (bool, u64, usize, usize, String)
     let started = Instant::now();
 
     if !config.key_configured() {
-        return (
-            false,
-            0,
-            0,
-            0,
-            JinaError::MissingKey.user_message(),
-        );
+        return (false, 0, 0, 0, JinaError::MissingKey.user_message());
     }
 
     let text = match embed(
@@ -444,6 +428,7 @@ fn provider_message(body: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::jina::vector::{dot, normalize};
 
     #[test]
     fn provider_message_extracts_detail_and_truncates() {
@@ -454,23 +439,29 @@ mod tests {
     }
 
     #[test]
-    fn auth_errors_are_not_retried() {
+    fn auth_errors_hide_the_provider_message() {
         let err = JinaError::Api {
             status: 401,
             message: "nope".into(),
         };
-        assert!(err.is_auth_error());
         assert!(!err.user_message().contains("nope"));
-        assert!(!JinaError::Api {
-            status: 500,
-            message: "boom".into()
-        }
-        .is_auth_error());
+        assert!(err.user_message().contains("rejected"));
+        assert!(
+            JinaError::Api {
+                status: 500,
+                message: "boom".into()
+            }
+            .user_message()
+            .contains("boom")
+        );
     }
 
     #[test]
     fn data_url_encodes_bytes() {
-        assert_eq!(image_data_url(b"hi", "image/jpeg"), "data:image/jpeg;base64,aGk=");
+        assert_eq!(
+            image_data_url(b"hi", "image/jpeg"),
+            "data:image/jpeg;base64,aGk="
+        );
     }
 
     #[test]
@@ -479,7 +470,11 @@ mod tests {
             api_key: "jina_test".into(),
             ..JinaConfig::default()
         };
-        assert!(embed(&config, "m", TASK_QUERY, &[], TEXT_DIMENSIONS).unwrap().is_empty());
+        assert!(
+            embed(&config, "m", TASK_QUERY, &[], TEXT_DIMENSIONS)
+                .unwrap()
+                .is_empty()
+        );
         assert!(rerank(&config, "q", &[], 5).unwrap().is_empty());
     }
 
@@ -550,12 +545,12 @@ mod tests {
         let mut jpeg = std::io::Cursor::new(Vec::new());
         image
             .write_with_encoder(::image::codecs::jpeg::JpegEncoder::new_with_quality(
-                &mut jpeg,
-                80,
+                &mut jpeg, 80,
             ))
             .expect("encode jpeg");
         let data_url = image_data_url(jpeg.get_ref(), "image/jpeg");
-        let images = embed_images(&config, std::slice::from_ref(&data_url)).expect("image embedding");
+        let images =
+            embed_images(&config, std::slice::from_ref(&data_url)).expect("image embedding");
         assert_eq!(images.len(), 1);
         assert_eq!(images[0].len(), IMAGE_DIMENSIONS);
         let visual_query = embed_query_visual(&config, "colourful gradient").expect("visual query");

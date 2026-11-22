@@ -1,7 +1,7 @@
 //! SQL for semantic/visual embeddings (`image_embeddings`, `embedding_queue`).
 //! See migration `004_semantic.sql` and `docs/semantic-search-jina.md`.
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, params};
 
 use super::semantic_models::{EmbeddingJob, EmbeddingKind, SemanticCounts};
 use crate::db::queries::{get_setting, now_ms};
@@ -38,15 +38,6 @@ pub fn enqueue_embedding_with_priority(
            updated_at = excluded.updated_at",
         params![image_id, kind.as_str(), priority, now_ms()],
     )?;
-    Ok(())
-}
-
-/// Queue both channels for a freshly inserted image. OCR text is still
-/// missing at this point, so the text job will simply be skipped until the
-/// OCR worker re-enqueues it.
-pub fn enqueue_for_image(conn: &Connection, image_id: &str) -> Result<(), AppError> {
-    enqueue_embedding(conn, image_id, EmbeddingKind::Image)?;
-    enqueue_embedding(conn, image_id, EmbeddingKind::Text)?;
     Ok(())
 }
 
@@ -239,9 +230,7 @@ pub fn load_vectors(
     conn: &Connection,
     kind: EmbeddingKind,
 ) -> Result<Vec<(String, Vec<f32>)>, AppError> {
-    let mut stmt = conn.prepare(
-        "SELECT image_id, vector FROM image_embeddings WHERE kind = ?1",
-    )?;
+    let mut stmt = conn.prepare("SELECT image_id, vector FROM image_embeddings WHERE kind = ?1")?;
     let rows = stmt.query_map(params![kind.as_str()], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?))
     })?;
@@ -298,21 +287,4 @@ pub fn prune_orphans(conn: &Connection) -> Result<u32, AppError> {
         [],
     )?;
     Ok(changed as u32)
-}
-
-/// Read the stored source hash for staleness checks (used by tests and the
-/// indexer's "already current" shortcut).
-pub fn source_hash(
-    conn: &Connection,
-    image_id: &str,
-    kind: EmbeddingKind,
-) -> Result<Option<String>, AppError> {
-    let hash = conn
-        .query_row(
-            "SELECT source_hash FROM image_embeddings WHERE image_id = ?1 AND kind = ?2",
-            params![image_id, kind.as_str()],
-            |row| row.get(0),
-        )
-        .optional()?;
-    Ok(hash)
 }

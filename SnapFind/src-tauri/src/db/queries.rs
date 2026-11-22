@@ -391,7 +391,9 @@ pub fn get_all_settings(
     conn: &Connection,
 ) -> Result<std::collections::HashMap<String, String>, AppError> {
     let mut stmt = conn.prepare("SELECT key, value FROM settings")?;
-    let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
+    let rows = stmt.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
     let mut settings = std::collections::HashMap::new();
     for row in rows {
         let (key, value) = row?;

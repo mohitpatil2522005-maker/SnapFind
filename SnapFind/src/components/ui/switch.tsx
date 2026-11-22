@@ -4,12 +4,16 @@ import * as React from 'react';
 import { cn } from '@/lib/utils/cn';
 
 interface SwitchProps
-  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'onChange'> {
   label?: string;
+  onChange?: (checked: boolean) => void;
 }
 
 const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(
-  function Switch({ className, label, checked, ...props }, ref) {
+  function Switch({ className, label, checked, onChange, ...props }, ref) {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      onChange?.(e.target.checked);
+    };
     return (
       <label
         className={cn(
@@ -21,6 +25,7 @@ const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(
           type="checkbox"
           ref={ref}
           checked={checked}
+          onChange={handleChange}
           className="sr-only peer"
           {...props}
         />

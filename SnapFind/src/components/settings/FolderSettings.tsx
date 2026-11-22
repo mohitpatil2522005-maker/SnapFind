@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button';
 import { SettingsSection } from './SettingsSection';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import type { FolderInfo } from '@/lib/db/types';
 
 interface FolderRow {
   path: string;
@@ -132,7 +131,7 @@ export function FolderSettings() {
                     </Label>
                     <Switch
                       checked={subfolderToggles[folder.path] ?? true}
-                      onCheckedChange={(checked) => {
+                      onChange={(checked) => {
                         setSubfolderToggles((prev) => ({
                           ...prev,
                           [folder.path]: checked,

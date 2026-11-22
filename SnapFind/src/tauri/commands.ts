@@ -73,6 +73,57 @@ export function setSetting(key: string, value: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Settings windows / on-device models (optional backend contract —
+// docs/settings-contract.md). Every wrapper may reject while the command is
+// unimplemented; callers degrade instead of assuming success.
+// ---------------------------------------------------------------------------
+
+export interface ModelStatus {
+  id: string;
+  displayName: string;
+  totalBytes: number;
+  downloadedBytes: number;
+  installed: boolean;
+  sourceUrl: string;
+  license: string;
+}
+
+export function getModelStatus(modelId: string): Promise<ModelStatus> {
+  return invoke<ModelStatus>('get_model_status', { modelId });
+}
+
+/**
+ * Append one downloaded chunk to the on-disk model file. Raw body upload:
+ * the chunk travels as `application/octet-stream`, metadata as headers (the
+ * `tauri::ipc::Request` form allows only one parameter).
+ */
+export function saveModelChunk(
+  modelId: string,
+  offset: number,
+  chunk: Uint8Array,
+): Promise<number> {
+  return invoke<number>('save_model_chunk', chunk, {
+    headers: { 'x-model-id': modelId, 'x-offset': String(offset) },
+  });
+}
+
+export function setSearchHotkey(shortcut: string): Promise<void> {
+  return invoke('set_search_hotkey', { shortcut });
+}
+
+export function openDataFolder(): Promise<void> {
+  return invoke('open_data_folder');
+}
+
+export function openLog(): Promise<void> {
+  return invoke('open_log');
+}
+
+export function getOcrLanguageSuggestions(uiLocale: string): Promise<string[]> {
+  return invoke<string[]>('get_ocr_language_suggestions', { uiLocale });
+}
+
+// ---------------------------------------------------------------------------
 // Search
 // ---------------------------------------------------------------------------
 
@@ -194,4 +245,9 @@ export function resumeSemanticIndex(): Promise<SemanticStatus> {
 
 export function rebuildSemanticIndex(): Promise<SemanticStatus> {
   return invoke<SemanticStatus>('rebuild_semantic_index');
+}
+
+/** Re-arm embedding jobs that exhausted their retries. */
+export function retryFailedEmbeddings(): Promise<SemanticStatus> {
+  return invoke<SemanticStatus>('retry_failed_embeddings');
 }

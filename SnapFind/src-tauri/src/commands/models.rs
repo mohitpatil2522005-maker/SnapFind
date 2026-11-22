@@ -39,9 +39,12 @@ pub struct ModelSpec {
     pub total_bytes: u64,
     /// License shown next to the model name.
     pub license: &'static str,
-    /// Human-facing source page (`None` when the reference material only
-    /// shows a truncated repository id).
-    pub source_url: Option<&'static str>,
+    /// Hugging Face repository id (`owner/name`).
+    ///
+    /// `None` when the reference material only shows a truncated repository
+    /// id — the model then reports `download_available: false` instead of
+    /// guessing a URL.
+    pub repo: Option<&'static str>,
     /// Path of the file inside the repository, used for the download URL.
     pub download_path: &'static str,
     /// File name used inside `<app data>/models/<id>/`.
@@ -55,7 +58,7 @@ pub const MODEL_REGISTRY: &[ModelSpec] = &[
         display_name: "CLIP ViT-B/16",
         total_bytes: 391_000_000,
         license: "MIT (OpenAI CLIP)",
-        source_url: Some("https://huggingface.co/Xenova/clip-vit-base-patch16"),
+        repo: Some("Xenova/clip-vit-base-patch16"),
         download_path: "onnx/model.onnx",
         file_name: "model.onnx",
     },
@@ -67,7 +70,7 @@ pub const MODEL_REGISTRY: &[ModelSpec] = &[
         // The reference screenshot truncates the repository id
         // ("huggingface.co/onnx-community/embeddinggemma-2-…"), so the exact
         // source is not verified here and downloading is disabled until it is.
-        source_url: None,
+        repo: None,
         download_path: "onnx/model.onnx",
         file_name: "model.onnx",
     },
@@ -89,6 +92,8 @@ pub struct ModelStatus {
     pub installed: bool,
     /// Source page, when verified.
     pub source_url: Option<String>,
+    /// Direct file URL to stream from, when verified.
+    pub download_url: Option<String>,
     /// License text.
     pub license: String,
     /// Whether the frontend may start a download for this model.
@@ -100,11 +105,28 @@ pub fn spec(model_id: &str) -> Option<&'static ModelSpec> {
     MODEL_REGISTRY.iter().find(|spec| spec.id == model_id)
 }
 
+/// Human-facing source page of a model (`None` when it is not verified).
+pub fn source_url(spec: &ModelSpec) -> Option<String> {
+    spec.repo
+        .map(|repo| format!("https://huggingface.co/{repo}"))
+}
+
+/// Direct download URL of the model file (`None` when it is not verified).
+pub fn download_url(spec: &ModelSpec) -> Option<String> {
+    spec.repo.map(|repo| {
+        format!(
+            "https://huggingface.co/{repo}/resolve/main/{}",
+            spec.download_path
+        )
+    })
+}
+
 /// Root folder that holds downloaded models: `<app data>/models`.
 pub fn models_root(app: &AppHandle) -> Result<PathBuf, AppError> {
-    let data_dir = app.path().app_data_dir().map_err(|err| {
-        AppError::Io(format!("could not resolve the app data directory: {err}"))
-    })?;
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|err| AppError::Io(format!("could not resolve the app data directory: {err}")))?;
     Ok(data_dir.join("models"))
 }
 
@@ -128,9 +150,10 @@ pub fn status_for(root: &Path, spec: &ModelSpec) -> ModelStatus {
         total_bytes: spec.total_bytes,
         downloaded_bytes,
         installed: downloaded_bytes >= spec.total_bytes && downloaded_bytes > 0,
-        source_url: spec.source_url.map(|url| url.to_string()),
+        source_url: source_url(spec),
+        download_url: download_url(spec),
         license: spec.license.to_string(),
-        download_available: spec.source_url.is_some(),
+        download_available: download_url(spec).is_some(),
     }
 }
 
@@ -147,10 +170,32 @@ pub fn list_models(app: AppHandle) -> Result<Vec<ModelStatus>, AppError> {
 /// Status of one model.
 #[tauri::command]
 pub fn get_model_status(model_id: String, app: AppHandle) -> Result<ModelStatus, AppError> {
-    let spec = spec(&model_id)
-        .ok_or_else(|| AppError::NotFound(format!("unknown model {model_id}")))?;
+    let spec =
+        spec(&model_id).ok_or_else(|| AppError::NotFound(format!("unknown model {model_id}")))?;
     let root = models_root(&app)?;
     Ok(status_for(&root, spec))
+}
+
+/// Append `bytes` to the model file at `offset`, creating the folder if
+/// needed. Returns the number of bytes written.
+fn append_chunk(path: &Path, offset: u64, bytes: &[u8]) -> Result<u64, AppError> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|err| AppError::Io(format!("could not create the model folder: {err}")))?;
+    }
+    let mut file: File = OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(path)
+        .map_err(|err| AppError::Io(format!("could not open the model file: {err}")))?;
+    file.seek(SeekFrom::Start(offset))
+        .map_err(|err| AppError::Io(format!("could not seek in the model file: {err}")))?;
+    file.write_all(bytes)
+        .map_err(|err| AppError::Io(format!("could not write the model chunk: {err}")))?;
+    file.flush()
+        .map_err(|err| AppError::Io(format!("could not flush the model file: {err}")))?;
+    Ok(bytes.len() as u64)
 }
 
 /// Append a chunk of a model download to disk.
@@ -166,10 +211,7 @@ pub fn get_model_status(model_id: String, app: AppHandle) -> Result<ModelStatus,
 ///
 /// Returns the number of bytes written.
 #[tauri::command]
-pub fn save_model_chunk(
-    request: tauri::ipc::Request,
-    app: AppHandle,
-) -> Result<u64, AppError> {
+pub fn save_model_chunk(request: tauri::ipc::Request, app: AppHandle) -> Result<u64, AppError> {
     let headers = request.headers();
     let model_id = headers
         .get("x-model-id")
@@ -182,8 +224,8 @@ pub fn save_model_chunk(
         .and_then(|value| value.parse().ok())
         .unwrap_or(0);
 
-    let spec = spec(&model_id)
-        .ok_or_else(|| AppError::NotFound(format!("unknown model {model_id}")))?;
+    let spec =
+        spec(&model_id).ok_or_else(|| AppError::NotFound(format!("unknown model {model_id}")))?;
 
     let bytes: &[u8] = match request.body() {
         tauri::ipc::InvokeBody::Raw(raw) => raw.as_slice(),
@@ -195,24 +237,8 @@ pub fn save_model_chunk(
     };
 
     let root = models_root(&app)?;
-    let dir = model_dir(&root, spec.id);
-    fs::create_dir_all(&dir)
-        .map_err(|err| AppError::Io(format!("could not create the model folder: {err}")))?;
-
     let path = model_file(&root, spec);
-    let mut file: File = OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(false)
-        .open(&path)
-        .map_err(|err| AppError::Io(format!("could not open the model file: {err}")))?;
-    file.seek(SeekFrom::Start(offset))
-        .map_err(|err| AppError::Io(format!("could not seek in the model file: {err}")))?;
-    file.write_all(bytes)
-        .map_err(|err| AppError::Io(format!("could not write the model chunk: {err}")))?;
-    file.flush()
-        .map_err(|err| AppError::Io(format!("could not flush the model file: {err}")))?;
-    Ok(bytes.len() as u64)
+    append_chunk(&path, offset, bytes)
 }
 
 /// Delete a partial (or complete) model download.
@@ -221,8 +247,8 @@ pub fn save_model_chunk(
 /// no half-written file behind.
 #[tauri::command]
 pub fn cancel_model_download(model_id: String, app: AppHandle) -> Result<(), AppError> {
-    let spec = spec(&model_id)
-        .ok_or_else(|| AppError::NotFound(format!("unknown model {model_id}")))?;
+    let spec =
+        spec(&model_id).ok_or_else(|| AppError::NotFound(format!("unknown model {model_id}")))?;
     let root = models_root(&app)?;
     let dir = model_dir(&root, spec.id);
     if dir.exists() {
@@ -237,10 +263,8 @@ mod tests {
     use super::*;
 
     fn temp_root(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "snapfind-models-test-{tag}-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("snapfind-models-test-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
@@ -255,7 +279,10 @@ mod tests {
 
     #[test]
     fn sizes_match_the_reference_material() {
-        assert_eq!(spec("clip-vit-base-patch16").unwrap().total_bytes, 391_000_000);
+        assert_eq!(
+            spec("clip-vit-base-patch16").unwrap().total_bytes,
+            391_000_000
+        );
         assert_eq!(
             spec("embeddinggemma-2-text").unwrap().total_bytes,
             330_000_000
@@ -311,10 +338,47 @@ mod tests {
     }
 
     #[test]
+    fn verified_source_exposes_page_and_file_url() {
+        let spec = spec("clip-vit-base-patch16").unwrap();
+        assert_eq!(
+            source_url(spec).unwrap(),
+            "https://huggingface.co/Xenova/clip-vit-base-patch16"
+        );
+        assert_eq!(
+            download_url(spec).unwrap(),
+            "https://huggingface.co/Xenova/clip-vit-base-patch16/resolve/main/onnx/model.onnx"
+        );
+    }
+
+    #[test]
     fn model_paths_stay_inside_the_models_root() {
         let root = Path::new("/tmp/models");
         let path = model_file(root, spec("clip-vit-base-patch16").unwrap());
         assert!(path.starts_with(root));
         assert!(path.to_string_lossy().contains("clip-vit-base-patch16"));
+    }
+
+    #[test]
+    fn chunks_are_appended_at_the_given_offset() {
+        let root = temp_root("chunks");
+        let spec = spec("clip-vit-base-patch16").unwrap();
+        let path = model_file(&root, spec);
+        assert_eq!(append_chunk(&path, 0, &[1u8, 2, 3]).unwrap(), 3);
+        assert_eq!(append_chunk(&path, 3, &[4u8, 5]).unwrap(), 2);
+        assert_eq!(fs::read(&path).unwrap(), vec![1u8, 2, 3, 4, 5]);
+        let status = status_for(&root, spec);
+        assert_eq!(status.downloaded_bytes, 5);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn chunk_write_creates_the_model_folder() {
+        let root = temp_root("chunk-folder");
+        let spec = spec("clip-vit-base-patch16").unwrap();
+        let path = model_file(&root, spec);
+        assert!(!model_dir(&root, spec.id).exists());
+        append_chunk(&path, 0, b"x").unwrap();
+        assert!(model_dir(&root, spec.id).exists());
+        let _ = fs::remove_dir_all(&root);
     }
 }

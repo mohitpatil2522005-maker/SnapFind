@@ -99,7 +99,11 @@ impl JinaConfig {
     }
 
     pub fn endpoint(&self, path: &str) -> String {
-        format!("{}/{}", self.base_url.trim_end_matches('/'), path.trim_start_matches('/'))
+        format!(
+            "{}/{}",
+            self.base_url.trim_end_matches('/'),
+            path.trim_start_matches('/')
+        )
     }
 }
 
@@ -149,7 +153,10 @@ mod tests {
 
     #[test]
     fn channels_need_both_key_and_toggle() {
-        let mut settings = map(&[("jina_api_key", "  jina_x  "), ("meaning_search_enabled", "true")]);
+        let mut settings = map(&[
+            ("jina_api_key", "  jina_x  "),
+            ("meaning_search_enabled", "true"),
+        ]);
         let config = JinaConfig::from_settings(&settings);
         assert_eq!(config.api_key, "jina_x");
         assert!(config.text_channel_on());
@@ -163,7 +170,10 @@ mod tests {
     fn endpoint_joins_without_double_slashes() {
         let mut settings = map(&[("jina_base_url", "https://example.test/v1/")]);
         let config = JinaConfig::from_settings(&settings);
-        assert_eq!(config.endpoint("/embeddings"), "https://example.test/v1/embeddings");
+        assert_eq!(
+            config.endpoint("/embeddings"),
+            "https://example.test/v1/embeddings"
+        );
         settings.insert("jina_base_url".into(), "".into());
         assert_eq!(
             JinaConfig::from_settings(&settings).base_url,

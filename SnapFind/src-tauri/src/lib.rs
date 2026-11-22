@@ -8,7 +8,7 @@ mod capture;
 mod commands;
 mod db;
 mod error;
-mod i18n;
+pub mod i18n;
 mod jina;
 mod ocr;
 mod utils;
@@ -46,13 +46,23 @@ pub fn run() {
 
             let data_dir = app.path().app_data_dir().expect("no app data dir");
             std::fs::create_dir_all(&data_dir)?;
-            let conn = open(&data_dir.join("snapfind.db"), None)?;
+            let db_path = data_dir.join("snapfind.db");
+            let conn = open(&db_path, None)?;
             let db = DbState(Arc::new(std::sync::Mutex::new(conn)));
+
+            // Search uses its own connection so a slow semantic query (query
+            // embedding + rerank) never blocks the OCR/import writer. WAL
+            // allows concurrent readers next to the single writer.
+            let search_conn = open(&db_path, None)?;
+            let search_state = db::search::SearchState {
+                db: Arc::new(std::sync::Mutex::new(search_conn)),
+            };
 
             let ocr_control = Arc::new(OcrControl::new());
             let embedding_cache = Arc::new(EmbeddingCache::new());
             let embedding_control = Arc::new(EmbeddingControl::new());
             app.manage(db.clone());
+            app.manage(search_state);
             app.manage(ocr_control.clone());
             app.manage(embedding_cache.clone());
             app.manage(embedding_control.clone());
@@ -64,12 +74,7 @@ pub fn run() {
 
             capture::smart::cleanup_temp_captures();
             ocr::orchestrator::start_worker(app.handle(), &db, &ocr_control, &capture_state);
-            jina::indexer::start_worker(
-                app.handle(),
-                &db,
-                &embedding_cache,
-                &embedding_control,
-            );
+            jina::indexer::start_worker(app.handle(), &db, &embedding_cache, &embedding_control);
             capture::smart::register_hotkey(app.handle(), capture_state.clone(), db.clone());
             capture::watcher::start_watcher(app.handle().clone(), db, capture_state);
 

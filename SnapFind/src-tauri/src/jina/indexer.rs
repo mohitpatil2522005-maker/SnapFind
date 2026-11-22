@@ -216,7 +216,12 @@ fn run(app: AppHandle, db: DbState, cache: Arc<EmbeddingCache>, control: Arc<Emb
     emit(
         &app,
         EmbeddingProgress {
-            status: if stop_reason.is_some() { "error" } else { "done" }.into(),
+            status: if stop_reason.is_some() {
+                "error"
+            } else {
+                "done"
+            }
+            .into(),
             kind: kinds[0].as_str().into(),
             processed,
             total,
@@ -247,7 +252,9 @@ fn pending_total(db: &DbState) -> u32 {
 }
 
 fn record_error(db: &DbState, error: Option<&str>) -> Result<(), String> {
-    let conn = db.lock().map_err(|_| "database lock poisoned".to_string())?;
+    let conn = db
+        .lock()
+        .map_err(|_| "database lock poisoned".to_string())?;
     set_last_error(&conn, error).map_err(|err| err.to_string())
 }
 
@@ -271,7 +278,9 @@ fn embed_text_batch(
         .unzip();
 
     if texts.is_empty() {
-        let conn = db.lock().map_err(|_| "database lock poisoned".to_string())?;
+        let conn = db
+            .lock()
+            .map_err(|_| "database lock poisoned".to_string())?;
         for job in jobs {
             mark_failed(&conn, &job.image_id, job.kind, "no OCR text to embed")
                 .map_err(|err| err.to_string())?;
@@ -284,14 +293,7 @@ fn embed_text_batch(
         err.user_message()
     })?;
 
-    write_vectors(
-        db,
-        cache,
-        &keep,
-        &texts,
-        vectors,
-        &config.text_model,
-    )?;
+    write_vectors(db, cache, &keep, &texts, vectors, &config.text_model)?;
     Ok(jobs.len() as u32)
 }
 
@@ -353,7 +355,9 @@ fn write_vectors(
     }
 
     {
-        let conn = db.lock().map_err(|_| "database lock poisoned".to_string())?;
+        let conn = db
+            .lock()
+            .map_err(|_| "database lock poisoned".to_string())?;
         for ((job, source_hash), vector) in jobs.iter().zip(source_hashes).zip(vectors) {
             let mut vector = vector;
             if !normalize(&mut vector) {
@@ -361,15 +365,8 @@ fn write_vectors(
                     .map_err(|err| err.to_string())?;
                 continue;
             }
-            upsert_embedding(
-                &conn,
-                &job.image_id,
-                job.kind,
-                model,
-                source_hash,
-                &vector,
-            )
-            .map_err(|err| err.to_string())?;
+            upsert_embedding(&conn, &job.image_id, job.kind, model, source_hash, &vector)
+                .map_err(|err| err.to_string())?;
         }
     }
 

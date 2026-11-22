@@ -28,7 +28,10 @@ pub fn to_blob(vector: &[f32]) -> Vec<u8> {
 /// Decode a BLOB produced by [`to_blob`]. Trailing bytes are ignored.
 pub fn from_blob(blob: &[u8]) -> Result<Vec<f32>, String> {
     if blob.len() % 4 != 0 {
-        return Err(format!("embedding blob length {} is not a multiple of 4", blob.len()));
+        return Err(format!(
+            "embedding blob length {} is not a multiple of 4",
+            blob.len()
+        ));
     }
     Ok(blob
         .chunks_exact(4)
@@ -58,6 +61,7 @@ pub fn dot(a: &[f32], b: &[f32]) -> f32 {
 }
 
 /// Cosine similarity. Falls back to 0 when dimensions differ.
+#[cfg(test)]
 pub fn cosine(a: &[f32], b: &[f32]) -> f32 {
     if a.len() != b.len() || a.is_empty() {
         return 0.0;
@@ -69,6 +73,7 @@ pub fn cosine(a: &[f32], b: &[f32]) -> f32 {
     dot(a, b) / (na * nb)
 }
 
+#[cfg(test)]
 fn norm(v: &[f32]) -> f32 {
     v.iter()
         .map(|x| f64::from(*x) * f64::from(*x))
@@ -178,7 +183,9 @@ impl EmbeddingCache {
     }
 
     pub fn store_query_embedding(&self, key: String, vector: Vec<f32>) {
-        let Ok(mut guard) = self.inner.lock() else { return };
+        let Ok(mut guard) = self.inner.lock() else {
+            return;
+        };
         if guard.queries.len() >= MAX_QUERY_ENTRIES {
             guard.queries.retain(|_, (at, _)| at.elapsed() < QUERY_TTL);
             if guard.queries.len() >= MAX_QUERY_ENTRIES {
@@ -200,7 +207,9 @@ impl EmbeddingCache {
     }
 
     pub fn store_rerank_result(&self, key: String, hits: Vec<(usize, f32)>) {
-        let Ok(mut guard) = self.inner.lock() else { return };
+        let Ok(mut guard) = self.inner.lock() else {
+            return;
+        };
         if guard.reranks.len() >= MAX_RERANK_ENTRIES {
             guard.reranks.retain(|_, (at, _)| at.elapsed() < RERANK_TTL);
             if guard.reranks.len() >= MAX_RERANK_ENTRIES {
@@ -216,13 +225,6 @@ impl EmbeddingCache {
             let cache = Self::channel_mut(&mut guard, kind);
             cache.loaded = false;
         }
-    }
-
-    pub fn len(&self, kind: EmbeddingKind) -> usize {
-        self.inner
-            .lock()
-            .map(|guard| Self::channel(&guard, kind).vectors.len())
-            .unwrap_or(0)
     }
 
     fn channel(inner: &Inner, kind: EmbeddingKind) -> &KindCache {
@@ -290,7 +292,8 @@ mod tests {
             let mut guard = cache.inner.lock().unwrap();
             let text = &mut guard.text;
             text.loaded = true;
-            text.vectors.insert("close".into(), Arc::new(vec![1.0, 0.0]));
+            text.vectors
+                .insert("close".into(), Arc::new(vec![1.0, 0.0]));
             text.vectors.insert("far".into(), Arc::new(vec![0.0, 1.0]));
             text.vectors.insert("mid".into(), Arc::new(vec![0.7, 0.7]));
         }

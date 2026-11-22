@@ -25,6 +25,9 @@ export interface AppSettings {
   gpu_acceleration_enabled: string;
   one_drive_placeholders_enabled: string;
   parallel_workers: string;
+  // Settings windows (shortcut + locale)
+  search_hotkey: string;
+  region: string;
   // Jina AI semantic ranking (see docs/jina-semantic-search.md). The API key
   // itself lives in the backend only — it is never part of this store.
   jina_rerank_enabled: string;
@@ -52,6 +55,8 @@ const DEFAULTS: AppSettings = {
   gpu_acceleration_enabled: 'true',
   one_drive_placeholders_enabled: 'false',
   parallel_workers: '6',
+  search_hotkey: 'Ctrl+Shift+S',
+  region: '',
   jina_rerank_enabled: 'true',
   jina_text_model: 'jina-embeddings-v5-text-small',
   jina_omni_model: 'jina-embeddings-v5-omni-nano',

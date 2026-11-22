@@ -9,9 +9,9 @@
 //! what images look like" uploads 256 px thumbnails. Both are off by default.
 
 import { useCallback, useEffect, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { SettingsSection } from './SettingsSection';
 import {
   clearJinaApiKey,
@@ -45,6 +45,51 @@ const RERANKER_MODELS = [
 interface JinaRankingSettingsProps {
   /** Pre-seeded status so the section can render before the first fetch. */
   initialStatus?: SemanticStatus | null;
+}
+
+/**
+ * Local switch.
+ *
+ * The shared `src/components/ui/switch.tsx` primitive is mid-refactor: the
+ * committed Radix version takes `onCheckedChange`, the in-flight native
+ * version takes `onChange`. Rather than depend on whichever shape wins, this
+ * section renders its own checkbox with the same look, so the panel works
+ * either way. Replace with the shared `Switch` once its prop API is stable.
+ */
+function AiSwitch({
+  checked,
+  disabled,
+  onCheckedChange,
+  label,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  label: string;
+}) {
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    onCheckedChange(event.target.checked);
+  };
+
+  return (
+    <label className="inline-flex items-center cursor-pointer rounded-full border-2 border-transparent transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-indigo-500 focus-within:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
+      <input
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        disabled={disabled}
+        onChange={handleChange}
+        className="sr-only peer"
+      />
+      <span
+        className={`inline-block h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 peer-focus-visible:ring-offset-2 ${
+          checked ? 'translate-x-full bg-indigo-600' : 'bg-slate-200 dark:bg-slate-700'
+        }`}
+      >
+        <span className="sr-only">{label}</span>
+      </span>
+    </label>
+  );
 }
 
 export function JinaRankingSettings({ initialStatus = null }: JinaRankingSettingsProps) {
@@ -226,9 +271,10 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
                 themselves are not uploaded.
               </p>
             </div>
-            <Switch
+            <AiSwitch
               checked={status?.meaningEnabled ?? false}
               disabled={!keyConfigured}
+              label="Search the text in images by what it means"
               onCheckedChange={(checked) => void toggle('meaning_search_enabled', checked)}
             />
           </div>
@@ -245,9 +291,10 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
                 Small thumbnails of your images are uploaded to Jina to build the visual index.
               </p>
             </div>
-            <Switch
+            <AiSwitch
               checked={status?.visualEnabled ?? false}
               disabled={!keyConfigured}
+              label="Search by what images look like"
               onCheckedChange={(checked) => void toggle('visual_search_enabled', checked)}
             />
           </div>
@@ -262,9 +309,10 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
                 opinion. Uses the same text as the meaning index.
               </p>
             </div>
-            <Switch
+            <AiSwitch
               checked={status?.rerankEnabled ?? true}
               disabled={!keyConfigured}
+              label="Re-rank the top results"
               onCheckedChange={(checked) => void toggle('jina_rerank_enabled', checked)}
             />
           </div>

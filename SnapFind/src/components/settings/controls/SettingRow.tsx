@@ -17,6 +17,7 @@ export function SettingRow({
   title,
   description,
   footer,
+  extra,
   trailing,
   children,
   as,
@@ -32,6 +33,7 @@ export function SettingRow({
   description?: ReactNode;
   /** Extra content under the description (status lines, progress, links). */
   footer?: ReactNode;
+  extra?: ReactNode;
   /** Trailing control. Its presence turns the row into a static `<div>`. */
   trailing?: ReactNode;
   /** Alternative to `trailing`, passed as JSX children. */
@@ -42,6 +44,7 @@ export function SettingRow({
   /** Only used on navigable rows (no trailing control). */
   onClick?: () => void;
 }) {
+  const extraContent = footer ?? extra;
   const control = trailing ?? children;
   const interactive =
     as === 'button' || (as === undefined && onClick !== undefined && control === undefined);
@@ -68,7 +71,7 @@ export function SettingRow({
         {description !== undefined && (
           <span className="mt-0.5 block text-xs leading-relaxed text-sf-muted">{description}</span>
         )}
-        {footer !== undefined && <span className="mt-2 block">{footer}</span>}
+        {extraContent !== undefined && <span className="mt-2 block">{extraContent}</span>}
       </span>
       {control !== undefined && <span className="flex shrink-0 items-center gap-2">{control}</span>}
       {interactive && (

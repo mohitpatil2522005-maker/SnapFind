@@ -167,8 +167,23 @@ on the wire.
 | `get_model_status` | `modelId` | `ModelStatus` | Real state read from disk |
 | `save_model_chunk` | raw body + headers `x-model-id`, `x-offset` | `number` (bytes written) | Appends a download chunk; the backend never downloads anything itself |
 | `cancel_model_download` | `modelId` | – | Deletes the partial file |
+| `open_data_folder` | – | – | Reveals the app data folder in the file manager |
+| `open_log` | – | – | Reveals `<app data>/logs/snapfind.log` |
+| `get_app_paths` | – | `{ dataDir, logFile }` | Locations shown in the About window |
 
-### 3.1 Persisted setting keys
+### 3.1 Accelerator syntax
+
+The shortcut is stored as an accelerator string (`"Ctrl+Alt+Shift+S"`). The
+backend parses `ctrl`, `alt`, `shift`, `win`/`super`/`meta`, `cmd` and
+`cmdorctrl`; `cmdorctrl` means **Cmd on macOS and Ctrl elsewhere**, so the
+same stored value produces the platform-correct binding. The chips in the UI
+show the modifier as the user configured it.
+
+Registering a binding that another application already owns fails, and the
+failure is reported back to the settings window as a conflict — that is the
+"checked against shortcuts other apps already use" promise.
+
+### 3.2 Persisted setting keys
 
 | Key | Default | Written by |
 |-----|---------|-----------|
@@ -181,7 +196,7 @@ on the wire.
 | `search_hotkey` | `CmdOrCtrl+Shift+F` | General window |
 | `language` | `en` | Language window |
 
-### 3.2 Model registry (backend-owned)
+### 3.3 Model registry (backend-owned)
 
 | id | Display name | Size | License | Source |
 |----|--------------|------|---------|--------|

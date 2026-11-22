@@ -63,7 +63,11 @@ describe('normalizeRect', () => {
 
   it('maps a mid-image selection', () => {
     const rect = normalizeRect({ x: 30, y: 60, width: 50, height: 100 }, bounds);
-    expect(rect).toEqual({ x: 0.2, y: 0.2, w: 0.5, h: 0.5 });
+    // w/h are computed deltas (0.7 - 0.2), so compare with float tolerance.
+    expect(rect.x).toBeCloseTo(0.2);
+    expect(rect.y).toBeCloseTo(0.2);
+    expect(rect.w).toBeCloseTo(0.5);
+    expect(rect.h).toBeCloseTo(0.5);
   });
 });
 

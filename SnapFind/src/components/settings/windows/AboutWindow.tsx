@@ -1,9 +1,8 @@
 //! About window: app mark, version, short description, and access to the data
-//! folder. The open-log button stays disabled because the backend command does
-//! not exist yet — we do not fake a target for it.
+//! folder and the log file (both revealed in the OS file manager).
 
 import { useI18n } from '@/lib/i18n';
-import { openDataFolder } from '@/tauri/commands';
+import { openDataFolder, openLog } from '@/tauri/commands';
 import { openSettingsWindow } from '@/tauri/settings-windows';
 import { AppLogo } from '@/components/ui/icons';
 import { useFocusRequests } from '../focus';
@@ -37,11 +36,7 @@ export function AboutWindow({ focusId }: SectionWindowProps) {
           <SettingsButton data-focus-id={FOCUS.about} onClick={() => void openDataFolder()}>
             {t('about.openData')}
           </SettingsButton>
-          {/* No backend `open_log` command yet; keep the button disabled and
-              explain the target instead of opening a guessed path. */}
-          <SettingsButton disabled aria-disabled="true" title={t('common.unavailable')}>
-            {t('about.openLog')}
-          </SettingsButton>
+          <SettingsButton onClick={() => void openLog()}>{t('about.openLog')}</SettingsButton>
         </div>
       </div>
     </SettingsWindowShell>

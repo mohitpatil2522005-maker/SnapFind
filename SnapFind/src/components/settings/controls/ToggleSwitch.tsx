@@ -8,22 +8,30 @@ import { cn } from '@/lib/utils/cn';
 export function ToggleSwitch({
   checked,
   onCheckedChange,
+  onChange,
   label,
+  accessibleName,
   statusLabel,
   disabled,
   className,
 }: {
   checked: boolean;
   /** Called with the next state when the switch is activated. */
-  onCheckedChange: (checked: boolean) => void;
+  onCheckedChange?: (checked: boolean) => void;
+  onChange?: (checked: boolean) => void;
   /** Accessible name of the switch (row title). */
   label: string;
+  accessibleName?: string;
   /** Visible state word under the switch (On/Off from the catalog). */
-  statusLabel: string;
+  statusLabel?: string;
   disabled?: boolean;
   className?: string;
 }) {
   const id = useId();
+  const handleChange = onCheckedChange ?? onChange ?? (() => {});
+  const displayStatus = statusLabel ?? (checked ? 'On' : 'Off');
+  const a11yName = accessibleName ?? label;
+
   return (
     <span className={cn('inline-flex flex-col items-center gap-1', className)}>
       <button
@@ -31,9 +39,9 @@ export function ToggleSwitch({
         role="switch"
         id={id}
         aria-checked={checked}
-        aria-label={label}
+        aria-label={a11yName}
         disabled={disabled}
-        onClick={() => onCheckedChange(!checked)}
+        onClick={() => handleChange(!checked)}
         className={cn(
           'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent',
@@ -55,7 +63,7 @@ export function ToggleSwitch({
         aria-hidden="true"
         className={cn('text-xs font-medium', disabled ? 'text-sf-disabled-text' : 'text-sf-muted')}
       >
-        {statusLabel}
+        {displayStatus}
       </span>
     </span>
   );

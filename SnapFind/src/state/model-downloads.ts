@@ -63,9 +63,13 @@ export const MODEL_REGISTRY: readonly ModelDescriptor[] = [
     license: 'MIT (OpenAI CLIP)',
     sourceLabel: 'huggingface.co/Xenova/clip-vit-base-patch16',
     sourceUrl: 'https://huggingface.co/Xenova/clip-vit-base-patch16',
-    downloadUrl: null,
-    downloadAvailable: false,
-    fallbackTotalBytes: 391 * 1024 * 1024,
+    // Verified by the backend registry (commands/models.rs).
+    downloadUrl:
+      'https://huggingface.co/Xenova/clip-vit-base-patch16/resolve/main/onnx/model.onnx',
+    downloadAvailable: true,
+    // Model hubs list sizes in decimal megabytes — render with 1000-based
+    // steps so the reference cue "391 MB" holds.
+    fallbackTotalBytes: 391_000_000,
   },
   {
     id: 'embeddinggemma-2-text',
@@ -77,7 +81,7 @@ export const MODEL_REGISTRY: readonly ModelDescriptor[] = [
     sourceUrl: null,
     downloadUrl: null,
     downloadAvailable: false,
-    fallbackTotalBytes: 330 * 1024 * 1024,
+    fallbackTotalBytes: 330_000_000,
   },
 ];
 
@@ -94,7 +98,9 @@ function descriptorFor(modelId: string): ModelDescriptor {
       displayName: modelId,
       license: '',
       sourceLabel: '',
-      sourceUrl: '',
+      sourceUrl: null,
+      downloadUrl: null,
+      downloadAvailable: false,
       fallbackTotalBytes: 0,
     }
   );

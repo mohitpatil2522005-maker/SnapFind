@@ -1,46 +1,43 @@
 //! Shared row anatomy for every settings surface (hub rows and section-window
-//! controls). Logical CSS only (`text-start`) so RTL mirrors for free
+//! rows). Logical CSS (`text-start`) so RTL mirrors without overrides
 //! (docs/settings-windows-plan.md §4).
 //!
-//! Hub rows are `<button>`s (keyboard reachable, open a section window). Rows
-//! hosting live controls (section windows) render a `<div>` — a switch or
-//! stepper must never be nested inside a button.
+//! Hub rows are `<button>`s (keyboard reachable). Rows with a live control
+//! (`trailing`) render a `<div>` — never nest a switch inside a button.
 
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils/cn';
 
 export function SettingRow({
   icon,
+  focusId,
   title,
   description,
-  children,
-  extra,
-  as = 'button',
-  testId,
+  footer,
+  trailing,
   className,
   onClick,
 }: {
   icon?: ReactNode;
-  title: string;
-  description?: string;
-  /** Trailing control (switch, stepper, select, value text, or nothing). */
-  children?: ReactNode;
-  /** Content under the description (status lines, progress bars, links). */
-  extra?: ReactNode;
-  /** `button` = navigable hub row; `div` = static section-window row. */
-  as?: 'button' | 'div';
-  /** Also used as `data-focus-id` for hub deep links. */
-  testId?: string;
+  /** Deep-link target (`data-focus-id`); must be set for clickable rows. */
+  focusId?: string;
+  title: ReactNode;
+  description?: ReactNode;
+  /** Extra content under the description (status lines, progress, links). */
+  footer?: ReactNode;
+  /** Trailing control. Its presence turns the row into a static `<div>`. */
+  trailing?: ReactNode;
   className?: string;
+  /** Only used when there is no `trailing` control (hub rows). */
   onClick?: () => void;
 }) {
-  const interactive = as === 'button';
+  const interactive = onClick !== undefined && trailing === undefined;
   const Tag = (interactive ? 'button' : 'div') as 'button';
   return (
     <Tag
       {...(interactive ? { type: 'button' as const, onClick } : {})}
-      data-testid={testId}
-      data-focus-id={testId}
+      data-focus-id={focusId}
+      data-testid={focusId}
       className={cn(
         'flex w-full items-center gap-3 rounded-2xl bg-sf-card px-4 py-3.5 text-start',
         interactive && 'cursor-pointer hover:bg-sf-card-hover',
@@ -59,10 +56,10 @@ export function SettingRow({
             {description}
           </span>
         )}
-        {extra !== undefined && <span className="mt-2 block">{extra}</span>}
+        {footer !== undefined && <span className="mt-2 block">{footer}</span>}
       </span>
-      {children !== undefined && (
-        <span className="flex shrink-0 items-center gap-2">{children}</span>
+      {trailing !== undefined && (
+        <span className="flex shrink-0 items-center gap-2">{trailing}</span>
       )}
       {interactive && (
         <svg

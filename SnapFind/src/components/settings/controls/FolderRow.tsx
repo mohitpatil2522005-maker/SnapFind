@@ -38,15 +38,16 @@ export function FolderRow({
 
   return (
     <SettingRow
+      as="div"
       icon={<FolderIcon />}
-      focusId={focusId}
+      testId={focusId}
       title={
         <bdi dir="ltr" className="break-all text-[15px]">
           {path}
         </bdi>
       }
       description={t('folders.images', { count })}
-      trailing={
+      children={
         <>
           <input
             type="text"

@@ -104,7 +104,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
           className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
         >
           {recent.map((query) => (
-            <li key={query} role="option" aria-selected={false}>
+            <li key={query} role="option" aria-selected={query === value}>
               <button
                 type="button"
                 onMouseDown={(event) => event.preventDefault()}

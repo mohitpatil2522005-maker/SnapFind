@@ -301,7 +301,8 @@ fn embed_text_batch(
     })?;
 
     write_vectors(db, cache, &keep, &texts, vectors, &config.text_model)?;
-    Ok(jobs.len() as u32)
+    // Report the jobs actually written: empty-text jobs were marked failed.
+    Ok(texts.len() as u32)
 }
 
 fn embed_image_batch(
@@ -344,7 +345,8 @@ fn embed_image_batch(
     })?;
 
     write_vectors(db, cache, &keep, &sources, vectors, &config.omni_model)?;
-    Ok(jobs.len() as u32)
+    // Report the jobs actually written: unreadable images were marked failed.
+    Ok(keep.len() as u32)
 }
 
 fn write_vectors(

@@ -5,6 +5,7 @@ import { ResultCard } from '@/components/search/ResultCard';
 import { Button } from '@/components/ui/button';
 
 export interface SearchResultsProps {
+  query: string;
   results: SearchResult[];
   loading: boolean;
   error: string | null;
@@ -17,6 +18,7 @@ export interface SearchResultsProps {
 }
 
 export function SearchResults({
+  query,
   results,
   loading,
   error,
@@ -38,9 +40,10 @@ export function SearchResults({
     );
   }
   if (!searched && !loading) {
+    // A typed-but-unsearched query means the debounce is still running.
     return (
-      <p className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-        Type to search the text inside your images.
+      <p role="status" className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+        {query ? 'Searching…' : 'Type to search the text inside your images.'}
       </p>
     );
   }

@@ -104,9 +104,19 @@ pub fn parse_exif_datetime(text: &str) -> Option<i64> {
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
     }
+    // EXIF years are 4-digit; bound the range so the era math in
+    // `days_from_civil` and the arithmetic below cannot overflow on
+    // crafted files.
+    if !(-9999..=9999).contains(&year) {
+        return None;
+    }
     let days = days_from_civil(year, month, day);
-    let seconds = days * 86_400 + hour * 3_600 + minute * 60 + second;
-    Some(seconds * 1000)
+    let seconds = days
+        .checked_mul(86_400)?
+        .checked_add(hour.saturating_mul(3_600))?
+        .checked_add(minute.saturating_mul(60))?
+        .checked_add(second)?;
+    seconds.checked_mul(1_000)
 }
 
 /// Days since 1970-01-01 (Howard Hinnant's civil-from-days, inverted).
@@ -142,6 +152,15 @@ mod tests {
         );
         assert_eq!(parse_exif_datetime("nonsense"), None);
         assert_eq!(parse_exif_datetime("2024:13:02 03:04:05"), None);
+    }
+
+    #[test]
+    fn parses_exif_datetime_rejects_absurd_years() {
+        // Crafted EXIF years must not overflow the era math or the ×1000 scaling.
+        assert_eq!(parse_exif_datetime("999999999999-01-01 00:00:00"), None);
+        assert_eq!(parse_exif_datetime("-999999999999-01-01 00:00:00"), None);
+        assert_eq!(parse_exif_datetime("10000-01-01 00:00:00"), None);
+        assert_eq!(parse_exif_datetime("2024:01:02 03:04:05"), Some(1_704_164_645_000));
     }
 
     #[test]

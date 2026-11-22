@@ -176,16 +176,19 @@ fn handle_new_file(
     state: &CaptureState,
     path: &Path,
 ) -> Result<(), AppError> {
+    // Hashing/probing run outside the DB lock so they don't block writers
+    // during folder scans.
+    let hash = sha256_file(path)?;
+    let (width, height, size) = probe(path)?;
+    let created = created_at_ms(path);
+    let metadata = extract_metadata(path);
+
     let conn = db.lock()?;
     let device_id = ensure_device(
         &conn,
         &crate::capture::device_name(),
         crate::capture::platform_name(),
     )?;
-    let hash = sha256_file(path)?;
-    let (width, height, size) = probe(path)?;
-    let created = created_at_ms(path);
-    let metadata = extract_metadata(path);
     let id = Uuid::new_v4().to_string();
 
     let record = ImageRecord {
@@ -215,11 +218,13 @@ fn handle_new_file(
     if added {
         // Visual search embeds the file itself (no thumbnail exists yet); the
         // worker skips it while the visual-search toggle is off.
-        crate::db::semantic::enqueue_embedding(
+        if let Err(err) = crate::db::semantic::enqueue_embedding(
             &conn,
             &id,
             crate::db::semantic_models::EmbeddingKind::Image,
-        )?;
+        ) {
+            tracing::warn!(image_id = %id, "image embedding not queued: {err}");
+        }
         enqueue_ocr(&conn, &id, 10)?;
     }
     drop(conn);

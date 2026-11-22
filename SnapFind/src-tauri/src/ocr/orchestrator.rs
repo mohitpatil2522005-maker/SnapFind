@@ -161,7 +161,7 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
                     record.error.as_deref().unwrap_or("unknown"),
                 )
             } else {
-                upsert_ocr(&conn, &record)
+                let result = upsert_ocr(&conn, &record)
                     .and_then(|_| {
                         // Fresh OCR text changes the semantic vector for this
                         // image, so re-queue it for the embedding worker.
@@ -171,7 +171,13 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
                             crate::db::semantic_models::EmbeddingKind::Text,
                         )
                     })
-                    .and_then(|_| complete_job(&conn, job.queue_id))
+                    .and_then(|_| complete_job(&conn, job.queue_id));
+                if result.is_err() {
+                    // Leave the job retryable instead of stranding it in
+                    // `processing` (the stale-job sweep only fires after 15 min).
+                    let _ = fail_job(&conn, job.queue_id, "persist failed");
+                }
+                result
             }
         };
         match &outcome {

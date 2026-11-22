@@ -75,9 +75,13 @@ pub fn import_folder(
         let current = file.to_string_lossy().into_owned();
         emit_progress(&app, "hashing", processed, total, Some(current.clone()));
 
+        // Hashing/probing run outside the DB lock so a large scan does not
+        // block OCR/search writers.
+        let record = prepare_record(file, &device_id)?;
+
         let outcome = {
             let conn = db.lock()?;
-            import_one(&conn, file, &device_id, &thumb_dir)
+            persist_record(&conn, file, &record, &thumb_dir)
         };
         match outcome {
             Ok(true) => {
@@ -100,15 +104,8 @@ pub fn import_folder(
     Ok(report)
 }
 
-/// Hash, probe and insert one image; generate its thumbnail and queue OCR.
-/// Returns `true` when the image was inserted, `false` when it was a
-/// duplicate (same device + file hash).
-fn import_one(
-    conn: &rusqlite::Connection,
-    file: &Path,
-    device_id: &str,
-    thumb_dir: &Path,
-) -> Result<bool, AppError> {
+/// Hash/probe/metadata for one file: pure file work, run outside the DB lock.
+fn prepare_record(file: &Path, device_id: &str) -> Result<ImageRecord, AppError> {
     let id = Uuid::new_v4().to_string();
     let hash = sha256_file(file)?;
     let (width, height, size) = probe(file)?;
@@ -120,8 +117,8 @@ fn import_one(
         .and_then(|p| p.file_name())
         .map(|n| n.to_string_lossy().into_owned());
 
-    let record = ImageRecord {
-        id: id.clone(),
+    Ok(ImageRecord {
+        id,
         device_id: device_id.to_string(),
         file_hash: hash,
         file_path: file.to_string_lossy().into_owned(),
@@ -138,23 +135,37 @@ fn import_one(
         metadata: Some(metadata.to_string()),
         is_deleted: false,
         deleted_at: None,
-    };
+    })
+}
 
-    if !insert_image(conn, &record)? {
+/// Insert + thumbnail + enqueue, under the caller's DB lock. Returns `true`
+/// when the image was inserted, `false` when it was a duplicate.
+fn persist_record(
+    conn: &rusqlite::Connection,
+    file: &Path,
+    record: &ImageRecord,
+    thumb_dir: &Path,
+) -> Result<bool, AppError> {
+    if !insert_image(conn, record)? {
         return Ok(false);
     }
 
-    let dest = thumb_dir.join(format!("{id}.jpg"));
-    generate_thumbnail(file, &dest, THUMBNAIL_MAX_DIM)?;
-    set_thumbnail_path(conn, &id, &dest.to_string_lossy())?;
+    let dest = thumb_dir.join(format!("{}.jpg", record.id));
+    // Thumbnail generation is best-effort: the row must stay searchable via
+    // OCR even when the thumbnail fails.
+    if generate_thumbnail(file, &dest, THUMBNAIL_MAX_DIM).is_ok() {
+        set_thumbnail_path(conn, &record.id, &dest.to_string_lossy())?;
+    } else {
+        tracing::warn!("thumbnail generation failed for {}", record.file_path);
+    }
     // Visual search needs the thumbnail; the worker ignores this job while the
     // visual-search toggle is off.
     crate::db::semantic::enqueue_embedding(
         conn,
-        &id,
+        &record.id,
         crate::db::semantic_models::EmbeddingKind::Image,
     )?;
-    enqueue_ocr(conn, &id, 0)?;
+    enqueue_ocr(conn, &record.id, 0)?;
     Ok(true)
 }
 
@@ -192,36 +203,49 @@ pub fn get_thumbnail(
     db: State<'_, DbState>,
     app: AppHandle,
 ) -> Result<Option<String>, AppError> {
-    let mut conn = db.lock()?;
-    let image = match get_image_q(&conn, &id)? {
-        Some(image) => image,
-        None => return Ok(None),
+    let (thumbnail_path, file_path) = {
+        let conn = db.lock()?;
+        match get_image_q(&conn, &id)? {
+            Some(image) => (image.thumbnail_path, image.file_path),
+            None => return Ok(None),
+        }
     };
 
-    if let Some(thumb_path) = &image.thumbnail_path {
-        let thumb = Path::new(thumb_path);
-        if thumb.exists() {
-            let bytes = std::fs::read(thumb)?;
-            return Ok(Some(data_url("image/jpeg", &bytes)));
-        }
-    }
+    // Decode + thumbnail generation happen outside the writer lock: opening
+    // large screenshots is slow and must not block OCR/import.
+    let buf: Vec<u8> = match &thumbnail_path {
+        Some(path) => match std::fs::read(path) {
+            Ok(bytes) if !bytes.is_empty() => bytes,
+            // Missing or unreadable thumbnail: generate from the source below.
+            _ => generate_thumbnail_buf(&db, &id, &app, &file_path)?,
+        },
+        None => generate_thumbnail_buf(&db, &id, &app, &file_path)?,
+    };
+    Ok(Some(data_url("image/jpeg", &buf)))
+}
 
-    let source = Path::new(&image.file_path);
-    let img = ::image::open(source)?;
+/// Decode the source image outside the DB lock, re-encode as a 256px JPEG
+/// thumbnail, and record its path.
+fn generate_thumbnail_buf(
+    db: &DbState,
+    id: &str,
+    app: &AppHandle,
+    file_path: &str,
+) -> Result<Vec<u8>, AppError> {
+    let img = ::image::open(Path::new(file_path))?;
     let thumb = img.thumbnail(THUMBNAIL_MAX_DIM, THUMBNAIL_MAX_DIM);
     let mut buf = Vec::new();
     thumb.write_to(
         &mut std::io::Cursor::new(&mut buf),
         ::image::ImageFormat::Jpeg,
     )?;
-    let dir = thumbnail_dir(&app)?;
+    let dir = thumbnail_dir(app)?;
     std::fs::create_dir_all(&dir)?;
     let dest = dir.join(format!("{id}.jpg"));
     thumb.save(&dest).map_err(AppError::from)?;
-    let tx = conn.transaction()?;
-    set_thumbnail_path(&tx, &id, &dest.to_string_lossy())?;
-    tx.commit()?;
-    Ok(Some(data_url("image/jpeg", &buf)))
+    let conn = db.lock()?;
+    set_thumbnail_path(&conn, id, &dest.to_string_lossy())?;
+    Ok(buf)
 }
 
 #[tauri::command]

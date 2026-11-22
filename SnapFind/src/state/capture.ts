@@ -60,7 +60,13 @@ export function enqueueSuggestion(request: CaptureRequest): void {
     if (exists) {
       patchSuggestions(request);
     } else {
-      capture$.pending.set((prev) => [...prev, request]);
+      // Cap the toast stack: a fast folder import would otherwise pile up
+      // un-dismissed toasts.
+      const MAX_PENDING = 5;
+      capture$.pending.set((prev) => {
+        const next = [...prev, request];
+        return next.length > MAX_PENDING ? next.slice(next.length - MAX_PENDING) : next;
+      });
     }
   } else {
     const current = capture$.smart.get();

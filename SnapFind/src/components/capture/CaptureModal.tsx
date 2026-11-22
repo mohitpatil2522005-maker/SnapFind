@@ -67,7 +67,7 @@ export function CaptureModal() {
               <div className="mt-2 flex flex-col gap-2">
                 {smart.suggestions.slice(0, 3).map((suggestion, index) => (
                   <SuggestionCard
-                    key={suggestion.name}
+                    key={`${smart.id}-${index}`}
                     suggestion={suggestion}
                     index={index}
                     onSelect={choose}

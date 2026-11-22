@@ -19,6 +19,47 @@ export const hi: TypedCatalog = {
   'section.ai': 'AI रैंकिंग',
   'ai.desc': 'खोज परिणामों के लिए क्लाउड रैंकिंग: Jina के ज़रिए एम्बेडिंग और री-रैंकिंग।',
 
+  // AI ranking details (the Jina settings panel) --------------------------------
+  'ai.title': 'AI रैंकिंग',
+  'ai.subtitle':
+    'Jina AI से सिमेंटिक टेक्स्ट और विज़ुअल रैंकिंग। डिफ़ॉल्ट रूप से बंद है; सिर्फ़ तब चालू करें जब आप Jina को OCR टेक्स्ट या थंबनेल भेजने के लिए तैयार हों।',
+  'ai.jinaKeyLabel': 'Jina API कुंजी',
+  'ai.jinaKeyDesc':
+    'jina.ai/api-dashboard/key-manager पर एक पाएँ। यह की केवल इस PC पर सहेजी जाती है और सहेजने के बाद दोबारा कभी नहीं दिखाई जाती।',
+  'ai.keySaved': 'की सहेज ली गई',
+  'ai.saveKey': 'की सहेजें',
+  'ai.replaceKey': 'की बदलें',
+  'ai.testConnection': 'कनेक्शन परीक्षण',
+  'ai.testing': 'परीक्षण…',
+  'ai.remove': 'हटाएँ',
+  'ai.rerankTitle': 'शीर्ष परिणामों को पुनः क्रमबद्ध करें',
+  'ai.rerankDesc':
+    'क्वेरी और शीर्ष उम्मीदवारों के टेक्स्ट को Jina रीरैंकर को भेजता है, दूसरी राय माँगने के लिए। अर्थ-सूची के समान टेक्स्ट इस्तेमाल होता है।',
+  'ai.textModelLabel': 'टेक्स्ट एम्बेडिंग मॉडल',
+  'ai.imageModelLabel': 'इमेज एम्बेडिंग मॉडल',
+  'ai.rerankerModelLabel': 'रीरैंकर मॉडल',
+  'ai.indexTitle': 'अर्थ-सूची',
+  'ai.indexStatus': '{text} टेक्स्ट और {image} इमेज वेक्टर · {pending} लंबित · {failed} विफल',
+  'ai.noIndex': 'अभी कोई सूची नहीं।',
+  'ai.buildIndex': 'सूची बनाएँ',
+  'ai.pauseIndex': 'रोकें',
+  'ai.resumeIndex': 'फिर शुरू करें',
+  'ai.vectorsLocal':
+    'वेक्टर SnapFind डेटाबेस में स्थानीय रूप से सहेजे जाते हैं। फिर से बिल्ड करने से बदले गए इमेज का केवल उसी का तत्व भेजा जाता है।',
+  'ai.meaningUploadWarning':
+    'आपके इमेज से पढ़ा गया टेक्स्ट Jina को भेजा जाता है ताकि यह सूची बन सके। इमेज स्वयं नहीं भेजी जाती।',
+  'ai.visualUploadWarning':
+    'विज़ुअल सूची बनाने के लिए आपके इमेज के थंबनेल Jina को भेजे जाते हैं।',
+  'ai.rebuildIndex': 'पुनर्निर्माण',
+  'ai.indexProgress': '{processed} में से {total} इंडेक्स हो रहा है…',
+  'ai.testOk': 'की काम कर रही है ({latency} ms)।',
+  'ai.testRejected': 'की अस्वीकार हो गई: {message}',
+
+  // Hub categories -------------------------------------------------------------
+  'hub.group.search': 'खोज और AI',
+  'hub.group.library': 'लाइब्रेरी',
+  'hub.group.app': 'ऐप',
+
   'common.on': 'चालू',
   'common.off': 'बंद',
   'common.unavailable': 'इस बिल्ड में उपलब्ध नहीं',
@@ -61,6 +102,7 @@ export const hi: TypedCatalog = {
   'model.error': 'डाउनलोड विफल: {message}',
   'model.progress': '{total} में से {done}',
   'model.download': 'डाउनलोड करें',
+  'model.retry': 'पुनः प्रयास करें',
   'model.cancel': 'रद्द करें',
   'model.remove': 'हटाएँ',
   'model.source': '{name} · {license} · {source}',

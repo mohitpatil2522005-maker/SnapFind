@@ -13,7 +13,7 @@ use std::collections::HashMap;
 
 use rusqlite::Connection;
 
-use crate::db::queries::get_all_settings;
+use crate::db::queries::{get_all_settings, get_setting};
 
 /// Default API root (Jina's documented base URL).
 pub const DEFAULT_BASE_URL: &str = "https://api.jina.ai/v1";
@@ -108,10 +108,19 @@ impl JinaConfig {
 }
 
 pub fn load_config(conn: &Connection) -> JinaConfig {
-    match get_all_settings(conn) {
+    let mut config = match get_all_settings(conn) {
         Ok(map) => JinaConfig::from_settings(&map),
         Err(_) => JinaConfig::default(),
+    };
+    // The API key is a secret: `get_all_settings` filters `jina_api_key`
+    // (see `SECRET_SETTING_KEYS` in `db/queries.rs`), so the in-memory
+    // config must read it separately — otherwise every Jina channel
+    // (semantic search, visual search, reranking, connection tests)
+    // stays off.
+    if let Ok(Some(key)) = get_setting(conn, "jina_api_key") {
+        config.api_key = key.trim().to_string();
     }
+    config
 }
 
 fn non_empty(map: &HashMap<String, String>, key: &str, fallback: &str) -> String {
@@ -139,6 +148,21 @@ mod tests {
             .iter()
             .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
             .collect()
+    }
+
+    #[test]
+    fn load_config_reads_the_api_key_from_the_settings_table() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::db::migrations::migrate(&conn).unwrap();
+        crate::db::queries::set_setting(&conn, "jina_api_key", "  jina_test  ").unwrap();
+        crate::db::queries::set_setting(&conn, "meaning_search_enabled", "true").unwrap();
+        crate::db::queries::set_setting(&conn, "visual_search_enabled", "true").unwrap();
+
+        let config = load_config(&conn);
+        assert!(config.key_configured());
+        assert_eq!(config.api_key, "jina_test");
+        assert!(config.text_channel_on());
+        assert!(config.visual_channel_on());
     }
 
     #[test]

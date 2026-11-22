@@ -52,7 +52,7 @@ export function FolderRow({
             title={t('folders.nameHint')}
             onChange={(event) => onNameChange(event.target.value)}
             className={cn(
-              'w-52 rounded-lg border border-sf-line bg-sf-field px-3 py-2 text-[15px] text-sf-text',
+              'min-w-0 max-w-[70%] rounded-lg border border-sf-line bg-sf-field px-3 py-2 text-[15px] text-sf-text',
               'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sf-accent',
             )}
           />

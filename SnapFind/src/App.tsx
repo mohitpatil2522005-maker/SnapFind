@@ -43,7 +43,6 @@ export default function App() {
     error: libraryError,
     refresh,
     importFolder,
-    deleteImage,
     onImportProgress,
   } = useImages();
   const search = useSearch();
@@ -112,6 +111,16 @@ export default function App() {
       unlisteners.forEach((unlisten) => unlisten());
     };
   }, [capture, searchInputRef]);
+
+  // When the OCR queue drains, newly indexed images change the header's
+  // "X images · Y searchable" counts — refresh the stats.
+  useEffect(() => {
+    if (ocr.progress?.status === 'done') {
+      void getStats()
+        .then(setStats)
+        .catch(() => undefined);
+    }
+  }, [ocr.progress]);
 
   const chooseFolder = useCallback(async () => {
     const selectedPath = await openDialog({
@@ -201,8 +210,19 @@ export default function App() {
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 overflow-auto px-4 py-4">
+        {/* Library errors are shown even while a search is active — they are
+            not search results. */}
+        {libraryError ? (
+          <div
+            role="alert"
+            className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+          >
+            {libraryError}
+          </div>
+        ) : null}
         {searchActive ? (
           <SearchResults
+            query={search.query}
             results={search.results}
             loading={search.loading}
             error={search.error}
@@ -217,14 +237,6 @@ export default function App() {
           <EmptyLibrary onImportFolder={(path) => void importFolder(path)} importing={importing} />
         ) : (
           <div className="flex flex-col gap-4">
-            {libraryError ? (
-              <div
-                role="alert"
-                className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
-              >
-                {libraryError}
-              </div>
-            ) : null}
             <ImageGrid images={items} loading={loading} onOpen={(image) => setSelected(image)} />
           </div>
         )}
@@ -244,11 +256,15 @@ export default function App() {
       <ImageDetail
         image={selected}
         onClose={() => setSelected(null)}
-        onDeleted={(id) => {
-          void deleteImage(id);
+        onDeleted={() => {
+          // ImageDetail performs the delete; refresh the stats and the
+          // folder list (no double delete here).
           void getStats()
             .then(setStats)
             .catch(() => undefined);
+          void listSearchFolders()
+            .then(setFolders)
+            .catch(() => setFolders([]));
         }}
       />
 

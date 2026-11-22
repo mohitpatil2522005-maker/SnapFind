@@ -20,6 +20,47 @@ export const ar: TypedCatalog = {
   'section.ai': 'ترتيب الذكاء الاصطناعي',
   'ai.desc': 'ترتيب سحابي لنتائج البحث: التضمين وإعادة الترتيب عبر Jina.',
 
+  // AI ranking details (the Jina settings panel) --------------------------------
+  'ai.title': 'ترتيب الذكاء الاصطناعي',
+  'ai.subtitle':
+    'ترتيب سحابي لنتائج البحث بالنص والصور باستخدام ذكاء اصطناعي من Jina. معطّل افتراضيًا؛ فعّله فقط إذا كنت مرتاحًا لإرسال نص OCR أو صور مصغّرة إلى Jina.',
+  'ai.jinaKeyLabel': 'مفتاح API لـ Jina',
+  'ai.jinaKeyDesc':
+    'احصل على واحد من jina.ai/api-dashboard/key-manager. يُخزَّن المفتاح على هذا الكمبيوتر فقط ولا يُعرَض مرة أخرى بعد الحفظ.',
+  'ai.keySaved': 'تم حفظ المفتاح',
+  'ai.saveKey': 'حفظ المفتاح',
+  'ai.replaceKey': 'استبدال المفتاح',
+  'ai.testConnection': 'اختبار الاتصال',
+  'ai.testing': 'جارٍ الاختبار…',
+  'ai.remove': 'إزالة',
+  'ai.rerankTitle': 'إعادة ترتيب أفضل النتائج',
+  'ai.rerankDesc':
+    'يرسل الاستعلام ونص أفضل المرشحين إلى أداة إعادة ترتيب Jina لرأي ثانٍ. يستخدم نفس النص مثل فهرس المعنى.',
+  'ai.textModelLabel': 'نموذج تضمين النص',
+  'ai.imageModelLabel': 'نموذج تضمين الصور',
+  'ai.rerankerModelLabel': 'نموذج أداة إعادة الترتيب',
+  'ai.indexTitle': 'فهرس المعنى',
+  'ai.indexStatus': '{text} نص و{image} صورة · {pending} في انتظار · {failed} فاشل',
+  'ai.noIndex': 'لا يوجد فهرس بعد.',
+  'ai.buildIndex': 'إنشاء الفهرس',
+  'ai.pauseIndex': 'إيقاف مؤقت',
+  'ai.resumeIndex': 'استئناف',
+  'ai.vectorsLocal':
+    'تُخزَّن المتجهات محليًا في قاعدة بيانات SnapFind. إعادة البناء تعيد إرسال المحتوى للصور المتغيرة فقط.',
+  'ai.meaningUploadWarning':
+    'يُرسَل النص الذي تُقرأه من صورك إلى Jina لبناء هذه القائمة. الصور نفسها لا تُرسل.',
+  'ai.visualUploadWarning':
+    'يتم إرسال صور مصغّرة صغيرة من صورك إلى Jina لبناء القائمة البصرية.',
+  'ai.rebuildIndex': 'إعادة بناء',
+  'ai.indexProgress': 'جارٍ إنشاء الفهرس {processed} من {total}…',
+  'ai.testOk': 'المفتاح يعمل ({latency} م.)',
+  'ai.testRejected': 'تم رفض المفتاح: {message}',
+
+  // Hub categories -------------------------------------------------------------
+  'hub.group.search': 'البحث و AI',
+  'hub.group.library': 'المكتبة',
+  'hub.group.app': 'التطبيق',
+
   'common.on': 'مفعّل',
   'common.off': 'معطّل',
   'common.unavailable': 'غير متاح في هذه النسخة',
@@ -82,6 +123,7 @@ export const ar: TypedCatalog = {
   'model.error': 'فشل التنزيل: {message}',
   'model.progress': '{done} من {total}',
   'model.download': 'تنزيل',
+  'model.retry': 'إعادة المحاولة',
   'model.cancel': 'إلغاء',
   'model.remove': 'إزالة',
   'model.source': '{name} · {license} · {source}',

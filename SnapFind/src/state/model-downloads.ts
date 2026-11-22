@@ -164,7 +164,10 @@ export async function startModelDownload(modelId: string): Promise<void> {
   }
   const controller = new AbortController();
   controllers.set(modelId, controller);
-  patch(modelId, { status: 'downloading', error: null });
+  // Fresh stream: always start at byte 0. The backend truncates the partial
+  // file on a zero offset (see `append_chunk` in commands/models.rs), so
+  // stale bytes from an earlier attempt are discarded.
+  patch(modelId, { status: 'downloading', error: null, downloadedBytes: 0 });
 
   try {
     const response = await fetch(downloadUrl, {
@@ -175,7 +178,7 @@ export async function startModelDownload(modelId: string): Promise<void> {
     if (!response.body) throw new Error('empty response body');
 
     const reader = response.body.getReader();
-    let offset = modelState(modelId).downloadedBytes;
+    let offset = 0;
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -185,19 +188,23 @@ export async function startModelDownload(modelId: string): Promise<void> {
         patch(modelId, { downloadedBytes: offset });
       }
     }
+    if (controllers.get(modelId) !== controller) return; // superseded by a newer download
     patch(modelId, {
       status: 'installed',
       downloadedBytes: offset,
       totalBytes: offset || modelState(modelId).totalBytes,
     });
   } catch (error) {
+    if (controllers.get(modelId) !== controller) return; // superseded by a newer download
     const aborted = controller.signal.aborted;
     patch(modelId, {
-      status: aborted ? 'not-installed' : 'unavailable',
+      // An aborted download returns to `not-installed` (deletable partial);
+      // a network failure is `error` so the user can retry.
+      status: aborted ? 'not-installed' : 'error',
       error: aborted ? null : error instanceof Error ? error.message : String(error),
     });
   } finally {
-    controllers.delete(modelId);
+    if (controllers.get(modelId) === controller) controllers.delete(modelId);
   }
 }
 

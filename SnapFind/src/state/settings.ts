@@ -80,10 +80,11 @@ export async function loadSettings(): Promise<void> {
         (settings as unknown as Record<string, { set(value: string): void }>)[key].set(value);
       }
     }
+    loaded = true;
   } catch {
-    // Keep defaults if backend is unavailable.
+    // Keep defaults if the backend is unavailable; the next call retries
+    // (each settings window re-reads the store, so this self-heals).
   }
-  loaded = true;
 }
 
 /** Persist a single setting to Rust and update the local store. */
@@ -91,11 +92,13 @@ export async function updateSetting<K extends keyof AppSettings>(
   key: K,
   value: AppSettings[K],
 ): Promise<void> {
+  const previous = settings[key].get();
   settings[key].set(value);
   try {
     await setSetting(key, String(value));
   } catch {
-    // Revert on failure handled by caller via error UI.
+    // Revert: the store must never claim a value the backend didn't store.
+    settings[key].set(previous);
   }
 }
 

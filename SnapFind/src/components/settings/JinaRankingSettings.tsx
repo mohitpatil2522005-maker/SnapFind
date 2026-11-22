@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { SettingsSection } from './SettingsSection';
+import { useI18n } from '@/lib/i18n';
 import {
   clearJinaApiKey,
   getSemanticStatus,
@@ -93,6 +93,7 @@ function AiSwitch({
 }
 
 export function JinaRankingSettings({ initialStatus = null }: JinaRankingSettingsProps) {
+  const { t, fmt } = useI18n();
   const [status, setStatus] = useState<SemanticStatus | null>(initialStatus);
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [testing, setTesting] = useState(false);
@@ -160,7 +161,9 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
     try {
       const result = await testJinaConnection();
       setTestMessage(
-        result.ok ? `Key works (${result.latencyMs} ms).` : `Key rejected: ${result.message}`,
+        result.ok
+          ? t('ai.testOk', { latency: fmt.number(result.latencyMs) })
+          : t('ai.testRejected', { message: result.message }),
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -203,125 +206,107 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
   const totalIndexed = (status?.textIndexed ?? 0) + (status?.imageIndexed ?? 0);
 
   return (
-    <SettingsSection
-      title="AI ranking"
-      description="Reorder search results by how well they actually answer the query, using Jina's embedding and reranking models."
-    >
-      <div className="space-y-4">
-        {/* --- API key -------------------------------------------------------- */}
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <Label className="text-sm font-medium" htmlFor="jina-api-key">
-            Jina API key
-          </Label>
-          <p className="text-xs text-slate-500 mb-3">
-            Get one at jina.ai/api-dashboard/key-manager. The key is stored on this PC only and is
-            never shown again after saving.
-          </p>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <input
-              id="jina-api-key"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={keyConfigured ? 'Key saved' : 'jina_...'}
-              value={apiKeyInput}
-              onChange={(e) => setApiKeyInput(e.target.value)}
-              className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-            />
-            <div className="flex gap-2">
-              <Button size="sm" onClick={saveKey} disabled={busy || !apiKeyInput.trim()}>
-                {keyConfigured ? 'Replace key' : 'Save key'}
+    <div className="space-y-4">
+      {/* --- API key -------------------------------------------------------- */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+        <Label className="text-sm font-medium" htmlFor="jina-api-key">
+          {t('ai.jinaKeyLabel')}
+        </Label>
+        <p className="text-xs text-slate-500 mb-3">{t('ai.jinaKeyDesc')}</p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <input
+            id="jina-api-key"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={keyConfigured ? t('ai.keySaved') : 'jina_...'}
+            value={apiKeyInput}
+            onChange={(e) => setApiKeyInput(e.target.value)}
+            className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+          />
+          <div className="flex gap-2">
+            <Button size="sm" onClick={saveKey} disabled={busy || !apiKeyInput.trim()}>
+              {keyConfigured ? t('ai.replaceKey') : t('ai.saveKey')}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={testKey}
+              disabled={testing || !keyConfigured}
+            >
+              {testing ? t('ai.testing') : t('ai.testConnection')}
+            </Button>
+            {keyConfigured && (
+              <Button size="sm" variant="ghost" onClick={removeKey}>
+                {t('ai.remove')}
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={testKey}
-                disabled={testing || !keyConfigured}
-              >
-                {testing ? 'Testing…' : 'Test connection'}
-              </Button>
-              {keyConfigured && (
-                <Button size="sm" variant="ghost" onClick={removeKey}>
-                  Remove
-                </Button>
-              )}
-            </div>
+            )}
           </div>
-          {testMessage && (
-            <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{testMessage}</p>
-          )}
-          {status?.lastError && (
-            <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">{status.lastError}</p>
-          )}
         </div>
+        {testMessage && (
+          <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{testMessage}</p>
+        )}
+        {status?.lastError && (
+          <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">{status.lastError}</p>
+        )}
+      </div>
 
-        {/* --- Channels ------------------------------------------------------- */}
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-start gap-3">
-            <div className="flex-1">
-              <Label className="text-sm font-medium">
-                Search the text in images by what it means
-              </Label>
-              <p className="text-xs text-slate-500">
-                "invoice" also finds "receipt" and "factura"; "sign in" finds "log on". Works across
-                100+ languages.
-              </p>
-              <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
-                The text read from your images is uploaded to Jina to build this index. Images
-                themselves are not uploaded.
-              </p>
-            </div>
-            <AiSwitch
-              checked={status?.meaningEnabled ?? false}
-              disabled={!keyConfigured}
-              label="Search the text in images by what it means"
-              onCheckedChange={(checked) => void toggle('meaning_search_enabled', checked)}
-            />
+      {/* --- Channels ------------------------------------------------------- */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex items-start gap-3">
+          <div className="flex-1">
+            <Label className="text-sm font-medium">{t('meaning.toggle.title')}</Label>
+            <p className="text-xs text-slate-500">{t('meaning.toggle.desc')}</p>
+            <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
+              {t('ai.meaningUploadWarning')}
+            </p>
           </div>
+          <AiSwitch
+            checked={status?.meaningEnabled ?? false}
+            disabled={!keyConfigured}
+            label={t('meaning.toggle.title')}
+            onCheckedChange={(checked) => void toggle('meaning_search_enabled', checked)}
+          />
         </div>
+      </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-start gap-3">
-            <div className="flex-1">
-              <Label className="text-sm font-medium">Search by what images look like</Label>
-              <p className="text-xs text-slate-500">
-                Finds "network diagram" or "bar chart" even when the image contains no such words.
-              </p>
-              <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
-                Small thumbnails of your images are uploaded to Jina to build the visual index.
-              </p>
-            </div>
-            <AiSwitch
-              checked={status?.visualEnabled ?? false}
-              disabled={!keyConfigured}
-              label="Search by what images look like"
-              onCheckedChange={(checked) => void toggle('visual_search_enabled', checked)}
-            />
+      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex items-start gap-3">
+          <div className="flex-1">
+            <Label className="text-sm font-medium">{t('visual.toggle.title')}</Label>
+            <p className="text-xs text-slate-500">{t('visual.toggle.desc')}</p>
+            <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
+              {t('ai.visualUploadWarning')}
+            </p>
           </div>
+          <AiSwitch
+            checked={status?.visualEnabled ?? false}
+            disabled={!keyConfigured}
+            label={t('visual.toggle.title')}
+            onCheckedChange={(checked) => void toggle('visual_search_enabled', checked)}
+          />
         </div>
+      </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <div>
-              <Label className="text-sm font-medium">Re-rank the top results</Label>
-              <p className="text-xs text-slate-500">
-                Sends the query and the best candidates' text to the Jina reranker for a second
-                opinion. Uses the same text as the meaning index.
-              </p>
-            </div>
-            <AiSwitch
-              checked={status?.rerankEnabled ?? true}
-              disabled={!keyConfigured}
-              label="Re-rank the top results"
-              onCheckedChange={(checked) => void toggle('jina_rerank_enabled', checked)}
-            />
+      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex items-center justify-between">
+          <div>
+            <Label className="text-sm font-medium">{t('ai.rerankTitle')}</Label>
+            <p className="text-xs text-slate-500">{t('ai.rerankDesc')}</p>
           </div>
+          <AiSwitch
+            checked={status?.rerankEnabled ?? true}
+            disabled={!keyConfigured}
+            label={t('ai.rerankTitle')}
+            onCheckedChange={(checked) => void toggle('jina_rerank_enabled', checked)}
+          />
         </div>
+      </div>
 
         {/* --- Models --------------------------------------------------------- */}
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 space-y-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 space-y-4">
           <label className="block">
-            <span className="text-sm font-medium">Text embedding model</span>
+            <span className="text-sm font-medium">{t('ai.textModelLabel')}</span>
             <select
               value={status?.textModel ?? TEXT_MODELS[0].id}
               onChange={(e) => void chooseModel('jina_text_model', e.target.value)}
@@ -335,7 +320,7 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
             </select>
           </label>
           <label className="block">
-            <span className="text-sm font-medium">Image embedding model</span>
+            <span className="text-sm font-medium">{t('ai.imageModelLabel')}</span>
             <select
               value={status?.imageModel ?? IMAGE_MODELS[0].id}
               onChange={(e) => void chooseModel('jina_omni_model', e.target.value)}
@@ -349,7 +334,7 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
             </select>
           </label>
           <label className="block">
-            <span className="text-sm font-medium">Reranker model</span>
+            <span className="text-sm font-medium">{t('ai.rerankerModelLabel')}</span>
             <select
               value={status?.rerankerModel ?? RERANKER_MODELS[0].id}
               onChange={(e) => void chooseModel('jina_reranker_model', e.target.value)}
@@ -365,14 +350,19 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
         </div>
 
         {/* --- Index ---------------------------------------------------------- */}
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <Label className="text-sm font-medium">Meaning index</Label>
+              <Label className="text-sm font-medium">{t('ai.indexTitle')}</Label>
               <p className="text-xs text-slate-500">
                 {status
-                  ? `${status.textIndexed} text and ${status.imageIndexed} image vectors · ${status.pending} pending · ${status.failed} failed`
-                  : 'No index yet.'}
+                  ? t('ai.indexStatus', {
+                      text: fmt.number(status.textIndexed),
+                      image: fmt.number(status.imageIndexed),
+                      pending: fmt.number(status.pending),
+                      failed: fmt.number(status.failed),
+                    })
+                  : t('ai.noIndex')}
               </p>
             </div>
             <div className="flex gap-2">
@@ -382,7 +372,7 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
                   variant="outline"
                   onClick={() => void runIndexCommand(pauseSemanticIndex)}
                 >
-                  {status.isPaused ? 'Resume' : 'Pause'}
+                  {status.isPaused ? t('ai.resumeIndex') : t('ai.pauseIndex')}
                 </Button>
               ) : (
                 <Button
@@ -394,7 +384,7 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
                   }
                   disabled={!keyConfigured}
                 >
-                  {status?.isPaused ? 'Resume' : 'Build index'}
+                  {status?.isPaused ? t('ai.resumeIndex') : t('ai.buildIndex')}
                 </Button>
               )}
               <Button
@@ -403,25 +393,19 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
                 onClick={() => void runIndexCommand(rebuildSemanticIndex)}
                 disabled={!keyConfigured}
               >
-                Rebuild
+                {t('ai.rebuildIndex')}
               </Button>
             </div>
           </div>
-          {status && totalIndexed > 0 && (
-            <p className="mt-2 text-xs text-slate-500">
-              Vectors are stored locally in the SnapFind database. Rebuilding re-sends the content
-              for changed images only.
-            </p>
-          )}
+          {status && totalIndexed > 0 && <p className="mt-2 text-xs text-slate-500">{t('ai.vectorsLocal')}</p>}
           {progress && (
             <p className="mt-2 text-xs text-slate-500">
-              Indexing {progress.processed} of {progress.total}…
+              {t('ai.indexProgress', { processed: progress.processed, total: progress.total })}
             </p>
           )}
         </div>
 
         {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
       </div>
-    </SettingsSection>
   );
 }

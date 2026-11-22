@@ -90,6 +90,7 @@ export async function loadMoreResults(): Promise<void> {
     });
     search$.results.set((results) => [...results, ...page.results]);
     search$.nextCursor.set(page.nextCursor);
+    rememberQuery(search$.query.get().trim());
   } catch (err) {
     search$.error.set(toAppError(err).userMessage);
   } finally {

@@ -178,6 +178,11 @@ pub fn get_model_status(model_id: String, app: AppHandle) -> Result<ModelStatus,
 
 /// Append `bytes` to the model file at `offset`, creating the folder if
 /// needed. Returns the number of bytes written.
+///
+/// Chunks are always appended at the current file length: an offset that
+/// disagrees with the file length would corrupt the model file (the renderer
+/// always streams from byte 0). A zero offset restarts the file from scratch,
+/// so any stale partial file is truncated.
 fn append_chunk(path: &Path, offset: u64, bytes: &[u8]) -> Result<u64, AppError> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
@@ -189,6 +194,15 @@ fn append_chunk(path: &Path, offset: u64, bytes: &[u8]) -> Result<u64, AppError>
         .truncate(false)
         .open(path)
         .map_err(|err| AppError::Io(format!("could not open the model file: {err}")))?;
+    let len = file.metadata().map_err(AppError::from)?.len();
+    if offset != len {
+        if offset != 0 {
+            return Err(AppError::InvalidInput(format!(
+                "non-contiguous model chunk offset {offset} (file length {len})"
+            )));
+        }
+        file.set_len(0).map_err(AppError::from)?;
+    }
     file.seek(SeekFrom::Start(offset))
         .map_err(|err| AppError::Io(format!("could not seek in the model file: {err}")))?;
     file.write_all(bytes)
@@ -348,6 +362,23 @@ mod tests {
             download_url(spec).unwrap(),
             "https://huggingface.co/Xenova/clip-vit-base-patch16/resolve/main/onnx/model.onnx"
         );
+    }
+
+    #[test]
+    fn chunk_offsets_must_be_contiguous() {
+        let root = temp_root("contiguous");
+        let spec = spec("clip-vit-base-patch16").unwrap();
+        let path = model_file(&root, spec);
+        assert_eq!(append_chunk(&path, 0, &[1u8, 2]).unwrap(), 2);
+        assert_eq!(append_chunk(&path, 2, &[3u8]).unwrap(), 1);
+        assert!(
+            append_chunk(&path, 9, &[4u8]).is_err(),
+            "an offset beyond the file length is rejected instead of corrupting the file"
+        );
+        // Restarting at offset 0 truncates the stale partial file.
+        assert_eq!(append_chunk(&path, 0, &[9u8, 9, 9]).unwrap(), 3);
+        assert_eq!(fs::read(&path).unwrap(), vec![9u8, 9, 9]);
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

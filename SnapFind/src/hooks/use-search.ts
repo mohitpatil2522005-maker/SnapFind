@@ -61,16 +61,39 @@ export function useSearch(): UseSearch {
     }, DEBOUNCE_MS);
   }, []);
 
+  const searchNow = useCallback(() => {
+    // An explicit search (Enter, filter change) supersedes any pending
+    // debounce — otherwise the timer fires a second search for the same text.
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    return runSearch();
+  }, []);
+
+  const setFilterDebounced = useCallback(
+    (key: keyof SearchFilters, value: SearchFilters[keyof SearchFilters]) => {
+      setFilter(key, value);
+      // Filters are search criteria, not just display state: search after the
+      // same debounce as typing (the search re-reads the fresh filter state).
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => {
+        void searchNow();
+      }, DEBOUNCE_MS);
+    },
+    [searchNow],
+  );
+
   return {
     query,
     setQuery: setQueryDebounced,
-    searchNow: runSearch,
+    searchNow,
     results,
     loading,
     error,
     searched,
     filters,
-    setFilter,
+    setFilter: setFilterDebounced,
     nextCursor,
     loadMore: loadMoreResults,
     clear: clearSearch,

@@ -62,7 +62,7 @@ export function SuggestionToast() {
           <div className="mt-2 flex flex-col gap-2">
             {request.suggestions.slice(0, 3).map((suggestion, index) => (
               <SuggestionCard
-                key={suggestion.name}
+                key={`${request.id}-${index}`}
                 suggestion={suggestion}
                 index={index}
                 onSelect={(name) => void apply(request.id, name).catch(() => undefined)}

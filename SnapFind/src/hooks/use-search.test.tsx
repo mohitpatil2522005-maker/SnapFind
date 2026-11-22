@@ -53,7 +53,7 @@ describe('useSearch', () => {
     expect(searchImages.mock.calls[0][0]).toMatchObject({ text: 'wifi' });
   });
 
-  it('searchNow runs immediately', async () => {
+  it('searchNow supersedes the pending debounce', async () => {
     const { result } = renderHook(() => useSearch());
     act(() => {
       result.current.setQuery('receipt');
@@ -62,11 +62,24 @@ describe('useSearch', () => {
       await result.current.searchNow();
     });
     expect(searchImages).toHaveBeenCalledTimes(1);
+    expect(searchImages.mock.calls[0][0]).toMatchObject({ text: 'receipt' });
+    // The cleared debounce must not fire a second search for the same text.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(200);
     });
-    // The pending debounce fires a second search with the same text.
-    expect(searchImages.mock.calls[1][0]).toMatchObject({ text: 'receipt' });
+    expect(searchImages).toHaveBeenCalledTimes(1);
+  });
+
+  it('setFilter triggers a search', async () => {
+    const { result } = renderHook(() => useSearch());
+    act(() => {
+      result.current.setFilter('source', 'import');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(150);
+    });
+    expect(searchImages).toHaveBeenCalledTimes(1);
+    expect(searchImages.mock.calls[0][0].filters.source).toBe('import');
   });
 
   it('clear resets query and results', async () => {

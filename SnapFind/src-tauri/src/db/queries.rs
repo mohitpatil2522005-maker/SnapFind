@@ -166,13 +166,22 @@ fn row_to_ocr(row: &Row<'_>) -> rusqlite::Result<OcrRecord> {
     let languages_json: String = row.get("languages")?;
     let is_handwriting: i64 = row.get("is_handwriting")?;
     let is_structured: i64 = row.get("is_structured")?;
+    let image_id: String = row.get("image_id")?;
+    let blocks = serde_json::from_str::<Vec<OcrBlock>>(&blocks_json).unwrap_or_else(|err| {
+        tracing::warn!(image_id = %image_id, "corrupt blocks JSON, using empty blocks: {err}");
+        Vec::new()
+    });
+    let languages = serde_json::from_str::<Vec<String>>(&languages_json).unwrap_or_else(|err| {
+        tracing::warn!(image_id = %image_id, "corrupt languages JSON, using empty: {err}");
+        Vec::new()
+    });
     Ok(OcrRecord {
-        image_id: row.get("image_id")?,
+        image_id,
         engine: row.get("engine")?,
         engine_version: row.get("engine_version")?,
         full_text: row.get("full_text")?,
-        blocks: serde_json::from_str(&blocks_json).unwrap_or_default(),
-        languages: serde_json::from_str(&languages_json).unwrap_or_default(),
+        blocks,
+        languages,
         processed_at: row.get("processed_at")?,
         processing_time_ms: row.get("processing_time_ms")?,
         confidence_avg: row.get("confidence_avg")?,

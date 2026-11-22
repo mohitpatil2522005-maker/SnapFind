@@ -46,6 +46,9 @@ export function ResultCard({ result, onSelect }: ResultCardProps) {
       className="group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
       onClick={() => onSelect?.(result)}
       onKeyDown={(event) => {
+        // Keys on child controls (the copy button) are theirs: only Enter on
+        // the article itself opens the image.
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter') onSelect?.(result);
       }}
       role="button"
@@ -97,8 +100,7 @@ export function ResultCard({ result, onSelect }: ResultCardProps) {
             className="ml-auto rounded px-1.5 py-0.5 text-slate-500 opacity-0 transition-opacity hover:bg-slate-100 group-hover:opacity-100 focus-visible:opacity-100 dark:hover:bg-slate-800"
           >
             {copied ? 'Copied ✓' : 'Copy'}
-          </button>
-        </div>
+          </button>        </div>
       </div>
     </article>
   );

@@ -340,10 +340,12 @@ export function ImageDetail({ image, onClose, onDeleted }: ImageDetailProps) {
                     variant="danger"
                     size="sm"
                     onClick={() => {
-                      void deleteImage(image.id).then(() => {
-                        onDeleted(image.id);
-                        onClose();
-                      });
+                      void deleteImage(image.id)
+                        .then(() => {
+                          onDeleted(image.id);
+                          onClose();
+                        })
+                        .catch(() => setError('Could not delete the image.'));
                     }}
                   >
                     Delete

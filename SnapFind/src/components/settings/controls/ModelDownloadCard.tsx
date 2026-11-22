@@ -51,6 +51,9 @@ export function ModelDownloadCard({
   const downloading = status === 'downloading';
   const installed = status === 'installed';
   const unavailable = status === 'unavailable';
+  // A failed download is retryable: the store resets the partial file on a
+  // fresh stream (see `startModelDownload` in state/model-downloads.ts).
+  const retry = status === 'error' && !downloading;
   const withProgress = downloading || (status === 'error' && done > 0);
 
   const description = (() => {
@@ -106,7 +109,7 @@ export function ModelDownloadCard({
             icon={<DownloadIcon className="size-4" />}
             onClick={onDownload}
           >
-            {t('model.download')}
+            {retry ? t('model.retry') : t('model.download')}
           </SettingsButton>
         )
       }

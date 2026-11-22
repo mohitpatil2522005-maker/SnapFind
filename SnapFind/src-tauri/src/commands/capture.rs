@@ -217,7 +217,14 @@ pub fn save_captured_screenshot(
         is_deleted: false,
         deleted_at: None,
     };
-    insert_image(&conn, &record)?;
+    let added = insert_image(&conn, &record)?;
+    if !added {
+        // Duplicate of an existing device + hash: drop the moved file so it
+        // is not orphaned, and return the saved record.
+        let _ = std::fs::remove_file(&dest);
+        state.dismiss(&id);
+        return Ok(record);
+    }
     crate::db::semantic::enqueue_embedding(
         &conn,
         &image_id,

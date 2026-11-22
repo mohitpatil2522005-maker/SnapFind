@@ -188,6 +188,11 @@ fn parse_date(value: &str, end_of_day: bool) -> Option<i64> {
     if parts.next().is_some() {
         return None;
     }
+    // Bound the year so the era math in `days_from_civil` and the millisecond
+    // arithmetic below cannot overflow on absurd user input.
+    if !(-999_999..=999_999).contains(&year) {
+        return None;
+    }
     let max_day = match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
@@ -204,7 +209,8 @@ fn parse_date(value: &str, end_of_day: bool) -> Option<i64> {
         return None;
     }
     let days = days_from_civil(year, month, day)?;
-    Some((days * 86_400_000) + if end_of_day { 86_399_999 } else { 0 })
+    let millis = days.checked_mul(86_400_000)?;
+    millis.checked_add(if end_of_day { 86_399_999 } else { 0 })
 }
 
 fn days_from_civil(year: i64, month: i64, day: i64) -> Option<i64> {
@@ -1137,6 +1143,17 @@ mod tests {
         let page = search(&conn, &q).unwrap();
         assert_eq!(page.results.len(), 1);
         assert_eq!(page.results[0].image_id, "img1");
+    }
+
+    #[test]
+    fn parse_date_rejects_absurd_years() {
+        // `days * 86_400_000` overflows i64 around year ~2.9e8; user input
+        // like `after:999999999-01-01` used to panic in debug builds.
+        assert_eq!(parse_date("99999999999-01-01", false), None);
+        assert_eq!(parse_date("999999999999-01-01", false), None);
+        assert_eq!(parse_date("2024-01-01", false), Some(1_704_067_200_000));
+        assert_eq!(parse_date("2024-02-29", false), Some(1_709_164_800_000));
+        assert_eq!(parse_date("2023-02-29", false), None);
     }
 
     #[test]

@@ -21,6 +21,47 @@ export const en = {
   'section.ai': 'AI ranking',
   'ai.desc': 'Cloud ranking for search results: embeddings and reranking through Jina.',
 
+  // AI ranking details (the Jina settings panel) --------------------------------
+  'ai.title': 'AI ranking',
+  'ai.subtitle':
+    'Semantic text and visual ranking with Jina AI. Off by default; turn on only if you are comfortable sending OCR text or thumbnails to Jina.',
+  'ai.jinaKeyLabel': 'Jina API key',
+  'ai.jinaKeyDesc':
+    'Get one at jina.ai/api-dashboard/key-manager. The key is stored on this PC only and is never shown again after saving.',
+  'ai.keySaved': 'Key saved',
+  'ai.saveKey': 'Save key',
+  'ai.replaceKey': 'Replace key',
+  'ai.testConnection': 'Test connection',
+  'ai.testing': 'Testing…',
+  'ai.remove': 'Remove',
+  'ai.rerankTitle': 'Re-rank the top results',
+  'ai.rerankDesc':
+    'Sends the query and the best candidates’ text to the Jina reranker for a second opinion. Uses the same text as the meaning index.',
+  'ai.textModelLabel': 'Text embedding model',
+  'ai.imageModelLabel': 'Image embedding model',
+  'ai.rerankerModelLabel': 'Reranker model',
+  'ai.indexTitle': 'Meaning index',
+  'ai.indexStatus': '{text} text and {image} image vectors · {pending} pending · {failed} failed',
+  'ai.noIndex': 'No index yet.',
+  'ai.buildIndex': 'Build index',
+  'ai.pauseIndex': 'Pause',
+  'ai.resumeIndex': 'Resume',
+  'ai.vectorsLocal':
+    'Vectors are stored locally in the SnapFind database. Rebuilding re-sends the content for changed images only.',
+  'ai.meaningUploadWarning':
+    'The text read from your images is uploaded to Jina to build this index. Images themselves are not uploaded.',
+  'ai.visualUploadWarning':
+    'Small thumbnails of your images are uploaded to Jina to build the visual index.',
+  'ai.rebuildIndex': 'Rebuild',
+  'ai.indexProgress': 'Indexing {processed} of {total}…',
+  'ai.testOk': 'Key works ({latency} ms).',
+  'ai.testRejected': 'Key rejected: {message}',
+
+  // Hub categories -------------------------------------------------------------
+  'hub.group.search': 'Search & AI',
+  'hub.group.library': 'Library',
+  'hub.group.app': 'App',
+
   // Shared ----------------------------------------------------------------------
   'common.on': 'On',
   'common.off': 'Off',
@@ -69,6 +110,7 @@ export const en = {
   'model.error': 'Download failed: {message}',
   'model.progress': '{done} of {total}',
   'model.download': 'Download',
+  'model.retry': 'Retry',
   'model.cancel': 'Cancel',
   'model.remove': 'Remove',
   'model.source': '{name} · {license} · {source}',

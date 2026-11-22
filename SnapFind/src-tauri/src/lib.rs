@@ -84,7 +84,15 @@ pub fn run() {
                 .separator()
                 .text("quit", "Quit")
                 .build()?;
+            // Surface the app icon in the tray — without an icon the glyph is
+            // blank on Windows.
+            let tray_icon = {
+                let img = ::image::load_from_memory(include_bytes!("../icons/32x32.png"))?;
+                let (width, height) = (img.width(), img.height());
+                tauri::image::Image::new_owned(img.to_rgba8().into_raw(), width, height)
+            };
             TrayIconBuilder::new()
+                .icon(tray_icon)
                 .menu(&menu)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "quit" => app.exit(0),

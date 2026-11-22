@@ -28,6 +28,8 @@ export interface UseSearch {
   loadMore: () => Promise<void>;
   clear: () => void;
   recent: string[];
+  semantic: boolean;
+  reranked: boolean;
 }
 
 export function useSearch(): UseSearch {
@@ -39,6 +41,8 @@ export function useSearch(): UseSearch {
   const filters = useSelector(() => search$.filters.get());
   const nextCursor = useSelector(() => search$.nextCursor.get());
   const recent = useSelector(() => search$.recent.get());
+  const semantic = useSelector(() => search$.semantic.get());
+  const reranked = useSelector(() => search$.reranked.get());
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -71,5 +75,7 @@ export function useSearch(): UseSearch {
     loadMore: loadMoreResults,
     clear: clearSearch,
     recent,
+    semantic,
+    reranked,
   };
 }

@@ -10,6 +10,8 @@ export interface SearchResultsProps {
   error: string | null;
   searched: boolean;
   hasMore: boolean;
+  semantic?: boolean;
+  reranked?: boolean;
   onLoadMore: () => void;
   onSelect: (result: SearchResult) => void;
 }
@@ -20,6 +22,8 @@ export function SearchResults({
   error,
   searched,
   hasMore,
+  semantic,
+  reranked,
   onLoadMore,
   onSelect,
 }: SearchResultsProps) {
@@ -50,6 +54,14 @@ export function SearchResults({
 
   return (
     <div className="flex flex-col gap-4">
+      {searched && results.length > 0 && (reranked || semantic) && (
+        <div className="flex items-center gap-2 px-1 text-xs text-indigo-600 dark:text-indigo-400">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/80 px-2.5 py-0.5 font-medium shadow-xs">
+            <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 animate-pulse" />
+            {reranked ? 'Jina Reranker v3.5 precision order' : 'Jina AI semantic matches'}
+          </span>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {results.map((result) => (
           <ResultCard key={result.imageId} result={result} onSelect={onSelect} />

@@ -118,6 +118,7 @@ mod tests {
     #[test]
     fn default_accelerator_is_reported_when_none_is_stored() {
         let conn = crate::db::open_in_memory().unwrap();
+        crate::db::migrations::migrate(&conn).unwrap();
         crate::db::queries::set_setting(&conn, "theme", "dark").unwrap();
         let mut settings = crate::db::queries::get_all_settings(&conn).unwrap();
         assert!(!settings.contains_key(SEARCH_HOTKEY_SETTING));

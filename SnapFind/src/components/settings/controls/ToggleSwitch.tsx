@@ -1,53 +1,61 @@
-//! Toggle matching the settings design: accent pill with the knob at the
-//! inline-end when on, neutral pill with the knob at the inline-start when off,
-//! plus the explicit word ("On"/"Off") so state never depends on colour.
-//! Knob position uses logical properties, so RTL mirrors automatically.
+//! Accessible toggle with a visible On/Off word (colour-independent state,
+//! docs/settings-windows-plan.md §6.5). Wraps `ui/switch` styling into the
+//! dark sf-* theme. `aria-checked` comes from the native checkbox.
 
+import { useId } from 'react';
 import { cn } from '@/lib/utils/cn';
-
-export interface ToggleSwitchProps {
-  checked: boolean;
-  onCheckedChange(checked: boolean): void;
-  /** Accessible name of the setting being toggled. */
-  label: string;
-  /** Visible state word, already localized. */
-  statusLabel: string;
-  disabled?: boolean;
-}
 
 export function ToggleSwitch({
   checked,
-  onCheckedChange,
+  onChange,
   label,
-  statusLabel,
   disabled,
-}: ToggleSwitchProps) {
+  className,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  /** Visible state word (On/Off); also the switch's accessible name. */
+  label: string;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const id = useId();
   return (
-    <span className="flex items-center gap-2.5">
+    <span className={cn('inline-flex flex-col items-center gap-1', className)}>
       <button
         type="button"
         role="switch"
+        id={id}
         aria-checked={checked}
         aria-label={label}
         disabled={disabled}
-        onClick={() => onCheckedChange(!checked)}
+        onClick={() => onChange(!checked)}
         className={cn(
-          'relative h-6 w-11 shrink-0 rounded-full transition-colors',
+          'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent',
-          'disabled:cursor-not-allowed disabled:opacity-50',
-          checked ? 'bg-sf-accent' : 'bg-sf-line',
+          checked ? 'bg-sf-accent' : 'bg-sf-field',
+          disabled && 'bg-sf-disabled cursor-not-allowed opacity-70',
         )}
       >
         <span
+          aria-hidden="true"
           className={cn(
-            'absolute top-0.5 size-5 rounded-full transition-[inset-inline-start]',
+            'pointer-events-none inline-block h-4 w-4 transform rounded-full transition-transform',
             checked
-              ? 'start-[calc(100%-1.375rem)] bg-sf-on-accent'
-              : 'start-0.5 bg-sf-text',
+              ? 'translate-x-5 bg-sf-on-accent rtl:-translate-x-5'
+              : 'translate-x-1 bg-sf-disabled-text rtl:-translate-x-1',
           )}
         />
       </button>
-      <span className="w-9 text-start text-sm text-sf-text">{statusLabel}</span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          'text-xs font-medium',
+          disabled ? 'text-sf-disabled-text' : 'text-sf-muted',
+        )}
+      >
+        {label}
+      </span>
     </span>
   );
 }

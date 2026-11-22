@@ -205,6 +205,8 @@ export default function App() {
             error={search.error}
             searched={search.searched}
             hasMore={search.nextCursor !== null}
+            semantic={search.semantic}
+            reranked={search.reranked}
             onLoadMore={() => void search.loadMore()}
             onSelect={(result) => void openSearchResult(result)}
           />

@@ -1,92 +1,114 @@
-//! Numeric stepper (parallel workers): text field with stacked increment /
-//! decrement chevrons at the inline-end. Values are entered as Latin digits for
-//! editability; display values elsewhere go through `Intl` formatters.
+//! Number stepper for parallel workers: stacked chevrons, clamped range,
+//! keyboard support (arrows, PageUp/PageDown), Latin digits for editability
+//! (docs/settings-windows-plan.md §6.3 — display values localize; inputs stay
+//! Latin). Logical layout; no RTL overrides needed.
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { cn } from '@/lib/utils/cn';
-import { ChevronDownIcon, ChevronUpIcon } from '@/components/ui/icons';
-import { clamp } from '@/lib/utils/format';
 
-export interface NumberStepperProps {
-  value: number;
-  onChange(value: number): void;
-  min: number;
-  max: number;
-  step?: number;
-  /** Accessible name of the field. */
-  label: string;
-  increaseLabel: string;
-  decreaseLabel: string;
+function Chevron({ up }: { up: boolean }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 12 8" className="h-2 w-3" fill="none">
+      <path
+        d={up ? 'M1.5 6 6 1.5 10.5 6' : 'M1.5 2 6 6.5 10.5 2'}
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 export function NumberStepper({
   value,
-  onChange,
   min,
   max,
-  step = 1,
-  label,
+  onChange,
   increaseLabel,
   decreaseLabel,
-}: NumberStepperProps) {
-  const [draft, setDraft] = useState(() => String(value));
-
-  useEffect(() => {
-    setDraft(String(value));
-  }, [value]);
-
-  const commit = (raw: string): void => {
-    const parsed = Number.parseInt(raw.replace(/[^\d-]/g, ''), 10);
-    if (Number.isNaN(parsed)) {
-      setDraft(String(value));
-      return;
-    }
-    onChange(clamp(parsed, min, max));
+  summary,
+  disabled,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  onChange: (value: number) => void;
+  /** aria-labels for the chevron buttons. */
+  increaseLabel: string;
+  decreaseLabel: string;
+  /** Localized count shown under the stepper, e.g. "6 workers". */
+  summary?: string;
+  disabled?: boolean;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const display = draft ?? String(value);
+  const commit = (raw: string) => {
+    const parsed = Number.parseInt(raw, 10);
+    const next = Number.isNaN(parsed) ? value : Math.min(max, Math.max(min, parsed));
+    setDraft(null);
+    if (next !== value) onChange(next);
+  };
+  const step = (delta: number) => {
+    const next = Math.min(max, Math.max(min, value + delta));
+    if (next !== value) onChange(next);
   };
 
   return (
-    <div className="relative w-[116px]">
-      <input
-        type="text"
-        inputMode="numeric"
-        aria-label={label}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={(event) => commit(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            commit((event.target as HTMLInputElement).value);
-          } else if (event.key === 'ArrowUp') {
-            event.preventDefault();
-            onChange(clamp(value + step, min, max));
-          } else if (event.key === 'ArrowDown') {
-            event.preventDefault();
-            onChange(clamp(value - step, min, max));
-          }
-        }}
+    <div className="flex flex-col items-end gap-1">
+      <div
         className={cn(
-          'w-full rounded-lg border border-sf-line bg-sf-field py-2 ps-3 pe-10 text-sf-text',
-          'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sf-accent',
+          'flex items-center rounded-lg border border-sf-line bg-sf-field',
+          disabled && 'opacity-60',
         )}
-      />
-      <div className="absolute inset-y-1 end-1 flex flex-col justify-center">
-        <button
-          type="button"
-          aria-label={increaseLabel}
-          onClick={() => onChange(clamp(value + step, min, max))}
-          className="rounded p-0.5 text-sf-muted hover:bg-sf-button hover:text-sf-text focus-visible:outline-2 focus-visible:outline-sf-accent"
-        >
-          <ChevronUpIcon className="size-4" />
-        </button>
-        <button
-          type="button"
-          aria-label={decreaseLabel}
-          onClick={() => onChange(clamp(value - step, min, max))}
-          className="rounded p-0.5 text-sf-muted hover:bg-sf-button hover:text-sf-text focus-visible:outline-2 focus-visible:outline-sf-accent"
-        >
-          <ChevronDownIcon className="size-4" />
-        </button>
+      >
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label={`${summary ?? ''}`.trim() || undefined}
+          disabled={disabled}
+          value={display}
+          onChange={(e) => {
+            if (/^\d*$/.test(e.target.value)) setDraft(e.target.value);
+          }}
+          onBlur={(e) => commit(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              commit((e.target as HTMLInputElement).value);
+            } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+              e.preventDefault();
+              step(e.key === 'PageUp' ? 5 : 1);
+            } else if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+              e.preventDefault();
+              step(e.key === 'PageDown' ? -5 : -1);
+            }
+          }}
+          className="w-12 bg-transparent px-2 py-1.5 text-center text-sm text-sf-text focus:outline-none"
+        />
+        <div className="flex flex-col">
+          <button
+            type="button"
+            aria-label={increaseLabel}
+            disabled={disabled || value >= max}
+            onClick={() => step(1)}
+            className="flex h-4 w-6 items-center justify-center rounded-t-md text-sf-muted hover:bg-sf-button hover:text-sf-text disabled:text-sf-disabled-text"
+          >
+            <Chevron up />
+          </button>
+          <button
+            type="button"
+            aria-label={decreaseLabel}
+            disabled={disabled || value <= min}
+            onClick={() => step(-1)}
+            className="flex h-4 w-6 items-center justify-center rounded-b-md text-sf-muted hover:bg-sf-button hover:text-sf-text disabled:text-sf-disabled-text"
+          >
+            <Chevron up={false} />
+          </button>
+        </div>
       </div>
+      {summary !== undefined && (
+        <span className="text-xs text-sf-muted">{summary}</span>
+      )}
     </div>
   );
 }

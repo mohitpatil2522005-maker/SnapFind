@@ -18,24 +18,14 @@ import { FolderSettings } from './FolderSettings';
 import { JinaRankingSettings } from './JinaRankingSettings';
 import { VisualSearchSettings } from './VisualSearchSettings';
 import { MeaningSearchSettings } from './MeaningSearchSettings';
-import { JinaRankingSettings } from './JinaRankingSettings';
 import { IndexingSettings } from './IndexingSettings';
 import { AboutSettings } from './AboutSettings';
 
-type SectionId =
-  | 'general'
-  | 'folders'
-  | 'jina'
-  | 'visual'
-  | 'meaning'
-  | 'ai'
-  | 'indexing'
-  | 'about';
+type SectionId = 'general' | 'folders' | 'visual' | 'meaning' | 'ai' | 'indexing' | 'about';
 
 const SECTIONS: { id: SectionId; label: string }[] = [
   { id: 'general', label: 'General' },
   { id: 'folders', label: 'Folders' },
-  { id: 'jina', label: 'AI Ranking (Jina AI)' },
   { id: 'visual', label: 'Visual search' },
   { id: 'meaning', label: 'Search by meaning' },
   { id: 'ai', label: 'AI ranking' },
@@ -77,9 +67,7 @@ export function SettingsModal() {
               {SECTIONS.map((section) => (
                 <Button
                   key={section.id}
-                  variant={
-                    activeSection === section.id ? 'secondary' : 'ghost'
-                  }
+                  variant={activeSection === section.id ? 'secondary' : 'ghost'}
                   size="sm"
                   className="w-full text-left justify-start"
                   onClick={() => setActiveSection(section.id)}
@@ -94,11 +82,8 @@ export function SettingsModal() {
           <div className="flex-1 overflow-y-auto p-6 space-y-6">
             {activeSection === 'general' && <GeneralSettings settings={s} />}
             {activeSection === 'folders' && <FolderSettings />}
-            {activeSection === 'jina' && <JinaRankingSettings />}
             {activeSection === 'visual' && <VisualSearchSettings settings={s} />}
-            {activeSection === 'meaning' && (
-              <MeaningSearchSettings settings={s} />
-            )}
+            {activeSection === 'meaning' && <MeaningSearchSettings settings={s} />}
             {activeSection === 'ai' && <JinaRankingSettings />}
             {activeSection === 'indexing' && <IndexingSettings settings={s} />}
             {activeSection === 'about' && <AboutSettings />}

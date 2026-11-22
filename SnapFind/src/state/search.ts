@@ -21,6 +21,8 @@ interface SearchState {
   error: string | null;
   searched: boolean;
   recent: string[];
+  semantic: boolean;
+  reranked: boolean;
 }
 
 export const search$ = observable<SearchState>({
@@ -32,6 +34,8 @@ export const search$ = observable<SearchState>({
   error: null,
   searched: false,
   recent: [],
+  semantic: false,
+  reranked: false,
 });
 
 function rememberQuery(text: string): void {
@@ -61,6 +65,8 @@ export async function runSearch(): Promise<void> {
     });
     search$.results.set(page.results);
     search$.nextCursor.set(page.nextCursor);
+    search$.semantic.set(page.semantic ?? false);
+    search$.reranked.set(page.reranked ?? false);
     search$.searched.set(true);
     rememberQuery(text);
   } catch (err) {
@@ -106,4 +112,6 @@ export function clearSearch(): void {
   search$.nextCursor.set(null);
   search$.searched.set(false);
   search$.error.set(null);
+  search$.semantic.set(false);
+  search$.reranked.set(false);
 }

@@ -320,14 +320,22 @@ pub fn register_search_hotkey(app: &AppHandle, shortcut: &str) -> Result<(), Str
     let parsed = parse_shortcut(shortcut)
         .ok_or_else(|| format!("could not parse the shortcut {shortcut:?}"))?;
 
-    if let Ok(mut current) = SEARCH_HOTKEY.lock() {
-        if let Some(previous) = current.take() {
-            if let Err(err) = app.global_shortcut().unregister(previous) {
-                tracing::warn!(error = %err, "could not unregister the previous search hotkey");
-            }
-        }
+    // Re-selecting the binding that is already active is a no-op: the global
+    // hotkey manager would report it as a duplicate registration.
+    if SEARCH_HOTKEY
+        .lock()
+        .ok()
+        .and_then(|current| *current)
+        .is_some_and(|current| current == parsed)
+    {
+        return Ok(());
     }
 
+    // Register the new binding first: the global hotkey manager refuses a
+    // shortcut that another app already owns, which is exactly the conflict
+    // check the settings window advertises. Only after the new binding is
+    // accepted is the old one released, so a rejected change leaves the
+    // previous shortcut working.
     app.global_shortcut()
         .on_shortcut(parsed, move |app, _, event| {
             if event.state == ShortcutState::Pressed {
@@ -341,6 +349,13 @@ pub fn register_search_hotkey(app: &AppHandle, shortcut: &str) -> Result<(), Str
         .map_err(|err| err.to_string())?;
 
     if let Ok(mut current) = SEARCH_HOTKEY.lock() {
+        if let Some(previous) = current.take() {
+            if previous != parsed {
+                if let Err(err) = app.global_shortcut().unregister(previous) {
+                    tracing::warn!(error = %err, "could not unregister the previous search hotkey");
+                }
+            }
+        }
         *current = Some(parsed);
     }
     tracing::info!(?parsed, "registered the search hotkey");

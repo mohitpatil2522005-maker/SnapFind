@@ -84,12 +84,43 @@ export interface ModelStatus {
   totalBytes: number;
   downloadedBytes: number;
   installed: boolean;
-  sourceUrl: string;
+  /** Source page, when verified; `null` for models without a verified repo. */
+  sourceUrl: string | null;
+  /** Direct file URL streamed by `saveModelChunk`, when verified. */
+  downloadUrl: string | null;
   license: string;
+  /** Whether the UI may start a download for this model. */
+  downloadAvailable: boolean;
 }
 
 export function getModelStatus(modelId: string): Promise<ModelStatus> {
   return invoke<ModelStatus>('get_model_status', { modelId });
+}
+
+export function listModels(): Promise<ModelStatus[]> {
+  return invoke<ModelStatus[]>('list_models');
+}
+
+export interface AppPaths {
+  dataDir: string;
+  logFile: string;
+}
+
+export function getAppPaths(): Promise<AppPaths> {
+  return invoke<AppPaths>('get_app_paths');
+}
+
+export interface SupportedLocale {
+  code: string;
+  englishName: string;
+  nativeName: string;
+  dir: 'ltr' | 'rtl';
+  intlLocale: string;
+  suggestedOcrLanguages: string[];
+}
+
+export function getSupportedLocales(): Promise<SupportedLocale[]> {
+  return invoke<SupportedLocale[]>('get_supported_locales');
 }
 
 /**

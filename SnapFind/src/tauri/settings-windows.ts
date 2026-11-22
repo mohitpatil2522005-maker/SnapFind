@@ -8,7 +8,7 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 export type SettingsSection =
-  'hub' | 'general' | 'folders' | 'visual' | 'meaning' | 'indexing' | 'language' | 'about';
+  'hub' | 'general' | 'folders' | 'visual' | 'meaning' | 'ai' | 'indexing' | 'language' | 'about';
 
 const SECTIONS: readonly SettingsSection[] = [
   'hub',
@@ -16,6 +16,7 @@ const SECTIONS: readonly SettingsSection[] = [
   'folders',
   'visual',
   'meaning',
+  'ai',
   'indexing',
   'language',
   'about',
@@ -23,11 +24,15 @@ const SECTIONS: readonly SettingsSection[] = [
 
 const HUB_TITLE = 'SnapFind Settings';
 
+/** Cross-window event: ask an open settings window to scroll to one row. */
+export const SETTINGS_FOCUS_EVENT = 'settings://focus';
+
 const SECTION_TITLES: Record<Exclude<SettingsSection, 'hub'>, string> = {
   general: 'General',
   folders: 'Folders',
   visual: 'Visual search',
   meaning: 'Search by meaning',
+  ai: 'AI ranking',
   indexing: 'Indexing',
   language: 'Language & region',
   about: 'About',
@@ -111,7 +116,7 @@ function windowLabelForKind(kind: SettingsSection): string {
  */
 export async function openSettingsWindow(
   kind: SettingsSection,
-  opts?: { focusId?: string },
+  opts?: { focusId?: string; title?: string },
 ): Promise<void> {
   const hash = settingsHash(kind, opts?.focusId);
   if (!isTauri()) {
@@ -125,6 +130,14 @@ export async function openSettingsWindow(
     const existing = windows.find((win) => win.label === label);
     if (existing) {
       await Promise.allSettled([existing.setFocus(), existing.unminimize()]);
+      if (opts?.focusId) {
+        try {
+          const { emitTo } = await import('@tauri-apps/api/event');
+          await emitTo(label, SETTINGS_FOCUS_EVENT, { focusId: opts.focusId });
+        } catch {
+          // Focus request is best-effort.
+        }
+      }
       return;
     }
     const hub = kind === 'hub';
@@ -135,7 +148,7 @@ export async function openSettingsWindow(
       minWidth: 680,
       minHeight: 520,
       center: true,
-      title: hub ? HUB_TITLE : `${HUB_TITLE} - ${SECTION_TITLES[kind]}`,
+      title: opts?.title ?? (hub ? HUB_TITLE : `${HUB_TITLE} - ${SECTION_TITLES[kind]}`),
     });
   } catch {
     // Window API unavailable (e.g. permission missing): degrade to in-page routing.

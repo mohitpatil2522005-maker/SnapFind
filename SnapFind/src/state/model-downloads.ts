@@ -29,7 +29,12 @@ export interface ModelDescriptor {
   license: string;
   /** Human-readable source shown in the UI (as in the reference screenshots). */
   sourceLabel: string;
-  sourceUrl: string;
+  /** Source page, `null` when the repo id is not verified. */
+  sourceUrl: string | null;
+  /** Direct file URL, `null` when the repo id is not verified. */
+  downloadUrl: string | null;
+  /** Without the backend registry nothing may be downloaded. */
+  downloadAvailable: boolean;
   /**
    * Reference download size from the settings design. The backend registry is
    * authoritative once `get_model_status` exists.
@@ -42,7 +47,9 @@ export interface ModelDownloadState {
   displayName: string;
   license: string;
   sourceLabel: string;
-  sourceUrl: string;
+  sourceUrl: string | null;
+  downloadUrl: string | null;
+  downloadAvailable: boolean;
   totalBytes: number;
   downloadedBytes: number;
   status: ModelStateStatus;
@@ -56,16 +63,20 @@ export const MODEL_REGISTRY: readonly ModelDescriptor[] = [
     license: 'MIT (OpenAI CLIP)',
     sourceLabel: 'huggingface.co/Xenova/clip-vit-base-patch16',
     sourceUrl: 'https://huggingface.co/Xenova/clip-vit-base-patch16',
+    downloadUrl: null,
+    downloadAvailable: false,
     fallbackTotalBytes: 391 * 1024 * 1024,
   },
   {
     id: 'embeddinggemma-2-text',
     displayName: 'EmbeddingGemma 2 (text)',
     license: 'Apache 2.0 (Google)',
-    // The reference screenshot truncates the repo id; treat it as unconfirmed
-    // and prefer the backend registry value when available.
+    // The reference screenshot truncates the repo id. The backend registry is
+    // the source of truth and intentionally reports no verified URLs here.
     sourceLabel: 'huggingface.co/onnx-community/embeddinggemma-2-…',
-    sourceUrl: 'https://huggingface.co/onnx-community',
+    sourceUrl: null,
+    downloadUrl: null,
+    downloadAvailable: false,
     fallbackTotalBytes: 330 * 1024 * 1024,
   },
 ];
@@ -96,6 +107,8 @@ function initialState(descriptor: ModelDescriptor): ModelDownloadState {
     license: descriptor.license,
     sourceLabel: descriptor.sourceLabel,
     sourceUrl: descriptor.sourceUrl,
+    downloadUrl: descriptor.downloadUrl,
+    downloadAvailable: descriptor.downloadAvailable,
     totalBytes: descriptor.fallbackTotalBytes,
     downloadedBytes: 0,
     status: 'unknown',
@@ -129,7 +142,10 @@ export async function refreshModel(modelId: string): Promise<ModelDownloadState>
     patch(modelId, {
       displayName: status.displayName || descriptor.displayName,
       license: status.license || descriptor.license,
-      sourceUrl: status.sourceUrl || descriptor.sourceUrl,
+      sourceLabel: descriptor.sourceLabel,
+      sourceUrl: status.sourceUrl ?? null,
+      downloadUrl: status.downloadUrl ?? null,
+      downloadAvailable: status.downloadAvailable,
       totalBytes: status.totalBytes || descriptor.fallbackTotalBytes,
       downloadedBytes: status.downloadedBytes,
       status: status.installed ? 'installed' : 'not-installed',
@@ -147,13 +163,19 @@ export async function refreshModel(modelId: string): Promise<ModelDownloadState>
  */
 export async function startModelDownload(modelId: string): Promise<void> {
   if (controllers.has(modelId)) return;
-  const descriptor = descriptorFor(modelId);
+  const current = modelState(modelId);
+  const downloadUrl = current.downloadUrl ?? current.sourceUrl;
+  if (!current.downloadAvailable || !downloadUrl) {
+    // No verified download in the backend registry — say so instead of faking it.
+    patch(modelId, { status: 'unavailable', error: null });
+    return;
+  }
   const controller = new AbortController();
   controllers.set(modelId, controller);
   patch(modelId, { status: 'downloading', error: null });
 
   try {
-    const response = await fetch(descriptor.sourceUrl, {
+    const response = await fetch(downloadUrl, {
       signal: controller.signal,
       mode: 'cors',
     });

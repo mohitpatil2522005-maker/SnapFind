@@ -37,15 +37,13 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_device_ai_apis::init())
         .setup(|app| {
-            let _ = tracing_subscriber::fmt()
-                .with_env_filter(
-                    tracing_subscriber::EnvFilter::try_from_default_env()
-                        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-                )
-                .try_init();
-
             let data_dir = app.path().app_data_dir().expect("no app data dir");
             std::fs::create_dir_all(&data_dir)?;
+
+            // Logs go to stdout and to <app data>/logs/snapfind.log, so
+            // "Open log" in the About settings window reveals a real file.
+            crate::utils::logging::init_logging(&data_dir);
+
             let db_path = data_dir.join("snapfind.db");
             let conn = open(&db_path, None)?;
             let db = DbState(Arc::new(std::sync::Mutex::new(conn)));
@@ -148,6 +146,9 @@ pub fn run() {
             commands::settings::set_search_hotkey,
             commands::settings::get_supported_locales,
             commands::settings::get_ocr_language_suggestions,
+            commands::app::open_data_folder,
+            commands::app::open_log,
+            commands::app::get_app_paths,
             commands::models::list_models,
             commands::models::get_model_status,
             commands::models::save_model_chunk,

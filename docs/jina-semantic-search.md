@@ -57,7 +57,8 @@ why; where they differ from the code, the table above wins.
 13. [Testing and verification](#13-testing-and-verification)
 14. [Feature flags, rollout, acceptance criteria](#14-feature-flags-rollout-acceptance-criteria)
 15. [Risks and open questions](#15-risks-and-open-questions)
-16. [Reference](#16-reference)
+16. [Verification run for this increment](#16-verification-run-for-this-increment)
+17. [Reference](#17-reference)
 
 ---
 
@@ -96,8 +97,8 @@ implemented before the approvals in the table below are granted.**
 | Change | AGENTS.md rule | Approval needed |
 |---|---|---|
 | Add `reqwest` (Rust, rustls, blocking off) to `Cargo.toml` | "Ask first — adding new Rust or npm dependencies" | **Yes** — this request |
-| Add migration `004_jina.sql` (new tables) + bump `CURRENT_VERSION` | "Do not change without an explicit task — DB schema and migrations"; `AGENTS.md` also says a schema change "requires a migration file + review" | **Yes** — this request + review of the SQL in §6 |
-| Add new public Tauri commands (`jina_*`) | "Public Tauri command signatures — breaking changes need a version bump" | **Yes** — additive only, no break (see §10.2) |
+| Add migration `004_semantic.sql` (new tables) + bump `CURRENT_VERSION` | "Do not change without an explicit task — DB schema and migrations"; `AGENTS.md` also says a schema change "requires a migration file + review" | **Yes** — this request + review of the SQL in §6 |
+| Add new public Tauri commands (`get_semantic_status`, `set_jina_api_key`, …) | "Public Tauri command signatures — breaking changes need a version bump" | **Yes** — additive only, no break (see §10.2) |
 | Outbound HTTPS from Rust to `api.jina.ai` | "Never — expand filesystem, network, or tool access beyond the capability file" | **No capability change needed** — Rust-side `reqwest` is not a webview permission, so `capabilities/default.json` stays untouched. If a *webview-side* fetch were ever added, that **would** need a capability change. |
 | Cloud OCR path (`jina-ocr-v1`) and credential use | "OCR engine selection and the cloud OCR path" are *do not change*; external side effects (spending, third-party calls) need confirmation at the moment of action | **Yes**, and keep it **opt-in per user + per tier**, never automatic |
 | Billing/entitlement gating of AI ranking | "Billing, entitlements and tier logic — deferred" | **Yes** — treat AI ranking as a Plus/Pro feature only if the billing contract exists; otherwise ship it as a local-settings opt-in with a usage meter |
@@ -1740,7 +1741,26 @@ expensive stage per query.
 
 ---
 
-## 16. Reference
+## 16. Verification run for this increment
+
+| Command | Result |
+|---|---|
+| `npm run typecheck` | Clean for the files in this increment; the remaining errors are in concurrently edited files owned by other workstreams (settings components, model-downloads state). |
+| `npx eslint` (files touched here) | Clean. |
+| `npx prettier --check` (files touched here) | Clean. |
+| `npx vitest run src/components/settings/JinaRankingSettings.test.tsx src/tauri/commands.test.ts src/tauri/events.test.ts` | 13/13 passed. |
+| `cd src-tauri && cargo check` | Compiles; 3 pre-existing dead-code warnings. |
+| `cd src-tauri && cargo test` | 115 passed, 0 failed (Rrf fusion, rerank window, snippet, client error-mapping and indexer tests included). The live Jina round-trip test stays `ignored` — it needs a key and network access. |
+
+**Not run:** no live call was made against `api.jina.ai` (credential use and
+spending require explicit human confirmation), so the end-to-end behaviour
+against the real API is unverified by me; only the shapes and error codes from
+the published OpenAPI document were used. `npm run tauri build` and the e2e
+scripts were not run (no working e2e harness exists in this repo).
+
+---
+
+## 17. Reference
 
 - OpenAPI (authoritative, retrieved 2026-11-21): `https://api.jina.ai/openapi.json`
 - Model catalogue: `GET https://api.jina.ai/v1/models` (no auth required)

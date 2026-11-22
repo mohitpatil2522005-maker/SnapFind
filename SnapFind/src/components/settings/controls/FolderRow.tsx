@@ -33,7 +33,7 @@ export function FolderRow({
   onRemove,
   focusId,
 }: FolderRowProps) {
-  const { t, fmt } = useI18n();
+  const { t } = useI18n();
   const [armed, setArmed] = useState(false);
 
   return (
@@ -45,7 +45,7 @@ export function FolderRow({
           {path}
         </bdi>
       }
-      description={t('folders.images', { count: fmt.number(count) })}
+      description={t('folders.images', { count })}
       trailing={
         <>
           <input

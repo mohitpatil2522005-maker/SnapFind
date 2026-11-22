@@ -464,6 +464,11 @@ fn semantic_channels(
     let Some(ctx) = semantic else {
         return (Vec::new(), Vec::new(), false, false);
     };
+    if search_text.trim().is_empty() {
+        // Filters-only query: nothing to embed, and an empty query vector would
+        // match arbitrary images.
+        return (Vec::new(), Vec::new(), false, false);
+    }
     let text_on = ctx.config.text_channel_on();
     let visual_on = ctx.config.visual_channel_on();
     if !text_on && !visual_on {
@@ -585,6 +590,11 @@ fn rerank(
         return (Vec::new(), false);
     }
     if !ctx.config.rerank_enabled || !ctx.config.key_configured() {
+        return (hybrid::apply_rerank(fused, &[]), false);
+    }
+    // One or two characters cannot produce a meaningful relevance judgement;
+    // skipping keeps typing snappy and avoids pointless requests.
+    if search_text.trim().chars().count() < 3 {
         return (hybrid::apply_rerank(fused, &[]), false);
     }
 

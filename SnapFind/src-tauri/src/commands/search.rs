@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use tauri::State;
 
+use crate::db::DbState;
 use crate::db::search::{self as search_db, SearchState, SemanticContext};
 use crate::db::search_models::{FolderInfo, SearchPage, SearchQuery};
 use crate::error::AppError;
@@ -37,22 +38,17 @@ pub async fn search_images(
     .map_err(|err| AppError::Internal(format!("search task failed: {err}")))?
 }
 
+/// Folder facets are cheap and must not queue behind a slow semantic search,
+/// so they use the main (writer) connection.
 #[tauri::command]
-pub fn list_search_folders(state: State<'_, SearchState>) -> Result<Vec<FolderInfo>, AppError> {
-    let conn = state
-        .inner()
-        .db
-        .lock()
-        .map_err(|_| AppError::Database("database lock poisoned".into()))?;
+pub fn list_search_folders(state: State<'_, DbState>) -> Result<Vec<FolderInfo>, AppError> {
+    let conn = state.lock()?;
     search_db::list_folders(&conn).map_err(|e| AppError::Database(e.to_string()))
 }
 
+/// Rebuilding FTS writes to the content table, so it belongs on the writer.
 #[tauri::command]
-pub fn rebuild_search_index(state: State<'_, SearchState>) -> Result<(), AppError> {
-    let conn = state
-        .inner()
-        .db
-        .lock()
-        .map_err(|_| AppError::Database("database lock poisoned".into()))?;
+pub fn rebuild_search_index(state: State<'_, DbState>) -> Result<(), AppError> {
+    let conn = state.lock()?;
     search_db::rebuild_index(&conn).map_err(|e| AppError::Database(e.to_string()))
 }

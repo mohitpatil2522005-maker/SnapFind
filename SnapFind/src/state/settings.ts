@@ -28,6 +28,8 @@ export interface AppSettings {
   // Settings windows (shortcut + locale)
   search_hotkey: string;
   region: string;
+  /** JSON map of folder path → { name, includeSubfolders }. */
+  folder_options: string;
   // Jina AI semantic ranking (see docs/jina-semantic-search.md). The API key
   // itself lives in the backend only — it is never part of this store.
   jina_rerank_enabled: string;
@@ -57,6 +59,7 @@ const DEFAULTS: AppSettings = {
   parallel_workers: '6',
   search_hotkey: 'Ctrl+Shift+S',
   region: '',
+  folder_options: '{}',
   jina_rerank_enabled: 'true',
   jina_text_model: 'jina-embeddings-v5-text-small',
   jina_omni_model: 'jina-embeddings-v5-omni-nano',

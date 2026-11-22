@@ -2,7 +2,6 @@
 //! navigation. Mirrors Glimpse Settings layout: General, Folders, Visual
 //! Search, Search by Meaning, Indexing, About.
 
-import { get } from '@legendapp/state';
 import { useEffect, useState } from 'react';
 import {
   Dialog,
@@ -16,24 +15,30 @@ import { Button } from '@/components/ui/button';
 import { settings, loadSettings } from '@/state/settings';
 import { GeneralSettings } from './GeneralSettings';
 import { FolderSettings } from './FolderSettings';
+import { JinaRankingSettings } from './JinaRankingSettings';
 import { VisualSearchSettings } from './VisualSearchSettings';
 import { MeaningSearchSettings } from './MeaningSearchSettings';
+import { JinaRankingSettings } from './JinaRankingSettings';
 import { IndexingSettings } from './IndexingSettings';
 import { AboutSettings } from './AboutSettings';
 
 type SectionId =
   | 'general'
   | 'folders'
+  | 'jina'
   | 'visual'
   | 'meaning'
+  | 'ai'
   | 'indexing'
   | 'about';
 
 const SECTIONS: { id: SectionId; label: string }[] = [
   { id: 'general', label: 'General' },
   { id: 'folders', label: 'Folders' },
+  { id: 'jina', label: 'AI Ranking (Jina AI)' },
   { id: 'visual', label: 'Visual search' },
   { id: 'meaning', label: 'Search by meaning' },
+  { id: 'ai', label: 'AI ranking' },
   { id: 'indexing', label: 'Indexing' },
   { id: 'about', label: 'About' },
 ];
@@ -89,10 +94,12 @@ export function SettingsModal() {
           <div className="flex-1 overflow-y-auto p-6 space-y-6">
             {activeSection === 'general' && <GeneralSettings settings={s} />}
             {activeSection === 'folders' && <FolderSettings />}
+            {activeSection === 'jina' && <JinaRankingSettings />}
             {activeSection === 'visual' && <VisualSearchSettings settings={s} />}
             {activeSection === 'meaning' && (
               <MeaningSearchSettings settings={s} />
             )}
+            {activeSection === 'ai' && <JinaRankingSettings />}
             {activeSection === 'indexing' && <IndexingSettings settings={s} />}
             {activeSection === 'about' && <AboutSettings />}
           </div>

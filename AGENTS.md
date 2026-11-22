@@ -113,13 +113,17 @@ SnapFind/                        # repo root
 
 **All npm commands run from `SnapFind/`** (the app directory). There is no root `package.json`.
 
-Migrations: `001_core.sql`, `002_tags.sql`, `003_sync.sql`; `CURRENT_VERSION = 3`
-(`src-tauri/src/db/migrations.rs`). The next migration is `004_*.sql`.
+Migrations: `001_core.sql`, `002_tags.sql`, `003_sync.sql`, `004_semantic.sql`;
+`CURRENT_VERSION = 4` (`src-tauri/src/db/migrations.rs`). The next migration is `005_*.sql`.
 
 Implemented Tauri commands: `import_folder`, `list_images`, `get_image`, `delete_image`,
 `get_thumbnail`, `get_image_data_url`, `get_stats`, `get_settings`, `set_setting`, `get_ocr_result`,
 `start_ocr_queue`, `pause_ocr_queue`, `resume_ocr_queue`, `retry_failed_ocr`, `get_queue_status`,
-plus capture and search commands. Registered in `src-tauri/src/lib.rs`.
+`search_images`, `list_search_folders`, `rebuild_search_index`,
+`get_semantic_status`, `start_semantic_index`, `pause_semantic_index`, `resume_semantic_index`,
+`rebuild_semantic_index`, `retry_failed_embeddings`, `set_jina_api_key`, `clear_jina_api_key`,
+`test_jina_connection`, `jina_key_configured`, plus capture commands. Registered in
+`src-tauri/src/lib.rs`.
 
 ## Commands
 
@@ -276,7 +280,7 @@ against their APIs without asking.
 | Crash reporting / telemetry | None in the repo | `docs/observability-plan.md` |
 | Auto-updater | No updater plugin configured in `tauri.conf.json` | `docs/deployment-plan.md` |
 | i18n | No i18n layer in `src/` yet | `docs/i18n-plan.md` |
-| Visual / semantic search | Not implemented (no embeddings pipeline, no RRF) | `plan.md` |
+| Local/offline semantic or visual search | Not implemented (no ONNX/EmbeddingGemma/CLIP runtime). The opt-in Jina cloud path (embeddings + rerank, RRF fusion, migration `004_semantic.sql`) is implemented — see `docs/semantic-search-jina.md` | `plan.md` |
 | Mobile clients | Deferred | `plan.md` |
 
 An earlier version of this file stated "MSRV 1.77". Rust edition 2024 requires a newer toolchain

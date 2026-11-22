@@ -42,8 +42,8 @@ export function MeaningSearchSettings({ settings }: MeaningSearchSettingsProps) 
               </Label>
               <p className="text-xs text-slate-500">
                 "invoice" also finds "receipt" and "factura"; "sign in" finds
-                "log on". Works across 100+ languages. Runs entirely on this
-                PC.
+                "log on". Works across 100+ languages. Uses the Jina AI index
+                configured under AI ranking (OCR text is uploaded to Jina).
               </p>
             </div>
             <Switch

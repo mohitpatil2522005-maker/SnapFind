@@ -3,6 +3,7 @@
 pub mod exif;
 pub mod hash;
 pub mod image;
+pub mod logging;
 
 use std::path::Path;
 

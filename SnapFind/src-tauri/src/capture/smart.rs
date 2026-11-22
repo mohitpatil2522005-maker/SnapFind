@@ -460,6 +460,30 @@ mod tests {
         assert!(parse_shortcut("Ctrl+NotAKey").is_none());
     }
 
+    #[test]
+    fn windows_key_parses_as_the_super_modifier() {
+        let sc = parse_shortcut("Win+Ctrl+Alt+Shift+S").expect("must parse");
+        assert!(sc.mods.contains(Modifiers::SUPER));
+        assert!(sc.mods.contains(Modifiers::CONTROL));
+        assert!(sc.mods.contains(Modifiers::ALT));
+        assert!(sc.mods.contains(Modifiers::SHIFT));
+        assert_eq!(sc.key, Code::KeyS);
+    }
+
+    #[test]
+    fn validate_shortcut_accepts_valid_and_rejects_invalid() {
+        assert!(validate_shortcut("Ctrl+Alt+Shift+S").is_ok());
+        assert!(validate_shortcut("Ctrl+NotAKey").is_err());
+    }
+
+    #[test]
+    fn default_search_hotkey_parses() {
+        let sc = parse_shortcut(DEFAULT_SEARCH_HOTKEY).expect("default must parse");
+        assert!(sc.mods.contains(CMD_MOD));
+        assert!(sc.mods.contains(Modifiers::SHIFT));
+        assert_eq!(sc.key, Code::KeyF);
+    }
+
     fn temp_subdir(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("snapfind-test-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

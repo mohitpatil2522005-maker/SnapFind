@@ -288,3 +288,205 @@ pub fn prune_orphans(conn: &Connection) -> Result<u32, AppError> {
     )?;
     Ok(changed as u32)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::{configure, migrations::migrate};
+
+    fn db() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        configure(&conn).unwrap();
+        migrate(&conn).unwrap();
+        conn.execute(
+            "INSERT INTO devices (id, name, platform) VALUES ('dev1', 'Test', 'windows')",
+            [],
+        )
+        .unwrap();
+        for (id, text) in [
+            ("img_text", Some("invoice total 42")),
+            ("img_empty", None),
+        ] {
+            conn.execute(
+                "INSERT INTO images (
+                    id, device_id, file_hash, file_path, width, height, mime_type,
+                    file_size, created_at, modified_at, source, folder
+                 ) VALUES (?1, 'dev1', ?2, ?3, 10, 10, 'image/png', 100, 1, 1, 'import', 'Docs')",
+                params![id, format!("hash_{id}"), format!("{id}.png")],
+            )
+            .unwrap();
+            if let Some(text) = text {
+                conn.execute(
+                    "INSERT INTO ocr_results (
+                        image_id, engine, full_text, blocks, languages,
+                        processing_time_ms, confidence_avg, confidence_min,
+                        word_count, line_count
+                     ) VALUES (?1, 'tesseract', ?2, '[]', '[\"en\"]', 1, 0.9, 0.9, 3, 1)",
+                    params![id, text],
+                )
+                .unwrap();
+            }
+        }
+        conn
+    }
+
+    fn enqueued(conn: &Connection) -> Vec<(String, String)> {
+        let mut stmt = conn
+            .prepare("SELECT image_id, kind FROM embedding_queue ORDER BY image_id, kind")
+            .unwrap();
+        let rows = stmt
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap();
+        rows.collect::<rusqlite::Result<_>>().unwrap()
+    }
+
+    #[test]
+    fn queue_is_idempotent_and_keeps_inflight_jobs() {
+        let conn = db();
+        enqueue_embedding(&conn, "img_text", EmbeddingKind::Text).unwrap();
+        enqueue_embedding(&conn, "img_text", EmbeddingKind::Text).unwrap();
+        assert_eq!(enqueued(&conn).len(), 1);
+
+        conn.execute(
+            "UPDATE embedding_queue SET status = 'processing' WHERE image_id = 'img_text'",
+            [],
+        )
+        .unwrap();
+        enqueue_embedding_with_priority(&conn, "img_text", EmbeddingKind::Text, 9).unwrap();
+        let status: String = conn
+            .query_row(
+                "SELECT status FROM embedding_queue WHERE image_id = 'img_text'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(status, "processing", "an in-flight job must not restart");
+        let priority: i64 = conn
+            .query_row(
+                "SELECT priority FROM embedding_queue WHERE image_id = 'img_text'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(priority, 9, "priority is raised, never lowered");
+    }
+
+    #[test]
+    fn enqueue_all_skips_images_without_ocr_text() {
+        let conn = db();
+        enqueue_all(&conn, EmbeddingKind::Text).unwrap();
+        assert_eq!(
+            enqueued(&conn),
+            vec![("img_text".to_string(), "text".to_string())]
+        );
+
+        enqueue_all(&conn, EmbeddingKind::Image).unwrap();
+        let image_jobs = enqueued(&conn)
+            .into_iter()
+            .filter(|(_, kind)| kind == "image")
+            .count();
+        assert_eq!(image_jobs, 2, "every live image gets an image vector job");
+    }
+
+    #[test]
+    fn claim_moves_jobs_to_processing_and_hydrates_paths() {
+        let mut conn = db();
+        enqueue_embedding(&conn, "img_text", EmbeddingKind::Text).unwrap();
+        enqueue_embedding(&conn, "img_empty", EmbeddingKind::Text).unwrap();
+
+        let jobs = claim_jobs(&mut conn, EmbeddingKind::Text, 10).unwrap();
+        assert_eq!(jobs.len(), 1, "the empty-text image is not claimable");
+        assert_eq!(jobs[0].image_id, "img_text");
+        assert_eq!(jobs[0].full_text, "invoice total 42");
+        assert_eq!(jobs[0].file_path, "img_text.png");
+
+        let pending: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM embedding_queue WHERE status = 'processing'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(pending, 1);
+        assert!(claim_jobs(&mut conn, EmbeddingKind::Text, 10).unwrap().is_empty());
+    }
+
+    #[test]
+    fn upsert_writes_vectors_and_counts() {
+        let conn = db();
+        enqueue_embedding(&conn, "img_text", EmbeddingKind::Text).unwrap();
+        upsert_embedding(
+            &conn,
+            "img_text",
+            EmbeddingKind::Text,
+            "jina-embeddings-v5-text-small",
+            "hash",
+            &[0.6, 0.8],
+        )
+        .unwrap();
+
+        let counts = counts(&conn).unwrap();
+        assert_eq!(counts.text_indexed, 1);
+        assert_eq!(counts.image_indexed, 0);
+        assert_eq!(counts.text_pending, 0, "upsert marks the job done");
+        assert_eq!(counts.pending_for(true, true), 0);
+
+        let vectors = load_vectors(&conn, EmbeddingKind::Text).unwrap();
+        assert_eq!(vectors.len(), 1);
+        assert_eq!(vectors[0].0, "img_text");
+        assert!((vectors[0].1[0] - 0.6).abs() < 1e-6);
+        assert!(vector_stamp(&conn, EmbeddingKind::Text).unwrap() > 0);
+    }
+
+    #[test]
+    fn failures_retry_then_stick_until_reset() {
+        let conn = db();
+        enqueue_embedding(&conn, "img_text", EmbeddingKind::Text).unwrap();
+
+        for attempt in 1..=MAX_ATTEMPTS {
+            mark_failed(&conn, "img_text", EmbeddingKind::Text, "boom").unwrap();
+            let (status, attempts): (String, i64) = conn
+                .query_row(
+                    "SELECT status, attempts FROM embedding_queue WHERE image_id = 'img_text'",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .unwrap();
+            assert_eq!(attempts, attempt);
+            if attempt < MAX_ATTEMPTS {
+                assert_eq!(status, "pending");
+            } else {
+                assert_eq!(status, "failed");
+            }
+        }
+        assert_eq!(counts(&conn).unwrap().text_failed, 1);
+
+        assert_eq!(reset_failed(&conn).unwrap(), 1);
+        let counts = counts(&conn).unwrap();
+        assert_eq!(counts.text_failed, 0);
+        assert_eq!(counts.text_pending, 1);
+    }
+
+    #[test]
+    fn reset_processing_recovers_interrupted_jobs() {
+        let conn = db();
+        enqueue_embedding(&conn, "img_text", EmbeddingKind::Text).unwrap();
+        conn.execute("UPDATE embedding_queue SET status = 'processing'", [])
+            .unwrap();
+        assert_eq!(reset_processing(&conn).unwrap(), 1);
+        assert_eq!(counts(&conn).unwrap().text_pending, 1);
+    }
+
+    #[test]
+    fn purge_and_prune_clear_vectors() {
+        let conn = db();
+        enqueue_embedding(&conn, "img_text", EmbeddingKind::Text).unwrap();
+        upsert_embedding(&conn, "img_text", EmbeddingKind::Text, "m", "h", &[1.0]).unwrap();
+
+        assert_eq!(prune_orphans(&conn).unwrap(), 0, "img_text still exists");
+        purge(&conn).unwrap();
+        let counts = counts(&conn).unwrap();
+        assert_eq!(counts.text_indexed, 0);
+        assert_eq!(counts.pending_for(true, true), 0);
+    }
+}

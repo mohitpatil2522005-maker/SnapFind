@@ -46,7 +46,8 @@ export function VisualSearchSettings({ settings }: VisualSearchSettingsProps) {
               <Label className="text-sm font-medium">Search by what images look like</Label>
               <p className="text-xs text-slate-500">
                 Finds "network diagram" or "bar chart" even when the image
-                contains no such words. Runs entirely on this PC.
+                contains no such words. Uses the Jina AI index configured
+                under AI ranking (thumbnails are uploaded to Jina).
               </p>
             </div>
             <Switch

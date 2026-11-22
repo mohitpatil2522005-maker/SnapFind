@@ -100,7 +100,7 @@ fn run(app: AppHandle, db: DbState, cache: Arc<EmbeddingCache>, control: Arc<Emb
         return;
     };
 
-    let total = pending_total(&db);
+    let total = pending_total(&db, &kinds);
     emit(
         &app,
         EmbeddingProgress {
@@ -115,22 +115,27 @@ fn run(app: AppHandle, db: DbState, cache: Arc<EmbeddingCache>, control: Arc<Emb
     let mut processed = 0u32;
     let mut failed = 0u32;
     let mut stop_reason: Option<String> = None;
+    let mut paused_emitted = false;
 
     'outer: loop {
         if control.paused.load(Ordering::SeqCst) {
-            emit(
-                &app,
-                EmbeddingProgress {
-                    status: "paused".into(),
-                    kind: kinds[0].as_str().into(),
-                    processed,
-                    total,
-                    failed,
-                },
-            );
+            if !paused_emitted {
+                emit(
+                    &app,
+                    EmbeddingProgress {
+                        status: "paused".into(),
+                        kind: kinds[0].as_str().into(),
+                        processed,
+                        total,
+                        failed,
+                    },
+                );
+                paused_emitted = true;
+            }
             std::thread::sleep(PAUSE_POLL);
             continue;
         }
+        paused_emitted = false;
 
         let mut did_work = false;
 
@@ -243,11 +248,13 @@ fn active_kinds(config: &JinaConfig) -> Option<Vec<EmbeddingKind>> {
     if kinds.is_empty() { None } else { Some(kinds) }
 }
 
-fn pending_total(db: &DbState) -> u32 {
+fn pending_total(db: &DbState, kinds: &[EmbeddingKind]) -> u32 {
+    let text = kinds.contains(&EmbeddingKind::Text);
+    let image = kinds.contains(&EmbeddingKind::Image);
     db.lock()
         .ok()
         .and_then(|conn| counts(&conn).ok())
-        .map(|counts| (counts.text_pending + counts.image_pending) as u32)
+        .map(|counts| counts.pending_for(text, image) as u32)
         .unwrap_or(0)
 }
 

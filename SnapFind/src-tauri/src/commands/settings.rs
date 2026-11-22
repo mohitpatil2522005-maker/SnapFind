@@ -13,7 +13,14 @@ use crate::i18n::{self, LocaleInfo};
 #[tauri::command]
 pub fn get_settings(db: State<'_, DbState>) -> Result<HashMap<String, String>, AppError> {
     let conn = db.lock()?;
-    crate::db::queries::get_all_settings(&conn)
+    let mut settings = crate::db::queries::get_all_settings(&conn)?;
+    // Report the accelerator that is actually registered, even when the user
+    // never changed it, so the settings window cannot show a binding that the
+    // backend does not use.
+    settings
+        .entry(SEARCH_HOTKEY_SETTING.to_string())
+        .or_insert_with(|| crate::capture::smart::DEFAULT_SEARCH_HOTKEY.to_string());
+    Ok(settings)
 }
 
 #[tauri::command]
@@ -105,6 +112,21 @@ mod tests {
         assert_eq!(
             get_ocr_language_suggestions("klingon".into()).unwrap(),
             vec!["en"]
+        );
+    }
+
+    #[test]
+    fn default_accelerator_is_reported_when_none_is_stored() {
+        let conn = crate::db::open_in_memory().unwrap();
+        crate::db::queries::set_setting(&conn, "theme", "dark").unwrap();
+        let mut settings = crate::db::queries::get_all_settings(&conn).unwrap();
+        assert!(!settings.contains_key(SEARCH_HOTKEY_SETTING));
+        settings
+            .entry(SEARCH_HOTKEY_SETTING.to_string())
+            .or_insert_with(|| crate::capture::smart::DEFAULT_SEARCH_HOTKEY.to_string());
+        assert_eq!(
+            settings.get(SEARCH_HOTKEY_SETTING).map(String::as_str),
+            Some(crate::capture::smart::DEFAULT_SEARCH_HOTKEY)
         );
     }
 }

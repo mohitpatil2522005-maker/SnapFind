@@ -45,6 +45,7 @@ tags: [index, documentation, project]
 | `ocr.md` | Engine matrix, pipeline, normalized blocks, queue states, accuracy targets | Backend, ML |
 | `sync.md` | PowerSync buckets, pairing, conflict resolution, failure modes | Backend, Security |
 | `search-subsystem.md` | Search engine contract, integration steps, ranking & pagination | Backend, Frontend |
+| `semantic-search-jina.md` | Opt-in Jina embeddings + reranker hybrid ranking (RRF), data model, IPC, failure modes | Backend, Frontend |
 | `contributing.md` | Dev setup, conventions, branching/commits/PR review checklist | All contributors |
 | `onboarding-plan.md` | First-run flow, platform permissions, activation metrics | Product, Frontend, Mobile |
 | `feature-screenshot-suggestions.md` | Engineering spec: screenshot/image-save interception, background analysis, three-suggestion name-before-save flow | Product, Frontend, Design |

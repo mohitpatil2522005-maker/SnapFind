@@ -78,7 +78,7 @@ type SearchQuery = {
 };
 ```
 
-Returns `SearchPage { results, nextCursor, query }`. Each `SearchResult`
+Returns `SearchPage { results, nextCursor, query, semantic, reranked }`. Each `SearchResult`
 contains `imageId`, `filePath`, `thumbnailPath`, `folder`, `source`,
 `createdAt`, `engine`, `confidence`, `score`, `snippet` (with `<mark>` tags)
 and `fullText`. Pass `nextCursor` back unchanged to fetch the next page;
@@ -101,7 +101,34 @@ All commands live in [`src-tauri/src/commands/search.rs`](../SnapFind/src-tauri/
 - The FTS index is external-content over `ocr_results`; triggers in
   `001_core.sql` keep it in sync. `rebuild_search_index()` repairs it.
 
-Verification: `cd SnapFind/src-tauri && cargo test db::search`.
+### Hybrid ranking (Jina, opt-in)
+
+When an API key is configured and the matching setting is on, `search_images`
+adds channels on top of FTS5 and fuses them with Reciprocal Rank Fusion
+(`K = 60`): lexical (FTS5 rank), semantic text (`jina-embeddings-v5-text-small`
+over OCR text), and visual (`jina-embeddings-v5-omni-nano` over thumbnails).
+The top `jina_rerank_top_n` candidates are then ordered by
+`jina-reranker-v3.5`; reranked candidates score in `[0.55, 1.0]` and the rest
+stay below `0.5`, so reranking reorders the top window but cannot invent
+relevance. Semantic-only hits get a locally built `<mark>` snippet.
+
+Everything is gated on explicit consent, and any network failure degrades to
+lexical-only results (`semantic`/`reranked` report what was actually used):
+
+| Setting | Effect |
+|---|---|
+| `jina_api_key` | enables the pipeline; never returned by `get_settings` |
+| `meaning_search_enabled` | OCR text is sent for embeddings + semantic channel |
+| `visual_search_enabled` | thumbnails are sent for embeddings + visual channel |
+| `jina_rerank_enabled` | query + top candidates' text are sent to the reranker |
+
+The search command uses its own SQLite connection (`SearchState`) so a slow
+semantic query never blocks OCR/import writes. Indexing runs in a background
+worker (`src/jina/indexer.rs`) that emits `embedding-progress`.
+See [`semantic-search-jina.md`](./semantic-search-jina.md) for the full plan,
+costs and failure modes.
+
+Verification: `cd SnapFind/src-tauri && cargo test db::search db::hybrid jina`.
 
 ---
 

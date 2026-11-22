@@ -63,7 +63,9 @@ mod tests {
     fn probe_reports_dimensions_and_size() {
         let dir = temp_dir();
         let src = dir.join("small.png");
-        RgbImage::from_fn(64, 32, |_, _| Rgb([0, 0, 0])).save(&src).unwrap();
+        RgbImage::from_fn(64, 32, |_, _| Rgb([0, 0, 0]))
+            .save(&src)
+            .unwrap();
         let (w, h, size) = probe(&src).unwrap();
         assert_eq!((w, h), (64, 32));
         assert!(size > 0);

@@ -13,11 +13,11 @@ mod utils;
 
 use std::sync::Arc;
 
-use tauri::{Emitter, Manager};
 use tauri::menu::MenuBuilder;
 use tauri::tray::TrayIconBuilder;
+use tauri::{Emitter, Manager};
 
-use crate::db::{open, DbState};
+use crate::db::{DbState, open};
 use crate::ocr::OcrControl;
 
 #[tauri::command]
@@ -54,7 +54,8 @@ pub fn run() {
                 commands::capture::load_settings(&capture_state, &conn);
             }
 
-            ocr::orchestrator::start_worker(app.handle(), &db, &ocr_control);
+            capture::smart::cleanup_temp_captures();
+            ocr::orchestrator::start_worker(app.handle(), &db, &ocr_control, &capture_state);
             capture::smart::register_hotkey(app.handle(), capture_state.clone(), db.clone());
             capture::watcher::start_watcher(app.handle().clone(), db, capture_state);
 
@@ -68,31 +69,29 @@ pub fn run() {
                 .build()?;
             TrayIconBuilder::new()
                 .menu(&menu)
-                .on_menu_event(|app, event| {
-                    match event.id().as_ref() {
-                        "quit" => app.exit(0),
-                        "search" => {
-                            if let Some(window) = app.get_webview_window("main") {
-                                let _ = window.show();
-                                let _ = window.set_focus();
-                            }
-                            let _ = app.emit("search-summoned", ());
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "quit" => app.exit(0),
+                    "search" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.set_focus();
                         }
-                        "settings" => {
-                            if let Some(window) = app.get_webview_window("main") {
-                                let _ = window.show();
-                                let _ = window.set_focus();
-                            }
-                            let _ = app.emit("settings-summoned", ());
-                        }
-                        "capture" => {
-                            let _ = app.emit("tray-capture", ());
-                        }
-                        "reindex" => {
-                            let _ = app.emit("tray-reindex", ());
-                        }
-                        _ => {}
+                        let _ = app.emit("search-summoned", ());
                     }
+                    "settings" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                        }
+                        let _ = app.emit("settings-summoned", ());
+                    }
+                    "capture" => {
+                        let _ = app.emit("tray-capture", ());
+                    }
+                    "reindex" => {
+                        let _ = app.emit("tray-reindex", ());
+                    }
+                    _ => {}
                 })
                 .build(app)?;
 

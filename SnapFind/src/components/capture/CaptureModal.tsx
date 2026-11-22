@@ -74,6 +74,15 @@ export function CaptureModal() {
                   />
                 ))}
               </div>
+              {smart.analysisStatus === 'pending' ? (
+                <p role="status" className="mt-2 text-xs text-indigo-500 dark:text-indigo-400">
+                  Analyzing screenshot text — suggestions will update in place…
+                </p>
+              ) : smart.analysisStatus === 'failed' ? (
+                <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+                  Text analysis unavailable — showing date-based names.
+                </p>
+              ) : null}
             </div>
 
             <form

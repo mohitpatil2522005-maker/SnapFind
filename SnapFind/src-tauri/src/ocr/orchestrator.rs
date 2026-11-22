@@ -6,39 +6,49 @@
 //! (which feeds the FTS5 index via triggers) and emits `ocr-progress` events
 //! consumed by `src/hooks/use-ocr.ts`.
 
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_device_ai_apis::{DeviceAiApisExt, ImageSource, OcrOptions};
 
+use crate::capture::CaptureState;
+use crate::db::DbState;
 use crate::db::models::OcrProgress;
 use crate::db::queries::{
     claim_next_job, complete_job, fail_job, get_setting, queue_status, upsert_ocr,
 };
-use crate::db::DbState;
 use crate::ocr::on_device::{normalize_result, platform_engine};
-use crate::ocr::{build_record, OcrControl};
+use crate::ocr::{OcrControl, build_record};
 
 pub const OCR_PROGRESS_EVENT: &str = "ocr-progress";
 
 /// Spawn the queue worker if it is not already running.
 /// Returns `true` when a new worker was started.
-pub fn start_worker(app: &AppHandle, db: &DbState, control: &Arc<OcrControl>) -> bool {
+///
+/// `capture_state` lets completed jobs upgrade watch-origin filename
+/// suggestions (see `capture::on_ocr_completed`).
+pub fn start_worker(
+    app: &AppHandle,
+    db: &DbState,
+    control: &Arc<OcrControl>,
+    capture_state: &CaptureState,
+) -> bool {
     if control.running.swap(true, Ordering::SeqCst) {
         return false;
     }
     let app = app.clone();
     let db = db.clone();
     let control = control.clone();
+    let capture_state = capture_state.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        run_queue(app, db, control);
+        run_queue(app, db, control, capture_state);
     });
     true
 }
 
-fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>) {
+fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_state: CaptureState) {
     let engine = platform_engine();
     let mut processed = 0u32;
     let mut emitted_pause = false;
@@ -143,16 +153,29 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>) {
         let outcome = {
             let Ok(conn) = db.lock() else { break };
             if record.error.is_some() {
-                fail_job(&conn, job.queue_id, record.error.as_deref().unwrap_or("unknown"))
+                fail_job(
+                    &conn,
+                    job.queue_id,
+                    record.error.as_deref().unwrap_or("unknown"),
+                )
             } else {
                 upsert_ocr(&conn, &record).and_then(|_| complete_job(&conn, job.queue_id))
             }
         };
-        if let Err(err) = outcome {
-            tracing::error!("failed to persist OCR result: {err}");
-        }
-        if record.error.is_none() {
-            processed += 1;
+        match &outcome {
+            Ok(()) if record.error.is_none() => {
+                processed += 1;
+                // Watch-origin filename suggestions can now be upgraded from
+                // provisional (stem/date) to content-based ones.
+                crate::capture::on_ocr_completed(
+                    &app,
+                    &capture_state,
+                    &job.image_id,
+                    &record.full_text,
+                );
+            }
+            Ok(()) => {}
+            Err(err) => tracing::error!("failed to persist OCR result: {err}"),
         }
     }
 

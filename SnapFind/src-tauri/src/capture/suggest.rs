@@ -48,7 +48,14 @@ pub fn epoch_ms_to_ymd_hms(ms: i64) -> (i64, u32, u32, u32, u32, u32) {
     let hour = secs_of_day / 3_600;
     let minute = (secs_of_day % 3_600) / 60;
     let second = secs_of_day % 60;
-    (year, month as u32, day as u32, hour as u32, minute as u32, second as u32)
+    (
+        year,
+        month as u32,
+        day as u32,
+        hour as u32,
+        minute as u32,
+        second as u32,
+    )
 }
 
 /// Days since 1970-01-01 → `(year, month, day)` (Howard Hinnant).
@@ -98,11 +105,7 @@ pub fn generate_suggestions(
         if let Some(stem_slug) = stem_slug(file_stem) {
             out.push((stem_slug, "From filename".into(), 0.75));
         }
-        out.push((
-            format!("{src}-{date}"),
-            format!("Captured {date}"),
-            0.5,
-        ));
+        out.push((format!("{src}-{date}"), format!("Captured {date}"), 0.5));
         out.push((
             format!("{src}-{datetime}"),
             format!("Captured {date} at {hour:02}:{minute:02}:{second:02}"),
@@ -153,9 +156,10 @@ pub fn generate_suggestions(
 
 /// First non-empty line that slugs into something meaningful.
 fn first_meaningful_line(text: &str) -> Option<String> {
-    text.lines().map(str::trim).find(|line| {
-        !line.is_empty() && is_meaningful_slug(&sanitize_slug(line))
-    }).map(str::to_string)
+    text.lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && is_meaningful_slug(&sanitize_slug(line)))
+        .map(str::to_string)
 }
 
 /// True when the slug is usable as a suggestion: at least 3 chars and not
@@ -209,12 +213,14 @@ mod tests {
     const TS: i64 = 1_700_000_000_000; // 2023-11-14T22:13:20Z
 
     fn only_slug_chars(name: &str) -> bool {
-        name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        name.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
     }
 
     #[test]
     fn returns_exactly_three_distinct_sanitized_names() {
-        let suggestions = generate_suggestions("screenshot", "Screenshot 2026-11-20 123456", TS, None);
+        let suggestions =
+            generate_suggestions("screenshot", "Screenshot 2026-11-20 123456", TS, None);
         assert_eq!(suggestions.len(), 3);
         let mut seen = HashSet::new();
         for s in &suggestions {
@@ -250,7 +256,8 @@ mod tests {
 
     #[test]
     fn screenshot_stem_is_stripped_and_date_fallback_used() {
-        let suggestions = generate_suggestions("screenshot", "Screenshot 2026-11-20 123456", TS, None);
+        let suggestions =
+            generate_suggestions("screenshot", "Screenshot 2026-11-20 123456", TS, None);
         assert_eq!(suggestions[0].name, "screenshot-2023-11-14");
     }
 
@@ -276,7 +283,10 @@ mod tests {
         assert_eq!(epoch_ms_to_ymd_hms(TS), (2023, 11, 14, 22, 13, 20));
         assert_eq!(epoch_ms_to_ymd_hms(0), (1970, 1, 1, 0, 0, 0));
         // 2024-01-01T00:00:00Z
-        assert_eq!(epoch_ms_to_ymd_hms(1_704_067_200_000), (2024, 1, 1, 0, 0, 0));
+        assert_eq!(
+            epoch_ms_to_ymd_hms(1_704_067_200_000),
+            (2024, 1, 1, 0, 0, 0)
+        );
     }
 
     #[test]
@@ -291,7 +301,10 @@ mod tests {
         assert_eq!(suggestions.len(), 3);
         let names: Vec<&str> = suggestions.iter().map(|s| s.name.as_str()).collect();
         assert_eq!(names[0], "wifi-password-hunter2");
-        assert!(names[1].starts_with("wifi-password-hunter2-"), "got {names:?}");
+        assert!(
+            names[1].starts_with("wifi-password-hunter2-"),
+            "got {names:?}"
+        );
         assert_ne!(names[0], names[1]);
         assert_ne!(names[1], names[2]);
     }

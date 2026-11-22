@@ -64,7 +64,8 @@ fn apply_key(conn: &Connection, passphrase: Option<&str>) -> Result<(), AppError
     #[cfg(feature = "encrypted")]
     {
         if let Some(key) = passphrase {
-            conn.pragma_update(None, "key", key).map_err(AppError::from)?;
+            conn.pragma_update(None, "key", key)
+                .map_err(AppError::from)?;
         }
     }
     #[cfg(not(feature = "encrypted"))]

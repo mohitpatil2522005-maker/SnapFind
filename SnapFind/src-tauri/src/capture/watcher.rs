@@ -6,22 +6,20 @@
 //! suggestions offered *after* the fact (one-click rename); the true
 //! "name before save" flow lives in `smart.rs`.
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use notify::{Config, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use uuid::Uuid;
 
 use crate::capture::suggest::generate_suggestions;
-use crate::capture::{
-    CaptureRequest, CaptureState, FILENAME_SUGGESTIONS_EVENT,
-};
-use crate::db::models::ImageRecord;
-use crate::db::queries::{ensure_device, enqueue_ocr, insert_image, now_ms};
+use crate::capture::{AnalysisStatus, CaptureRequest, CaptureState, emit_if_active};
 use crate::db::DbState;
+use crate::db::models::ImageRecord;
+use crate::db::queries::{enqueue_ocr, ensure_device, insert_image, now_ms};
 use crate::error::AppError;
 use crate::utils::exif::{created_at_ms, extract_metadata};
 use crate::utils::hash::sha256_file;
@@ -49,7 +47,9 @@ pub fn start_watcher(app: AppHandle, db: DbState, state: CaptureState) {
     }
 
     std::thread::spawn(move || {
-        if let Err(panic) = catch_unwind(AssertUnwindSafe(|| run_watcher(app.clone(), db.clone(), folders))) {
+        if let Err(panic) = catch_unwind(AssertUnwindSafe(|| {
+            run_watcher(app.clone(), db.clone(), state.clone(), folders)
+        })) {
             tracing::error!("watcher thread panicked: {panic:?}");
         }
     });
@@ -72,7 +72,7 @@ fn resolve_watched_folders(app: &AppHandle, configured: &[String]) -> Vec<PathBu
     out
 }
 
-fn run_watcher(app: AppHandle, db: DbState, folders: Vec<PathBuf>) {
+fn run_watcher(app: AppHandle, db: DbState, state: CaptureState, folders: Vec<PathBuf>) {
     let (tx, rx) = channel::<notify::Result<Event>>();
     let mut watcher = match RecommendedWatcher::new(
         move |res: notify::Result<Event>| {
@@ -97,10 +97,15 @@ fn run_watcher(app: AppHandle, db: DbState, folders: Vec<PathBuf>) {
         "filesystem watcher started"
     );
 
-    debounce_loop(rx, &app, &db);
+    debounce_loop(rx, &app, &db, &state);
 }
 
-fn debounce_loop(rx: Receiver<notify::Result<Event>>, app: &AppHandle, db: &DbState) {
+fn debounce_loop(
+    rx: Receiver<notify::Result<Event>>,
+    app: &AppHandle,
+    db: &DbState,
+    state: &CaptureState,
+) {
     loop {
         // Block for the first event, then drain any that queued up behind it.
         let first = match rx.recv() {
@@ -128,7 +133,7 @@ fn debounce_loop(rx: Receiver<notify::Result<Event>>, app: &AppHandle, db: &DbSt
 
         // Debounce: let the file finish writing before touching it.
         std::thread::sleep(Duration::from_millis(DEBOUNCE_MS));
-        handle_batch(app, db, std::mem::take(&mut pending));
+        handle_batch(app, db, state, std::mem::take(&mut pending));
     }
 }
 
@@ -144,7 +149,7 @@ fn collect_paths(event: &Event, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn handle_batch(app: &AppHandle, db: &DbState, paths: Vec<PathBuf>) {
+fn handle_batch(app: &AppHandle, db: &DbState, state: &CaptureState, paths: Vec<PathBuf>) {
     let mut seen = std::collections::HashSet::new();
     for path in paths {
         if !path.is_file() || !is_supported_image(&path) {
@@ -154,17 +159,29 @@ fn handle_batch(app: &AppHandle, db: &DbState, paths: Vec<PathBuf>) {
         if !seen.insert(canon) {
             continue;
         }
-        if let Err(err) = handle_new_file(app, db, &path) {
+        if let Err(err) = handle_new_file(app, db, state, &path) {
             tracing::warn!("failed to index new file {}: {err}", path.display());
         }
     }
 }
 
-/// Index a newly-arrived image and emit filename suggestions (OCR is not ready
-/// yet on this path — suggestions come from the stem + date).
-fn handle_new_file(app: &AppHandle, db: &DbState, path: &Path) -> Result<(), AppError> {
+/// Index a newly-arrived image and emit filename suggestions. The first
+/// emission carries provisional (stem/date) suggestions with
+/// `analysis_status: "pending"`; once the queued OCR completes,
+/// `capture::on_ocr_completed` re-emits the same request id with
+/// content-based suggestions (the frontend patches the toast in place).
+fn handle_new_file(
+    app: &AppHandle,
+    db: &DbState,
+    state: &CaptureState,
+    path: &Path,
+) -> Result<(), AppError> {
     let conn = db.lock()?;
-    let device_id = ensure_device(&conn, &crate::capture::device_name(), crate::capture::platform_name())?;
+    let device_id = ensure_device(
+        &conn,
+        &crate::capture::device_name(),
+        crate::capture::platform_name(),
+    )?;
     let hash = sha256_file(path)?;
     let (width, height, size) = probe(path)?;
     let created = created_at_ms(path);
@@ -224,8 +241,10 @@ fn handle_new_file(app: &AppHandle, db: &DbState, path: &Path) -> Result<(), App
         source: record.source.clone(),
         suggestions,
         ocr_text: None,
+        analysis_status: AnalysisStatus::Pending,
     };
-    app.emit(FILENAME_SUGGESTIONS_EVENT, &request)
-        .map_err(|e| AppError::Internal(e.to_string()))?;
+    // Tracked so the OCR worker can upgrade the suggestions once it has text.
+    state.track(request.clone());
+    emit_if_active(app, state, &request);
     Ok(())
 }

@@ -1,13 +1,20 @@
 //! Smart capture: the app captures the screen itself (global hotkey or
-//! button), buffers it to a temp PNG, runs OCR for content-based filename
-//! suggestions, and emits `filename-suggestions` with `origin: "smart"`.
-//! The file is only written to its final location once the user picks a name
-//! via `save_captured_screenshot` — the true "name before save" path.
+//! button), buffers it to a temp PNG, and offers suggestions *before* the
+//! file is written to its final location — the true "name before save" path.
+//!
+//! Content analysis runs in the background: the request is emitted
+//! immediately with provisional (date-based) suggestions and
+//! `analysis_status: "pending"`, then re-emitted with the same `id` once the
+//! bounded OCR step finishes (`analysis_status: "complete"` with
+//! content-based suggestions) — or `"failed"` with fallback names on
+//! error/timeout.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{RecvTimeoutError, channel};
+use std::time::{Duration, SystemTime};
 
-use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_device_ai_apis::{DeviceAiApisExt, ImageSource, OcrOptions};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
@@ -20,17 +27,29 @@ use uuid::Uuid;
 
 use crate::capture::suggest::generate_suggestions;
 use crate::capture::{
-    CaptureError, CaptureRequest, CaptureState, PendingCapture, CAPTURE_ERROR_EVENT,
-    FILENAME_SUGGESTIONS_EVENT,
+    AnalysisStatus, CAPTURE_ERROR_EVENT, CaptureError, CaptureRequest, CaptureState,
+    ERR_ANALYSIS_FAILED, ERR_OCR_TIMEOUT, FILENAME_SUGGESTIONS_EVENT, PendingCapture,
+    emit_if_active, finalize_request,
 };
-use crate::db::queries::now_ms;
 use crate::db::DbState;
+use crate::db::queries::now_ms;
 use crate::error::AppError;
 use crate::ocr::on_device::normalize_result;
 
-/// Perform a smart capture: screen → temp PNG → preview data URL → OCR →
-/// suggestions. Emits nothing; the caller is responsible for emitting the
-/// returned [`CaptureRequest`] (hotkey handler or `capture_screen_now`).
+/// Upper bound for the background OCR step. On expiry the user keeps the
+/// fallback names and the request is finalized as `failed`.
+pub const ANALYSIS_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Orphaned capture buffers (`snapfind-captures/*.png`) older than this are
+/// deleted on startup (crash between capture and save/discard).
+pub const ORPHAN_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// Perform a smart capture: screen → temp PNG → preview data URL → provisional
+/// suggestions → background analysis. Returns as soon as the buffer and
+/// preview exist; content-based suggestions arrive later via a second
+/// `filename-suggestions` event with the same `id` (see [`spawn_analysis`]).
+/// The file is only written to its final location once the user picks a name
+/// via `save_captured_screenshot`.
 pub fn capture_now(
     app: &AppHandle,
     _db: &DbState,
@@ -45,7 +64,9 @@ pub fn capture_now(
     let screen = screens
         .first()
         .ok_or_else(|| AppError::Image("no display found".into()))?;
-    let image = screen.capture().map_err(|e| AppError::Image(e.to_string()))?;
+    let image = screen
+        .capture()
+        .map_err(|e| AppError::Image(e.to_string()))?;
     let (width, height) = (image.width(), image.height());
 
     let id = Uuid::new_v4().to_string();
@@ -60,8 +81,9 @@ pub fn capture_now(
     let preview_data_url = format!("data:image/png;base64,{}", BASE64.encode(bytes));
 
     let created_at = now_ms();
-    let ocr_text = recognize_text(app, &temp_path);
-    let suggestions = generate_suggestions("capture", "capture", created_at, ocr_text.as_deref());
+    // Provisional, content-free suggestions; the OCR-derived ones replace them
+    // when the background analysis completes.
+    let suggestions = generate_suggestions("capture", "capture", created_at, None);
 
     let request = CaptureRequest {
         id: id.clone(),
@@ -74,18 +96,97 @@ pub fn capture_now(
         created_at,
         source: "capture".into(),
         suggestions,
-        ocr_text: ocr_text.clone(),
+        ocr_text: None,
+        analysis_status: AnalysisStatus::Pending,
     };
 
-    state.store_pending(PendingCapture {
-        temp_path,
-        width,
-        height,
-        created_at,
-        source: "capture".into(),
-    });
+    state.store_pending(
+        &id,
+        PendingCapture {
+            temp_path: temp_path.clone(),
+            width,
+            height,
+            created_at,
+            source: "capture".into(),
+        },
+    );
+    state.track(request.clone());
+    spawn_analysis(app.clone(), state.clone(), id, temp_path);
 
     Ok(request)
+}
+
+/// Why the background analysis produced no OCR text.
+enum AnalysisError {
+    Timeout,
+    Failed(String),
+}
+
+/// Run content analysis in the background and upgrade the provisional
+/// suggestions in place. Never panics the app; results for settled requests
+/// (saved / discarded / dismissed while analyzing) are dropped.
+pub fn spawn_analysis(app: AppHandle, state: CaptureState, id: String, temp_path: PathBuf) {
+    std::thread::spawn(move || {
+        let outcome = analyze_with_timeout(&app, &temp_path);
+        let Some(request) = state.take_tracked(&id) else {
+            return; // settled while analyzing — nothing to update
+        };
+        let (ocr_text, status) = match outcome {
+            Ok(text) => (text, AnalysisStatus::Complete),
+            Err(AnalysisError::Timeout) => {
+                tracing::warn!(image_id = %id, "smart-capture analysis timed out");
+                emit_error(
+                    &app,
+                    &id,
+                    ERR_OCR_TIMEOUT,
+                    "text analysis timed out; showing date-based names",
+                );
+                (None, AnalysisStatus::Failed)
+            }
+            Err(AnalysisError::Failed(message)) => {
+                tracing::warn!(image_id = %id, "smart-capture analysis failed: {message}");
+                emit_error(
+                    &app,
+                    &id,
+                    ERR_ANALYSIS_FAILED,
+                    "text analysis failed; showing date-based names",
+                );
+                (None, AnalysisStatus::Failed)
+            }
+        };
+        let finalized = finalize_request(request, ocr_text, status);
+        emit_if_active(&app, &state, &finalized);
+    });
+}
+
+/// OCR the buffered capture, bounded by [`ANALYSIS_TIMEOUT`]. The OCR call
+/// itself cannot be cancelled, so on timeout the worker thread is detached
+/// and its (ignored) result is dropped.
+fn analyze_with_timeout(app: &AppHandle, path: &Path) -> Result<Option<String>, AnalysisError> {
+    let app = app.clone();
+    let path = path.to_path_buf();
+    let (tx, rx) = channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(recognize_text(&app, &path));
+    });
+    match rx.recv_timeout(ANALYSIS_TIMEOUT) {
+        Ok(text) => Ok(text),
+        Err(RecvTimeoutError::Timeout) => Err(AnalysisError::Timeout),
+        Err(RecvTimeoutError::Disconnected) => {
+            Err(AnalysisError::Failed("analysis worker crashed".into()))
+        }
+    }
+}
+
+fn emit_error(app: &AppHandle, id: &str, code: &str, message: &str) {
+    let payload = CaptureError {
+        id: Some(id.to_string()),
+        code: code.to_string(),
+        message: message.to_string(),
+    };
+    if let Err(err) = app.emit(CAPTURE_ERROR_EVENT, &payload) {
+        tracing::warn!("failed to emit capture-error: {err}");
+    }
 }
 
 /// Best-effort synchronous OCR for the pre-save flow. Returns `None` when the
@@ -113,6 +214,42 @@ fn recognize_text(app: &AppHandle, path: &Path) -> Option<String> {
     }
 }
 
+/// Delete leftover capture buffers under `dir` older than `max_age`.
+/// Returns the number of files removed. Never fails the caller.
+pub fn cleanup_orphaned_captures(dir: &Path, max_age: Duration) -> u32 {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() || path.extension().map(|e| e != "png").unwrap_or(true) {
+            continue;
+        }
+        let old = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|mtime| SystemTime::now().duration_since(mtime).ok())
+            .map(|age| age > max_age)
+            .unwrap_or(false);
+        if old && std::fs::remove_file(&path).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
+/// Startup housekeeping: drop orphaned `snapfind-captures` buffers from
+/// earlier runs (crash between capture and save/discard).
+pub fn cleanup_temp_captures() {
+    let dir = std::env::temp_dir().join("snapfind-captures");
+    let removed = cleanup_orphaned_captures(&dir, ORPHAN_MAX_AGE);
+    if removed > 0 {
+        tracing::info!(removed, "cleaned up orphaned capture buffers");
+    }
+}
+
 /// Register the configured global hotkey (default `CmdOrCtrl+Shift+S`).
 /// On press, runs `capture_now` and emits `filename-suggestions` (or
 /// `capture-error` when the capture itself fails).
@@ -124,43 +261,54 @@ pub fn register_hotkey(app: &AppHandle, state: CaptureState, db: DbState) {
     };
     tracing::info!(?shortcut, "registering global smart-capture hotkey");
     let capture_db = db.clone();
-    let result = app.global_shortcut().on_shortcut(shortcut, move |app, _sc, event| {
-        if event.state != ShortcutState::Pressed {
-            return;
-        }
-        match capture_now(app, &capture_db, &state) {
-            Ok(request) => {
-                if let Err(err) = app.emit(FILENAME_SUGGESTIONS_EVENT, &request) {
-                    tracing::warn!("failed to emit filename-suggestions: {err}");
+    let result = app
+        .global_shortcut()
+        .on_shortcut(shortcut, move |app, _sc, event| {
+            if event.state != ShortcutState::Pressed {
+                return;
+            }
+            match capture_now(app, &capture_db, &state) {
+                Ok(request) => {
+                    if let Err(err) = app.emit(FILENAME_SUGGESTIONS_EVENT, &request) {
+                        tracing::warn!("failed to emit filename-suggestions: {err}");
+                    }
+                }
+                Err(err) => {
+                    let payload = CaptureError {
+                        id: None,
+                        code: crate::capture::ERR_CAPTURE_FAILED.to_string(),
+                        message: err.to_string(),
+                    };
+                    if let Err(emit_err) = app.emit(CAPTURE_ERROR_EVENT, &payload) {
+                        tracing::warn!("failed to emit capture-error: {emit_err}");
+                    }
                 }
             }
-            Err(err) => {
-                let payload = CaptureError {
-                    id: None,
-                    message: err.to_string(),
-                };
-                if let Err(emit_err) = app.emit(CAPTURE_ERROR_EVENT, &payload) {
-                    tracing::warn!("failed to emit capture-error: {emit_err}");
-                }
-            }
-        }
-    });
+        });
     if let Err(err) = result {
         tracing::error!("failed to register hotkey {shortcut:?}: {err}");
     }
-    let search_key = db.lock().ok()
-        .and_then(|conn| crate::db::queries::get_setting(&conn, "search_hotkey").ok().flatten())
+    let search_key = db
+        .lock()
+        .ok()
+        .and_then(|conn| {
+            crate::db::queries::get_setting(&conn, "search_hotkey")
+                .ok()
+                .flatten()
+        })
         .unwrap_or_else(|| "CmdOrCtrl+Shift+F".into());
     if let Some(search_shortcut) = parse_shortcut(&search_key) {
-        let _ = app.global_shortcut().on_shortcut(search_shortcut, move |app, _, event| {
-            if event.state == ShortcutState::Pressed {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
+        let _ = app
+            .global_shortcut()
+            .on_shortcut(search_shortcut, move |app, _, event| {
+                if event.state == ShortcutState::Pressed {
+                    if let Some(window) = app.get_webview_window("main") {
+                        let _ = window.show();
+                        let _ = window.set_focus();
+                    }
+                    let _ = app.emit("search-summoned", ());
                 }
-                let _ = app.emit("search-summoned", ());
-            }
-        });
+            });
     }
 }
 
@@ -263,5 +411,42 @@ mod tests {
     #[test]
     fn unknown_key_fails_gracefully() {
         assert!(parse_shortcut("Ctrl+NotAKey").is_none());
+    }
+
+    fn temp_subdir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("snapfind-test-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn cleanup_removes_only_old_png_files() {
+        let dir = temp_subdir("cleanup");
+        let old_png = dir.join("old.png");
+        let new_png = dir.join("new.png");
+        let old_txt = dir.join("old.txt");
+        std::fs::write(&old_png, b"x").unwrap();
+        std::fs::write(&new_png, b"x").unwrap();
+        std::fs::write(&old_txt, b"x").unwrap();
+
+        // Everything is fresh: nothing may be removed with a large max age.
+        assert_eq!(
+            cleanup_orphaned_captures(&dir, Duration::from_secs(3600)),
+            0
+        );
+        assert!(old_png.exists() && new_png.exists() && old_txt.exists());
+
+        // Zero max age treats every file as orphaned, but only PNGs go.
+        assert_eq!(cleanup_orphaned_captures(&dir, Duration::ZERO), 2);
+        assert!(!old_png.exists() && !new_png.exists());
+        assert!(old_txt.exists());
+
+        // Missing dir is a no-op.
+        assert_eq!(
+            cleanup_orphaned_captures(&dir.join("nope"), Duration::ZERO),
+            0
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

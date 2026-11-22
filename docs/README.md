@@ -47,7 +47,7 @@ tags: [index, documentation, project]
 | `search-subsystem.md` | Search engine contract, integration steps, ranking & pagination | Backend, Frontend |
 | `contributing.md` | Dev setup, conventions, branching/commits/PR review checklist | All contributors |
 | `onboarding-plan.md` | First-run flow, platform permissions, activation metrics | Product, Frontend, Mobile |
-| `feature-screenshot-suggestions.md` | UX design: smart capture, filename suggestions, global hotkey, capture modal, rename toasts | Product, Frontend, Design |
+| `feature-screenshot-suggestions.md` | Engineering spec: screenshot/image-save interception, background analysis, three-suggestion name-before-save flow | Product, Frontend, Design |
 | `accessibility-plan.md` | WCAG 2.2 AA, keyboard contract, screen-reader matrix, CI gate | Design, Frontend, QA |
 | `i18n-plan.md` | Locales, Intl formatting, OCR language mapping, translation workflow | Product, Frontend |
 | `observability-plan.md` | Opt-in telemetry, metrics, logs, Sentry scrubbing, alerts | Engineering, Ops |

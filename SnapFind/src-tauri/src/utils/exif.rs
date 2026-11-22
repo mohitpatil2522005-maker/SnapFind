@@ -79,9 +79,11 @@ pub fn created_at_ms(path: &Path) -> i64 {
 
 fn datetime_string(value: &exif::Value) -> Option<String> {
     match value {
-        exif::Value::Ascii(items) => items
-            .first()
-            .map(|bytes| String::from_utf8_lossy(bytes).trim_end_matches('\0').to_string()),
+        exif::Value::Ascii(items) => items.first().map(|bytes| {
+            String::from_utf8_lossy(bytes)
+                .trim_end_matches('\0')
+                .to_string()
+        }),
         _ => None,
     }
 }
@@ -96,8 +98,9 @@ pub fn parse_exif_datetime(text: &str) -> Option<i64> {
     if numbers.len() < 6 {
         return None;
     }
-    let (year, month, day, hour, minute, second) =
-        (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4], numbers[5]);
+    let (year, month, day, hour, minute, second) = (
+        numbers[0], numbers[1], numbers[2], numbers[3], numbers[4], numbers[5],
+    );
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
     }

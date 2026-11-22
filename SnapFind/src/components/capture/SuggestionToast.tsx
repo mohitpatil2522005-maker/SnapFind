@@ -1,20 +1,40 @@
-//! SuggestionToast — watch-origin (OS-native) screenshot rename suggestions.
+//! SuggestionToast — watch-origin (OS-native) screenshot rename suggestions,
+//! plus the capture/analysis error strip. A request with
+//! `analysisStatus: 'pending'` is patched in place when the background OCR
+//! finishes (same request id, stronger suggestions).
 
 import { useSelector } from '@legendapp/state/react';
-import { apply, capture$, dismiss } from '@/state/capture';
+import { apply, capture$, clearError, dismiss } from '@/state/capture';
 import { SuggestionCard } from '@/components/capture/SuggestionCard';
 import { Button } from '@/components/ui/button';
 
 export function SuggestionToast() {
   const pending = useSelector(() => capture$.pending.get());
+  const error = useSelector(() => capture$.error.get());
 
-  if (pending.length === 0) return null;
+  if (pending.length === 0 && !error) return null;
 
   return (
     <div
       aria-live="polite"
       className="fixed bottom-4 right-4 z-50 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2"
     >
+      {error ? (
+        <section
+          role="alert"
+          className="flex items-start justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 shadow-2xl dark:border-amber-700 dark:bg-amber-950"
+        >
+          <p className="text-xs text-amber-800 dark:text-amber-200">{error}</p>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => clearError()}
+            aria-label="Dismiss capture error"
+          >
+            ✕
+          </Button>
+        </section>
+      ) : null}
       {pending.map((request) => (
         <section
           key={request.id}
@@ -49,6 +69,11 @@ export function SuggestionToast() {
               />
             ))}
           </div>
+          {request.analysisStatus === 'pending' ? (
+            <p role="status" className="mt-2 text-xs text-indigo-500 dark:text-indigo-400">
+              Analyzing screenshot text — suggestions will update…
+            </p>
+          ) : null}
         </section>
       ))}
     </div>

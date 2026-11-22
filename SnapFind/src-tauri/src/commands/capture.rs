@@ -9,12 +9,12 @@ use uuid::Uuid;
 
 use crate::capture::suggest::sanitize_slug;
 use crate::capture::{CaptureRequest, CaptureSettings, CaptureState, FILENAME_SUGGESTIONS_EVENT};
+use crate::db::DbState;
 use crate::db::models::ImageRecord;
 use crate::db::queries::{
-    ensure_device, enqueue_ocr, get_image, get_setting, insert_image, now_ms, set_setting,
+    enqueue_ocr, ensure_device, get_image, get_setting, insert_image, now_ms, set_setting,
     update_image_path,
 };
-use crate::db::DbState;
 use crate::error::AppError;
 use crate::utils::exif::extract_metadata;
 use crate::utils::hash::sha256_file;
@@ -47,9 +47,9 @@ pub fn set_capture_setting(
 fn validate_setting(key: &str, value: &str) -> Result<(), AppError> {
     match key {
         "capture_enabled" | "watch_enabled" | "smart_capture_enabled" => {
-            value.parse::<bool>().map_err(|_| {
-                AppError::InvalidInput(format!("{key} expects a boolean"))
-            })?;
+            value
+                .parse::<bool>()
+                .map_err(|_| AppError::InvalidInput(format!("{key} expects a boolean")))?;
         }
         "hotkey" => {
             if value.trim().is_empty() {
@@ -62,12 +62,14 @@ fn validate_setting(key: &str, value: &str) -> Result<(), AppError> {
             })?;
         }
         "max_suggestions" => {
-            value.parse::<u32>().map_err(|_| {
-                AppError::InvalidInput("max_suggestions expects a number".into())
-            })?;
+            value
+                .parse::<u32>()
+                .map_err(|_| AppError::InvalidInput("max_suggestions expects a number".into()))?;
         }
         _ => {
-            return Err(AppError::InvalidInput(format!("unknown capture setting: {key}")));
+            return Err(AppError::InvalidInput(format!(
+                "unknown capture setting: {key}"
+            )));
         }
     }
     Ok(())
@@ -181,11 +183,19 @@ pub fn save_captured_screenshot(
     move_file(&pending.temp_path, &dest)?;
 
     let conn = db.lock()?;
-    let device_id = ensure_device(&conn, &crate::capture::device_name(), crate::capture::platform_name())?;
+    let device_id = ensure_device(
+        &conn,
+        &crate::capture::device_name(),
+        crate::capture::platform_name(),
+    )?;
     let image_id = Uuid::new_v4().to_string();
     let hash = sha256_file(&dest)?;
     let (_, _, size) = probe(&dest)?;
-    let created = if pending.created_at > 0 { pending.created_at } else { now_ms() };
+    let created = if pending.created_at > 0 {
+        pending.created_at
+    } else {
+        now_ms()
+    };
     let metadata = extract_metadata(&dest);
 
     let record = ImageRecord {
@@ -218,9 +228,8 @@ pub fn save_captured_screenshot(
 pub fn discard_captured(id: String, state: State<'_, CaptureState>) -> Result<(), AppError> {
     if let Some(pending) = state.take_pending(&id) {
         if pending.temp_path.exists() {
-            std::fs::remove_file(&pending.temp_path).map_err(|e| {
-                AppError::Io(format!("failed to delete temp capture: {e}"))
-            })?;
+            std::fs::remove_file(&pending.temp_path)
+                .map_err(|e| AppError::Io(format!("failed to delete temp capture: {e}")))?;
         }
     }
     state.dismiss(&id);
@@ -231,11 +240,11 @@ pub fn discard_captured(id: String, state: State<'_, CaptureState>) -> Result<()
 pub fn apply_filename_suggestion(
     id: String,
     name: String,
+    state: State<'_, CaptureState>,
     db: State<'_, DbState>,
 ) -> Result<ImageRecord, AppError> {
     let conn = db.lock()?;
-    let record = get_image(&conn, &id)?
-        .ok_or_else(|| AppError::NotFound(format!("image {id}")))?;
+    let record = get_image(&conn, &id)?.ok_or_else(|| AppError::NotFound(format!("image {id}")))?;
     if record.is_deleted {
         return Err(AppError::NotFound(format!("image {id} is deleted")));
     }
@@ -276,8 +285,10 @@ pub fn apply_filename_suggestion(
 
     std::fs::rename(&old, &new_path)?;
     update_image_path(&conn, &id, &new_path.to_string_lossy())?;
-    get_image(&conn, &id)?
-        .ok_or_else(|| AppError::NotFound(format!("image {id}")))
+    // Rename is terminal: drop any pending analysis so no late
+    // `filename-suggestions` update resurrects the toast.
+    state.dismiss(&id);
+    get_image(&conn, &id)?.ok_or_else(|| AppError::NotFound(format!("image {id}")))
 }
 
 #[tauri::command]

@@ -20,6 +20,7 @@ import {
   capture$,
   enqueueSuggestion,
   removePending,
+  resetCaptureState,
   apply,
   dismiss,
   saveSmart,
@@ -46,6 +47,7 @@ const createWatchRequest = (overrides: Partial<CaptureRequest> = {}): CaptureReq
     { name: 'receipt-2026-11-20', reason: 'Date detected', score: 0.7 },
   ],
   ocrText: 'Starbucks Coffee $5.50',
+  analysisStatus: 'complete',
   ...overrides,
 });
 
@@ -64,17 +66,14 @@ const createSmartRequest = (overrides: Partial<CaptureRequest> = {}): CaptureReq
     { name: 'whiteboard-2026-11-20', reason: 'Date detected', score: 0.65 },
   ],
   ocrText: 'Meeting notes for Q4',
+  analysisStatus: 'complete',
   ...overrides,
 });
 
 describe('capture store', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    capture$.pending.set([]);
-    capture$.smart.set(null);
-    capture$.error.set(null);
-    capture$.settings.set(null);
-    capture$.settingsLoading.set(false);
+    resetCaptureState();
   });
 
   describe('enqueueSuggestion', () => {
@@ -97,6 +96,81 @@ describe('capture store', () => {
       capture$.error.set('some error');
       enqueueSuggestion(createWatchRequest());
       expect(capture$.error.get()).toBeNull();
+    });
+  });
+
+  describe('background analysis updates', () => {
+    it('patches a watch request in place instead of adding a toast', () => {
+      enqueueSuggestion(
+        createWatchRequest({
+          id: 'watch-patch',
+          analysisStatus: 'pending',
+          ocrText: null,
+          suggestions: [
+            { name: 'screenshot-2026-11-20', reason: 'Captured 2026-11-20', score: 0.5 },
+          ],
+        }),
+      );
+      enqueueSuggestion(
+        createWatchRequest({
+          id: 'watch-patch',
+          analysisStatus: 'complete',
+          ocrText: 'Starbucks Coffee $5.50',
+        }),
+      );
+
+      const pending = capture$.pending.get();
+      expect(pending).toHaveLength(1);
+      expect(pending[0].analysisStatus).toBe('complete');
+      expect(pending[0].suggestions[0].name).toBe('receipt-starbucks');
+    });
+
+    it('upgrades a smart request in place and keeps its preview', () => {
+      enqueueSuggestion(
+        createSmartRequest({
+          id: 'smart-patch',
+          analysisStatus: 'pending',
+          previewDataUrl: 'data:image/png;base64,kept',
+          ocrText: null,
+        }),
+      );
+      enqueueSuggestion(
+        createSmartRequest({
+          id: 'smart-patch',
+          analysisStatus: 'failed',
+          previewDataUrl: null,
+          ocrText: null,
+          suggestions: [
+            { name: 'capture-2026-11-20', reason: 'Fallback capture name', score: 0.3 },
+          ],
+        }),
+      );
+
+      const smart = capture$.smart.get();
+      expect(smart?.analysisStatus).toBe('failed');
+      expect(smart?.previewDataUrl).toBe('data:image/png;base64,kept');
+      expect(capture$.pending.get()).toHaveLength(0);
+    });
+
+    it('ignores late updates for settled requests', async () => {
+      const req = createWatchRequest({ id: 'watch-settled' });
+      enqueueSuggestion(req);
+      await dismiss('watch-settled');
+
+      enqueueSuggestion({ ...req, analysisStatus: 'complete' });
+
+      expect(capture$.pending.get()).toHaveLength(0);
+    });
+
+    it('ignores late smart updates after save', async () => {
+      const req = createSmartRequest({ id: 'smart-settled' });
+      enqueueSuggestion(req);
+      mockSaveSmart.mockResolvedValue({} as ImageRecord);
+      await saveSmart('smart-settled', 'name');
+
+      enqueueSuggestion({ ...req, analysisStatus: 'complete' });
+
+      expect(capture$.smart.get()).toBeNull();
     });
   });
 

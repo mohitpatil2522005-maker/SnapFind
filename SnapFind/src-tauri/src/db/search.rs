@@ -1,9 +1,11 @@
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rusqlite::{named_params, Connection};
+use rusqlite::{Connection, named_params};
 
-use super::search_models::{FolderInfo, SearchCursor, SearchError, SearchPage, SearchQuery, SearchResult};
+use super::search_models::{
+    FolderInfo, SearchCursor, SearchError, SearchPage, SearchQuery, SearchResult,
+};
 
 /// Tauri-managed state for the search commands. The integrator should register
 /// this in `lib.rs` setup with `.manage(SearchState { db: Mutex::new(conn) })`.
@@ -121,26 +123,40 @@ fn now_ms() -> i64 {
 /// Parse the desktop search language without allowing filter syntax to leak
 /// into FTS. Unsupported visual/semantic operators intentionally fall back to
 /// lexical search until an optional local model provider is available.
-pub fn parse_query(input: &str, mut filters: super::search_models::SearchFilters) -> (String, super::search_models::SearchFilters) {
+pub fn parse_query(
+    input: &str,
+    mut filters: super::search_models::SearchFilters,
+) -> (String, super::search_models::SearchFilters) {
     let mut text = Vec::new();
     for token in tokenize(input) {
         let raw = match token {
-            Token::Phrase(value) => { text.push(format!("\"{value}\"")); continue; }
+            Token::Phrase(value) => {
+                text.push(format!("\"{value}\""));
+                continue;
+            }
             Token::Term(value) => value,
         };
         let lower = raw.to_ascii_lowercase();
         if lower.starts_with("in:") {
             let value = raw[3..].trim().trim_matches('"').trim();
-            if !value.is_empty() { filters.folder = Some(value.to_string()); }
+            if !value.is_empty() {
+                filters.folder = Some(value.to_string());
+            }
         } else if lower.starts_with("after:") {
             let value = raw[6..].trim_matches('"').trim();
-            if let Some(date) = parse_date(value, false) { filters.date_from = Some(date); }
+            if let Some(date) = parse_date(value, false) {
+                filters.date_from = Some(date);
+            }
         } else if lower.starts_with("before:") {
             let value = raw[7..].trim_matches('"').trim();
-            if let Some(date) = parse_date(value, true) { filters.date_to = Some(date); }
+            if let Some(date) = parse_date(value, true) {
+                filters.date_to = Some(date);
+            }
         } else if lower.starts_with("like:") {
             let value = raw[5..].trim_matches('"').trim();
-            if !value.is_empty() { text.push(value.to_string()); }
+            if !value.is_empty() {
+                text.push(value.to_string());
+            }
         } else if raw.starts_with('~') && raw.len() > 1 {
             text.push(raw[1..].to_string());
         } else {
@@ -159,7 +175,13 @@ fn parse_date(value: &str, end_of_day: bool) -> Option<i64> {
     let max_day = match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
-        2 => if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) { 29 } else { 28 },
+        2 => {
+            if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) {
+                29
+            } else {
+                28
+            }
+        }
         _ => return None,
     };
     if !(1..=max_day).contains(&day) {
@@ -170,7 +192,9 @@ fn parse_date(value: &str, end_of_day: bool) -> Option<i64> {
 }
 
 fn days_from_civil(year: i64, month: i64, day: i64) -> Option<i64> {
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) { return None; }
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
     let y = year - i64::from(month <= 2);
     let era = if y >= 0 { y } else { y - 399 } / 400;
     let yoe = y - era * 400;
@@ -287,9 +311,7 @@ pub fn search(conn: &Connection, query: &SearchQuery) -> Result<SearchPage, Sear
                 engine: row.get("engine")?,
                 confidence: row.get("confidence")?,
                 score: row.get("score")?,
-                snippet: row
-                    .get::<_, Option<String>>("snippet")?
-                    .unwrap_or_default(),
+                snippet: row.get::<_, Option<String>>("snippet")?.unwrap_or_default(),
                 full_text: row.get("full_text")?,
             })
         },
@@ -347,7 +369,10 @@ pub fn list_folders(conn: &Connection) -> Result<Vec<FolderInfo>, SearchError> {
 
 /// Rebuild the FTS index from the content table (used after restore/repair).
 pub fn rebuild_index(conn: &Connection) -> Result<(), SearchError> {
-    conn.execute("INSERT INTO image_search(image_search) VALUES('rebuild')", [])?;
+    conn.execute(
+        "INSERT INTO image_search(image_search) VALUES('rebuild')",
+        [],
+    )?;
     Ok(())
 }
 
@@ -413,14 +438,7 @@ mod tests {
                     id, device_id, file_hash, file_path, width, height,
                     mime_type, file_size, created_at, modified_at, source, folder
                  ) VALUES (?1, 'dev1', ?2, ?3, 100, 100, 'image/png', 1000, ?4, ?4, ?5, ?6)",
-                rusqlite::params![
-                    id,
-                    format!("hash_{}", id),
-                    path,
-                    created,
-                    source,
-                    folder
-                ],
+                rusqlite::params![id, format!("hash_{}", id), path, created, source, folder],
             )
             .unwrap();
 
@@ -440,7 +458,10 @@ mod tests {
 
     #[test]
     fn build_match_query_quotes_terms_and_escapes_operators() {
-        assert_eq!(build_match_query("wifi password"), "\"wifi\"* AND \"password\"*");
+        assert_eq!(
+            build_match_query("wifi password"),
+            "\"wifi\"* AND \"password\"*"
+        );
         assert_eq!(
             build_match_query("\"wifi password\" notes"),
             "\"wifi password\" AND \"notes\"*"
@@ -454,7 +475,10 @@ mod tests {
 
     #[test]
     fn parser_extracts_desktop_filters_and_keeps_lexical_fallback() {
-        let (text, filters) = parse_query("invoice in:Receipts after:2024-01-02 before:2024-01-03 ~scan", SearchFilters::default());
+        let (text, filters) = parse_query(
+            "invoice in:Receipts after:2024-01-02 before:2024-01-03 ~scan",
+            SearchFilters::default(),
+        );
         assert_eq!(text, "invoice scan");
         assert_eq!(filters.folder.as_deref(), Some("Receipts"));
         assert!(filters.date_from.is_some());
@@ -579,7 +603,10 @@ mod tests {
         let page2 = search(&conn, &second).unwrap();
         assert_eq!(page2.results.len(), 1);
         assert_ne!(page1.results[0].image_id, page2.results[0].image_id);
-        assert!(page2.next_cursor.is_none(), "last page must not have a cursor");
+        assert!(
+            page2.next_cursor.is_none(),
+            "last page must not have a cursor"
+        );
     }
 
     #[test]
@@ -664,15 +691,16 @@ mod tests {
 
     #[test]
     fn parser_handles_quoted_filters_and_malformed_dates() {
-        let (text, filters) =
-            parse_query(r#"invoice in:"Tax Receipts" after:2024-02-30 before:2024-13-01 like:"total amount""#, SearchFilters::default());
+        let (text, filters) = parse_query(
+            r#"invoice in:"Tax Receipts" after:2024-02-30 before:2024-13-01 like:"total amount""#,
+            SearchFilters::default(),
+        );
         assert_eq!(text, "invoice total amount");
         assert_eq!(filters.folder.as_deref(), Some("Tax Receipts"));
         assert!(filters.date_from.is_none());
         assert!(filters.date_to.is_none());
 
-        let (text, filters) =
-            parse_query("~scan after:2024-02-29", SearchFilters::default());
+        let (text, filters) = parse_query("~scan after:2024-02-29", SearchFilters::default());
         assert_eq!(text, "scan");
         assert!(filters.date_from.is_some());
     }

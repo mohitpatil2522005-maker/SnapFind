@@ -2,17 +2,18 @@
 //! retry of failed jobs. See `src/tauri/commands.ts` for the typed frontend
 //! wrappers.
 
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use tauri::{AppHandle, State};
 
+use crate::capture::CaptureState;
+use crate::db::DbState;
 use crate::db::models::QueueStatus;
 use crate::db::queries::queue_status;
-use crate::db::DbState;
 use crate::error::AppError;
-use crate::ocr::orchestrator::start_worker;
 use crate::ocr::OcrControl;
+use crate::ocr::orchestrator::start_worker;
 
 /// Compute the queue status, overriding the worker flags from the shared
 /// control state (the DB rows never track them).
@@ -36,9 +37,10 @@ pub fn get_queue_status(
 pub fn start_ocr_queue(
     db: State<'_, DbState>,
     control: State<'_, Arc<OcrControl>>,
+    capture: State<'_, CaptureState>,
     app: AppHandle,
 ) -> Result<QueueStatus, AppError> {
-    start_worker(&app, &db, &control);
+    start_worker(&app, &db, &control, &capture);
     status(&db, &control)
 }
 
@@ -55,10 +57,11 @@ pub fn pause_ocr_queue(
 pub fn resume_ocr_queue(
     db: State<'_, DbState>,
     control: State<'_, Arc<OcrControl>>,
+    capture: State<'_, CaptureState>,
     app: AppHandle,
 ) -> Result<QueueStatus, AppError> {
     control.paused.store(false, Ordering::SeqCst);
-    start_worker(&app, &db, &control);
+    start_worker(&app, &db, &control, &capture);
     status(&db, &control)
 }
 
@@ -66,12 +69,13 @@ pub fn resume_ocr_queue(
 pub fn retry_failed_ocr(
     db: State<'_, DbState>,
     control: State<'_, Arc<OcrControl>>,
+    capture: State<'_, CaptureState>,
     app: AppHandle,
 ) -> Result<QueueStatus, AppError> {
     {
         let conn = db.lock()?;
         crate::db::queries::reset_failed_jobs(&conn)?;
     }
-    start_worker(&app, &db, &control);
+    start_worker(&app, &db, &control, &capture);
     status(&db, &control)
 }

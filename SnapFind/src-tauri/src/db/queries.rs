@@ -1,6 +1,6 @@
 //! Data access layer. All SQL lives here and in `search.rs`.
 
-use rusqlite::{params, Connection, OptionalExtension, Row};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use uuid::Uuid;
 
 use crate::db::models::*;
@@ -98,9 +98,7 @@ pub fn insert_image(conn: &Connection, image: &ImageRecord) -> Result<bool, AppE
 
 pub fn get_image(conn: &Connection, id: &str) -> Result<Option<ImageRecord>, AppError> {
     let sql = format!("SELECT {IMAGE_COLUMNS} FROM images WHERE id = ?1");
-    let image = conn
-        .query_row(&sql, params![id], row_to_image)
-        .optional()?;
+    let image = conn.query_row(&sql, params![id], row_to_image).optional()?;
     Ok(image)
 }
 
@@ -119,10 +117,11 @@ pub fn list_images(
 }
 
 pub fn count_images(conn: &Connection) -> Result<u64, AppError> {
-    let count: i64 =
-        conn.query_row("SELECT COUNT(*) FROM images WHERE is_deleted = 0", [], |r| {
-            r.get(0)
-        })?;
+    let count: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM images WHERE is_deleted = 0",
+        [],
+        |r| r.get(0),
+    )?;
     Ok(count as u64)
 }
 
@@ -136,7 +135,11 @@ pub fn soft_delete_image(conn: &Connection, id: &str) -> Result<(), AppError> {
 }
 
 /// Record the generated thumbnail path (relative to the app data dir).
-pub fn set_thumbnail_path(conn: &Connection, id: &str, thumbnail_path: &str) -> Result<(), AppError> {
+pub fn set_thumbnail_path(
+    conn: &Connection,
+    id: &str,
+    thumbnail_path: &str,
+) -> Result<(), AppError> {
     conn.execute(
         "UPDATE images SET thumbnail_path = ?1 WHERE id = ?2",
         params![thumbnail_path, id],
@@ -260,7 +263,10 @@ pub struct OcrJob {
 
 /// Atomically claim the highest-priority pending job. Returns `None` when the
 /// queue is empty. Jobs stuck in `processing` (crash mid-run) are reclaimed.
-pub fn claim_next_job(conn: &mut Connection, languages: Vec<String>) -> Result<Option<OcrJob>, AppError> {
+pub fn claim_next_job(
+    conn: &mut Connection,
+    languages: Vec<String>,
+) -> Result<Option<OcrJob>, AppError> {
     let tx = conn.transaction()?;
     // A process can exit after claiming a row. Reclaim stale work before
     // selecting the next item so a crash never strands the queue.
@@ -363,9 +369,11 @@ pub fn queue_status(conn: &Connection) -> Result<QueueStatus, AppError> {
 
 pub fn get_setting(conn: &Connection, key: &str) -> Result<Option<String>, AppError> {
     let value = conn
-        .query_row("SELECT value FROM settings WHERE key = ?1", params![key], |r| {
-            r.get(0)
-        })
+        .query_row(
+            "SELECT value FROM settings WHERE key = ?1",
+            params![key],
+            |r| r.get(0),
+        )
         .optional()?;
     Ok(value)
 }
@@ -379,7 +387,9 @@ pub fn set_setting(conn: &Connection, key: &str, value: &str) -> Result<(), AppE
     Ok(())
 }
 
-pub fn get_all_settings(conn: &Connection) -> Result<std::collections::HashMap<String, String>, AppError> {
+pub fn get_all_settings(
+    conn: &Connection,
+) -> Result<std::collections::HashMap<String, String>, AppError> {
     let mut stmt = conn.prepare("SELECT key, value FROM settings")?;
     let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -399,7 +409,12 @@ pub fn library_stats(conn: &Connection) -> Result<LibraryStats, AppError> {
            SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) \
          FROM ocr_queue",
         [],
-        |row| Ok((row.get::<_, Option<i64>>(0)?.unwrap_or(0), row.get::<_, Option<i64>>(1)?.unwrap_or(0))),
+        |row| {
+            Ok((
+                row.get::<_, Option<i64>>(0)?.unwrap_or(0),
+                row.get::<_, Option<i64>>(1)?.unwrap_or(0),
+            ))
+        },
     )?;
     Ok(LibraryStats {
         total_images,
@@ -551,23 +566,33 @@ mod tests {
         enqueue_ocr(&conn, "img-2", 10).unwrap();
         enqueue_ocr(&conn, "img-3", 5).unwrap();
 
-        let first = claim_next_job(&mut conn, vec!["en".into()]).unwrap().unwrap();
+        let first = claim_next_job(&mut conn, vec!["en".into()])
+            .unwrap()
+            .unwrap();
         assert_eq!(first.image_id, "img-2", "highest priority first");
         complete_job(&conn, first.queue_id).unwrap();
 
         // img-3 (priority 5) is retried before img-1 (priority 0) until its
         // attempts are exhausted.
         for expected_failures in 1..=3 {
-            let job = claim_next_job(&mut conn, vec!["en".into()]).unwrap().unwrap();
+            let job = claim_next_job(&mut conn, vec!["en".into()])
+                .unwrap()
+                .unwrap();
             assert_eq!(job.image_id, "img-3", "failure {expected_failures}");
             fail_job(&conn, job.queue_id, "engine unavailable").unwrap();
         }
         assert_eq!(queue_status(&conn).unwrap().failed, 1);
 
-        let last = claim_next_job(&mut conn, vec!["en".into()]).unwrap().unwrap();
+        let last = claim_next_job(&mut conn, vec!["en".into()])
+            .unwrap()
+            .unwrap();
         assert_eq!(last.image_id, "img-1");
         complete_job(&conn, last.queue_id).unwrap();
-        assert!(claim_next_job(&mut conn, vec!["en".into()]).unwrap().is_none());
+        assert!(
+            claim_next_job(&mut conn, vec!["en".into()])
+                .unwrap()
+                .is_none()
+        );
 
         let status = queue_status(&conn).unwrap();
         assert_eq!(status.done, 2);
@@ -583,7 +608,9 @@ mod tests {
         insert_image(&conn, &img).unwrap();
         enqueue_ocr(&conn, "stale-1", 0).unwrap();
 
-        let queued = claim_next_job(&mut conn, vec!["en".into()]).unwrap().unwrap();
+        let queued = claim_next_job(&mut conn, vec!["en".into()])
+            .unwrap()
+            .unwrap();
         conn.execute(
             "UPDATE ocr_queue SET started_at = ?1 WHERE id = ?2",
             params![now_ms() - 16 * 60 * 1000, queued.queue_id],

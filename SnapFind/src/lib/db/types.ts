@@ -173,6 +173,10 @@ export interface FilenameSuggestion {
   score: number;
 }
 
+/** Background-analysis lifecycle; `pending` suggestions are upgraded in place
+ *  by a later `filename-suggestions` event with the same `id`. */
+export type AnalysisStatus = 'pending' | 'complete' | 'failed';
+
 export interface CaptureRequest {
   id: string;
   origin: 'watch' | 'smart';
@@ -185,6 +189,7 @@ export interface CaptureRequest {
   source: string;
   suggestions: FilenameSuggestion[];
   ocrText: string | null;
+  analysisStatus: AnalysisStatus;
 }
 
 export interface CaptureSettings {
@@ -198,5 +203,7 @@ export interface CaptureSettings {
 
 export interface CaptureError {
   id: string | null;
+  /** Stable machine-readable code: `CAPTURE_FAILED`, `OCR_TIMEOUT`, `ANALYSIS_FAILED`. */
+  code: string;
   message: string;
 }

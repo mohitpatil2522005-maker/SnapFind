@@ -10,17 +10,17 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use uuid::Uuid;
 use walkdir::WalkDir;
 
+use crate::db::DbState;
 use crate::db::models::{ImageRecord, ImportReport, IndexProgress, LibraryStats, OcrRecord};
 use crate::db::queries::{
     enqueue_ocr, ensure_device, get_image as get_image_q, get_ocr, insert_image, library_stats,
     list_images as list_images_q, now_ms, set_thumbnail_path, soft_delete_image,
 };
-use crate::db::DbState;
 use crate::error::AppError;
 use crate::ocr::OcrControl;
 use crate::utils::exif::{created_at_ms, extract_metadata};
 use crate::utils::hash::sha256_file;
-use crate::utils::image::{generate_thumbnail, probe, THUMBNAIL_MAX_DIM};
+use crate::utils::image::{THUMBNAIL_MAX_DIM, generate_thumbnail, probe};
 use crate::utils::{classify_source, is_supported_image, mime_type};
 
 /// Event emitted with [`IndexProgress`] while a folder import runs.
@@ -95,7 +95,8 @@ pub fn import_folder(
     emit_progress(&app, "done", total, total, None);
 
     let control = app.state::<Arc<OcrControl>>().inner().clone();
-    crate::ocr::orchestrator::start_worker(&app, &db, &control);
+    let capture_state = app.state::<crate::capture::CaptureState>().inner().clone();
+    crate::ocr::orchestrator::start_worker(&app, &db, &control, &capture_state);
     Ok(report)
 }
 
@@ -202,7 +203,10 @@ pub fn get_thumbnail(
     let img = ::image::open(source)?;
     let thumb = img.thumbnail(THUMBNAIL_MAX_DIM, THUMBNAIL_MAX_DIM);
     let mut buf = Vec::new();
-    thumb.write_to(&mut std::io::Cursor::new(&mut buf), ::image::ImageFormat::Jpeg)?;
+    thumb.write_to(
+        &mut std::io::Cursor::new(&mut buf),
+        ::image::ImageFormat::Jpeg,
+    )?;
     let dir = thumbnail_dir(&app)?;
     std::fs::create_dir_all(&dir)?;
     let dest = dir.join(format!("{id}.jpg"));
@@ -216,8 +220,8 @@ pub fn get_thumbnail(
 #[tauri::command]
 pub fn get_image_data_url(id: String, db: State<'_, DbState>) -> Result<String, AppError> {
     let conn = db.lock()?;
-    let image = get_image_q(&conn, &id)?
-        .ok_or_else(|| AppError::NotFound(format!("image {id}")))?;
+    let image =
+        get_image_q(&conn, &id)?.ok_or_else(|| AppError::NotFound(format!("image {id}")))?;
     if image.is_deleted {
         return Err(AppError::NotFound(format!("image {id} is deleted")));
     }
@@ -236,7 +240,9 @@ pub fn get_ocr_result(
 }
 
 #[tauri::command]
-pub fn get_thumbnail_cache_stats(app: AppHandle) -> Result<crate::db::models::CacheStats, AppError> {
+pub fn get_thumbnail_cache_stats(
+    app: AppHandle,
+) -> Result<crate::db::models::CacheStats, AppError> {
     let dir = thumbnail_dir(&app)?;
     Ok(cache_metrics(&dir)?)
 }
@@ -267,7 +273,9 @@ pub fn clear_thumbnail_cache(app: AppHandle, db: State<'_, DbState>) -> Result<(
 }
 
 fn clear_cache_dir(dir: &Path) -> Result<(), AppError> {
-    if dir.exists() { std::fs::remove_dir_all(&dir)?; }
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir)?;
+    }
     std::fs::create_dir_all(&dir)?;
     Ok(())
 }

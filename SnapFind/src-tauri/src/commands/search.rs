@@ -2,13 +2,16 @@
 
 use tauri::State;
 
+use crate::db::DbState;
 use crate::db::search as search_db;
 use crate::db::search_models::{FolderInfo, SearchPage, SearchQuery};
-use crate::db::DbState;
 use crate::error::AppError;
 
 #[tauri::command]
-pub fn search_images(query: SearchQuery, state: State<'_, DbState>) -> Result<SearchPage, AppError> {
+pub fn search_images(
+    query: SearchQuery,
+    state: State<'_, DbState>,
+) -> Result<SearchPage, AppError> {
     let conn = state.lock()?;
     search_db::search(&conn, &query).map_err(|e| AppError::Database(e.to_string()))
 }

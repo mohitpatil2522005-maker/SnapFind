@@ -44,24 +44,28 @@ export function useCapture(): UseCapture {
   const settingsLoading = useSelector(() => capture$.settingsLoading.get());
 
   useEffect(() => {
-    let unlisten: UnlistenFn | undefined;
+    const unlisteners: UnlistenFn[] = [];
     let cancelled = false;
-    void listenFilenameSuggestions((payload) => {
-      enqueueSuggestion(payload);
-    }).then((fn) => {
-      if (cancelled) fn();
-      else unlisten = fn;
-    });
-    void listenCaptureError((payload) => {
-      setCaptureError(payload);
-    }).then((fn) => {
-      if (cancelled) fn();
-      else unlisten = fn;
-    });
+    const register = (promise: Promise<UnlistenFn>): void => {
+      void promise.then((fn) => {
+        if (cancelled) fn();
+        else unlisteners.push(fn);
+      });
+    };
+    register(
+      listenFilenameSuggestions((payload) => {
+        enqueueSuggestion(payload);
+      }),
+    );
+    register(
+      listenCaptureError((payload) => {
+        setCaptureError(payload);
+      }),
+    );
     void loadSettings();
     return () => {
       cancelled = true;
-      unlisten?.();
+      for (const fn of unlisteners) fn();
     };
   }, []);
 

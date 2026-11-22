@@ -42,6 +42,21 @@ console.log(`portable.exe written: ${outExe}`);
 console.log(`  size:   ${sizeMb(outExe)} MiB`);
 console.log(`  sha256: ${sha256(outExe)}`);
 console.log(`  source: ${sourceExe} (${sizeMb(sourceExe)} MiB)`);
+
+// Also find the NSIS setup executable and copy it to setup.exe
+const nsisDir = join(releaseDir, 'bundle', 'nsis');
+const nsisSetup = join(nsisDir, 'snapfind_0.1.0_x64-setup.exe');
+const outSetup = join(releaseDir, 'bundle', 'setup.exe');
+const portableSetup = join(outDir, 'setup.exe');
+
+if (existsSync(nsisSetup)) {
+  copyFileSync(nsisSetup, outSetup);
+  copyFileSync(nsisSetup, portableSetup);
+  console.log(`setup.exe written:    ${outSetup}`);
+  console.log(`  size:   ${sizeMb(outSetup)} MiB`);
+  console.log(`  sha256: ${sha256(outSetup)}`);
+}
+
 console.log(
   '  note:   user data is still written to %APPDATA%\\com.mohit.snapfind (relative-config portable mode is not implemented).',
 );

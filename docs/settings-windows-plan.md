@@ -8,7 +8,7 @@ tags: [settings, windows, tauri, i18n, localization, rtl, ui]
 
 # Settings Page & Settings Windows — Analysis, Plan and i18n Spec
 
-> **Scope**: the settings *interface* of SnapFind (desktop, Tauri 2 + React 19 + TypeScript).
+> **Scope**: the settings _interface_ of SnapFind (desktop, Tauri 2 + React 19 + TypeScript).
 > The reference screenshots are of **Glimpse, an external product mentioned as
 > inspiration/reference**. SnapFind's settings UX follows this repository's own modules; it is
 > not derived from Glimpse source. Backend behaviours that do not exist yet (visual/semantic
@@ -31,13 +31,13 @@ tags: [settings, windows, tauri, i18n, localization, rtl, ui]
 
 ## 1. What the screenshots show
 
-| # | Surface | Content |
-|---|---------|---------|
-| 1 | Settings window, top | Title bar (`Glimpse Settings`), page title `Settings`, **General** (keyboard shortcut, start with Windows), **Folders** (3 folder rows + summary bar + `Add folder`), **Visual search** (first toggle) |
-| 2 | Settings window, scroll 2 | **Visual search** (model download row with progress), **Search by meaning** (toggle + model download row), **Indexing** (first row) |
-| 3 | Settings window, scroll 3 | **Visual search** complete (toggle + model + GPU row), **Search by meaning** complete, **Indexing** (OneDrive, parallel workers, index status + actions) |
-| 4 | Settings window, bottom | **Indexing** tail (index actions, thumbnail cache + `Clear`), **About** (version, description, `Open data folder`, `Open log`) |
-| 5 | Main search window | Search field, result grid with highlighted matches, preview pane with `1250×1770 · Saturday, October 3, 2026, 18:06 · screenshots`, status bar, and the **gear icon** that opens the settings surface |
+| #   | Surface                   | Content                                                                                                                                                                                                |
+| --- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Settings window, top      | Title bar (`Glimpse Settings`), page title `Settings`, **General** (keyboard shortcut, start with Windows), **Folders** (3 folder rows + summary bar + `Add folder`), **Visual search** (first toggle) |
+| 2   | Settings window, scroll 2 | **Visual search** (model download row with progress), **Search by meaning** (toggle + model download row), **Indexing** (first row)                                                                    |
+| 3   | Settings window, scroll 3 | **Visual search** complete (toggle + model + GPU row), **Search by meaning** complete, **Indexing** (OneDrive, parallel workers, index status + actions)                                               |
+| 4   | Settings window, bottom   | **Indexing** tail (index actions, thumbnail cache + `Clear`), **About** (version, description, `Open data folder`, `Open log`)                                                                         |
+| 5   | Main search window        | Search field, result grid with highlighted matches, preview pane with `1250×1770 · Saturday, October 3, 2026, 18:06 · screenshots`, status bar, and the **gear icon** that opens the settings surface  |
 
 The required interaction change over the reference: the settings **page** is an index of options;
 **clicking any option opens a separate window** holding that option's configuration controls.
@@ -48,80 +48,80 @@ The required interaction change over the reference: the settings **page** is an 
 
 ### 2.1 Window chrome (all windows)
 
-| Element | Visual cue | Purpose | Typical use case |
-|---------|-----------|---------|------------------|
+| Element                 | Visual cue                                                          | Purpose                                                            | Typical use case                                                     |
+| ----------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------- |
 | App icon + window title | Rounded-square indigo icon with white magnifier, `Glimpse Settings` | Identifies the window in the taskbar/Alt-Tab and to screen readers | User with several windows open switches back to settings via Alt-Tab |
-| Window controls | `— □ ✕` at the trailing edge of the title bar | Native minimize / maximize / close | Closing settings after changing a shortcut |
-| Page title `Settings` | 30–34 px bold, top of content | Confirms surface; anchor for `document.title` | First glance after opening from the gear icon |
+| Window controls         | `— □ ✕` at the trailing edge of the title bar                       | Native minimize / maximize / close                                 | Closing settings after changing a shortcut                           |
+| Page title `Settings`   | 30–34 px bold, top of content                                       | Confirms surface; anchor for `document.title`                      | First glance after opening from the gear icon                        |
 
 ### 2.2 General section
 
-| Element | Visual cue | Purpose | Typical use case |
-|---------|-----------|---------|------------------|
-| Section heading `General` | Small bold label above card group | Groups global app behaviour | Scanning the page for the right group |
-| Keyboard shortcut card | Keyboard glyph icon, title, description, status line, modifier chips + key menu | Registers the global hotkey that summons the app from anywhere; description states it is **checked against shortcuts other apps already use** (conflict detection) | User changes `Ctrl+Shift+S` to `Win+Alt+S` because another tool owns the old chord |
-| Modifier chips `Win` `Ctrl` `Alt` `Shift` | Pill buttons; **active = filled accent**, inactive = dark surface | Compose the chord; mixed active set is shown at a glance | Activating `Win` + `Alt` only |
-| `+` separator | Literal plus between modifiers and key | Visual grouping of chord parts | — |
-| Key dropdown `S ▾` | Single-select menu with chevron | Chooses the non-modifier key (`A`–`Z`, `0`–`9`, `F1`–`F12`) | Picking `S` for "search" |
-| `Current shortcut` status | **Green** text line under the description | Confirms the chord is registered/valid; green = healthy | Verifying the change took effect |
-| Start with Windows card | Power glyph, title, description | Launches silently in the tray at sign-in so the hotkey is live immediately | User wants screenshots searchable without手动 launching |
-| Toggle + `On`/`Off` text | Accent pill with dark knob at inline-end (on) / grey pill, knob at inline-start (off), plus explicit word | State must be readable without colour perception | Quick scan of what is enabled |
+| Element                                   | Visual cue                                                                                                | Purpose                                                                                                                                                            | Typical use case                                                                   |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Section heading `General`                 | Small bold label above card group                                                                         | Groups global app behaviour                                                                                                                                        | Scanning the page for the right group                                              |
+| Keyboard shortcut card                    | Keyboard glyph icon, title, description, status line, modifier chips + key menu                           | Registers the global hotkey that summons the app from anywhere; description states it is **checked against shortcuts other apps already use** (conflict detection) | User changes `Ctrl+Shift+S` to `Win+Alt+S` because another tool owns the old chord |
+| Modifier chips `Win` `Ctrl` `Alt` `Shift` | Pill buttons; **active = filled accent**, inactive = dark surface                                         | Compose the chord; mixed active set is shown at a glance                                                                                                           | Activating `Win` + `Alt` only                                                      |
+| `+` separator                             | Literal plus between modifiers and key                                                                    | Visual grouping of chord parts                                                                                                                                     | —                                                                                  |
+| Key dropdown `S ▾`                        | Single-select menu with chevron                                                                           | Chooses the non-modifier key (`A`–`Z`, `0`–`9`, `F1`–`F12`)                                                                                                        | Picking `S` for "search"                                                           |
+| `Current shortcut` status                 | **Green** text line under the description                                                                 | Confirms the chord is registered/valid; green = healthy                                                                                                            | Verifying the change took effect                                                   |
+| Start with Windows card                   | Power glyph, title, description                                                                           | Launches silently in the tray at sign-in so the hotkey is live immediately                                                                                         | User wants screenshots searchable without手动 launching                            |
+| Toggle + `On`/`Off` text                  | Accent pill with dark knob at inline-end (on) / grey pill, knob at inline-start (off), plus explicit word | State must be readable without colour perception                                                                                                                   | Quick scan of what is enabled                                                      |
 
 ### 2.3 Folders section
 
-| Element | Visual cue | Purpose | Typical use case |
-|---------|-----------|---------|------------------|
-| Section description | Muted paragraph: indexed + watched, `in:name` semantics, removal takes images out of the index | Sets expectations before a destructive action | Understanding why a renamed folder "disappeared" |
-| Folder row | Folder icon · absolute path · `178 images` | One watched root with its current index size | Checking which root holds most screenshots |
-| Name field (`screenshots`) | Bordered text input under the row | The name used by `in:name` search filters | Naming the OneDrive root `screenshots-1` to disambiguate |
-| `Subfolders` checkbox | Accent square + check glyph + label | Include nested folders in indexing/watch | Turning off for a Downloads root with huge trees |
-| Open-in-file-manager button | Folder-open glyph icon button | Reveals the folder in the OS file manager | Verifying which folder is meant |
-| Remove button | Trash glyph icon button (destructive) | Detaches the root; its images leave the index | Removing a stale OneDrive path |
-| Summary bar | `3 folders · 250 images indexed` on the inline-start side | Totals at a glance, reconciles with the main window status bar | Sanity check after adding a folder |
-| `+ Add folder` button | Accent filled button, leading `+` | Opens the native folder picker (`dialog:default`) | Adding `D:\Scans` |
+| Element                     | Visual cue                                                                                     | Purpose                                                        | Typical use case                                         |
+| --------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------- |
+| Section description         | Muted paragraph: indexed + watched, `in:name` semantics, removal takes images out of the index | Sets expectations before a destructive action                  | Understanding why a renamed folder "disappeared"         |
+| Folder row                  | Folder icon · absolute path · `178 images`                                                     | One watched root with its current index size                   | Checking which root holds most screenshots               |
+| Name field (`screenshots`)  | Bordered text input under the row                                                              | The name used by `in:name` search filters                      | Naming the OneDrive root `screenshots-1` to disambiguate |
+| `Subfolders` checkbox       | Accent square + check glyph + label                                                            | Include nested folders in indexing/watch                       | Turning off for a Downloads root with huge trees         |
+| Open-in-file-manager button | Folder-open glyph icon button                                                                  | Reveals the folder in the OS file manager                      | Verifying which folder is meant                          |
+| Remove button               | Trash glyph icon button (destructive)                                                          | Detaches the root; its images leave the index                  | Removing a stale OneDrive path                           |
+| Summary bar                 | `3 folders · 250 images indexed` on the inline-start side                                      | Totals at a glance, reconciles with the main window status bar | Sanity check after adding a folder                       |
+| `+ Add folder` button       | Accent filled button, leading `+`                                                              | Opens the native folder picker (`dialog:default`)              | Adding `D:\Scans`                                        |
 
 ### 2.4 Visual search section
 
-| Element | Visual cue | Purpose | Typical use case |
-|---------|-----------|---------|------------------|
-| `Search by what images look like` card | Eye/target glyph, title, description, toggle + `On` | Enables semantic image search ("network diagram", "bar chart") **runs entirely on this PC** | Finding a diagram whose OCR text does not contain "diagram" |
-| Model download row | Download glyph, `Model: CLIP ViT-B/16`, status line, licence/source link line, progress bar, `133 MB of 391 MB`, `Cancel` | One-time model fetch from Hugging Face with live progress; copy states **nothing is uploaded** | First-run setup; user cancels to save bandwidth |
-| Licence/source line | Accent hyperlink `CLIP ViT-B/16 · MIT (OpenAI CLIP) · huggingface.co/Xenova/clip-vit-base-patch16` | Provenance + licence transparency (compliance) | Checking licence before use at work |
-| Progress bar | Thin accent fill on grey track, width ∝ bytes | Determinate progress for a large download | Watching 137/391 MB |
-| `Cancel` button | Secondary surface button | Aborts the download, deletes partial file | Metered connection |
-| `Use the graphics card` card | Chip/glyph icon, description names **DirectX 12** with CPU fallback | GPU acceleration for visual indexing, honest fallback note | Speeding up first index on a gaming PC |
+| Element                                | Visual cue                                                                                                                | Purpose                                                                                        | Typical use case                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `Search by what images look like` card | Eye/target glyph, title, description, toggle + `On`                                                                       | Enables semantic image search ("network diagram", "bar chart") **runs entirely on this PC**    | Finding a diagram whose OCR text does not contain "diagram" |
+| Model download row                     | Download glyph, `Model: CLIP ViT-B/16`, status line, licence/source link line, progress bar, `133 MB of 391 MB`, `Cancel` | One-time model fetch from Hugging Face with live progress; copy states **nothing is uploaded** | First-run setup; user cancels to save bandwidth             |
+| Licence/source line                    | Accent hyperlink `CLIP ViT-B/16 · MIT (OpenAI CLIP) · huggingface.co/Xenova/clip-vit-base-patch16`                        | Provenance + licence transparency (compliance)                                                 | Checking licence before use at work                         |
+| Progress bar                           | Thin accent fill on grey track, width ∝ bytes                                                                             | Determinate progress for a large download                                                      | Watching 137/391 MB                                         |
+| `Cancel` button                        | Secondary surface button                                                                                                  | Aborts the download, deletes partial file                                                      | Metered connection                                          |
+| `Use the graphics card` card           | Chip/glyph icon, description names **DirectX 12** with CPU fallback                                                       | GPU acceleration for visual indexing, honest fallback note                                     | Speeding up first index on a gaming PC                      |
 
 ### 2.5 Search by meaning section
 
-| Element | Visual cue | Purpose | Typical use case |
-|---------|-----------|---------|------------------|
-| `Search the text in images by what it means` | `AA` type glyph, examples in quotes ("invoice"→"receipt"/"factura"), `100+ languages`, `Runs entirely on this PC` | Semantic *text* search over OCR output | Finding a "factura" by typing "invoice" |
-| `Model: EmbeddingGemma 2 (text)` row | Same anatomy as CLIP row; `330 MB`, `Apache 2.0 (Google)` | Text embedding model download | Second one-time download at setup |
+| Element                                      | Visual cue                                                                                                        | Purpose                                | Typical use case                        |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------- |
+| `Search the text in images by what it means` | `AA` type glyph, examples in quotes ("invoice"→"receipt"/"factura"), `100+ languages`, `Runs entirely on this PC` | Semantic _text_ search over OCR output | Finding a "factura" by typing "invoice" |
+| `Model: EmbeddingGemma 2 (text)` row         | Same anatomy as CLIP row; `330 MB`, `Apache 2.0 (Google)`                                                         | Text embedding model download          | Second one-time download at setup       |
 
 ### 2.6 Indexing section
 
-| Element | Visual cue | Purpose | Typical use case |
-|---------|-----------|---------|------------------|
-| `Include OneDrive online-only files` | Cloud glyph, toggle **Off**, trade-off description (takes disk space until OneDrive frees it) | Hydrate cloud placeholders so they can be OCR'd | Enabling only on a desktop with spare disk |
-| `Parallel workers` | Activity glyph, spin input `6` with stacked chevrons, description cites `12 logical processors` | OCR/decode parallelism; throughput vs. responsiveness | Lowering to 2 while gaming |
-| `Index` row | Layers glyph, dense stats `253 images · 214 with text · 0 visual · 0 by meaning · 0 unreadable · 8 MB on disk`, buttons `Re-index now`, `Rebuild…` | Index health + maintenance actions | Rebuilding after restoring from backup |
-| `Thumbnail cache` row | Image glyph, `Empty. Small previews are made as Command Palette searches need them.`, `Clear` (disabled when empty) | Cache size + reclaim | Clearing 2 GB of previews |
+| Element                              | Visual cue                                                                                                                                         | Purpose                                               | Typical use case                           |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------ |
+| `Include OneDrive online-only files` | Cloud glyph, toggle **Off**, trade-off description (takes disk space until OneDrive frees it)                                                      | Hydrate cloud placeholders so they can be OCR'd       | Enabling only on a desktop with spare disk |
+| `Parallel workers`                   | Activity glyph, spin input `6` with stacked chevrons, description cites `12 logical processors`                                                    | OCR/decode parallelism; throughput vs. responsiveness | Lowering to 2 while gaming                 |
+| `Index` row                          | Layers glyph, dense stats `253 images · 214 with text · 0 visual · 0 by meaning · 0 unreadable · 8 MB on disk`, buttons `Re-index now`, `Rebuild…` | Index health + maintenance actions                    | Rebuilding after restoring from backup     |
+| `Thumbnail cache` row                | Image glyph, `Empty. Small previews are made as Command Palette searches need them.`, `Clear` (disabled when empty)                                | Cache size + reclaim                                  | Clearing 2 GB of previews                  |
 
 ### 2.7 About section
 
-| Element | Visual cue | Purpose | Typical use case |
-|---------|-----------|---------|------------------|
-| App icon + `SnapFind <version>` | Product glyph, version line | Version identity for bug reports | Copying the version into a support mail |
-| Description | `Find any screenshot or image by the text in it or by what it looks like. Everything stays on this PC.` | Privacy statement on the surface that gets inspected | Confirming local-first behaviour |
-| `Open data folder` / `Open log` | Two secondary buttons | Jump to the app data dir / log file | Attaching a log to a bug report |
+| Element                         | Visual cue                                                                                              | Purpose                                              | Typical use case                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------- |
+| App icon + `SnapFind <version>` | Product glyph, version line                                                                             | Version identity for bug reports                     | Copying the version into a support mail |
+| Description                     | `Find any screenshot or image by the text in it or by what it looks like. Everything stays on this PC.` | Privacy statement on the surface that gets inspected | Confirming local-first behaviour        |
+| `Open data folder` / `Open log` | Two secondary buttons                                                                                   | Jump to the app data dir / log file                  | Attaching a log to a bug report         |
 
 ### 2.8 Main window (entry point)
 
-| Element | Visual cue | Purpose | Typical use case |
-|---------|-----------|---------|------------------|
-| Gear icon | Trailing edge of the search row | **Opens the settings hub window** | Reaching settings without leaving search |
-| Result tiles / preview meta | `1250×1770 · Saturday, October 3, 2026, 18:06 · screenshots` | Regional date/time formatting lives here too | Confirming the settings' locale choice took effect |
-| Status bar | `254 images · 215 with text · visual off · indexed 1 new image · Ctrl+Shift+S to summon` | Live index summary + the current shortcut | Discovering the hotkey the shortcut setting controls |
+| Element                     | Visual cue                                                                               | Purpose                                      | Typical use case                                     |
+| --------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------- |
+| Gear icon                   | Trailing edge of the search row                                                          | **Opens the settings hub window**            | Reaching settings without leaving search             |
+| Result tiles / preview meta | `1250×1770 · Saturday, October 3, 2026, 18:06 · screenshots`                             | Regional date/time formatting lives here too | Confirming the settings' locale choice took effect   |
+| Status bar                  | `254 images · 215 with text · visual off · indexed 1 new image · Ctrl+Shift+S to summon` | Live index summary + the current shortcut    | Discovering the hotkey the shortcut setting controls |
 
 ---
 
@@ -184,25 +184,25 @@ Row anatomy (identical in hub and section windows):
 
 ## 5. Behavior specification
 
-| Surface | Behavior |
-|---------|----------|
-| Hub | Every row is a `<button>` (keyboard reachable, visible focus ring). Click → `openSettingsWindow(row.section, { focusId: row.focusId })`. Rows show **live current values** (shortcut chord, On/Off, folder totals, model status, worker count, cache size, version, language). |
-| General | Modifier chips toggle independently; key menu lists `A`–`Z`, `0`–`9`, `F1`–`F12`. On change → `set_search_hotkey("Ctrl+Alt+S")`-style chord; success shows green `Current shortcut`, conflict shows a red line (backend conflict detection). `Start with Windows` toggle persists immediately. |
-| Folders | Rows stream from `list_search_folders` (`folder`, `count`). Name edits debounce and persist; `Subfolders` toggles immediately; open uses the OS file manager; remove is **two-step** (trash arms the row → `Remove?` + confirm) because it takes images out of the index. `Add folder` opens the native picker then imports. Summary bar recomputes live. |
-| Visual / Meaning | Toggle enables the feature; the model row shows `not-installed → downloading → installed | error` driven by `get_model_status`/`save_model_chunk`. Progress updates per chunk; `Cancel` aborts and deletes the partial file. Licence line opens the source URL externally. |
-| Indexing | OneDrive toggle and workers stepper persist immediately (stepper clamps 1…logical processors, arrows + PageUp/PageDown, values entered as Latin digits). `Re-index now` / `Rebuild…` call the backend and report progress inline; `Clear` is disabled while the cache is empty and confirms before wiping. |
-| About | `Open data folder` / `Open log` call `open_data_folder` / `open_log` (backend), falling back to an inline `Not available in this build` message. |
-| Language & region | Language select (English / हिन्दी / العربية), region select (formats only), direction is derived (never user-set), live preview line uses the selected locale's own number/date/size formats. Applies instantly to **all** open windows (settings value `language`/`region` is shared state). |
+| Surface           | Behavior                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hub               | Every row is a `<button>` (keyboard reachable, visible focus ring). Click → `openSettingsWindow(row.section, { focusId: row.focusId })`. Rows show **live current values** (shortcut chord, On/Off, folder totals, model status, worker count, cache size, version, language).                                                                            |
+| General           | Modifier chips toggle independently; key menu lists `A`–`Z`, `0`–`9`, `F1`–`F12`. On change → `set_search_hotkey("Ctrl+Alt+S")`-style chord; success shows green `Current shortcut`, conflict shows a red line (backend conflict detection). `Start with Windows` toggle persists immediately.                                                            |
+| Folders           | Rows stream from `list_search_folders` (`folder`, `count`). Name edits debounce and persist; `Subfolders` toggles immediately; open uses the OS file manager; remove is **two-step** (trash arms the row → `Remove?` + confirm) because it takes images out of the index. `Add folder` opens the native picker then imports. Summary bar recomputes live. |
+| Visual / Meaning  | Toggle enables the feature; the model row shows `not-installed → downloading → installed                                                                                                                                                                                                                                                                  | error`driven by`get_model_status`/`save_model_chunk`. Progress updates per chunk; `Cancel` aborts and deletes the partial file. Licence line opens the source URL externally. |
+| Indexing          | OneDrive toggle and workers stepper persist immediately (stepper clamps 1…logical processors, arrows + PageUp/PageDown, values entered as Latin digits). `Re-index now` / `Rebuild…` call the backend and report progress inline; `Clear` is disabled while the cache is empty and confirms before wiping.                                                |
+| About             | `Open data folder` / `Open log` call `open_data_folder` / `open_log` (backend), falling back to an inline `Not available in this build` message.                                                                                                                                                                                                          |
+| Language & region | Language select (English / हिन्दी / العربية), region select (formats only), direction is derived (never user-set), live preview line uses the selected locale's own number/date/size formats. Applies instantly to **all** open windows (settings value `language`/`region` is shared state).                                                              |
 
 ## 6. Internationalization contract
 
 ### 6.1 Locales
 
-| Locale | Direction | Status |
-|--------|-----------|--------|
-| `en` (default, `en-US` formats) | LTR | complete |
-| `hi` (`hi-IN`) | LTR | complete (launch locale per `docs/i18n-plan.md`) |
-| `ar` (`ar-EG`) | **RTL** | complete (proves directionality path) |
+| Locale                          | Direction | Status                                           |
+| ------------------------------- | --------- | ------------------------------------------------ |
+| `en` (default, `en-US` formats) | LTR       | complete                                         |
+| `hi` (`hi-IN`)                  | LTR       | complete (launch locale per `docs/i18n-plan.md`) |
+| `ar` (`ar-EG`)                  | **RTL**   | complete (proves directionality path)            |
 
 UI language and region are **separate settings**: `language` picks the catalog + `lang` attribute,
 `region` only influences `Intl` formatting (`new Intl.Locale(lang, { region })`).
@@ -227,16 +227,16 @@ Locale negotiation: saved value → `navigator.language` → `en`.
 
 ### 6.3 Regional formatting (`src/lib/i18n/format.ts`)
 
-| Value | API | Example (`en-US` / `hi-IN` / `ar-EG`) |
-|-------|-----|--------------------------------------|
-| Counts | `Intl.NumberFormat` | `250` / `250` / `٢٥٠` |
-| Byte sizes | number + localized unit, NBSP | `391 MB` / `391 MB` / `٣٩١ م.ب` |
-| Dates | `Intl.DateTimeFormat` `dateStyle: 'medium'` | `Oct 3, 2026` |
-| Date + time | `dateStyle: 'medium', timeStyle: 'short'` | `Oct 3, 2026, 6:06 PM` |
-| Relative | `Intl.RelativeTimeFormat` | `3 days ago` |
-| Percent | `Intl.NumberFormat` `style: 'percent'` | `95%` |
+| Value       | API                                         | Example (`en-US` / `hi-IN` / `ar-EG`) |
+| ----------- | ------------------------------------------- | ------------------------------------- |
+| Counts      | `Intl.NumberFormat`                         | `250` / `250` / `٢٥٠`                 |
+| Byte sizes  | number + localized unit, NBSP               | `391 MB` / `391 MB` / `٣٩١ م.ب`       |
+| Dates       | `Intl.DateTimeFormat` `dateStyle: 'medium'` | `Oct 3, 2026`                         |
+| Date + time | `dateStyle: 'medium', timeStyle: 'short'`   | `Oct 3, 2026, 6:06 PM`                |
+| Relative    | `Intl.RelativeTimeFormat`                   | `3 days ago`                          |
+| Percent     | `Intl.NumberFormat` `style: 'percent'`      | `95%`                                 |
 
-Number **inputs** (parallel workers) stay Latin digits for editability; all *display* values go
+Number **inputs** (parallel workers) stay Latin digits for editability; all _display_ values go
 through the formatters.
 
 ### 6.4 Directionality
@@ -263,15 +263,15 @@ through the formatters.
 
 ## 7. Known gaps / what the UI assumes
 
-| Item | State | Contract |
-|------|-------|----------|
-| Visual / semantic search | **Missing** in the app itself (`plan.md`); the ranking path is the opt-in Jina integration | Toggles `visual_search_enabled` / `meaning_search_enabled` are read by the Rust Jina indexer (`src-tauri/src/jina/`) |
-| Model downloads | Implemented in the backend (`commands/models.rs`): real on-disk progress, chunked `save_model_chunk` | CLIP ViT-B/16 is downloadable; `embeddinggemma-2-text` is intentionally **not** (repo id unverified in the reference material) — provenance text, no link, no button |
-| `set_search_hotkey`, `open_data_folder`, `open_log`, `get_app_paths`, `get_supported_locales` | Implemented (`commands/settings.rs`, `commands/app.rs`, `i18n.rs`) | `get_settings` injects the effective accelerator under `search_hotkey` |
-| Shortcut conflict detection ("checked against shortcuts other apps already use") | **Missing** | The status line reports the registered chord; conflict wording is shown when the backend rejects a chord |
-| Start-with-Windows autostart | **Missing** (needs OS autostart registration) | Toggle persists the intent via `set_setting` |
-| OneDrive hydration | **Missing** | Toggle persists the intent |
-| Model download network access | No Rust HTTP dependency — the webview streams the file and pushes chunks | Download is strictly user-initiated; nothing is uploaded |
+| Item                                                                                          | State                                                                                                | Contract                                                                                                                                                             |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Visual / semantic search                                                                      | **Missing** in the app itself (`plan.md`); the ranking path is the opt-in Jina integration           | Toggles `visual_search_enabled` / `meaning_search_enabled` are read by the Rust Jina indexer (`src-tauri/src/jina/`)                                                 |
+| Model downloads                                                                               | Implemented in the backend (`commands/models.rs`): real on-disk progress, chunked `save_model_chunk` | CLIP ViT-B/16 is downloadable; `embeddinggemma-2-text` is intentionally **not** (repo id unverified in the reference material) — provenance text, no link, no button |
+| `set_search_hotkey`, `open_data_folder`, `open_log`, `get_app_paths`, `get_supported_locales` | Implemented (`commands/settings.rs`, `commands/app.rs`, `i18n.rs`)                                   | `get_settings` injects the effective accelerator under `search_hotkey`                                                                                               |
+| Shortcut conflict detection ("checked against shortcuts other apps already use")              | **Missing**                                                                                          | The status line reports the registered chord; conflict wording is shown when the backend rejects a chord                                                             |
+| Start-with-Windows autostart                                                                  | **Missing** (needs OS autostart registration)                                                        | Toggle persists the intent via `set_setting`                                                                                                                         |
+| OneDrive hydration                                                                            | **Missing**                                                                                          | Toggle persists the intent                                                                                                                                           |
+| Model download network access                                                                 | No Rust HTTP dependency — the webview streams the file and pushes chunks                             | Download is strictly user-initiated; nothing is uploaded                                                                                                             |
 
 ### 7.1 Deviations from the reference screenshots (deliberate)
 
@@ -296,22 +296,22 @@ through the formatters.
 
 ## 8. Implementation map
 
-| File | Role |
-|------|------|
-| `src/lib/i18n/types.ts`, `locales/{en,hi,ar}.ts` | Typed catalogs, locale metadata (incl. `dir`) |
-| `src/lib/i18n/format.ts` | `Intl`-based number/date/time/relative/bytes/percent |
-| `src/lib/i18n/index.tsx` | `I18nProvider`, `useI18n()`, `t()` with plurals + interpolation, `<html lang dir>` sync |
-| `src/tauri/settings-windows.ts` | Window labels, hash routing (`parseSettingsRoute`), `openSettingsWindow`, `currentSettingsKind`, `SETTINGS_FOCUS_EVENT`, `openExternal` |
-| `src/state/i18n.ts` | Locale persistence + cross-window sync event |
-| `src/state/model-downloads.ts` | Model download state machine (backend-fed, degrades) |
-| `src/components/ui/icons.tsx` | Inline SVG glyphs (no new dependency) |
-| `src/components/settings/controls/` | `SettingRow`, `ToggleSwitch`, `NumberStepper`, `ProgressBar`, `ShortcutPicker`, `ModelDownloadCard`, `FolderRow`, `SettingsButton` |
-| `src/components/settings/windows/HubWindow.tsx` | Settings hub: one option row per section, each opening its own window |
-| `src/components/settings/windows/*.tsx` | One window per section (general, folders, visual, meaning, indexing, language, ai, about) |
-| `src/components/settings/SettingsWindowHost.tsx` | Hash/label router that mounts hub or a section window |
-| `src/main.tsx` | Mounts host vs. `App` per window label, wraps `I18nProvider` |
-| `src/App.tsx` | Gear button in the main window opens the hub |
-| `src-tauri/capabilities/default.json` | `settings*` labels + `core:webview:allow-create-webview-window`, `core:window:allow-show`, `core:window:allow-set-focus`, `core:window:allow-unminimize` |
+| File                                             | Role                                                                                                                                                     |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/i18n/types.ts`, `locales/{en,hi,ar}.ts` | Typed catalogs, locale metadata (incl. `dir`)                                                                                                            |
+| `src/lib/i18n/format.ts`                         | `Intl`-based number/date/time/relative/bytes/percent                                                                                                     |
+| `src/lib/i18n/index.tsx`                         | `I18nProvider`, `useI18n()`, `t()` with plurals + interpolation, `<html lang dir>` sync                                                                  |
+| `src/tauri/settings-windows.ts`                  | Window labels, hash routing (`parseSettingsRoute`), `openSettingsWindow`, `currentSettingsKind`, `SETTINGS_FOCUS_EVENT`, `openExternal`                  |
+| `src/state/i18n.ts`                              | Locale persistence + cross-window sync event                                                                                                             |
+| `src/state/model-downloads.ts`                   | Model download state machine (backend-fed, degrades)                                                                                                     |
+| `src/components/ui/icons.tsx`                    | Inline SVG glyphs (no new dependency)                                                                                                                    |
+| `src/components/settings/controls/`              | `SettingRow`, `ToggleSwitch`, `NumberStepper`, `ProgressBar`, `ShortcutPicker`, `ModelDownloadCard`, `FolderRow`, `SettingsButton`                       |
+| `src/components/settings/windows/HubWindow.tsx`  | Settings hub: one option row per section, each opening its own window                                                                                    |
+| `src/components/settings/windows/*.tsx`          | One window per section (general, folders, visual, meaning, indexing, language, ai, about)                                                                |
+| `src/components/settings/SettingsWindowHost.tsx` | Hash/label router that mounts hub or a section window                                                                                                    |
+| `src/main.tsx`                                   | Mounts host vs. `App` per window label, wraps `I18nProvider`                                                                                             |
+| `src/App.tsx`                                    | Gear button in the main window opens the hub                                                                                                             |
+| `src-tauri/capabilities/default.json`            | `settings*` labels + `core:webview:allow-create-webview-window`, `core:window:allow-show`, `core:window:allow-set-focus`, `core:window:allow-unminimize` |
 
 Tests: `src/lib/i18n/i18n.test.tsx` (key parity, plurals, interpolation, formatting,
 RTL), `src/tauri/settings-windows.test.ts` (routing, create vs. focus-or-create),

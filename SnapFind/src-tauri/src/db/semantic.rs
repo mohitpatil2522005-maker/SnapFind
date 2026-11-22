@@ -303,10 +303,7 @@ mod tests {
             [],
         )
         .unwrap();
-        for (id, text) in [
-            ("img_text", Some("invoice total 42")),
-            ("img_empty", None),
-        ] {
+        for (id, text) in [("img_text", Some("invoice total 42")), ("img_empty", None)] {
             conn.execute(
                 "INSERT INTO images (
                     id, device_id, file_hash, file_path, width, height, mime_type,
@@ -408,7 +405,11 @@ mod tests {
             )
             .unwrap();
         assert_eq!(pending, 1);
-        assert!(claim_jobs(&mut conn, EmbeddingKind::Text, 10).unwrap().is_empty());
+        assert!(
+            claim_jobs(&mut conn, EmbeddingKind::Text, 10)
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]

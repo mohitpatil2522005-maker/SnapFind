@@ -125,6 +125,12 @@ Implemented Tauri commands: `import_folder`, `list_images`, `get_image`, `delete
 `test_jina_connection`, `jina_key_configured`, plus capture commands. Registered in
 `src-tauri/src/lib.rs`.
 
+Settings-window commands: `set_search_hotkey`, `get_supported_locales`,
+`get_ocr_language_suggestions`, `list_models`, `get_model_status`,
+`save_model_chunk`, `cancel_model_download`, `open_data_folder`, `open_log`,
+`get_app_paths`. The settings UI is a hub window (`settings`) plus one window
+per option (`settings-<section>`) — see `docs/settings-contract.md`.
+
 ## Commands
 
 Run from `SnapFind/` unless noted.
@@ -279,7 +285,7 @@ against their APIs without asking.
 | E2E (Playwright / Appium) | `test:e2e` and `test:mobile` are stubs that exit 1; no `tests/` directory | `docs/testing-plan.md` |
 | Crash reporting / telemetry | None in the repo | `docs/observability-plan.md` |
 | Auto-updater | No updater plugin configured in `tauri.conf.json` | `docs/deployment-plan.md` |
-| i18n | No i18n layer in `src/` yet | `docs/i18n-plan.md` |
+| i18n | A renderer i18n layer exists (`src/lib/i18n/**`: typed catalogs for `en`, `hi`, `ar`, `Intl`-based date/number/byte formatting, `dir` handling, plural forms). Integration is complete for the settings windows only — the rest of the app still shows English copy, and catalogs for `es`/`fr`/`de`/`ja`/`zh`/`he` do not exist yet | `docs/i18n-plan.md` |
 | Local/offline semantic or visual search | Not implemented (no ONNX/EmbeddingGemma/CLIP runtime). The opt-in Jina cloud path (embeddings + rerank, RRF fusion, migration `004_semantic.sql`) is implemented — see `docs/semantic-search-jina.md` | `plan.md` |
 | Mobile clients | Deferred | `plan.md` |
 
@@ -312,5 +318,6 @@ An earlier version of this file stated "MSRV 1.77". Rust edition 2024 requires a
 | Threat model & compliance | `docs/security-plan.md` |
 | Sync design | `docs/sync.md` |
 | Accessibility | `docs/accessibility-plan.md` |
+| Settings windows | `docs/settings-contract.md` (element inventory, IPC contract, i18n rules), `docs/settings-windows-plan.md` (renderer plan) |
 | Legal & copy | `docs/legal-plan.md`, `docs/ad-copy.md` |
 | Project index | `docs/README.md` |

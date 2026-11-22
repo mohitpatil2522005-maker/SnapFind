@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { JinaRankingSettings } from './JinaRankingSettings';
+import { I18nProvider } from '@/lib/i18n';
 import type { SemanticStatus } from '@/lib/db/types';
 
 const getSemanticStatus = vi.fn();
@@ -47,10 +48,18 @@ const status: SemanticStatus = {
   lastError: null,
 };
 
+function renderPanel(): void {
+  render(
+    <I18nProvider locale="en">
+      <JinaRankingSettings />
+    </I18nProvider>,
+  );
+}
+
 describe('JinaRankingSettings', () => {
   it('shows the key as a password field and never renders the key value', async () => {
     getSemanticStatus.mockResolvedValue(status);
-    render(<JinaRankingSettings />);
+    renderPanel();
 
     const input = screen.getByLabelText('Jina API key') as HTMLInputElement;
     expect(input.type).toBe('password');
@@ -61,7 +70,7 @@ describe('JinaRankingSettings', () => {
   it('saves a key through the write-only command', async () => {
     getSemanticStatus.mockResolvedValue(status);
     setJinaApiKey.mockResolvedValue(status);
-    render(<JinaRankingSettings />);
+    renderPanel();
 
     const input = screen.getByLabelText('Jina API key');
     fireEvent.change(input, { target: { value: 'jina_secret_key' } });
@@ -73,7 +82,7 @@ describe('JinaRankingSettings', () => {
   it('writes the meaning toggle through the shared settings table', async () => {
     getSemanticStatus.mockResolvedValue(status);
     setSetting.mockResolvedValue(undefined);
-    render(<JinaRankingSettings />);
+    renderPanel();
 
     const toggle = screen.getByRole('switch', {
       name: 'Search the text in images by what it means',
@@ -92,7 +101,7 @@ describe('JinaRankingSettings', () => {
       imageDim: 256,
       message: 'AUTH_INVALID_API_KEY',
     });
-    render(<JinaRankingSettings />);
+    renderPanel();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Test connection' }));
 
@@ -103,7 +112,7 @@ describe('JinaRankingSettings', () => {
 
   it('reports the index state', async () => {
     getSemanticStatus.mockResolvedValue(status);
-    render(<JinaRankingSettings />);
+    renderPanel();
 
     expect(await screen.findByText(/120 text and 0 image vectors/)).toBeInTheDocument();
   });

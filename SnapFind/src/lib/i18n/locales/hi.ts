@@ -48,8 +48,7 @@ export const hi: TypedCatalog = {
     'वेक्टर SnapFind डेटाबेस में स्थानीय रूप से सहेजे जाते हैं। फिर से बिल्ड करने से बदले गए इमेज का केवल उसी का तत्व भेजा जाता है।',
   'ai.meaningUploadWarning':
     'आपके इमेज से पढ़ा गया टेक्स्ट Jina को भेजा जाता है ताकि यह सूची बन सके। इमेज स्वयं नहीं भेजी जाती।',
-  'ai.visualUploadWarning':
-    'विज़ुअल सूची बनाने के लिए आपके इमेज के थंबनेल Jina को भेजे जाते हैं।',
+  'ai.visualUploadWarning': 'विज़ुअल सूची बनाने के लिए आपके इमेज के थंबनेल Jina को भेजे जाते हैं।',
   'ai.rebuildIndex': 'पुनर्निर्माण',
   'ai.indexProgress': '{processed} में से {total} इंडेक्स हो रहा है…',
   'ai.testOk': 'की काम कर रही है ({latency} ms)।',

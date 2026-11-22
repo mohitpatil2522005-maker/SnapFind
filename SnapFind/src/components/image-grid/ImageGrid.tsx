@@ -1,6 +1,9 @@
-//! Virtualization-ready image grid (CSS grid + lazy thumbnails).
+//! Image grid for the library. Thumbnail fetches are lazy-mounted: each card
+//! starts fetching its thumbnail once it scrolls near the viewport
+//! (IntersectionObserver), so a large library does not burst all IPC + data-URL
+//! work at once.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getThumbnail } from '@/tauri/commands';
 import type { ImageRecord } from '@/lib/db/types';
 import { formatRelativeDate } from '@/lib/utils/format';
@@ -13,23 +16,42 @@ function Thumbnail({
   onOpen: (image: ImageRecord) => void;
 }) {
   const [thumbnail, setThumbnail] = useState<string | null>(null);
+  const ref = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void getThumbnail(image.id)
-      .then((dataUrl) => {
-        if (!cancelled) setThumbnail(dataUrl);
-      })
-      .catch(() => {
-        if (!cancelled) setThumbnail(null);
-      });
+    const load = (): void => {
+      void getThumbnail(image.id)
+        .then((dataUrl) => {
+          if (!cancelled) setThumbnail(dataUrl);
+        })
+        .catch(() => {
+          if (!cancelled) setThumbnail(null);
+        });
+    };
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      load();
+      return () => {
+        cancelled = true;
+      };
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) load();
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(el);
     return () => {
       cancelled = true;
+      observer.disconnect();
     };
   }, [image.id]);
 
   return (
     <button
+      ref={ref}
       type="button"
       onClick={() => onOpen(image)}
       className="group overflow-hidden rounded-xl border border-slate-200 bg-white text-left shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900"

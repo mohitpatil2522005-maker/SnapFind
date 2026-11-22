@@ -92,20 +92,23 @@ export function ImageDetail({ image, onClose, onDeleted }: ImageDetailProps) {
     }
   }
 
+  /** Text of the OCR blocks inside a client-space rectangle, or null. */
+  const getRegionTextFor = useCallback(
+    (rect: DragRect): string | null => {
+      const img = imageWrapRef.current?.querySelector('img');
+      if (!img || !ocr?.blocks.length) return null;
+      const bounds = img.getBoundingClientRect();
+      if (bounds.width === 0 || bounds.height === 0) return null;
+      const normalized = normalizeRect(rect, bounds);
+      return selectionText(normalized, ocr.blocks) || null;
+    },
+    [ocr],
+  );
+
   const getRegionText = useCallback((): string | null => {
     const rect = selectionRef.current;
     return rect ? getRegionTextFor(rect) : null;
-  }, [ocr]);
-
-  /** Text of the OCR blocks inside a client-space rectangle, or null. */
-  function getRegionTextFor(rect: DragRect): string | null {
-    const img = imageWrapRef.current?.querySelector('img');
-    if (!img || !ocr?.blocks.length) return null;
-    const bounds = img.getBoundingClientRect();
-    if (bounds.width === 0 || bounds.height === 0) return null;
-    const normalized = normalizeRect(rect, bounds);
-    return selectionText(normalized, ocr.blocks) || null;
-  }
+  }, [getRegionTextFor]);
 
   const copyRegion = useCallback(async () => {
     const text = getRegionText();

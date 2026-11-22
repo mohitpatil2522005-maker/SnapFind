@@ -49,8 +49,7 @@ export const ar: TypedCatalog = {
     'تُخزَّن المتجهات محليًا في قاعدة بيانات SnapFind. إعادة البناء تعيد إرسال المحتوى للصور المتغيرة فقط.',
   'ai.meaningUploadWarning':
     'يُرسَل النص الذي تُقرأه من صورك إلى Jina لبناء هذه القائمة. الصور نفسها لا تُرسل.',
-  'ai.visualUploadWarning':
-    'يتم إرسال صور مصغّرة صغيرة من صورك إلى Jina لبناء القائمة البصرية.',
+  'ai.visualUploadWarning': 'يتم إرسال صور مصغّرة صغيرة من صورك إلى Jina لبناء القائمة البصرية.',
   'ai.rebuildIndex': 'إعادة بناء',
   'ai.indexProgress': 'جارٍ إنشاء الفهرس {processed} من {total}…',
   'ai.testOk': 'المفتاح يعمل ({latency} م.)',

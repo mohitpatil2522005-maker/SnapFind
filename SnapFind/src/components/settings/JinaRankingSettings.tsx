@@ -303,109 +303,109 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
         </div>
       </div>
 
-        {/* --- Models --------------------------------------------------------- */}
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 space-y-4">
-          <label className="block">
-            <span className="text-sm font-medium">{t('ai.textModelLabel')}</span>
-            <select
-              value={status?.textModel ?? TEXT_MODELS[0].id}
-              onChange={(e) => void chooseModel('jina_text_model', e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-            >
-              {TEXT_MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
-            <span className="text-sm font-medium">{t('ai.imageModelLabel')}</span>
-            <select
-              value={status?.imageModel ?? IMAGE_MODELS[0].id}
-              onChange={(e) => void chooseModel('jina_omni_model', e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-            >
-              {IMAGE_MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
-            <span className="text-sm font-medium">{t('ai.rerankerModelLabel')}</span>
-            <select
-              value={status?.rerankerModel ?? RERANKER_MODELS[0].id}
-              onChange={(e) => void chooseModel('jina_reranker_model', e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-            >
-              {RERANKER_MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+      {/* --- Models --------------------------------------------------------- */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 space-y-4">
+        <label className="block">
+          <span className="text-sm font-medium">{t('ai.textModelLabel')}</span>
+          <select
+            value={status?.textModel ?? TEXT_MODELS[0].id}
+            onChange={(e) => void chooseModel('jina_text_model', e.target.value)}
+            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+          >
+            {TEXT_MODELS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="text-sm font-medium">{t('ai.imageModelLabel')}</span>
+          <select
+            value={status?.imageModel ?? IMAGE_MODELS[0].id}
+            onChange={(e) => void chooseModel('jina_omni_model', e.target.value)}
+            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+          >
+            {IMAGE_MODELS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="text-sm font-medium">{t('ai.rerankerModelLabel')}</span>
+          <select
+            value={status?.rerankerModel ?? RERANKER_MODELS[0].id}
+            onChange={(e) => void chooseModel('jina_reranker_model', e.target.value)}
+            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+          >
+            {RERANKER_MODELS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
-        {/* --- Index ---------------------------------------------------------- */}
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <Label className="text-sm font-medium">{t('ai.indexTitle')}</Label>
-              <p className="text-xs text-slate-500">
-                {status
-                  ? t('ai.indexStatus', {
-                      text: fmt.number(status.textIndexed),
-                      image: fmt.number(status.imageIndexed),
-                      pending: fmt.number(status.pending),
-                      failed: fmt.number(status.failed),
-                    })
-                  : t('ai.noIndex')}
-              </p>
-            </div>
-            <div className="flex gap-2">
-              {status?.isRunning ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void runIndexCommand(pauseSemanticIndex)}
-                >
-                  {status.isPaused ? t('ai.resumeIndex') : t('ai.pauseIndex')}
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    void runIndexCommand(
-                      status?.isPaused ? resumeSemanticIndex : startSemanticIndex,
-                    )
-                  }
-                  disabled={!keyConfigured}
-                >
-                  {status?.isPaused ? t('ai.resumeIndex') : t('ai.buildIndex')}
-                </Button>
-              )}
+      {/* --- Index ---------------------------------------------------------- */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <Label className="text-sm font-medium">{t('ai.indexTitle')}</Label>
+            <p className="text-xs text-slate-500">
+              {status
+                ? t('ai.indexStatus', {
+                    text: fmt.number(status.textIndexed),
+                    image: fmt.number(status.imageIndexed),
+                    pending: fmt.number(status.pending),
+                    failed: fmt.number(status.failed),
+                  })
+                : t('ai.noIndex')}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            {status?.isRunning ? (
               <Button
                 size="sm"
-                variant="ghost"
-                onClick={() => void runIndexCommand(rebuildSemanticIndex)}
+                variant="outline"
+                onClick={() => void runIndexCommand(pauseSemanticIndex)}
+              >
+                {status.isPaused ? t('ai.resumeIndex') : t('ai.pauseIndex')}
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={() =>
+                  void runIndexCommand(status?.isPaused ? resumeSemanticIndex : startSemanticIndex)
+                }
                 disabled={!keyConfigured}
               >
-                {t('ai.rebuildIndex')}
+                {status?.isPaused ? t('ai.resumeIndex') : t('ai.buildIndex')}
               </Button>
-            </div>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => void runIndexCommand(rebuildSemanticIndex)}
+              disabled={!keyConfigured}
+            >
+              {t('ai.rebuildIndex')}
+            </Button>
           </div>
-          {status && totalIndexed > 0 && <p className="mt-2 text-xs text-slate-500">{t('ai.vectorsLocal')}</p>}
-          {progress && (
-            <p className="mt-2 text-xs text-slate-500">
-              {t('ai.indexProgress', { processed: progress.processed, total: progress.total })}
-            </p>
-          )}
         </div>
-
-        {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+        {status && totalIndexed > 0 && (
+          <p className="mt-2 text-xs text-slate-500">{t('ai.vectorsLocal')}</p>
+        )}
+        {progress && (
+          <p className="mt-2 text-xs text-slate-500">
+            {t('ai.indexProgress', { processed: progress.processed, total: progress.total })}
+          </p>
+        )}
       </div>
+
+      {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+    </div>
   );
 }

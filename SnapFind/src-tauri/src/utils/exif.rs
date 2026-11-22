@@ -160,7 +160,10 @@ mod tests {
         assert_eq!(parse_exif_datetime("999999999999-01-01 00:00:00"), None);
         assert_eq!(parse_exif_datetime("-999999999999-01-01 00:00:00"), None);
         assert_eq!(parse_exif_datetime("10000-01-01 00:00:00"), None);
-        assert_eq!(parse_exif_datetime("2024:01:02 03:04:05"), Some(1_704_164_645_000));
+        assert_eq!(
+            parse_exif_datetime("2024:01:02 03:04:05"),
+            Some(1_704_164_645_000)
+        );
     }
 
     #[test]

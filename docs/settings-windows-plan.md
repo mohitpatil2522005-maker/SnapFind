@@ -265,12 +265,34 @@ through the formatters.
 
 | Item | State | Contract |
 |------|-------|----------|
-| Visual/semantic search, model downloads | **Missing** in the backend today (`plan.md`) | UI is complete and driven by `get_model_status` / `save_model_chunk` from `docs/settings-contract.md`; without them every model row shows `not-installed` and `Not available in this build` |
-| `set_search_hotkey`, `open_data_folder`, `open_log` | **Missing** | Called optimistically; failure degrades to an inline message |
-| Shortcut conflict detection ("checked against shortcuts other apps already use") | **Missing** | Status line is wired to the command result; today it reports the registered chord only |
+| Visual / semantic search | **Missing** in the app itself (`plan.md`); the ranking path is the opt-in Jina integration | Toggles `visual_search_enabled` / `meaning_search_enabled` are read by the Rust Jina indexer (`src-tauri/src/jina/`) |
+| Model downloads | Implemented in the backend (`commands/models.rs`): real on-disk progress, chunked `save_model_chunk` | CLIP ViT-B/16 is downloadable; `embeddinggemma-2-text` is intentionally **not** (repo id unverified in the reference material) — provenance text, no link, no button |
+| `set_search_hotkey`, `open_data_folder`, `open_log`, `get_app_paths`, `get_supported_locales` | Implemented (`commands/settings.rs`, `commands/app.rs`, `i18n.rs`) | `get_settings` injects the effective accelerator under `search_hotkey` |
+| Shortcut conflict detection ("checked against shortcuts other apps already use") | **Missing** | The status line reports the registered chord; conflict wording is shown when the backend rejects a chord |
 | Start-with-Windows autostart | **Missing** (needs OS autostart registration) | Toggle persists the intent via `set_setting` |
 | OneDrive hydration | **Missing** | Toggle persists the intent |
-| Model download HTTP dependency | needs human sign-off (`AGENTS.md`: *Ask first* for new Rust deps) | download is strictly user-initiated; no telemetry, nothing uploaded |
+| Model download network access | No Rust HTTP dependency — the webview streams the file and pushes chunks | Download is strictly user-initiated; nothing is uploaded |
+
+### 7.1 Deviations from the reference screenshots (deliberate)
+
+1. **Privacy copy.** The reference product is fully local and its rows say "Runs
+   entirely on this PC". SnapFind's visual/meaning toggles enable the Jina cloud
+   ranking path, which uploads image previews / recognised text
+   (`src-tauri/src/jina/indexer.rs`). Claiming local-only would be false, so all
+   three locales state what is sent and when; `about.desc` says images stay on
+   this PC while the AI options are opt-in.
+2. **EmbeddingGemma row** has no Download button and no link (backend registry:
+   `downloadAvailable: false`, unverified URLs).
+3. **Model sizes use decimal megabytes** ("391 MB") because model hubs list them
+   that way and the backend stores `391_000_000`; the thumbnail cache keeps
+   1024-based units.
+4. **One extra section** — "AI ranking" (the Jina panel) — exists in this app but
+   not in the screenshots; it gets the same row → window treatment.
+5. **Shared controls** (`SettingRow`, `ToggleSwitch`) standardize spacing and put
+   the On/Off word with the switch. Every cue from the screenshots is present:
+   icon column, title + muted description, trailing control, chevron,
+   accent/green/grey semantics, thin progress bar, chip-style shortcut editor,
+   destructive two-step remove, disabled `Clear` on an empty cache.
 
 ## 8. Implementation map
 
@@ -279,20 +301,22 @@ through the formatters.
 | `src/lib/i18n/types.ts`, `locales/{en,hi,ar}.ts` | Typed catalogs, locale metadata (incl. `dir`) |
 | `src/lib/i18n/format.ts` | `Intl`-based number/date/time/relative/bytes/percent |
 | `src/lib/i18n/index.tsx` | `I18nProvider`, `useI18n()`, `t()` with plurals + interpolation, `<html lang dir>` sync |
-| `src/tauri/settings-windows.ts` | Window labels, hash routing (`parseSettingsRoute`), `openSettingsWindow`, `currentSettingsKind`, `openExternal` |
+| `src/tauri/settings-windows.ts` | Window labels, hash routing (`parseSettingsRoute`), `openSettingsWindow`, `currentSettingsKind`, `SETTINGS_FOCUS_EVENT`, `openExternal` |
+| `src/state/i18n.ts` | Locale persistence + cross-window sync event |
 | `src/state/model-downloads.ts` | Model download state machine (backend-fed, degrades) |
 | `src/components/ui/icons.tsx` | Inline SVG glyphs (no new dependency) |
-| `src/components/settings/controls/` | `SettingRow`, `ToggleSwitch`, `NumberStepper`, `ProgressBar`, `ShortcutPicker`, `ModelDownloadCard`, `FolderRow` |
-| `src/components/settings/SettingsPage.tsx` | Hub window: sections + option rows + live summaries |
-| `src/components/settings/windows/*.tsx` | One window per section (general, folders, visual, meaning, indexing, language, about) |
+| `src/components/settings/controls/` | `SettingRow`, `ToggleSwitch`, `NumberStepper`, `ProgressBar`, `ShortcutPicker`, `ModelDownloadCard`, `FolderRow`, `SettingsButton` |
+| `src/components/settings/windows/HubWindow.tsx` | Settings hub: one option row per section, each opening its own window |
+| `src/components/settings/windows/*.tsx` | One window per section (general, folders, visual, meaning, indexing, language, ai, about) |
 | `src/components/settings/SettingsWindowHost.tsx` | Hash/label router that mounts hub or a section window |
 | `src/main.tsx` | Mounts host vs. `App` per window label, wraps `I18nProvider` |
-| `src-tauri/capabilities/default.json` | `settings*` labels + `core:webview:allow-create-webview-window` |
+| `src/App.tsx` | Gear button in the main window opens the hub |
+| `src-tauri/capabilities/default.json` | `settings*` labels + `core:webview:allow-create-webview-window`, `core:window:allow-show`, `core:window:allow-set-focus`, `core:window:allow-unminimize` |
 
-Tests: `src/lib/i18n/i18n.test.ts` (key parity, plurals, interpolation, formatting, RTL),
-`src/tauri/settings-windows.test.ts` (routing, create vs. focus-or-create),
-`src/components/settings/SettingsPage.test.tsx` (every option row opens its window with the
-right `focusId`).
+Tests: `src/lib/i18n/i18n.test.tsx` (key parity, plurals, interpolation, formatting,
+RTL), `src/tauri/settings-windows.test.ts` (routing, create vs. focus-or-create),
+`src/components/settings/windows/HubWindow.test.tsx` (every option row opens its
+window), `src/state/model-downloads.test.ts` (verified IPC contract).
 
 ## 9. Verification
 

@@ -7,11 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getVersion } from '@tauri-apps/api/app';
 import { useSelector } from '@legendapp/state/react';
 
-import {
-  getStats,
-  getThumbnailCacheStats,
-  listSearchFolders,
-} from '@/tauri/commands';
+import { getStats, getThumbnailCacheStats, listSearchFolders } from '@/tauri/commands';
 import type { CacheStats, FolderInfo, LibraryStats } from '@/lib/db/types';
 import { loadSettings } from '@/state/settings';
 import {
@@ -68,8 +64,7 @@ export function useSettingsData(): SettingsData {
   }, []);
 
   const indexedImages =
-    folders.reduce((total, folder) => total + folder.count, 0) ||
-    (stats?.totalImages ?? 0);
+    folders.reduce((total, folder) => total + folder.count, 0) || (stats?.totalImages ?? 0);
 
   return {
     folders,

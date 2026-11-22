@@ -75,7 +75,7 @@ export function ModelDownloadCard({
       testId={focusId}
       title={t('model.title', { name: model.displayName })}
       description={description}
-      extra={
+      footer={
         <>
           {withProgress && total > 0 ? (
             <div className="max-w-[520px]">

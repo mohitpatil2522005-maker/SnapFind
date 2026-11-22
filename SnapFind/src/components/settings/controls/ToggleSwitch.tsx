@@ -53,10 +53,7 @@ export function ToggleSwitch({
       </button>
       <span
         aria-hidden="true"
-        className={cn(
-          'text-xs font-medium',
-          disabled ? 'text-sf-disabled-text' : 'text-sf-muted',
-        )}
+        className={cn('text-xs font-medium', disabled ? 'text-sf-disabled-text' : 'text-sf-muted')}
       >
         {statusLabel}
       </span>

@@ -10,11 +10,7 @@ import { emit, listen } from '@tauri-apps/api/event';
 import { useSelector } from '@legendapp/state/react';
 
 import { settings, updateSetting } from '@/state/settings';
-import {
-  isLocaleId,
-  negotiateLocale,
-  type LocaleId,
-} from '@/lib/i18n';
+import { isLocaleId, negotiateLocale, type LocaleId } from '@/lib/i18n';
 
 /** Cross-window locale sync (all windows share one settings table). */
 export const LOCALE_CHANGED_EVENT = 'settings://locale-changed';
@@ -49,15 +45,12 @@ export function usePersistedLocale(): PersistedLocale {
     let unlisten: (() => void) | undefined;
     let cancelled = false;
     try {
-      void listen<{ language: string; region: string }>(
-        LOCALE_CHANGED_EVENT,
-        ({ payload }) => {
-          if (isLocaleId(payload.language)) {
-            settings.language.set(payload.language);
-          }
-          settings.region.set(payload.region ?? '');
-        },
-      )
+      void listen<{ language: string; region: string }>(LOCALE_CHANGED_EVENT, ({ payload }) => {
+        if (isLocaleId(payload.language)) {
+          settings.language.set(payload.language);
+        }
+        settings.region.set(payload.region ?? '');
+      })
         .then((fn) => {
           if (cancelled) fn();
           else unlisten = fn;

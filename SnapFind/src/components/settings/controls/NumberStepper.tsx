@@ -106,9 +106,7 @@ export function NumberStepper({
           </button>
         </div>
       </div>
-      {summary !== undefined && (
-        <span className="text-xs text-sf-muted">{summary}</span>
-      )}
+      {summary !== undefined && <span className="text-xs text-sf-muted">{summary}</span>}
     </div>
   );
 }

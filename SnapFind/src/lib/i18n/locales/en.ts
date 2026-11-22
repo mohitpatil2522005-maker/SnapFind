@@ -8,8 +8,7 @@ export const en = {
   'app.shortName': 'SnapFind',
   'nav.backToHub': 'All settings',
   'hub.title': 'Settings',
-  'hub.subtitle':
-    'Pick an option to configure it. Each one opens in its own window.',
+  'hub.subtitle': 'Pick an option to configure it. Each one opens in its own window.',
 
   // Sections --------------------------------------------------------------------
   'section.general': 'General',
@@ -20,8 +19,7 @@ export const en = {
   'section.language': 'Language & region',
   'section.about': 'About',
   'section.ai': 'AI ranking',
-  'ai.desc':
-    'Cloud ranking for search results: embeddings and reranking through Jina.',
+  'ai.desc': 'Cloud ranking for search results: embeddings and reranking through Jina.',
 
   // Shared ----------------------------------------------------------------------
   'common.on': 'On',
@@ -42,8 +40,7 @@ export const en = {
   'general.shortcut.status.conflict': 'Already used by another app',
   'general.shortcut.status.error': 'Could not register this shortcut',
   'general.start.title': 'Start with Windows',
-  'general.start.desc':
-    'Starts in the tray when you sign in, ready for the shortcut.',
+  'general.start.desc': 'Starts in the tray when you sign in, ready for the shortcut.',
 
   // Folders ---------------------------------------------------------------------
   'folders.intro':
@@ -110,14 +107,12 @@ export const en = {
   'indexing.index.byMeaning': '{count} by meaning',
   'indexing.index.unreadable': '{count} unreadable',
   'indexing.index.disk': '{size} on disk',
-  'indexing.index.stats':
-    '{images} · {withText} · {visual} · {byMeaning} · {unreadable} · {disk}',
+  'indexing.index.stats': '{images} · {withText} · {visual} · {byMeaning} · {unreadable} · {disk}',
   'indexing.index.reindex': 'Re-index now',
   'indexing.index.rebuild': 'Rebuild…',
   'indexing.index.lastRun': 'Last run {date}',
   'indexing.cache.title': 'Thumbnail cache',
-  'indexing.cache.empty':
-    'Empty. Small previews are made as Command Palette searches need them.',
+  'indexing.cache.empty': 'Empty. Small previews are made as Command Palette searches need them.',
   'indexing.cache.desc': '{size} used by {files} previews',
   'indexing.cache.clear': 'Clear',
 

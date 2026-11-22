@@ -14,12 +14,5 @@ export function ProgressBar({
   label: string;
 }) {
   const clamped = Math.min(max, Math.max(0, value));
-  return (
-    <progress
-      className="sf-progress"
-      value={clamped}
-      max={max}
-      aria-label={label}
-    />
-  );
+  return <progress className="sf-progress" value={clamped} max={max} aria-label={label} />;
 }

@@ -45,9 +45,11 @@ export function VisualSearchWindow({ focusId }: SectionWindowProps) {
           children={
             <ToggleSwitch
               checked={visualEnabled}
-              label={visualEnabled ? t('common.on') : t('common.off')}
-              accessibleName={t('visual.toggle.title')}
-              onChange={(checked) => void updateSetting('visual_search_enabled', String(checked))}
+              label={t('visual.toggle.title')}
+              statusLabel={visualEnabled ? t('common.on') : t('common.off')}
+              onCheckedChange={(checked) =>
+                void updateSetting('visual_search_enabled', String(checked))
+              }
             />
           }
         />
@@ -68,9 +70,9 @@ export function VisualSearchWindow({ focusId }: SectionWindowProps) {
           children={
             <ToggleSwitch
               checked={gpuEnabled}
-              label={gpuEnabled ? t('common.on') : t('common.off')}
-              accessibleName={t('visual.gpu.title')}
-              onChange={(checked) =>
+              label={t('visual.gpu.title')}
+              statusLabel={gpuEnabled ? t('common.on') : t('common.off')}
+              onCheckedChange={(checked) =>
                 void updateSetting('gpu_acceleration_enabled', String(checked))
               }
             />

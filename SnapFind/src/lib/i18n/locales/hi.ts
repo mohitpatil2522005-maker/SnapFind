@@ -16,6 +16,8 @@ export const hi: TypedCatalog = {
   'section.indexing': 'इंडेक्सिंग',
   'section.language': 'भाषा और क्षेत्र',
   'section.about': 'परिचय',
+  'section.ai': 'AI रैंकिंग',
+  'ai.desc': 'खोज परिणामों के लिए क्लाउड रैंकिंग: Jina के ज़रिए एम्बेडिंग और री-रैंकिंग।',
 
   'common.on': 'चालू',
   'common.off': 'बंद',
@@ -66,13 +68,13 @@ export const hi: TypedCatalog = {
 
   'visual.toggle.title': 'छवियाँ जैसी दिखती हैं, उससे खोजें',
   'visual.toggle.desc':
-    '"नेटवर्क आरेख" या "बार चार्ट" ढूँढता है, भले ही छवि में ऐसे शब्द न हों। पूरी तरह इसी PC पर चलता है।',
+    '"नेटवर्क आरेख" या "बार चार्ट" ढूँढता है, भले ही छवि में ऐसे शब्द न हों। यह चालू होने पर इंडेक्स बनाने के लिए छवि प्रीव्यू Jina को भेजे जाते हैं।',
   'visual.gpu.title': 'ग्राफ़िक्स कार्ड का उपयोग करें',
   'visual.gpu.desc': 'DirectX 12 से कहीं तेज़ विज़ुअल इंडेक्सिंग। उपयुक्त GPU न मिलने पर प्रोसेसर पर चलता है।',
 
   'meaning.toggle.title': 'छवियों के टेक्स्ट को अर्थ से खोजें',
   'meaning.toggle.desc':
-    '"invoice" से "receipt" और "factura" भी मिलते हैं; "sign in" से "log on"। 100+ भाषाओं में काम करता है। पूरी तरह इसी PC पर चलता है।',
+    '"invoice" से "receipt" और "factura" भी मिलते हैं; "sign in" से "log on"। 100+ भाषाओं में काम करता है। यह चालू होने पर इंडेक्स बनाने के लिए छवियों से पढ़ा गया टेक्स्ट Jina को भेजा जाता है।',
 
   'indexing.onedrive.title': 'OneDrive के केवल-ऑनलाइन फ़ाइलें शामिल करें',
   'indexing.onedrive.desc':
@@ -103,7 +105,8 @@ export const hi: TypedCatalog = {
   'indexing.cache.clear': 'साफ़ करें',
 
   'about.title': 'SnapFind के बारे में',
-  'about.desc': 'कोई भी स्क्रीनशॉट या छवि उसमें लिखे टेक्स्ट या उसके दिखने से ढूँढें। सब कुछ इसी PC पर रहता है।',
+  'about.desc':
+    'कोई भी स्क्रीनशॉट या छवि उसमें लिखे टेक्स्ट या उसके दिखने से ढूँढें। आपकी छवियाँ इसी PC पर रहती हैं; AI रैंकिंग के विकल्प चालू करने पर ही टेक्स्ट या प्रीव्यू Jina को भेजते हैं।',
   'about.version': 'SnapFind {version}',
   'about.openData': 'डेटा फ़ोल्डर खोलें',
   'about.openLog': 'लॉग खोलें',

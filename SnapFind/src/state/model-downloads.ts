@@ -9,19 +9,10 @@
 
 import { observable } from '@legendapp/state';
 
-import {
-  getModelStatus,
-  saveModelChunk,
-  type ModelStatus,
-} from '@/tauri/commands';
+import { getModelStatus, saveModelChunk, type ModelStatus } from '@/tauri/commands';
 
 export type ModelStateStatus =
-  | 'unknown'
-  | 'not-installed'
-  | 'downloading'
-  | 'installed'
-  | 'error'
-  | 'unavailable';
+  'unknown' | 'not-installed' | 'downloading' | 'installed' | 'error' | 'unavailable';
 
 export interface ModelDescriptor {
   id: string;
@@ -64,8 +55,7 @@ export const MODEL_REGISTRY: readonly ModelDescriptor[] = [
     sourceLabel: 'huggingface.co/Xenova/clip-vit-base-patch16',
     sourceUrl: 'https://huggingface.co/Xenova/clip-vit-base-patch16',
     // Verified by the backend registry (commands/models.rs).
-    downloadUrl:
-      'https://huggingface.co/Xenova/clip-vit-base-patch16/resolve/main/onnx/model.onnx',
+    downloadUrl: 'https://huggingface.co/Xenova/clip-vit-base-patch16/resolve/main/onnx/model.onnx',
     downloadAvailable: true,
     // Model hubs list sizes in decimal megabytes — render with 1000-based
     // steps so the reference cue "391 MB" holds.
@@ -85,9 +75,7 @@ export const MODEL_REGISTRY: readonly ModelDescriptor[] = [
   },
 ];
 
-export const modelDownloads = observable<Record<string, ModelDownloadState>>(
-  {},
-);
+export const modelDownloads = observable<Record<string, ModelDownloadState>>({});
 
 const controllers = new Map<string, AbortController>();
 
@@ -124,9 +112,7 @@ function initialState(descriptor: ModelDescriptor): ModelDownloadState {
 
 /** Current state for a model (never throws — defaults for unknown ids). */
 export function modelState(modelId: string): ModelDownloadState {
-  return (
-    modelDownloads.get()[modelId] ?? initialState(descriptorFor(modelId))
-  );
+  return modelDownloads.get()[modelId] ?? initialState(descriptorFor(modelId));
 }
 
 function patch(modelId: string, changes: Partial<ModelDownloadState>): void {
@@ -208,11 +194,7 @@ export async function startModelDownload(modelId: string): Promise<void> {
     const aborted = controller.signal.aborted;
     patch(modelId, {
       status: aborted ? 'not-installed' : 'unavailable',
-      error: aborted
-        ? null
-        : error instanceof Error
-          ? error.message
-          : String(error),
+      error: aborted ? null : error instanceof Error ? error.message : String(error),
     });
   } finally {
     controllers.delete(modelId);

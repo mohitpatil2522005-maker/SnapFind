@@ -24,12 +24,7 @@ export function SettingsSectionHeading({
   className?: string;
 }) {
   return (
-    <h2
-      className={cn(
-        'mb-3 mt-10 text-[15px] font-semibold text-sf-text',
-        className,
-      )}
-    >
+    <h2 className={cn('mb-3 mt-10 text-[15px] font-semibold text-sf-text', className)}>
       {children}
     </h2>
   );
@@ -66,9 +61,7 @@ export function SettingsWindowShell({
       <main className="mx-auto w-full max-w-[1120px] px-10 pb-16">
         <h1 className="mt-8 text-[32px] font-bold leading-tight">{title}</h1>
         {subtitle ? (
-          <p className="mt-2 max-w-[72ch] text-[15px] leading-relaxed text-sf-muted">
-            {subtitle}
-          </p>
+          <p className="mt-2 max-w-[72ch] text-[15px] leading-relaxed text-sf-muted">{subtitle}</p>
         ) : null}
         {children}
       </main>

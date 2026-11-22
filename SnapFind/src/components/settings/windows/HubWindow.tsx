@@ -5,6 +5,7 @@
 import { useI18n } from '@/lib/i18n';
 import { openSettingsWindow } from '@/tauri/settings-windows';
 import {
+  ChipIcon,
   EyeIcon,
   FolderIcon,
   GlobeIcon,
@@ -27,7 +28,10 @@ export function HubWindow() {
   });
 
   const open =
-    (section: 'general' | 'folders' | 'visual' | 'meaning' | 'indexing' | 'language' | 'about') =>
+    (
+      section:
+        'general' | 'folders' | 'visual' | 'meaning' | 'indexing' | 'language' | 'ai' | 'about',
+    ) =>
     () => {
       void openSettingsWindow(section, { title: t('app.title') });
     };
@@ -70,6 +74,12 @@ export function HubWindow() {
           title={t('section.language')}
           description={t('language.desc')}
           onClick={open('language')}
+        />
+        <SettingRow
+          icon={<ChipIcon />}
+          title={t('section.ai')}
+          description={t('ai.desc')}
+          onClick={open('ai')}
         />
         <SettingRow
           icon={<SearchIcon />}

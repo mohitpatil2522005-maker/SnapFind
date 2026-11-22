@@ -77,7 +77,11 @@ describe('model downloads store', () => {
   });
 
   it('streams chunks with raw bodies and reports real progress', async () => {
-    invokeMock.mockResolvedValue(4);
+    invokeMock.mockImplementation((cmd) =>
+      cmd === 'get_model_status'
+        ? Promise.reject(new Error('command get_model_status not found'))
+        : Promise.resolve(4),
+    );
     const chunks = [new Uint8Array([1, 2, 3, 4]), new Uint8Array([5, 6])];
     let index = 0;
     vi.stubGlobal(
@@ -109,13 +113,9 @@ describe('model downloads store', () => {
 
     await startModelDownload(CLIP);
 
-    expect(invokeMock).toHaveBeenCalledWith(
-      'save_model_chunk',
-      expect.any(Uint8Array),
-      {
-        headers: { 'x-model-id': CLIP, 'x-offset': '0' },
-      },
-    );
+    expect(invokeMock).toHaveBeenCalledWith('save_model_chunk', expect.any(Uint8Array), {
+      headers: { 'x-model-id': CLIP, 'x-offset': '0' },
+    });
     expect(modelState(CLIP).status).toBe('installed');
     expect(modelState(CLIP).downloadedBytes).toBe(6);
   });

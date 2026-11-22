@@ -91,7 +91,8 @@ export function IndexingWindow({ focusId }: SectionWindowProps) {
           <ToggleSwitch
             checked={oneDriveEnabled}
             label={t('indexing.onedrive.title')}
-            onChange={(checked) =>
+            statusLabel={oneDriveEnabled ? t('common.on') : t('common.off')}
+            onCheckedChange={(checked) =>
               void updateSetting('one_drive_placeholders_enabled', String(checked))
             }
           />

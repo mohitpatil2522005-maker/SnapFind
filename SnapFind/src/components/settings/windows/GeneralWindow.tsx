@@ -53,7 +53,7 @@ export function GeneralWindow({ focusId }: SectionWindowProps) {
           testId={FOCUS.generalShortcut}
           title={t('general.shortcut.title')}
           description={t('general.shortcut.desc')}
-          extra={
+          footer={
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-sf-positive">{t('general.shortcut.current')}</span>
               <bdi dir="ltr" className="text-sf-muted">
@@ -90,9 +90,11 @@ export function GeneralWindow({ focusId }: SectionWindowProps) {
           children={
             <ToggleSwitch
               checked={startWithWindows}
-              label={startWithWindows ? t('common.on') : t('common.off')}
-              accessibleName={t('general.start.title')}
-              onChange={(checked) => void updateSetting('start_with_windows', String(checked))}
+              label={t('general.start.title')}
+              statusLabel={startWithWindows ? t('common.on') : t('common.off')}
+              onCheckedChange={(checked) =>
+                void updateSetting('start_with_windows', String(checked))
+              }
             />
           }
         />

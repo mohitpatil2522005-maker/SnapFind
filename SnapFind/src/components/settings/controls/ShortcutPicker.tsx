@@ -13,12 +13,7 @@ export interface ShortcutValue {
   key: string;
 }
 
-const MODIFIER_ORDER: readonly ShortcutModifier[] = [
-  'win',
-  'ctrl',
-  'alt',
-  'shift',
-];
+const MODIFIER_ORDER: readonly ShortcutModifier[] = ['win', 'ctrl', 'alt', 'shift'];
 
 /** Physical key caps — untranslated by design. */
 export const SHORTCUT_MODIFIER_LABELS: Record<ShortcutModifier, string> = {
@@ -35,9 +30,9 @@ export const SHORTCUT_KEYS: readonly string[] = [
 ];
 
 export function formatShortcut(value: ShortcutValue): string {
-  const modifiers = MODIFIER_ORDER.filter((modifier) =>
-    value.modifiers.includes(modifier),
-  ).map((modifier) => SHORTCUT_MODIFIER_LABELS[modifier]);
+  const modifiers = MODIFIER_ORDER.filter((modifier) => value.modifiers.includes(modifier)).map(
+    (modifier) => SHORTCUT_MODIFIER_LABELS[modifier],
+  );
   return [...modifiers, value.key].join('+');
 }
 
@@ -63,9 +58,7 @@ export function parseShortcut(chord: string): ShortcutValue {
     }
   }
   return {
-    modifiers: MODIFIER_ORDER.filter((modifier) =>
-      modifiers.includes(modifier),
-    ),
+    modifiers: MODIFIER_ORDER.filter((modifier) => modifiers.includes(modifier)),
     key: SHORTCUT_KEYS.includes(key) ? key : 'S',
   };
 }
@@ -77,11 +70,7 @@ export interface ShortcutPickerProps {
   keyLabel: string;
 }
 
-export function ShortcutPicker({
-  value,
-  onChange,
-  keyLabel,
-}: ShortcutPickerProps) {
+export function ShortcutPicker({ value, onChange, keyLabel }: ShortcutPickerProps) {
   const toggleModifier = (modifier: ShortcutModifier): void => {
     const has = value.modifiers.includes(modifier);
     onChange({

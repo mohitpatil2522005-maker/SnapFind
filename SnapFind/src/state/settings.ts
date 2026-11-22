@@ -77,7 +77,7 @@ export async function loadSettings(): Promise<void> {
     const values = await getSettings();
     for (const [key, value] of Object.entries(values)) {
       if (key in settings.get()) {
-        (settings as any)[key].set(value);
+        (settings as unknown as Record<string, { set(value: string): void }>)[key].set(value);
       }
     }
   } catch {
@@ -102,7 +102,7 @@ export async function updateSetting<K extends keyof AppSettings>(
 /** Reset all settings to defaults. */
 export function resetToDefaults(): void {
   for (const [key, value] of Object.entries(DEFAULTS)) {
-    (settings as any)[key].set(value);
+    (settings as unknown as Record<string, { set(value: string): void }>)[key].set(value);
   }
 }
 

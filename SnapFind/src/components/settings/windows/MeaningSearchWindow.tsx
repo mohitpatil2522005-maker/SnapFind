@@ -44,9 +44,11 @@ export function MeaningSearchWindow({ focusId }: SectionWindowProps) {
           children={
             <ToggleSwitch
               checked={meaningEnabled}
-              label={meaningEnabled ? t('common.on') : t('common.off')}
-              accessibleName={t('meaning.toggle.title')}
-              onChange={(checked) => void updateSetting('meaning_search_enabled', String(checked))}
+              label={t('meaning.toggle.title')}
+              statusLabel={meaningEnabled ? t('common.on') : t('common.off')}
+              onCheckedChange={(checked) =>
+                void updateSetting('meaning_search_enabled', String(checked))
+              }
             />
           }
         />

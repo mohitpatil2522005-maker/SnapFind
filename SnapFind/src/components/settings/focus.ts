@@ -7,12 +7,7 @@ import { listen } from '@tauri-apps/api/event';
 
 import { SETTINGS_FOCUS_EVENT } from '@/tauri/settings-windows';
 
-const FLASH_CLASSES = [
-  'ring-2',
-  'ring-sf-accent',
-  'ring-offset-2',
-  'ring-offset-sf-canvas',
-];
+const FLASH_CLASSES = ['ring-2', 'ring-sf-accent', 'ring-offset-2', 'ring-offset-sf-canvas'];
 
 export function focusSettingRow(focusId: string | null | undefined): void {
   if (!focusId || typeof document === 'undefined') return;
@@ -29,10 +24,7 @@ export function focusSettingRow(focusId: string | null | undefined): void {
 export function useFocusRequests(initialFocusId?: string | null): void {
   useEffect(() => {
     if (!initialFocusId) return;
-    const timer = window.setTimeout(
-      () => focusSettingRow(initialFocusId),
-      150,
-    );
+    const timer = window.setTimeout(() => focusSettingRow(initialFocusId), 150);
     return () => window.clearTimeout(timer);
   }, [initialFocusId]);
 

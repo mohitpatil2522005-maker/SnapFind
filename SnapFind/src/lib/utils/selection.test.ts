@@ -47,34 +47,22 @@ describe('normalizeRect', () => {
   const bounds = { x: 10, y: 20, width: 100, height: 200 };
 
   it('converts client coordinates to normalized space', () => {
-    const rect = normalizeRect(
-      { x: 10, y: 20, width: 50, height: 100 },
-      bounds,
-    );
+    const rect = normalizeRect({ x: 10, y: 20, width: 50, height: 100 }, bounds);
     expect(rect).toEqual({ x: 0, y: 0, w: 0.5, h: 0.5 });
   });
 
   it('handles dragging up-left (negative width/height)', () => {
-    const rect = normalizeRect(
-      { x: 60, y: 120, width: -50, height: -100 },
-      bounds,
-    );
+    const rect = normalizeRect({ x: 60, y: 120, width: -50, height: -100 }, bounds);
     expect(rect).toEqual({ x: 0, y: 0, w: 0.5, h: 0.5 });
   });
 
   it('clamps to the image bounds', () => {
-    const rect = normalizeRect(
-      { x: 0, y: 0, width: 500, height: 500 },
-      bounds,
-    );
+    const rect = normalizeRect({ x: 0, y: 0, width: 500, height: 500 }, bounds);
     expect(rect).toEqual({ x: 0, y: 0, w: 1, h: 1 });
   });
 
   it('maps a mid-image selection', () => {
-    const rect = normalizeRect(
-      { x: 30, y: 60, width: 50, height: 100 },
-      bounds,
-    );
+    const rect = normalizeRect({ x: 30, y: 60, width: 50, height: 100 }, bounds);
     expect(rect).toEqual({ x: 0.2, y: 0.2, w: 0.5, h: 0.5 });
   });
 });

@@ -18,8 +18,7 @@ const VARIANTS: Record<Variant, string> = {
     'bg-sf-danger text-sf-on-accent hover:opacity-90 disabled:bg-sf-disabled disabled:text-sf-disabled-text',
 };
 
-export interface SettingsButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface SettingsButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   children: ReactNode;
   /** Leading glyph (e.g. `+` on Add folder). */

@@ -10,20 +10,14 @@ import type { UnlistenFn } from '@tauri-apps/api/event';
 import {
   listenIndexProgress,
   listenSearchSummoned,
-  listenSettingsSummoned,
   listenTrayCapture,
   listenTrayReindex,
 } from '@/tauri/events';
 import {
-  addWatchedFolder,
-  clearThumbnailCache,
   getImage,
   getStats,
-  getThumbnailCacheStats,
   listSearchFolders,
   listWatchedFolders,
-  rebuildSearchIndex,
-  removeWatchedFolder,
 } from '@/tauri/commands';
 import type { FolderInfo, ImageRecord, LibraryStats, SearchResult } from '@/lib/db/types';
 import { toAppError } from '@/lib/errors';
@@ -41,27 +35,9 @@ import { ImageGrid } from '@/components/image-grid/ImageGrid';
 import { EmptyLibrary } from '@/components/image-grid/EmptyLibrary';
 import { ImageDetail } from '@/components/image-detail/ImageDetail';
 import { OcrQueuePanel } from '@/components/settings/OcrQueuePanel';
+import { SettingsModal } from '@/components/settings/SettingsModal';
 import { SuggestionToast } from '@/components/capture/SuggestionToast';
 import { CaptureModal } from '@/components/capture/CaptureModal';
-
-export function DesktopSettingsAvailability() {
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <span className="text-slate-500 dark:text-slate-400">
-        Parallel OCR: unavailable in this runtime
-      </span>
-      {(['visual_search_enabled', 'meaning_search_enabled'] as const).map((key) => (
-        <label key={key} className="flex items-center gap-2">
-          <input type="checkbox" checked={false} disabled aria-describedby={`${key}-unavailable`} />
-          <span id={`${key}-unavailable`}>
-            {key === 'visual_search_enabled' ? 'Visual search' : 'Meaning search'} (local model
-            unavailable)
-          </span>
-        </label>
-      ))}
-    </div>
-  );
-}
 
 export default function App() {
   const {
@@ -83,7 +59,6 @@ export default function App() {
   const [stats, setStats] = useState<LibraryStats | null>(null);
   const [watched, setWatched] = useState<string[]>([]);
   const [cache, setCache] = useState<{ files: number; bytes: number } | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -143,7 +118,7 @@ export default function App() {
         searchInputRef.current?.select();
       }),
     );
-    register(listenSettingsSummoned(() => setSettingsOpen(true)));
+    // Settings is summoned via SettingsModal's own trigger button
     return () => {
       cancelled = true;
       unlisteners.forEach((unlisten) => unlisten());
@@ -230,55 +205,7 @@ export default function App() {
             onChange={search.setFilter}
           />
         </div>
-        {settingsOpen ? (
-          <div className="mx-auto w-full max-w-7xl border-t border-slate-200 px-4 py-3 text-sm dark:border-slate-800">
-            <div className="flex flex-wrap items-center gap-3">
-              <DesktopSettingsAvailability />
-              <Button size="sm" variant="secondary" onClick={() => void rebuildSearchIndex()}>
-                Rebuild index
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() =>
-                  void clearThumbnailCache().then(() => getThumbnailCacheStats().then(setCache))
-                }
-              >
-                Clear thumbnails ({cache?.files ?? 0})
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() =>
-                  void openDialog({ directory: true, multiple: false }).then((path) => {
-                    if (typeof path === 'string') {
-                      void addWatchedFolder(path).then(() => listWatchedFolders().then(setWatched));
-                    }
-                  })
-                }
-              >
-                Add watched folder
-              </Button>
-            </div>
-            {watched.length > 0 ? (
-              <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-500">
-                {watched.map((folder) => (
-                  <button
-                    key={folder}
-                    className="rounded bg-slate-100 px-2 py-1 dark:bg-slate-800"
-                    onClick={() =>
-                      void removeWatchedFolder(folder).then(() =>
-                        setWatched(watched.filter((item) => item !== folder)),
-                      )
-                    }
-                  >
-                    {folder} ×
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
+        <SettingsModal />
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 overflow-auto px-4 py-4">

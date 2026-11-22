@@ -1,10 +1,17 @@
 //! Image detail dialog: full image, OCR text panel, metadata, actions.
+//!
+//! Includes region-selection copy (plan.md Workstream I): drag a rectangle on
+//! the image to copy only the OCR blocks inside it, using normalized bounding
+//! boxes and reading order (`src/lib/utils/selection.ts`).
 
 import * as Dialog from '@radix-ui/react-dialog';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { deleteImage, getImageDataUrl, getOcrResult } from '@/tauri/commands';
 import type { ImageRecord, OcrRecord } from '@/lib/db/types';
 import { formatBytes, formatConfidence, formatDate } from '@/lib/utils/format';
+import { cn } from '@/lib/utils/cn';
+import { normalizeRect, selectionText } from '@/lib/utils/selection';
 import { Button } from '@/components/ui/button';
 
 export interface ImageDetailProps {
@@ -13,11 +20,26 @@ export interface ImageDetailProps {
   onDeleted: (id: string) => void;
 }
 
+interface DragRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export function ImageDetail({ image, onClose, onDeleted }: ImageDetailProps) {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [ocr, setOcr] = useState<OcrRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedRegion, setCopiedRegion] = useState(false);
+  const [hasSelection, setHasSelection] = useState(false);
+
+  // Region selection state.
+  const imageWrapRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<DragRect | null>(null);
+  const [selection, setSelection] = useState<DragRect | null>(null);
+  const selectionRef = useRef<DragRect | null>(null);
 
   const open = image !== null;
 
@@ -27,6 +49,12 @@ export function ImageDetail({ image, onClose, onDeleted }: ImageDetailProps) {
     setDataUrl(null);
     setOcr(null);
     setError(null);
+    setCopied(false);
+    setCopiedRegion(false);
+    setDrag(null);
+    setSelection(null);
+    selectionRef.current = null;
+    setHasSelection(false);
     void getImageDataUrl(image.id)
       .then((url) => {
         if (!cancelled) setDataUrl(url);
@@ -46,6 +74,13 @@ export function ImageDetail({ image, onClose, onDeleted }: ImageDetailProps) {
     };
   }, [image]);
 
+  const clearSelection = useCallback(() => {
+    setDrag(null);
+    setSelection(null);
+    selectionRef.current = null;
+    setHasSelection(false);
+  }, []);
+
   async function copyText() {
     if (!ocr?.fullText) return;
     try {
@@ -55,6 +90,111 @@ export function ImageDetail({ image, onClose, onDeleted }: ImageDetailProps) {
     } catch {
       // Clipboard unavailable — ignore.
     }
+  }
+
+  const getRegionText = useCallback((): string | null => {
+    const rect = selectionRef.current;
+    return rect ? getRegionTextFor(rect) : null;
+  }, [ocr]);
+
+  /** Text of the OCR blocks inside a client-space rectangle, or null. */
+  function getRegionTextFor(rect: DragRect): string | null {
+    const img = imageWrapRef.current?.querySelector('img');
+    if (!img || !ocr?.blocks.length) return null;
+    const bounds = img.getBoundingClientRect();
+    if (bounds.width === 0 || bounds.height === 0) return null;
+    const normalized = normalizeRect(rect, bounds);
+    return selectionText(normalized, ocr.blocks) || null;
+  }
+
+  const copyRegion = useCallback(async () => {
+    const text = getRegionText();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedRegion(true);
+      window.setTimeout(() => setCopiedRegion(false), 1500);
+    } catch {
+      // Clipboard unavailable — ignore.
+    }
+  }, [getRegionText]);
+
+  // Ctrl/Cmd+C copies the region text while a selection is active.
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') {
+        const active = document.activeElement;
+        const inEditable =
+          active instanceof HTMLInputElement ||
+          active instanceof HTMLTextAreaElement ||
+          (active instanceof HTMLElement && active.isContentEditable);
+        if (inEditable) return; // Let native copy win in editable fields.
+        const text = getRegionText();
+        if (text) {
+          event.preventDefault();
+          void navigator.clipboard
+            .writeText(text)
+            .then(() => {
+              setCopiedRegion(true);
+              window.setTimeout(() => setCopiedRegion(false), 1500);
+            })
+            .catch(() => undefined);
+        }
+      }
+      if (event.key === 'Escape') {
+        clearSelection();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, getRegionText, clearSelection]);
+
+  function pointerPosition(event: ReactPointerEvent): { x: number; y: number } {
+    return { x: event.clientX, y: event.clientY };
+  }
+
+  function onPointerDown(event: ReactPointerEvent) {
+    if (event.button !== 0) return;
+    const { x, y } = pointerPosition(event);
+    setDrag({ x, y, width: 0, height: 0 });
+    setSelection(null);
+    selectionRef.current = null;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  function onPointerMove(event: ReactPointerEvent) {
+    if (!drag) return;
+    const { x, y } = pointerPosition(event);
+    setDrag({ x: drag.x, y: drag.y, width: x - drag.x, height: y - drag.y });
+  }
+
+  function onPointerUp() {
+    if (!drag) return;
+    const meaningful = Math.abs(drag.width) > 4 && Math.abs(drag.height) > 4;
+    if (meaningful) {
+      setSelection(drag);
+      selectionRef.current = drag;
+      // Enable "Copy selection" only when the region actually contains OCR text.
+      setHasSelection(getRegionTextFor(drag) !== null);
+    }
+    setDrag(null);
+  }
+
+  // Overlay rectangle in client space relative to the image wrapper.
+  function overlayStyle(rect: DragRect): CSSProperties {
+    const wrap = imageWrapRef.current;
+    if (!wrap) return { display: 'none' };
+    const bounds = wrap.getBoundingClientRect();
+    const left = Math.min(rect.x, rect.x + rect.width) - bounds.left;
+    const top = Math.min(rect.y, rect.y + rect.height) - bounds.top;
+    return {
+      position: 'absolute',
+      left: `${left}px`,
+      top: `${top}px`,
+      width: `${Math.abs(rect.width)}px`,
+      height: `${Math.abs(rect.height)}px`,
+    };
   }
 
   return (
@@ -80,17 +220,46 @@ export function ImageDetail({ image, onClose, onDeleted }: ImageDetailProps) {
 
           <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[2fr_1fr]">
             <div className="flex items-center justify-center overflow-auto bg-slate-100 p-4 dark:bg-slate-950">
-              {dataUrl ? (
-                <img
-                  src={dataUrl}
-                  alt={`Full-size view of ${image?.filePath}`}
-                  className="max-h-[60vh] w-auto max-w-full object-contain"
-                />
-              ) : (
-                <p role="status" className="text-sm text-slate-500">
-                  {error ?? 'Loading image…'}
-                </p>
-              )}
+              <div
+                ref={imageWrapRef}
+                data-testid="region-select-layer"
+                className={cn(
+                  'relative max-h-[60vh] w-auto max-w-full',
+                  ocr?.blocks.length ? 'cursor-crosshair' : '',
+                )}
+                onPointerDown={ocr?.blocks.length ? onPointerDown : undefined}
+                onPointerMove={ocr?.blocks.length ? onPointerMove : undefined}
+                onPointerUp={ocr?.blocks.length ? onPointerUp : undefined}
+              >
+                {dataUrl ? (
+                  <img
+                    src={dataUrl}
+                    alt={`Full-size view of ${image?.filePath}`}
+                    className="pointer-events-none max-h-[60vh] w-auto max-w-full select-none object-contain"
+                    draggable={false}
+                  />
+                ) : (
+                  <p role="status" className="text-sm text-slate-500">
+                    {error ?? 'Loading image…'}
+                  </p>
+                )}
+                {drag ? (
+                  <div
+                    data-testid="region-drag-rect"
+                    aria-hidden="true"
+                    className="pointer-events-none border-2 border-sky-500 bg-sky-500/20"
+                    style={overlayStyle(drag)}
+                  />
+                ) : null}
+                {selection ? (
+                  <div
+                    data-testid="region-selection-rect"
+                    aria-hidden="true"
+                    className="pointer-events-none border-2 border-sky-600 bg-sky-500/10"
+                    style={overlayStyle(selection)}
+                  />
+                ) : null}
+              </div>
             </div>
 
             <aside className="flex min-h-0 flex-col gap-3 overflow-auto border-l border-slate-200 p-4 dark:border-slate-800">
@@ -110,6 +279,11 @@ export function ImageDetail({ image, onClose, onDeleted }: ImageDetailProps) {
                 ) : (
                   <p className="mt-1 text-sm text-slate-400">Not processed yet.</p>
                 )}
+                {ocr?.blocks.length ? (
+                  <p className="mt-1 text-xs text-slate-400">
+                    Drag on the image to select and copy a text region.
+                  </p>
+                ) : null}
               </section>
 
               {image ? (
@@ -145,6 +319,14 @@ export function ImageDetail({ image, onClose, onDeleted }: ImageDetailProps) {
               ) : null}
 
               <div className="mt-auto flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void copyRegion()}
+                  disabled={!hasSelection}
+                >
+                  {copiedRegion ? 'Copied ✓' : 'Copy selection'}
+                </Button>
                 <Button
                   variant="secondary"
                   size="sm"

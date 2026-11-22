@@ -77,7 +77,7 @@ Legend: **Implemented**, **Partial**, **Missing**, **Deferred**, **Reference-onl
 | Search filters | Implemented | `SearchFilters`, `search.rs` | Date presets, source/folder UI hardening, multi-folder |
 | Highlighted snippets | Implemented | FTS5 `snippet()`, `SnapFind/src/components/search/HighlightText.tsx` | BBox-based highlights and drag-box copy |
 | Copy text | Implemented | `SnapFind/src/components/search/ResultCard.tsx` | Copy full OCR text/selected region and feedback state |
-| Drag copy from image | Missing | No source implementation | Add detail-view rectangle selection and copy |
+| Drag copy from image | Implemented | `SnapFind/src/lib/utils/selection.ts`, `SnapFind/src/components/image-detail/ImageDetail.tsx` | Overlay handles resized images; rotated-image verification pending |
 | Global shortcut for search/capture | Partial | capture hotkey in `SnapFind/src-tauri/src/capture/smart.rs` | Register search summon, configurable hotkey, conflict handling |
 | System tray | Missing | No tray plugin or TrayIcon setup in `lib.rs` | Add tray/menu and preserve app state |
 | Smart capture modal | Implemented | `SnapFind/src-tauri/src/capture/smart.rs`, `SnapFind/src/components/capture/CaptureModal.tsx` | Region capture, Wayland, permissions, capture cancellation |

@@ -1,7 +1,7 @@
 //! About settings: app version, description, data folder, log access.
 
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { open as openPath } from '@tauri-apps/plugin-opener';
+import { openPath } from '@tauri-apps/plugin-opener';
 import { Button } from '@/components/ui/button';
 import { SettingsSection } from './SettingsSection';
 

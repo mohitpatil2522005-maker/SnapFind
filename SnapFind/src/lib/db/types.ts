@@ -131,6 +131,10 @@ export interface SearchPage {
   results: SearchResult[];
   nextCursor: SearchCursor | null;
   query: string;
+  /** True when semantic (embedding) channels contributed to the ranking. */
+  semantic?: boolean;
+  /** True when the Jina reranker reordered the candidates. */
+  reranked?: boolean;
 }
 
 export interface FolderInfo {
@@ -206,4 +210,46 @@ export interface CaptureError {
   /** Stable machine-readable code: `CAPTURE_FAILED`, `OCR_TIMEOUT`, `ANALYSIS_FAILED`. */
   code: string;
   message: string;
+}
+
+// ---------------------------------------------------------------------------
+// Semantic ranking with Jina AI (see docs/jina-semantic-search.md)
+// ---------------------------------------------------------------------------
+
+export interface SemanticStatus {
+  /** Master switch for the semantic pipeline. */
+  enabled: boolean;
+  /** True when an API key is stored. The key itself is never sent here. */
+  keyConfigured: boolean;
+  /** Text channel: OCR text is sent to Jina for embeddings. */
+  meaningEnabled: boolean;
+  /** Visual channel: thumbnails are sent to Jina for embeddings. */
+  visualEnabled: boolean;
+  rerankEnabled: boolean;
+  textModel: string;
+  imageModel: string;
+  rerankerModel: string;
+  textIndexed: number;
+  imageIndexed: number;
+  pending: number;
+  failed: number;
+  isRunning: boolean;
+  isPaused: boolean;
+  lastError: string | null;
+}
+
+export interface JinaTestResult {
+  ok: boolean;
+  latencyMs: number;
+  textDim: number;
+  imageDim: number;
+  message: string;
+}
+
+export interface EmbeddingProgress {
+  status: 'started' | 'processing' | 'paused' | 'done' | 'error';
+  kind: 'text' | 'image';
+  processed: number;
+  total: number;
+  failed: number;
 }

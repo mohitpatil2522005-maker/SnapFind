@@ -3,7 +3,7 @@
 //! Search, Search by Meaning, Indexing, About.
 
 import { useEffect, useState } from 'react';
-import { useObservableState } from '@legendapp/state/react';
+import { useObservable } from '@legendapp/state/react';
 import {
   Dialog,
   DialogContent,
@@ -18,6 +18,7 @@ import { GeneralSettings } from './GeneralSettings';
 import { FolderSettings } from './FolderSettings';
 import { VisualSearchSettings } from './VisualSearchSettings';
 import { MeaningSearchSettings } from './MeaningSearchSettings';
+import { JinaRankingSettings } from './JinaRankingSettings';
 import { IndexingSettings } from './IndexingSettings';
 import { AboutSettings } from './AboutSettings';
 
@@ -26,6 +27,7 @@ type SectionId =
   | 'folders'
   | 'visual'
   | 'meaning'
+  | 'ai'
   | 'indexing'
   | 'about';
 
@@ -34,6 +36,7 @@ const SECTIONS: { id: SectionId; label: string }[] = [
   { id: 'folders', label: 'Folders' },
   { id: 'visual', label: 'Visual search' },
   { id: 'meaning', label: 'Search by meaning' },
+  { id: 'ai', label: 'AI ranking' },
   { id: 'indexing', label: 'Indexing' },
   { id: 'about', label: 'About' },
 ];
@@ -93,6 +96,7 @@ export function SettingsModal() {
             {activeSection === 'meaning' && (
               <MeaningSearchSettings settings={s} />
             )}
+            {activeSection === 'ai' && <JinaRankingSettings />}
             {activeSection === 'indexing' && <IndexingSettings settings={s} />}
             {activeSection === 'about' && <AboutSettings settings={s} />}
           </div>

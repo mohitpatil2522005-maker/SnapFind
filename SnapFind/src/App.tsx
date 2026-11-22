@@ -17,7 +17,7 @@ import {
   getImage,
   getStats,
   listSearchFolders,
-  listWatchedFolders,
+  rebuildSearchIndex,
 } from '@/tauri/commands';
 import type { FolderInfo, ImageRecord, LibraryStats, SearchResult } from '@/lib/db/types';
 import { toAppError } from '@/lib/errors';
@@ -57,8 +57,6 @@ export default function App() {
   const [selected, setSelected] = useState<ImageRecord | null>(null);
   const [folders, setFolders] = useState<FolderInfo[]>([]);
   const [stats, setStats] = useState<LibraryStats | null>(null);
-  const [watched, setWatched] = useState<string[]>([]);
-  const [cache, setCache] = useState<{ files: number; bytes: number } | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -69,12 +67,6 @@ export default function App() {
     void listSearchFolders()
       .then(setFolders)
       .catch(() => setFolders([]));
-    void listWatchedFolders()
-      .then(setWatched)
-      .catch(() => undefined);
-    void getThumbnailCacheStats()
-      .then(setCache)
-      .catch(() => undefined);
   }, [refresh]);
 
   // Import progress events from the backend scanner.
@@ -172,9 +164,6 @@ export default function App() {
             </span>
           ) : null}
           <div className="ml-auto flex items-center gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setSettingsOpen((open) => !open)}>
-              Settings
-            </Button>
             <Button
               size="sm"
               variant="secondary"

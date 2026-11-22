@@ -1,9 +1,9 @@
 //! Visual search settings: CLIP model, GPU acceleration toggle.
 
-import { useObservableState } from '@legendapp/state/react';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { SettingsSection } from './SettingsSection';
+import { updateSetting, settings } from '@/state/settings';
 import type { AppSettings } from '@/state/settings';
 
 interface VisualSearchSettingsProps {
@@ -11,7 +11,7 @@ interface VisualSearchSettingsProps {
 }
 
 export function VisualSearchSettings({ settings }: VisualSearchSettingsProps) {
-  const s = useObservableState(settings);
+  const s = settings.get();
 
   return (
     <SettingsSection
@@ -51,7 +51,9 @@ export function VisualSearchSettings({ settings }: VisualSearchSettingsProps) {
             </div>
             <Switch
               checked={s.visual_search_enabled === 'true'}
-              onCheckedChange={() => {}}
+              onChange={(checked) => {
+                void updateSetting('visual_search_enabled', String(checked));
+              }}
             />
           </div>
         </div>
@@ -98,7 +100,12 @@ export function VisualSearchSettings({ settings }: VisualSearchSettingsProps) {
                 the processor when no suitable GPU is found.
               </p>
             </div>
-            <Switch checked={false} onCheckedChange={() => {}} />
+            <Switch
+              checked={s.gpu_acceleration_enabled === 'true'}
+              onChange={(checked) => {
+                void updateSetting('gpu_acceleration_enabled', String(checked));
+              }}
+            />
           </div>
         </div>
       </div>

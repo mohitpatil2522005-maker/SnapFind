@@ -64,6 +64,12 @@ pub struct SearchPage {
     pub next_cursor: Option<SearchCursor>,
     /// Normalized FTS5 MATCH expression, useful for debugging queries.
     pub query: String,
+    /// At least one semantic/visual channel contributed to this page.
+    #[serde(default)]
+    pub semantic: bool,
+    /// The Jina reranker ordered the top window of this page.
+    #[serde(default)]
+    pub reranked: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

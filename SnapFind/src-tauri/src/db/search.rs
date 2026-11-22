@@ -1,16 +1,35 @@
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, named_params};
 
+use super::hybrid::{self, ChannelRanks, FusedCandidate};
 use super::search_models::{
     FolderInfo, SearchCursor, SearchError, SearchPage, SearchQuery, SearchResult,
+    SearchFilters,
 };
+use super::semantic_models::EmbeddingKind;
+use crate::jina::client;
+use crate::jina::vector::{EmbeddingCache, normalize};
+use crate::jina::{IMAGE_DIMENSIONS, JinaConfig, TEXT_DIMENSIONS};
+
+/// How many candidates each channel contributes before fusion. Independent of
+/// the page size so pagination is stable.
+pub const CHANNEL_WINDOW: usize = 200;
+/// Characters of OCR text sent to the reranker per candidate.
+const RERANK_DOC_CHARS: usize = 1200;
 
 /// Tauri-managed state for the search commands. The integrator should register
 /// this in `lib.rs` setup with `.manage(SearchState { db: Mutex::new(conn) })`.
 pub struct SearchState {
     pub db: Mutex<Connection>,
+}
+
+/// Everything the hybrid path needs from the Jina subsystem.
+pub struct SemanticContext<'a> {
+    pub config: &'a JinaConfig,
+    pub cache: &'a EmbeddingCache,
 }
 
 const RECENT_WINDOW_MS: i64 = 7 * 24 * 60 * 60 * 1000;
@@ -125,8 +144,8 @@ fn now_ms() -> i64 {
 /// lexical search until an optional local model provider is available.
 pub fn parse_query(
     input: &str,
-    mut filters: super::search_models::SearchFilters,
-) -> (String, super::search_models::SearchFilters) {
+    mut filters: SearchFilters,
+) -> (String, SearchFilters) {
     let mut text = Vec::new();
     for token in tokenize(input) {
         let raw = match token {
@@ -204,133 +223,113 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> Option<i64> {
     Some(era * 146097 + doe - 719468)
 }
 
-/// Search OCR text with FTS5 ranking, optional filters, snippets and
-/// cursor-based pagination.
+/// Search OCR text with FTS5, plus optional semantic/visual channels and
+/// reranking. Everything is local unless a `SemanticContext` is supplied.
 pub fn search(conn: &Connection, query: &SearchQuery) -> Result<SearchPage, SearchError> {
+    search_with(conn, query, None)
+}
+
+pub fn search_with(
+    conn: &Connection,
+    query: &SearchQuery,
+    semantic: Option<&SemanticContext<'_>>,
+) -> Result<SearchPage, SearchError> {
     let (search_text, parsed_filters) = parse_query(&query.text, query.filters.clone());
     let parts = match_parts(&search_text);
-    if parts.is_empty() {
+    let terms = hybrid::query_terms(&search_text);
+    let limit = query.limit.clamp(1, 200);
+
+    let lexical = if parts.is_empty() {
+        Vec::new()
+    } else {
+        lexical_channel(conn, &parts, &search_text, &parsed_filters)?
+    };
+    let lexical_ranks: Vec<String> = lexical.iter().map(|(id, _)| id.clone()).collect();
+
+    let (text_ranks, visual_ranks, semantic_used, visual_used) =
+        semantic_channels(conn, &search_text, &parsed_filters, semantic);
+
+    if lexical_ranks.is_empty() && text_ranks.is_empty() && visual_ranks.is_empty() {
         return Ok(SearchPage {
             results: Vec::new(),
             next_cursor: None,
-            query: String::new(),
+            query: build_match_query(&search_text),
+            semantic: false,
+            reranked: false,
         });
     }
 
-    let match_query = parts.join(" AND ");
-    let phrase = exact_phrase(&search_text);
-    let term_count = parts.len() as i64;
-    let recent_cutoff = now_ms() - RECENT_WINDOW_MS;
-    let limit = query.limit.clamp(1, 200);
-    // Fetch one extra row so we know whether another page exists.
-    let fetch_limit = limit + 1;
+    let ranks = ChannelRanks {
+        lexical: lexical_ranks,
+        text: text_ranks,
+        visual: visual_ranks,
+    };
+    let fused = hybrid::fuse(&ranks);
+
+    let (ordered, reranked) = rerank(
+        conn,
+        &search_text,
+        &fused,
+        semantic,
+        semantic_used || visual_used,
+    );
+
+    // Pagination needs `created_at` for every candidate, but full rows only for
+    // the page that is actually returned.
+    let created = created_at_map(conn, ordered.iter().map(|(id, _)| id.as_str()))?;
     let cursor = query.cursor.as_ref();
 
-    let sql = r#"
-        WITH matched AS (
-            SELECT
-                f.rowid AS fts_rowid,
-                f.image_id AS image_id,
-                snippet(image_search, 1, '<mark>', '</mark>', '…', 24) AS snippet,
-                bm25(image_search, 0.0, 1.0) AS relevance
-            FROM image_search AS f
-            WHERE f.full_text MATCH :match_query
-        ),
-        ranked AS (
-            SELECT
-                m.image_id AS image_id,
-                i.file_path AS file_path,
-                i.thumbnail_path AS thumbnail_path,
-                i.folder AS folder,
-                i.source AS source,
-                i.created_at AS created_at,
-                o.engine AS engine,
-                o.confidence_avg AS confidence,
-                o.full_text AS full_text,
-                m.snippet AS snippet,
-                (
-                    CASE WHEN :phrase IS NOT NULL AND EXISTS (
-                        SELECT 1 FROM image_search AS p
-                        WHERE p.rowid = f.rowid AND p.full_text MATCH :phrase
-                    ) THEN 50 ELSE 0 END
-                    + CASE WHEN :term_count > 1 THEN 30 ELSE 0 END
-                    + CASE WHEN i.created_at >= :recent_cutoff THEN 10 ELSE 0 END
-                    + CASE WHEN i.folder LIKE '%screenshot%' THEN 15 ELSE 0 END
-                    + (o.confidence_avg * 5)
-                    - (m.relevance * 5)
-                ) AS score
-            FROM matched AS m
-            JOIN image_search AS f ON f.rowid = m.fts_rowid
-            JOIN images AS i ON i.id = m.image_id
-            JOIN ocr_results AS o ON o.image_id = i.id
-            WHERE i.is_deleted = 0
-              AND (:date_from IS NULL OR i.created_at >= :date_from)
-              AND (:date_to IS NULL OR i.created_at <= :date_to)
-              AND (:folder IS NULL OR i.folder = :folder)
-              AND (:confidence_min IS NULL OR o.confidence_avg >= :confidence_min)
-              AND (:source IS NULL OR i.source = :source)
-        )
-        SELECT
-            image_id, file_path, thumbnail_path, folder, source, created_at,
-            engine, confidence, score, snippet, full_text
-        FROM ranked
-        WHERE :cursor_score IS NULL
-           OR score < :cursor_score
-           OR (score = :cursor_score AND created_at < :cursor_created_at)
-           OR (score = :cursor_score AND created_at = :cursor_created_at
-               AND image_id < :cursor_image_id)
-        ORDER BY score DESC, created_at DESC, image_id DESC
-        LIMIT :fetch_limit
-        "#;
-
-    let mut stmt = conn.prepare(sql)?;
-    let rows = stmt.query_map(
-        named_params! {
-            ":match_query": match_query.as_str(),
-            ":phrase": phrase.as_deref(),
-            ":term_count": term_count,
-            ":recent_cutoff": recent_cutoff,
-            ":date_from": parsed_filters.date_from,
-            ":date_to": parsed_filters.date_to,
-            ":folder": parsed_filters.folder.as_deref(),
-            ":confidence_min": parsed_filters.confidence_min,
-            ":source": parsed_filters.source.as_deref(),
-            ":cursor_score": cursor.map(|c| c.score),
-            ":cursor_created_at": cursor.map(|c| c.created_at),
-            ":cursor_image_id": cursor.map(|c| c.image_id.as_str()),
-            ":fetch_limit": fetch_limit,
-        },
-        |row| {
-            Ok(SearchResult {
-                image_id: row.get("image_id")?,
-                file_path: row.get("file_path")?,
-                thumbnail_path: row.get("thumbnail_path")?,
-                folder: row.get("folder")?,
-                source: row.get("source")?,
-                created_at: row.get("created_at")?,
-                engine: row.get("engine")?,
-                confidence: row.get("confidence")?,
-                score: row.get("score")?,
-                snippet: row.get::<_, Option<String>>("snippet")?.unwrap_or_default(),
-                full_text: row.get("full_text")?,
-            })
-        },
-    )?;
-
-    let mut results = Vec::new();
-    for row in rows {
-        results.push(row?);
+    let mut page_ids: Vec<(String, f64, i64)> = Vec::with_capacity(limit as usize + 1);
+    for (image_id, score) in ordered {
+        let Some(created_at) = created.get(&image_id).copied() else {
+            continue; // deleted between indexing and search
+        };
+        if let Some(cursor) = cursor {
+            if !is_after_cursor(score, created_at, &image_id, cursor) {
+                continue;
+            }
+        }
+        page_ids.push((image_id, score, created_at));
+        if page_ids.len() > limit as usize {
+            break;
+        }
     }
 
-    let has_more = results.len() as i64 > limit;
+    let has_more = page_ids.len() > limit as usize;
     if has_more {
-        results.truncate(limit as usize);
+        page_ids.truncate(limit as usize);
     }
+
+    let snippets: HashMap<String, String> = lexical.into_iter().collect();
+    let ids: Vec<String> = page_ids.iter().map(|(id, _, _)| id.clone()).collect();
+    let mut rows = fetch_rows(conn, &ids)?;
+
+    let mut results = Vec::with_capacity(page_ids.len());
+    for (image_id, score, created_at) in &page_ids {
+        let Some(row) = rows.remove(image_id) else { continue };
+        let snippet = snippets.get(image_id).cloned().unwrap_or_else(|| {
+            hybrid::best_snippet(&row.full_text, &terms, 140)
+        });
+        results.push(SearchResult {
+            image_id: row.image_id,
+            file_path: row.file_path,
+            thumbnail_path: row.thumbnail_path,
+            folder: row.folder,
+            source: row.source,
+            created_at: *created_at,
+            engine: row.engine,
+            confidence: row.confidence,
+            score: *score,
+            snippet,
+            full_text: row.full_text,
+        });
+    }
+
     let next_cursor = if has_more {
-        results.last().map(|r| SearchCursor {
-            score: r.score,
-            created_at: r.created_at,
-            image_id: r.image_id.clone(),
+        results.last().map(|result| SearchCursor {
+            score: result.score,
+            created_at: result.created_at,
+            image_id: result.image_id.clone(),
         })
     } else {
         None
@@ -339,8 +338,436 @@ pub fn search(conn: &Connection, query: &SearchQuery) -> Result<SearchPage, Sear
     Ok(SearchPage {
         results,
         next_cursor,
-        query: match_query,
+        query: build_match_query(&search_text),
+        semantic: semantic_used || visual_used,
+        reranked,
     })
+}
+
+/// Statement shared by the lexical channel. Filters are optional named params.
+const LEXICAL_SQL: &str = r#"
+    WITH matched AS (
+        SELECT
+            f.rowid AS fts_rowid,
+            f.image_id AS image_id,
+            snippet(image_search, 1, '<mark>', '</mark>', '…', 24) AS snippet,
+            bm25(image_search, 0.0, 1.0) AS relevance
+        FROM image_search AS f
+        WHERE f.full_text MATCH :match_query
+    )
+    SELECT
+        m.image_id AS image_id,
+        m.snippet AS snippet,
+        (
+            CASE WHEN :phrase IS NOT NULL AND EXISTS (
+                SELECT 1 FROM image_search AS p
+                WHERE p.rowid = f.rowid AND p.full_text MATCH :phrase
+            ) THEN 50 ELSE 0 END
+            + CASE WHEN :term_count > 1 THEN 30 ELSE 0 END
+            + CASE WHEN i.created_at >= :recent_cutoff THEN 10 ELSE 0 END
+            + CASE WHEN i.folder LIKE '%screenshot%' THEN 15 ELSE 0 END
+            + (o.confidence_avg * 5)
+            - (m.relevance * 5)
+        ) AS score
+    FROM matched AS m
+    JOIN image_search AS f ON f.rowid = m.fts_rowid
+    JOIN images AS i ON i.id = m.image_id
+    JOIN ocr_results AS o ON o.image_id = i.id
+    WHERE i.is_deleted = 0
+      AND (:date_from IS NULL OR i.created_at >= :date_from)
+      AND (:date_to IS NULL OR i.created_at <= :date_to)
+      AND (:folder IS NULL OR i.folder = :folder)
+      AND (:confidence_min IS NULL OR o.confidence_avg >= :confidence_min)
+      AND (:source IS NULL OR i.source = :source)
+    ORDER BY score DESC, i.created_at DESC, m.image_id DESC
+    LIMIT :limit
+"#;
+
+fn lexical_channel(
+    conn: &Connection,
+    parts: &[String],
+    search_text: &str,
+    filters: &SearchFilters,
+) -> Result<Vec<(String, String)>, SearchError> {
+    let match_query = parts.join(" AND ");
+    let phrase = exact_phrase(search_text);
+    let recent_cutoff = now_ms() - RECENT_WINDOW_MS;
+
+    let mut stmt = conn.prepare(LEXICAL_SQL)?;
+    let rows = stmt.query_map(
+        named_params! {
+            ":match_query": match_query.as_str(),
+            ":phrase": phrase.as_deref(),
+            ":term_count": parts.len() as i64,
+            ":recent_cutoff": recent_cutoff,
+            ":date_from": filters.date_from,
+            ":date_to": filters.date_to,
+            ":folder": filters.folder.as_deref(),
+            ":confidence_min": filters.confidence_min,
+            ":source": filters.source.as_deref(),
+            ":limit": CHANNEL_WINDOW as i64,
+        },
+        |row| Ok((row.get::<_, String>("image_id")?, row.get::<_, String>("snippet")?)),
+    )?;
+
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// Image ids allowed by the active filters (also the semantic channel universe).
+fn allowed_ids(
+    conn: &Connection,
+    filters: &SearchFilters,
+) -> Result<HashSet<String>, SearchError> {
+    let mut stmt = conn.prepare(
+        "SELECT i.id FROM images AS i JOIN ocr_results AS o ON o.image_id = i.id
+         WHERE i.is_deleted = 0
+           AND (:date_from IS NULL OR i.created_at >= :date_from)
+           AND (:date_to IS NULL OR i.created_at <= :date_to)
+           AND (:folder IS NULL OR i.folder = :folder)
+           AND (:confidence_min IS NULL OR o.confidence_avg >= :confidence_min)
+           AND (:source IS NULL OR i.source = :source)",
+    )?;
+    let rows = stmt.query_map(
+        named_params! {
+            ":date_from": filters.date_from,
+            ":date_to": filters.date_to,
+            ":folder": filters.folder.as_deref(),
+            ":confidence_min": filters.confidence_min,
+            ":source": filters.source.as_deref(),
+        },
+        |row| row.get::<_, String>(0),
+    )?;
+    let mut ids = HashSet::new();
+    for row in rows {
+        ids.insert(row?);
+    }
+    Ok(ids)
+}
+
+/// Compute the semantic text and visual channels. Never fails the search:
+/// network/model errors just leave that channel empty.
+fn semantic_channels(
+    conn: &Connection,
+    search_text: &str,
+    filters: &SearchFilters,
+    semantic: Option<&SemanticContext<'_>>,
+) -> (Vec<String>, Vec<String>, bool, bool) {
+    let Some(ctx) = semantic else {
+        return (Vec::new(), Vec::new(), false, false);
+    };
+    let text_on = ctx.config.text_channel_on();
+    let visual_on = ctx.config.visual_channel_on();
+    if !text_on && !visual_on {
+        return (Vec::new(), Vec::new(), false, false);
+    }
+
+    let allowed = match allowed_ids(conn, filters) {
+        Ok(allowed) => allowed,
+        Err(err) => {
+            tracing::warn!("semantic filters failed: {err}");
+            return (Vec::new(), Vec::new(), false, false);
+        }
+    };
+    if allowed.is_empty() {
+        return (Vec::new(), Vec::new(), text_on, visual_on);
+    }
+
+    let mut text_ids = Vec::new();
+    let mut text_ok = false;
+    if text_on {
+        if let Some(vector) = query_vector(ctx, EmbeddingKind::Text, search_text) {
+            if let Err(err) = ctx.cache.ensure_loaded(conn, EmbeddingKind::Text) {
+                tracing::warn!("text embedding cache: {err}");
+            } else {
+                text_ok = true;
+                text_ids = ctx
+                    .cache
+                    .top_k(EmbeddingKind::Text, &vector, CHANNEL_WINDOW)
+                    .into_iter()
+                    .map(|(id, _)| id)
+                    .filter(|id| allowed.contains(id))
+                    .collect();
+            }
+        }
+    }
+
+    let mut visual_ids = Vec::new();
+    let mut visual_ok = false;
+    if visual_on {
+        if let Some(vector) = query_vector(ctx, EmbeddingKind::Image, search_text) {
+            if let Err(err) = ctx.cache.ensure_loaded(conn, EmbeddingKind::Image) {
+                tracing::warn!("visual embedding cache: {err}");
+            } else {
+                visual_ok = true;
+                visual_ids = ctx
+                    .cache
+                    .top_k(EmbeddingKind::Image, &vector, CHANNEL_WINDOW)
+                    .into_iter()
+                    .map(|(id, _)| id)
+                    .filter(|id| allowed.contains(id))
+                    .collect();
+            }
+        }
+    }
+
+    (text_ids, visual_ids, text_on && text_ok, visual_on && visual_ok)
+}
+
+fn query_vector(
+    ctx: &SemanticContext<'_>,
+    kind: EmbeddingKind,
+    search_text: &str,
+) -> Option<Vec<f32>> {
+    let model = match kind {
+        EmbeddingKind::Text => &ctx.config.text_model,
+        EmbeddingKind::Image => &ctx.config.omni_model,
+    };
+    let cache_key = format!("{kind:?}|{model}|{search_text}");
+    if let Some(cached) = ctx.cache.query_embedding(&cache_key) {
+        return Some((*cached).clone());
+    }
+
+    let embedded = match kind {
+        EmbeddingKind::Text => client::embed_query_text(ctx.config, search_text),
+        EmbeddingKind::Image => client::embed_query_visual(ctx.config, search_text),
+    };
+    let mut vector = match embedded {
+        Ok(vector) => vector,
+        Err(err) => {
+            tracing::debug!("semantic query embedding skipped: {}", err.user_message());
+            return None;
+        }
+    };
+    let expected = match kind {
+        EmbeddingKind::Text => TEXT_DIMENSIONS,
+        EmbeddingKind::Image => IMAGE_DIMENSIONS,
+    };
+    if vector.len() != expected {
+        tracing::warn!(
+            "semantic query embedding has {} dims, expected {expected}",
+            vector.len()
+        );
+        return None;
+    }
+    if !normalize(&mut vector) {
+        return None;
+    }
+    ctx.cache
+        .store_query_embedding(cache_key, vector.clone());
+    Some(vector)
+}
+
+/// Rerank the top of the fused list. Returns `(ordered (id, score), reranked)`.
+fn rerank(
+    conn: &Connection,
+    search_text: &str,
+    fused: &[FusedCandidate],
+    semantic: Option<&SemanticContext<'_>>,
+    channels_used: bool,
+) -> (Vec<(String, f64)>, bool) {
+    let Some(ctx) = semantic else {
+        return (hybrid::apply_rerank(fused, &[]), false);
+    };
+    if !channels_used && fused.is_empty() {
+        return (Vec::new(), false);
+    }
+    if !ctx.config.rerank_enabled || !ctx.config.key_configured() {
+        return (hybrid::apply_rerank(fused, &[]), false);
+    }
+
+    let window = ctx.config.rerank_top_n.min(fused.len());
+    if window < 2 {
+        return (hybrid::apply_rerank(fused, &[]), false);
+    }
+
+    let ids: Vec<String> = fused.iter().take(window).map(|c| c.image_id.clone()).collect();
+    let texts = match fetch_texts(conn, &ids) {
+        Ok(texts) => texts,
+        Err(err) => {
+            tracing::debug!("rerank candidate texts unavailable: {err}");
+            return (hybrid::apply_rerank(fused, &[]), false);
+        }
+    };
+
+    // Keep `(candidate_index, document)` pairs so empty OCR rows are skipped
+    // without shifting indexes.
+    let documents: Vec<(usize, String)> = texts
+        .into_iter()
+        .filter_map(|(candidate_index, text)| {
+            let text = text.trim();
+            if text.is_empty() {
+                None
+            } else {
+                Some((
+                    candidate_index,
+                    text.chars().take(RERANK_DOC_CHARS).collect::<String>(),
+                ))
+            }
+        })
+        .collect();
+    if documents.len() < 2 {
+        return (hybrid::apply_rerank(fused, &[]), false);
+    }
+
+    let key = rerank_cache_key(ctx, search_text, &documents);
+    let hits = if let Some(cached) = ctx.cache.rerank_result(&key) {
+        cached
+    } else {
+        let docs: Vec<String> = documents.iter().map(|(_, text)| text.clone()).collect();
+        match client::rerank(ctx.config, search_text, &docs, docs.len()) {
+            Ok(hits) => {
+                let mapped: Vec<(usize, f32)> = hits
+                    .into_iter()
+                    .filter_map(|(doc_index, score)| {
+                        documents.get(doc_index).map(|(candidate, _)| (*candidate, score))
+                    })
+                    .collect();
+                ctx.cache.store_rerank_result(key, mapped.clone());
+                mapped
+            }
+            Err(err) => {
+                tracing::debug!("rerank skipped: {}", err.user_message());
+                return (hybrid::apply_rerank(fused, &[]), false);
+            }
+        }
+    };
+
+    (hybrid::apply_rerank(fused, &hits), true)
+}
+
+fn rerank_cache_key(
+    ctx: &SemanticContext<'_>,
+    search_text: &str,
+    documents: &[(usize, String)],
+) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(ctx.config.reranker_model.as_bytes());
+    hasher.update(search_text.as_bytes());
+    for (index, text) in documents {
+        hasher.update(index.to_le_bytes());
+        hasher.update(text.as_bytes());
+    }
+    let digest = hasher.finalize();
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn created_at_map<'a>(
+    conn: &Connection,
+    ids: impl Iterator<Item = &'a str>,
+) -> Result<HashMap<String, i64>, SearchError> {
+    let ids: Vec<&str> = ids.collect();
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let placeholders = placeholders(ids.len());
+    let sql = format!(
+        "SELECT id, created_at FROM images WHERE is_deleted = 0 AND id IN ({placeholders})"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(rusqlite::params_from_iter(ids), |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+    })?;
+    let mut map = HashMap::new();
+    for row in rows {
+        let (id, created_at) = row?;
+        map.insert(id, created_at);
+    }
+    Ok(map)
+}
+
+/// Full text for the rerank window, in fused order.
+fn fetch_texts(
+    conn: &Connection,
+    ids: &[String],
+) -> Result<Vec<(usize, String)>, SearchError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let placeholders = placeholders(ids.len());
+    let sql = format!(
+        "SELECT o.image_id, o.full_text FROM ocr_results AS o WHERE o.image_id IN ({placeholders})"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(rusqlite::params_from_iter(ids.iter()), |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
+    let mut by_id: HashMap<String, String> = HashMap::new();
+    for row in rows {
+        let (id, text) = row?;
+        by_id.insert(id, text);
+    }
+    Ok(ids
+        .iter()
+        .enumerate()
+        .filter_map(|(index, id)| by_id.get(id).map(|text| (index, text.clone())))
+        .collect())
+}
+
+#[derive(Debug)]
+struct ResultRow {
+    image_id: String,
+    file_path: String,
+    thumbnail_path: Option<String>,
+    folder: Option<String>,
+    source: String,
+    engine: String,
+    confidence: f64,
+    full_text: String,
+}
+
+fn fetch_rows(
+    conn: &Connection,
+    ids: &[String],
+) -> Result<HashMap<String, ResultRow>, SearchError> {
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let placeholders = placeholders(ids.len());
+    let sql = format!(
+        "SELECT i.id, i.file_path, i.thumbnail_path, i.folder, i.source, \
+                o.engine, o.confidence_avg, o.full_text \
+         FROM images AS i JOIN ocr_results AS o ON o.image_id = i.id \
+         WHERE i.is_deleted = 0 AND i.id IN ({placeholders})"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(rusqlite::params_from_iter(ids.iter()), |row| {
+        Ok(ResultRow {
+            image_id: row.get(0)?,
+            file_path: row.get(1)?,
+            thumbnail_path: row.get(2)?,
+            folder: row.get(3)?,
+            source: row.get(4)?,
+            engine: row.get(5)?,
+            confidence: row.get(6)?,
+            full_text: row.get(7)?,
+        })
+    })?;
+    let mut map = HashMap::new();
+    for row in rows {
+        let row = row?;
+        map.insert(row.image_id.clone(), row);
+    }
+    Ok(map)
+}
+
+fn placeholders(count: usize) -> String {
+    (1..=count)
+        .map(|index| format!("?{index}"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn is_after_cursor(score: f64, created_at: i64, image_id: &str, cursor: &SearchCursor) -> bool {
+    score < cursor.score
+        || (score == cursor.score && created_at < cursor.created_at)
+        || (score == cursor.score
+            && created_at == cursor.created_at
+            && image_id < cursor.image_id.as_str())
 }
 
 /// Distinct folders with their image counts, for the folder filter UI.
@@ -379,7 +806,7 @@ pub fn rebuild_index(conn: &Connection) -> Result<(), SearchError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::search_models::SearchFilters;
+    use crate::db::semantic::upsert_embedding;
     use crate::db::{configure, migrations::migrate};
 
     fn query(text: &str) -> SearchQuery {
@@ -520,12 +947,12 @@ mod tests {
         let page = search(&conn, &query("wifi password")).unwrap();
         assert_eq!(page.results.len(), 2);
         assert_eq!(page.results[0].image_id, "img1");
-        // No phrase was quoted, so the +50 bonus must not be applied.
-        assert!(page.results[0].score < 60.0);
+        assert!(!page.semantic, "no semantic context was provided");
+        assert!(!page.reranked);
     }
 
     #[test]
-    fn recent_images_get_recency_boost() {
+    fn recent_images_rank_first() {
         let conn = db();
         let now = now_ms();
 
@@ -552,7 +979,7 @@ mod tests {
         let page = search(&conn, &query("uniqueword")).unwrap();
         assert_eq!(page.results.len(), 2);
         assert_eq!(page.results[0].image_id, "img_new");
-        assert!(page.results[0].score - page.results[1].score >= 9.9);
+        assert!(page.results[0].score > page.results[1].score);
     }
 
     #[test]
@@ -615,6 +1042,7 @@ mod tests {
         let page = search(&conn, &query("   ")).unwrap();
         assert!(page.results.is_empty());
         assert!(page.next_cursor.is_none());
+        assert!(!page.semantic);
     }
 
     #[test]
@@ -703,5 +1131,108 @@ mod tests {
         let (text, filters) = parse_query("~scan after:2024-02-29", SearchFilters::default());
         assert_eq!(text, "scan");
         assert!(filters.date_from.is_some());
+    }
+
+    /// Semantic-only recall: the query word is absent from the image text but
+    /// the stored vector says the image is relevant. No network is involved —
+    /// the query vector is seeded into the cache directly.
+    #[test]
+    fn semantic_channel_adds_images_the_lexical_index_cannot_find() {
+        let conn = db();
+        let config = JinaConfig {
+            api_key: "jina_test".into(),
+            meaning_enabled: true,
+            rerank_enabled: false,
+            ..JinaConfig::default()
+        };
+        let cache = EmbeddingCache::new();
+
+        // img2 ("Invoice total 1234 at cafe") is close to the query vector.
+        let mut vector = vec![0.0f32; TEXT_DIMENSIONS];
+        vector[0] = 1.0;
+        upsert_embedding(&conn, "img2", EmbeddingKind::Text, &config.text_model, "h", &vector)
+            .unwrap();
+
+        let text = "bill";
+        let key = format!("Text|{}|{text}", config.text_model);
+        cache.store_query_embedding(key, vector);
+
+        let ctx = SemanticContext {
+            config: &config,
+            cache: &cache,
+        };
+        let page = search_with(&conn, &query(text), Some(&ctx)).unwrap();
+
+        assert!(page.semantic, "semantic channel must report as used");
+        assert!(!page.reranked);
+        assert_eq!(page.results.len(), 1);
+        assert_eq!(page.results[0].image_id, "img2");
+        assert!(page.results[0].snippet.contains("Invoice"));
+    }
+
+    #[test]
+    fn semantic_channel_respects_filters() {
+        let conn = db();
+        let config = JinaConfig {
+            api_key: "jina_test".into(),
+            meaning_enabled: true,
+            rerank_enabled: false,
+            ..JinaConfig::default()
+        };
+        let cache = EmbeddingCache::new();
+
+        let mut vector = vec![0.0f32; TEXT_DIMENSIONS];
+        vector[0] = 1.0;
+        upsert_embedding(&conn, "img1", EmbeddingKind::Text, &config.text_model, "h", &vector)
+            .unwrap();
+        cache.store_query_embedding(
+            format!("Text|{}|bill", config.text_model),
+            vector,
+        );
+
+        let ctx = SemanticContext {
+            config: &config,
+            cache: &cache,
+        };
+        let mut q = query("bill");
+        q.filters.folder = Some("Receipts".into());
+
+        let page = search_with(&conn, &q, Some(&ctx)).unwrap();
+        assert!(
+            page.results.is_empty(),
+            "img1 lives in Screenshots, so the folder filter must exclude it"
+        );
+    }
+
+    #[test]
+    fn semantic_channels_stay_off_without_a_key() {
+        let conn = db();
+        let config = JinaConfig {
+            meaning_enabled: true,
+            ..JinaConfig::default()
+        };
+        let cache = EmbeddingCache::new();
+        let ctx = SemanticContext {
+            config: &config,
+            cache: &cache,
+        };
+
+        let page = search_with(&conn, &query("wifi"), Some(&ctx)).unwrap();
+        assert!(!page.semantic);
+        assert_eq!(page.results.len(), 2);
+    }
+
+    #[test]
+    fn cursor_helper_matches_sql_ordering() {
+        let cursor = SearchCursor {
+            score: 0.5,
+            created_at: 100,
+            image_id: "m".into(),
+        };
+        assert!(is_after_cursor(0.4, 999, "z", &cursor));
+        assert!(is_after_cursor(0.5, 99, "z", &cursor));
+        assert!(is_after_cursor(0.5, 100, "a", &cursor));
+        assert!(!is_after_cursor(0.5, 100, "z", &cursor));
+        assert!(!is_after_cursor(0.6, 1, "a", &cursor));
     }
 }

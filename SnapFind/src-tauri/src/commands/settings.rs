@@ -3,11 +3,12 @@
 
 use std::collections::HashMap;
 
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use crate::db::DbState;
 use crate::db::queries::set_setting as persist_setting;
 use crate::error::AppError;
+use crate::i18n::{self, LocaleInfo};
 
 #[tauri::command]
 pub fn get_settings(db: State<'_, DbState>) -> Result<HashMap<String, String>, AppError> {
@@ -22,4 +23,84 @@ pub fn set_setting(key: String, value: String, db: State<'_, DbState>) -> Result
     }
     let conn = db.lock()?;
     persist_setting(&conn, &key, &value)
+}
+
+/// Settings key that stores the global "summon SnapFind" accelerator.
+pub const SEARCH_HOTKEY_SETTING: &str = "search_hotkey";
+
+/// Change the global shortcut that summons SnapFind.
+///
+/// The accelerator is validated first, then persisted under
+/// `search_hotkey` (so `get_settings` already returns it) and finally
+/// re-registered, so the new shortcut works without restarting the app.
+#[tauri::command]
+pub fn set_search_hotkey(
+    shortcut: String,
+    app: AppHandle,
+    db: State<'_, DbState>,
+) -> Result<(), AppError> {
+    let accelerator = shortcut.trim();
+    if accelerator.is_empty() {
+        return Err(AppError::InvalidInput("the shortcut cannot be empty".into()));
+    }
+    crate::capture::smart::validate_shortcut(accelerator)
+        .map_err(AppError::InvalidInput)?;
+
+    {
+        let conn = db.lock()?;
+        persist_setting(&conn, SEARCH_HOTKEY_SETTING, accelerator)?;
+    }
+
+    crate::capture::smart::register_search_hotkey(&app, accelerator)
+        .map_err(AppError::InvalidInput)?;
+    Ok(())
+}
+
+/// The UI locales the app knows about, with their direction and regional
+/// formatting tag.
+///
+/// The settings window uses this for the language picker so the writing
+/// direction and the `Intl` locale never disagree between processes.
+#[tauri::command]
+pub fn get_supported_locales() -> Result<Vec<LocaleInfo>, AppError> {
+    Ok(i18n::SUPPORTED_LOCALES.to_vec())
+}
+
+/// OCR engine languages suggested for a UI locale.
+///
+/// The UI locale never changes OCR languages silently — the suggestion is
+/// shown in the settings window and the user confirms it.
+#[tauri::command]
+pub fn get_ocr_language_suggestions(ui_locale: String) -> Result<Vec<String>, AppError> {
+    Ok(i18n::ocr_language_suggestions(&ui_locale))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn known_locale_returns_metadata() {
+        let locales = get_supported_locales().unwrap();
+        assert!(locales.iter().any(|locale| locale.code == "hi"));
+        let hindi = locales.iter().find(|locale| locale.code == "hi").unwrap();
+        assert_eq!(hindi.dir, "ltr");
+        assert_eq!(hindi.intl_locale, "hi-IN");
+    }
+
+    #[test]
+    fn suggestions_follow_the_locale() {
+        assert_eq!(
+            get_ocr_language_suggestions("hi".into()).unwrap(),
+            vec!["en", "hi"]
+        );
+        assert_eq!(
+            get_ocr_language_suggestions("ar".into()).unwrap(),
+            vec!["en", "ar"]
+        );
+        assert_eq!(
+            get_ocr_language_suggestions("klingon".into()).unwrap(),
+            vec!["en"]
+        );
+    }
 }

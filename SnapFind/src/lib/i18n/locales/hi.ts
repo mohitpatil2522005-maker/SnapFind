@@ -1,0 +1,127 @@
+//! Hindi catalog (launch locale per docs/i18n-plan.md).
+
+import type { TypedCatalog } from './en';
+
+export const hi: TypedCatalog = {
+  'app.title': 'SnapFind सेटिंग्स',
+  'app.shortName': 'SnapFind',
+  'nav.backToHub': 'सभी सेटिंग्स',
+  'hub.title': 'सेटिंग्स',
+  'hub.subtitle': 'कॉन्फ़िगर करने के लिए कोई विकल्प चुनें। हर विकल्प अपनी अलग विंडो में खुलता है।',
+
+  'section.general': 'सामान्य',
+  'section.folders': 'फ़ोल्डर',
+  'section.visual': 'विज़ुअल खोज',
+  'section.meaning': 'अर्थ से खोज',
+  'section.indexing': 'इंडेक्सिंग',
+  'section.language': 'भाषा और क्षेत्र',
+  'section.about': 'परिचय',
+
+  'common.on': 'चालू',
+  'common.off': 'बंद',
+  'common.unavailable': 'इस बिल्ड में उपलब्ध नहीं',
+  'common.error': 'कुछ गलत हुआ: {message}',
+  'common.confirm': 'हटाएँ?',
+  'common.cancel': 'रद्द करें',
+  'common.close': 'बंद करें',
+
+  'general.shortcut.title': 'कीबोर्ड शॉर्टकट',
+  'general.shortcut.desc': 'कहीं से भी SnapFind खोलता है। अन्य ऐप्स के शॉर्टकट से जाँचा जाता है।',
+  'general.shortcut.current': 'वर्तमान शॉर्टकट',
+  'general.shortcut.keyLabel': 'कुंजी',
+  'general.shortcut.status.registered': 'दर्ज',
+  'general.shortcut.status.conflict': 'पहले से किसी अन्य ऐप द्वारा उपयोग में',
+  'general.shortcut.status.error': 'यह शॉर्टकट दर्ज नहीं हो सका',
+  'general.start.title': 'Windows के साथ शुरू करें',
+  'general.start.desc': 'साइन इन करने पर ट्रे में शुरू होता है, शॉर्टकट के लिए तैयार।',
+
+  'folders.intro':
+    'इन फ़ोल्डरों की छवियाँ इंडेक्स होती हैं और नई छवियों के लिए देखी जाती हैं। नाम वही है जो in:name खोजता है; फ़ोल्डर का नाम बदलने या हटाने से उसकी छवियाँ इंडेक्स से बाहर हो जाती हैं।',
+  'folders.count': { one: '{count} फ़ोल्डर', other: '{count} फ़ोल्डर' },
+  'folders.images': { one: '{count} छवि', other: '{count} छवियाँ' },
+  'folders.imagesIndexed': {
+    one: '{count} छवि इंडेक्स की गई',
+    other: '{count} छवियाँ इंडेक्स की गईं',
+  },
+  'folders.summary': '{folders} · {images}',
+  'folders.nameLabel': 'खोज का नाम',
+  'folders.nameHint': 'in:name खोज में उपयोग होता है',
+  'folders.subfolders': 'उप-फ़ोल्डर',
+  'folders.open': 'फ़ाइल मैनेजर में खोलें',
+  'folders.remove': 'इंडेक्स से हटाएँ',
+  'folders.add': 'फ़ोल्डर जोड़ें',
+  'folders.empty': 'अभी कोई फ़ोल्डर नहीं। इंडेक्सिंग शुरू करने के लिए एक जोड़ें।',
+
+  'model.title': 'मॉडल: {name}',
+  'model.notInstalled': 'इंस्टॉल नहीं। Hugging Face से एक बार {size} का डाउनलोड; कुछ भी अपलोड नहीं होता।',
+  'model.downloading': 'डाउनलोड हो रहा है…',
+  'model.installed': 'इंस्टॉल है। इस PC पर {size}।',
+  'model.error': 'डाउनलोड विफल: {message}',
+  'model.progress': '{total} में से {done}',
+  'model.download': 'डाउनलोड करें',
+  'model.cancel': 'रद्द करें',
+  'model.remove': 'हटाएँ',
+  'model.source': '{name} · {license} · {source}',
+  'model.unavailable': 'इस बिल्ड में मॉडल डाउनलोड उपलब्ध नहीं हैं।',
+
+  'visual.toggle.title': 'छवियाँ जैसी दिखती हैं, उससे खोजें',
+  'visual.toggle.desc':
+    '"नेटवर्क आरेख" या "बार चार्ट" ढूँढता है, भले ही छवि में ऐसे शब्द न हों। पूरी तरह इसी PC पर चलता है।',
+  'visual.gpu.title': 'ग्राफ़िक्स कार्ड का उपयोग करें',
+  'visual.gpu.desc': 'DirectX 12 से कहीं तेज़ विज़ुअल इंडेक्सिंग। उपयुक्त GPU न मिलने पर प्रोसेसर पर चलता है।',
+
+  'meaning.toggle.title': 'छवियों के टेक्स्ट को अर्थ से खोजें',
+  'meaning.toggle.desc':
+    '"invoice" से "receipt" और "factura" भी मिलते हैं; "sign in" से "log on"। 100+ भाषाओं में काम करता है। पूरी तरह इसी PC पर चलता है।',
+
+  'indexing.onedrive.title': 'OneDrive के केवल-ऑनलाइन फ़ाइलें शामिल करें',
+  'indexing.onedrive.desc':
+    'क्लाउड की छवियाँ डाउनलोड करता है ताकि उन्हें पढ़ा जा सके। तब तक वे इस PC पर जगह लेती हैं जब तक OneDrive उन्हें मुक्त न करे।',
+  'indexing.workers.title': 'समानांतर वर्कर',
+  'indexing.workers.desc':
+    'एक साथ कितनी छवियाँ पढ़ी जाती हैं। ज़्यादा तेज़ लेकिन व्यस्त; इस PC में {count} लॉजिकल प्रोसेसर हैं।',
+  'indexing.workers.summary': {
+    one: '{count} वर्कर',
+    other: '{count} वर्कर',
+  },
+  'indexing.workers.increase': 'और वर्कर',
+  'indexing.workers.decrease': 'कम वर्कर',
+  'indexing.index.title': 'इंडेक्स',
+  'indexing.index.images': { one: '{count} छवि', other: '{count} छवियाँ' },
+  'indexing.index.withText': '{count} टेक्स्ट सहित',
+  'indexing.index.visual': '{count} विज़ुअल',
+  'indexing.index.byMeaning': '{count} अर्थ से',
+  'indexing.index.unreadable': '{count} अपठनीय',
+  'indexing.index.disk': 'डिस्क पर {size}',
+  'indexing.index.stats': '{images} · {withText} · {visual} · {byMeaning} · {unreadable} · {disk}',
+  'indexing.index.reindex': 'अभी री-इंडेक्स करें',
+  'indexing.index.rebuild': 'पुनर्निर्माण…',
+  'indexing.index.lastRun': 'अंतिम बार {date}',
+  'indexing.cache.title': 'थंबनेल कैश',
+  'indexing.cache.empty': 'खाली। छोटे प्रीव्यू तब बनते हैं जब खोज को उनकी ज़रूरत होती है।',
+  'indexing.cache.desc': '{files} प्रीव्यू में {size} उपयोग में',
+  'indexing.cache.clear': 'साफ़ करें',
+
+  'about.title': 'SnapFind के बारे में',
+  'about.desc': 'कोई भी स्क्रीनशॉट या छवि उसमें लिखे टेक्स्ट या उसके दिखने से ढूँढें। सब कुछ इसी PC पर रहता है।',
+  'about.version': 'SnapFind {version}',
+  'about.openData': 'डेटा फ़ोल्डर खोलें',
+  'about.openLog': 'लॉग खोलें',
+
+  'language.title': 'भाषा और क्षेत्र',
+  'language.desc': 'इंटरफ़ेस की भाषा, तारीख़ों, समय और संख्याओं के क्षेत्रीय प्रारूप, और टेक्स्ट की दिशा।',
+  'language.ui': 'इंटरफ़ेस की भाषा',
+  'language.region': 'क्षेत्र',
+  'language.region.system': 'भाषा के अनुसार',
+  'language.direction': 'टेक्स्ट की दिशा',
+  'language.direction.ltr': 'बाएँ से दाएँ',
+  'language.direction.rtl': 'दाएँ से बाएँ',
+  'language.preview': 'पूर्वावलोकन',
+  'language.previewValue': '{count} · {date} · {size}',
+
+  'unit.b': 'बाइट',
+  'unit.kb': 'KB',
+  'unit.mb': 'MB',
+  'unit.gb': 'GB',
+  'unit.tb': 'TB',
+};

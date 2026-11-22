@@ -2,10 +2,17 @@
 //! `src/tauri/events.ts` with typed payloads).
 
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { CaptureRequest, CaptureError, IndexProgress, OcrProgress } from '@/lib/db/types';
+import type {
+  CaptureRequest,
+  CaptureError,
+  EmbeddingProgress,
+  IndexProgress,
+  OcrProgress,
+} from '@/lib/db/types';
 
 export const INDEX_PROGRESS_EVENT = 'index-progress';
 export const OCR_PROGRESS_EVENT = 'ocr-progress';
+export const EMBEDDING_PROGRESS_EVENT = 'embedding-progress';
 export const FILENAME_SUGGESTIONS_EVENT = 'filename-suggestions';
 export const CAPTURE_ERROR_EVENT = 'capture-error';
 export const TRAY_CAPTURE_EVENT = 'tray-capture';
@@ -21,6 +28,13 @@ export function listenIndexProgress(
 
 export function listenOcrProgress(handler: (payload: OcrProgress) => void): Promise<UnlistenFn> {
   return listen<OcrProgress>(OCR_PROGRESS_EVENT, (event) => handler(event.payload));
+}
+
+/** Progress of the Jina embedding index (text and image channels). */
+export function listenEmbeddingProgress(
+  handler: (payload: EmbeddingProgress) => void,
+): Promise<UnlistenFn> {
+  return listen<EmbeddingProgress>(EMBEDDING_PROGRESS_EVENT, (event) => handler(event.payload));
 }
 
 export function listenFilenameSuggestions(

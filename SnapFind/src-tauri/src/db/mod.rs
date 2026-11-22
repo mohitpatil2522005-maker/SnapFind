@@ -1,8 +1,11 @@
+pub mod hybrid;
 pub mod migrations;
 pub mod models;
 pub mod queries;
 pub mod search;
 pub mod search_models;
+pub mod semantic;
+pub mod semantic_models;
 
 use std::sync::{Arc, Mutex, MutexGuard};
 

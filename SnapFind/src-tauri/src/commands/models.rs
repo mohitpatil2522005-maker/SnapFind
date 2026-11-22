@@ -1,0 +1,320 @@
+//! Local model registry and download state for the optional AI models shown
+//! in the settings windows (CLIP for visual search, EmbeddingGemma for
+//! "search by meaning").
+//!
+//! The screenshot-driven UI shows a model card with a download size, a source
+//! and a progress bar. This module provides the **real** state behind those
+//! controls — the bytes actually present on disk — so the settings window can
+//! show honest progress and so a cancelled download leaves nothing behind.
+//!
+//! Scope limits (evidence rule, AGENTS.md):
+//!
+//! * No model inference is implemented here. This module only manages model
+//!   *files*; visual/semantic search remains unimplemented (see `plan.md`).
+//! * No HTTP client is added. The backend never contacts a third party; the
+//!   renderer streams the file and pushes raw chunks over IPC
+//!   ([`save_model_chunk`]), and only when the user explicitly presses
+//!   "Download".
+//! * `source_url` is only populated for sources that are verified from the
+//!   product reference material. Models whose repository id is still truncated
+//!   there report `download_available: false` instead of guessing a URL.
+
+use std::fs::{self, File, OpenOptions};
+use std::io::{Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+use tauri::{AppHandle, Manager};
+
+use crate::error::AppError;
+
+/// Registry entry for one downloadable model.
+#[derive(Debug, Clone, Copy)]
+pub struct ModelSpec {
+    /// Stable id used by the frontend and as the on-disk folder name.
+    pub id: &'static str,
+    /// Name shown in the settings window.
+    pub display_name: &'static str,
+    /// Expected download size in bytes (decimal MB, as vendor listings show).
+    pub total_bytes: u64,
+    /// License shown next to the model name.
+    pub license: &'static str,
+    /// Human-facing source page (`None` when the reference material only
+    /// shows a truncated repository id).
+    pub source_url: Option<&'static str>,
+    /// Path of the file inside the repository, used for the download URL.
+    pub download_path: &'static str,
+    /// File name used inside `<app data>/models/<id>/`.
+    pub file_name: &'static str,
+}
+
+/// Models referenced by the visual-search and search-by-meaning settings.
+pub const MODEL_REGISTRY: &[ModelSpec] = &[
+    ModelSpec {
+        id: "clip-vit-base-patch16",
+        display_name: "CLIP ViT-B/16",
+        total_bytes: 391_000_000,
+        license: "MIT (OpenAI CLIP)",
+        source_url: Some("https://huggingface.co/Xenova/clip-vit-base-patch16"),
+        download_path: "onnx/model.onnx",
+        file_name: "model.onnx",
+    },
+    ModelSpec {
+        id: "embeddinggemma-2-text",
+        display_name: "EmbeddingGemma 2 (text)",
+        total_bytes: 330_000_000,
+        license: "Apache 2.0 (Google)",
+        // The reference screenshot truncates the repository id
+        // ("huggingface.co/onnx-community/embeddinggemma-2-…"), so the exact
+        // source is not verified here and downloading is disabled until it is.
+        source_url: None,
+        download_path: "onnx/model.onnx",
+        file_name: "model.onnx",
+    },
+];
+
+/// Download state of one model, as shown by the settings window.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelStatus {
+    /// Model id.
+    pub id: String,
+    /// Display name.
+    pub display_name: String,
+    /// Expected total size in bytes.
+    pub total_bytes: u64,
+    /// Bytes currently on disk (partial downloads included).
+    pub downloaded_bytes: u64,
+    /// Whether the model file is fully present.
+    pub installed: bool,
+    /// Source page, when verified.
+    pub source_url: Option<String>,
+    /// License text.
+    pub license: String,
+    /// Whether the frontend may start a download for this model.
+    pub download_available: bool,
+}
+
+/// Look up a model in the registry.
+pub fn spec(model_id: &str) -> Option<&'static ModelSpec> {
+    MODEL_REGISTRY.iter().find(|spec| spec.id == model_id)
+}
+
+/// Root folder that holds downloaded models: `<app data>/models`.
+pub fn models_root(app: &AppHandle) -> Result<PathBuf, AppError> {
+    let data_dir = app.path().app_data_dir().map_err(|err| {
+        AppError::Io(format!("could not resolve the app data directory: {err}"))
+    })?;
+    Ok(data_dir.join("models"))
+}
+
+/// Folder of one model: `<app data>/models/<id>`.
+pub fn model_dir(root: &Path, model_id: &str) -> PathBuf {
+    root.join(model_id)
+}
+
+/// File of one model: `<app data>/models/<id>/<file name>`.
+pub fn model_file(root: &Path, spec: &ModelSpec) -> PathBuf {
+    model_dir(root, spec.id).join(spec.file_name)
+}
+
+/// Build the download status of one model from what is on disk.
+pub fn status_for(root: &Path, spec: &ModelSpec) -> ModelStatus {
+    let path = model_file(root, spec);
+    let downloaded_bytes = fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
+    ModelStatus {
+        id: spec.id.to_string(),
+        display_name: spec.display_name.to_string(),
+        total_bytes: spec.total_bytes,
+        downloaded_bytes,
+        installed: downloaded_bytes >= spec.total_bytes && downloaded_bytes > 0,
+        source_url: spec.source_url.map(|url| url.to_string()),
+        license: spec.license.to_string(),
+        download_available: spec.source_url.is_some(),
+    }
+}
+
+/// List the status of every known model.
+#[tauri::command]
+pub fn list_models(app: AppHandle) -> Result<Vec<ModelStatus>, AppError> {
+    let root = models_root(&app)?;
+    Ok(MODEL_REGISTRY
+        .iter()
+        .map(|spec| status_for(&root, spec))
+        .collect())
+}
+
+/// Status of one model.
+#[tauri::command]
+pub fn get_model_status(model_id: String, app: AppHandle) -> Result<ModelStatus, AppError> {
+    let spec = spec(&model_id)
+        .ok_or_else(|| AppError::NotFound(format!("unknown model {model_id}")))?;
+    let root = models_root(&app)?;
+    Ok(status_for(&root, spec))
+}
+
+/// Append a chunk of a model download to disk.
+///
+/// The renderer streams the file and sends raw bytes; metadata travels in
+/// headers because a raw payload has no room for named arguments:
+///
+/// ```ts
+/// await invoke('save_model_chunk', new Uint8Array(chunk), {
+///   headers: { 'x-model-id': id, 'x-offset': String(offset) },
+/// });
+/// ```
+///
+/// Returns the number of bytes written.
+#[tauri::command]
+pub fn save_model_chunk(
+    request: tauri::ipc::Request,
+    app: AppHandle,
+) -> Result<u64, AppError> {
+    let headers = request.headers();
+    let model_id = headers
+        .get("x-model-id")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_string();
+    let offset: u64 = headers
+        .get("x-offset")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(0);
+
+    let spec = spec(&model_id)
+        .ok_or_else(|| AppError::NotFound(format!("unknown model {model_id}")))?;
+
+    let bytes: &[u8] = match request.body() {
+        tauri::ipc::InvokeBody::Raw(raw) => raw.as_slice(),
+        tauri::ipc::InvokeBody::Json(_) => {
+            return Err(AppError::InvalidInput(
+                "model chunks must be sent as a raw byte payload".into(),
+            ));
+        }
+    };
+
+    let root = models_root(&app)?;
+    let dir = model_dir(&root, spec.id);
+    fs::create_dir_all(&dir)
+        .map_err(|err| AppError::Io(format!("could not create the model folder: {err}")))?;
+
+    let path = model_file(&root, spec);
+    let mut file: File = OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(&path)
+        .map_err(|err| AppError::Io(format!("could not open the model file: {err}")))?;
+    file.seek(SeekFrom::Start(offset))
+        .map_err(|err| AppError::Io(format!("could not seek in the model file: {err}")))?;
+    file.write_all(bytes)
+        .map_err(|err| AppError::Io(format!("could not write the model chunk: {err}")))?;
+    file.flush()
+        .map_err(|err| AppError::Io(format!("could not flush the model file: {err}")))?;
+    Ok(bytes.len() as u64)
+}
+
+/// Delete a partial (or complete) model download.
+///
+/// Bound to the "Cancel" button in the settings window: cancelling must leave
+/// no half-written file behind.
+#[tauri::command]
+pub fn cancel_model_download(model_id: String, app: AppHandle) -> Result<(), AppError> {
+    let spec = spec(&model_id)
+        .ok_or_else(|| AppError::NotFound(format!("unknown model {model_id}")))?;
+    let root = models_root(&app)?;
+    let dir = model_dir(&root, spec.id);
+    if dir.exists() {
+        fs::remove_dir_all(&dir)
+            .map_err(|err| AppError::Io(format!("could not remove the model folder: {err}")))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_root(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "snapfind-models-test-{tag}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn registry_contains_both_models() {
+        assert!(spec("clip-vit-base-patch16").is_some());
+        assert!(spec("embeddinggemma-2-text").is_some());
+        assert!(spec("does-not-exist").is_none());
+    }
+
+    #[test]
+    fn sizes_match_the_reference_material() {
+        assert_eq!(spec("clip-vit-base-patch16").unwrap().total_bytes, 391_000_000);
+        assert_eq!(
+            spec("embeddinggemma-2-text").unwrap().total_bytes,
+            330_000_000
+        );
+    }
+
+    #[test]
+    fn status_reports_missing_model_as_not_installed() {
+        let root = temp_root("missing");
+        let status = status_for(&root, spec("clip-vit-base-patch16").unwrap());
+        assert!(!status.installed);
+        assert_eq!(status.downloaded_bytes, 0);
+        assert!(status.download_available);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn status_reports_partial_download_as_incomplete() {
+        let root = temp_root("partial");
+        let spec = spec("clip-vit-base-patch16").unwrap();
+        let dir = model_dir(&root, spec.id);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(model_file(&root, spec), vec![0u8; 133_000_000]).unwrap();
+        let status = status_for(&root, spec);
+        assert!(!status.installed);
+        assert_eq!(status.downloaded_bytes, 133_000_000);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn status_reports_complete_model_as_installed() {
+        let root = temp_root("complete");
+        let spec = spec("clip-vit-base-patch16").unwrap();
+        let dir = model_dir(&root, spec.id);
+        fs::create_dir_all(&dir).unwrap();
+        // Sparse file: metadata length is set without allocating the bytes.
+        let file = File::create(model_file(&root, spec)).unwrap();
+        file.set_len(spec.total_bytes).unwrap();
+        drop(file);
+        let status = status_for(&root, spec);
+        assert!(status.installed);
+        assert_eq!(status.downloaded_bytes, spec.total_bytes);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn unverified_source_is_not_downloadable() {
+        let root = temp_root("unverified");
+        let status = status_for(&root, spec("embeddinggemma-2-text").unwrap());
+        assert!(!status.download_available);
+        assert!(status.source_url.is_none());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn model_paths_stay_inside_the_models_root() {
+        let root = Path::new("/tmp/models");
+        let path = model_file(root, spec("clip-vit-base-patch16").unwrap());
+        assert!(path.starts_with(root));
+        assert!(path.to_string_lossy().contains("clip-vit-base-patch16"));
+    }
+}

@@ -8,6 +8,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
+    "build:nsis": "tauri build --bundles nsis",
+    "build:portable": "tauri build --bundles nsis && node scripts/build-portable.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

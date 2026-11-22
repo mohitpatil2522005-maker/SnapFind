@@ -1,9 +1,9 @@
 //! General settings: keyboard shortcut, start with Windows, theme.
 
-import { useObservableState } from '@legendapp/state/react';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { SettingsSection } from './SettingsSection';
+import { updateSetting, settings } from '@/state/settings';
 import type { AppSettings } from '@/state/settings';
 
 interface GeneralSettingsProps {
@@ -11,7 +11,7 @@ interface GeneralSettingsProps {
 }
 
 export function GeneralSettings({ settings }: GeneralSettingsProps) {
-  const s = useObservableState(settings);
+  const s = settings.get();
 
   return (
     <SettingsSection title="General" description="App-wide behavior and startup options.">
@@ -63,8 +63,8 @@ export function GeneralSettings({ settings }: GeneralSettingsProps) {
             </div>
             <Switch
               checked={s.start_with_windows === 'true'}
-              onCheckedChange={(checked) => {
-                // Settings update handled via IPC in SettingsSection or parent
+              onChange={(checked) => {
+                void updateSetting('start_with_windows', String(checked));
               }}
             />
           </div>

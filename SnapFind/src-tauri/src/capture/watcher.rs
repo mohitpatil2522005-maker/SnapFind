@@ -213,6 +213,13 @@ fn handle_new_file(
 
     let added = insert_image(&conn, &record)?;
     if added {
+        // Visual search embeds the file itself (no thumbnail exists yet); the
+        // worker skips it while the visual-search toggle is off.
+        crate::db::semantic::enqueue_embedding(
+            &conn,
+            &id,
+            crate::db::semantic_models::EmbeddingKind::Image,
+        )?;
         enqueue_ocr(&conn, &id, 10)?;
     }
     drop(conn);

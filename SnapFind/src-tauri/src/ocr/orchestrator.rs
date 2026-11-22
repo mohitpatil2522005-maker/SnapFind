@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_device_ai_apis::{DeviceAiApisExt, ImageSource, OcrOptions};
 
 use crate::capture::CaptureState;
@@ -19,6 +19,8 @@ use crate::db::models::OcrProgress;
 use crate::db::queries::{
     claim_next_job, complete_job, fail_job, get_setting, queue_status, upsert_ocr,
 };
+use crate::jina::indexer::{EmbeddingControl, start_worker as start_embedding_worker};
+use crate::jina::vector::EmbeddingCache;
 use crate::ocr::on_device::{normalize_result, platform_engine};
 use crate::ocr::{OcrControl, build_record};
 
@@ -159,12 +161,27 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
                     record.error.as_deref().unwrap_or("unknown"),
                 )
             } else {
-                upsert_ocr(&conn, &record).and_then(|_| complete_job(&conn, job.queue_id))
+                upsert_ocr(&conn, &record)
+                    .and_then(|_| {
+                        // Fresh OCR text changes the semantic vector for this
+                        // image, so re-queue it for the embedding worker.
+                        crate::db::semantic::enqueue_embedding(
+                            &conn,
+                            &job.image_id,
+                            crate::db::semantic_models::EmbeddingKind::Text,
+                        )
+                    })
+                    .and_then(|_| complete_job(&conn, job.queue_id))
             }
         };
         match &outcome {
             Ok(()) if record.error.is_none() => {
                 processed += 1;
+                // Pick up the text embedding job queued above. The embedding
+                // worker exits when its queue drains, so nudge it per success.
+                let cache = app.state::<Arc<EmbeddingCache>>();
+                let embedding_control = app.state::<Arc<EmbeddingControl>>();
+                start_embedding_worker(&app, &db, cache.inner(), embedding_control.inner());
                 // Watch-origin filename suggestions can now be upgraded from
                 // provisional (stem/date) to content-based ones.
                 crate::capture::on_ocr_completed(

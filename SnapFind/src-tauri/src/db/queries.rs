@@ -391,9 +391,22 @@ pub fn get_all_settings(
     conn: &Connection,
 ) -> Result<std::collections::HashMap<String, String>, AppError> {
     let mut stmt = conn.prepare("SELECT key, value FROM settings")?;
-    let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+    let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
+    let mut settings = std::collections::HashMap::new();
+    for row in rows {
+        let (key, value) = row?;
+        // Secrets are never sent to the frontend. The UI learns whether a key
+        // is configured from `get_semantic_status`.
+        if SECRET_SETTING_KEYS.contains(&key.as_str()) {
+            continue;
+        }
+        settings.insert(key, value);
+    }
+    Ok(settings)
 }
+
+/// Setting keys whose value must never cross the IPC boundary or be logged.
+pub const SECRET_SETTING_KEYS: &[&str] = &["jina_api_key"];
 
 pub fn library_stats(conn: &Connection) -> Result<LibraryStats, AppError> {
     let total_images = count_images(conn)?;

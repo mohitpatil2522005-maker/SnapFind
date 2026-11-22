@@ -1,9 +1,9 @@
 //! Search by meaning settings: semantic search, EmbeddingGemma model.
 
-import { useObservableState } from '@legendapp/state/react';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { SettingsSection } from './SettingsSection';
+import { updateSetting, settings } from '@/state/settings';
 import type { AppSettings } from '@/state/settings';
 
 interface MeaningSearchSettingsProps {
@@ -11,7 +11,7 @@ interface MeaningSearchSettingsProps {
 }
 
 export function MeaningSearchSettings({ settings }: MeaningSearchSettingsProps) {
-  const s = useObservableState(settings);
+  const s = settings.get();
 
   return (
     <SettingsSection
@@ -48,7 +48,9 @@ export function MeaningSearchSettings({ settings }: MeaningSearchSettingsProps) 
             </div>
             <Switch
               checked={s.meaning_search_enabled === 'true'}
-              onCheckedChange={() => {}}
+              onChange={(checked) => {
+                void updateSetting('meaning_search_enabled', String(checked));
+              }}
             />
           </div>
         </div>

@@ -2,8 +2,7 @@
 //! table. Defaults are seeded in migration `002_tags.sql`; this store holds
 //! the in-memory copy and persists changes via Tauri IPC.
 
-import { observable, observableDeep } from '@legendapp/state';
-import { synced } from '@legendapp/state/sync';
+import { observable } from '@legendapp/state';
 import { getSettings, setSetting } from '@/tauri/commands';
 
 export interface AppSettings {
@@ -23,8 +22,15 @@ export interface AppSettings {
   start_with_windows: string;
   visual_search_enabled: string;
   meaning_search_enabled: string;
+  gpu_acceleration_enabled: string;
   one_drive_placeholders_enabled: string;
   parallel_workers: string;
+  // Jina AI semantic ranking (see docs/jina-semantic-search.md). The API key
+  // itself lives in the backend only — it is never part of this store.
+  jina_rerank_enabled: string;
+  jina_text_model: string;
+  jina_omni_model: string;
+  jina_reranker_model: string;
 }
 
 const DEFAULTS: AppSettings = {
@@ -43,11 +49,16 @@ const DEFAULTS: AppSettings = {
   start_with_windows: 'false',
   visual_search_enabled: 'false',
   meaning_search_enabled: 'false',
+  gpu_acceleration_enabled: 'true',
   one_drive_placeholders_enabled: 'false',
   parallel_workers: '6',
+  jina_rerank_enabled: 'true',
+  jina_text_model: 'jina-embeddings-v5-text-small',
+  jina_omni_model: 'jina-embeddings-v5-omni-nano',
+  jina_reranker_model: 'jina-reranker-v3.5',
 };
 
-export const settings = observableDeep<AppSettings>({ ...DEFAULTS });
+export const settings = observable<AppSettings>({ ...DEFAULTS });
 
 let loaded = false;
 

@@ -218,6 +218,11 @@ pub fn save_captured_screenshot(
         deleted_at: None,
     };
     insert_image(&conn, &record)?;
+    crate::db::semantic::enqueue_embedding(
+        &conn,
+        &image_id,
+        crate::db::semantic_models::EmbeddingKind::Image,
+    )?;
     enqueue_ocr(&conn, &image_id, 10)?;
 
     state.dismiss(&id);

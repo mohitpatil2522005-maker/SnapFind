@@ -29,6 +29,12 @@ base64 = "0.22"
 exif = { version = "0.6", package = "kamadak-exif" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 notify = "8"
+# Jina AI cloud ranking (semantic text + multimodal image embeddings and
+# reranking). Only the API endpoints are called; images are never uploaded by
+# default (docs/semantic-search-jina.md). `native-tls` uses OS TLS (Schannel on
+# Windows, Security framework on macOS) so no vendored TLS C/asm toolchain is
+# needed for the desktop build.
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "native-tls"] }
 rusqlite = { version = "0.31", features = ["bundled"] }
 screenshots = "0.8"
 serde = { version = "1", features = ["derive"] }

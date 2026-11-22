@@ -1,0 +1,159 @@
+//! English catalog — source of truth for message keys.
+
+import type { Catalog, MessageValue } from '../types';
+
+export const en = {
+  // Chrome / hub -----------------------------------------------------------------
+  'app.title': 'SnapFind Settings',
+  'app.shortName': 'SnapFind',
+  'nav.backToHub': 'All settings',
+  'hub.title': 'Settings',
+  'hub.subtitle':
+    'Pick an option to configure it. Each one opens in its own window.',
+
+  // Sections --------------------------------------------------------------------
+  'section.general': 'General',
+  'section.folders': 'Folders',
+  'section.visual': 'Visual search',
+  'section.meaning': 'Search by meaning',
+  'section.indexing': 'Indexing',
+  'section.language': 'Language & region',
+  'section.about': 'About',
+
+  // Shared ----------------------------------------------------------------------
+  'common.on': 'On',
+  'common.off': 'Off',
+  'common.unavailable': 'Not available in this build',
+  'common.error': 'Something went wrong: {message}',
+  'common.confirm': 'Remove?',
+  'common.cancel': 'Cancel',
+  'common.close': 'Close',
+
+  // General ---------------------------------------------------------------------
+  'general.shortcut.title': 'Keyboard shortcut',
+  'general.shortcut.desc':
+    'Opens SnapFind from anywhere. Checked against shortcuts other apps already use.',
+  'general.shortcut.current': 'Current shortcut',
+  'general.shortcut.keyLabel': 'Key',
+  'general.shortcut.status.registered': 'Registered',
+  'general.shortcut.status.conflict': 'Already used by another app',
+  'general.shortcut.status.error': 'Could not register this shortcut',
+  'general.start.title': 'Start with Windows',
+  'general.start.desc':
+    'Starts in the tray when you sign in, ready for the shortcut.',
+
+  // Folders ---------------------------------------------------------------------
+  'folders.intro':
+    'Images in these folders are indexed and watched for new ones. The name is what in:name searches; renaming or removing a folder takes its images out of the index.',
+  'folders.count': { one: '{count} folder', other: '{count} folders' },
+  'folders.images': { one: '{count} image', other: '{count} images' },
+  'folders.imagesIndexed': {
+    one: '{count} image indexed',
+    other: '{count} images indexed',
+  },
+  'folders.summary': '{folders} · {images}',
+  'folders.nameLabel': 'Search name',
+  'folders.nameHint': 'Used by in:name searches',
+  'folders.subfolders': 'Subfolders',
+  'folders.open': 'Open in file manager',
+  'folders.remove': 'Remove from index',
+  'folders.add': 'Add folder',
+  'folders.empty': 'No folders yet. Add one to start indexing.',
+
+  // Model downloads (shared by Visual search / Search by meaning) ----------------
+  'model.title': 'Model: {name}',
+  'model.notInstalled':
+    'Not installed. One-time {size} download from Hugging Face; nothing is uploaded.',
+  'model.downloading': 'Downloading…',
+  'model.installed': 'Installed. {size} on this PC.',
+  'model.error': 'Download failed: {message}',
+  'model.progress': '{done} of {total}',
+  'model.download': 'Download',
+  'model.cancel': 'Cancel',
+  'model.remove': 'Remove',
+  'model.source': '{name} · {license} · {source}',
+  'model.unavailable': 'Model downloads are not available in this build.',
+
+  // Visual search ---------------------------------------------------------------
+  'visual.toggle.title': 'Search by what images look like',
+  'visual.toggle.desc':
+    'Finds “network diagram” or “bar chart” even when the image contains no such words. Runs entirely on this PC.',
+  'visual.gpu.title': 'Use the graphics card',
+  'visual.gpu.desc':
+    'Much faster visual indexing through DirectX 12. Falls back to the processor when no suitable GPU is found.',
+
+  // Search by meaning -----------------------------------------------------------
+  'meaning.toggle.title': 'Search the text in images by what it means',
+  'meaning.toggle.desc':
+    '“invoice” also finds “receipt” and “factura”; “sign in” finds “log on”. Works across 100+ languages. Runs entirely on this PC.',
+
+  // Indexing --------------------------------------------------------------------
+  'indexing.onedrive.title': 'Include OneDrive online-only files',
+  'indexing.onedrive.desc':
+    'Downloads cloud-only images so they can be read. They then take space on this PC until OneDrive frees it.',
+  'indexing.workers.title': 'Parallel workers',
+  'indexing.workers.desc':
+    'How many images are read at once. More is faster but busier; this PC has {count} logical processors.',
+  'indexing.workers.summary': {
+    one: '{count} worker',
+    other: '{count} workers',
+  },
+  'indexing.workers.increase': 'More workers',
+  'indexing.workers.decrease': 'Fewer workers',
+  'indexing.index.title': 'Index',
+  'indexing.index.images': { one: '{count} image', other: '{count} images' },
+  'indexing.index.withText': '{count} with text',
+  'indexing.index.visual': '{count} visual',
+  'indexing.index.byMeaning': '{count} by meaning',
+  'indexing.index.unreadable': '{count} unreadable',
+  'indexing.index.disk': '{size} on disk',
+  'indexing.index.stats':
+    '{images} · {withText} · {visual} · {byMeaning} · {unreadable} · {disk}',
+  'indexing.index.reindex': 'Re-index now',
+  'indexing.index.rebuild': 'Rebuild…',
+  'indexing.index.lastRun': 'Last run {date}',
+  'indexing.cache.title': 'Thumbnail cache',
+  'indexing.cache.empty':
+    'Empty. Small previews are made as Command Palette searches need them.',
+  'indexing.cache.desc': '{size} used by {files} previews',
+  'indexing.cache.clear': 'Clear',
+
+  // About -----------------------------------------------------------------------
+  'about.title': 'About SnapFind',
+  'about.desc':
+    'Find any screenshot or image by the text in it or by what it looks like. Everything stays on this PC.',
+  'about.version': 'SnapFind {version}',
+  'about.openData': 'Open data folder',
+  'about.openLog': 'Open log',
+
+  // Language & region -----------------------------------------------------------
+  'language.title': 'Language & region',
+  'language.desc':
+    'Interface language, regional formats for dates, times and numbers, and text direction.',
+  'language.ui': 'Interface language',
+  'language.region': 'Region',
+  'language.region.system': 'Match language',
+  'language.direction': 'Text direction',
+  'language.direction.ltr': 'Left to right',
+  'language.direction.rtl': 'Right to left',
+  'language.preview': 'Preview',
+  'language.previewValue': '{count} · {date} · {size}',
+
+  // Byte units (localized symbols; SI-style symbols stay as-is where natural) ----
+  'unit.b': 'B',
+  'unit.kb': 'KB',
+  'unit.mb': 'MB',
+  'unit.gb': 'GB',
+  'unit.tb': 'TB',
+} satisfies Catalog;
+
+export type MessageKey = keyof typeof en;
+
+/**
+ * Every other catalog must cover exactly these keys. Plain messages stay plain
+ * strings; plural messages accept the full set of LDML plural categories (Arabic
+ * needs `zero/two/few/many`, English only `one/other`).
+ */
+export type TypedCatalog = {
+  [K in MessageKey]: (typeof en)[K] extends string ? string : MessageValue;
+};

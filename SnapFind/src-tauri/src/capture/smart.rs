@@ -296,24 +296,69 @@ pub fn register_hotkey(app: &AppHandle, state: CaptureState, db: DbState) {
                 .ok()
                 .flatten()
         })
-        .unwrap_or_else(|| "CmdOrCtrl+Shift+F".into());
-    if let Some(search_shortcut) = parse_shortcut(&search_key) {
-        let _ = app
-            .global_shortcut()
-            .on_shortcut(search_shortcut, move |app, _, event| {
-                if event.state == ShortcutState::Pressed {
-                    if let Some(window) = app.get_webview_window("main") {
-                        let _ = window.show();
-                        let _ = window.set_focus();
-                    }
-                    let _ = app.emit("search-summoned", ());
-                }
-            });
+        .unwrap_or_else(|| DEFAULT_SEARCH_HOTKEY.into());
+    if let Err(err) = register_search_hotkey(app, &search_key) {
+        tracing::error!(error = %err, "failed to register the search hotkey");
     }
 }
 
+/// Default accelerator that summons SnapFind from anywhere.
+pub const DEFAULT_SEARCH_HOTKEY: &str = "CmdOrCtrl+Shift+F";
+
+/// Shortcut currently bound to "summon SnapFind".
+///
+/// Tracked so the settings window can replace the binding at runtime instead
+/// of requiring a restart.
+static SEARCH_HOTKEY: std::sync::Mutex<Option<Shortcut>> = std::sync::Mutex::new(None);
+
+/// Register (or replace) the global shortcut that summons SnapFind.
+///
+/// `shortcut` uses the accelerator syntax accepted by [`parse_shortcut`],
+/// e.g. `"Ctrl+Alt+Shift+S"`. The previous binding is unregistered first, so
+/// the user can change the shortcut in Settings and use it immediately.
+pub fn register_search_hotkey(app: &AppHandle, shortcut: &str) -> Result<(), String> {
+    let parsed = parse_shortcut(shortcut)
+        .ok_or_else(|| format!("could not parse the shortcut {shortcut:?}"))?;
+
+    if let Ok(mut current) = SEARCH_HOTKEY.lock() {
+        if let Some(previous) = current.take() {
+            if let Err(err) = app.global_shortcut().unregister(previous) {
+                tracing::warn!(error = %err, "could not unregister the previous search hotkey");
+            }
+        }
+    }
+
+    app.global_shortcut()
+        .on_shortcut(parsed, move |app, _, event| {
+            if event.state == ShortcutState::Pressed {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+                let _ = app.emit("search-summoned", ());
+            }
+        })
+        .map_err(|err| err.to_string())?;
+
+    if let Ok(mut current) = SEARCH_HOTKEY.lock() {
+        *current = Some(parsed);
+    }
+    tracing::info!(?parsed, "registered the search hotkey");
+    Ok(())
+}
+
+/// Validate an accelerator string without registering it.
+///
+/// Used by the settings command so an invalid shortcut is rejected before it
+/// is persisted.
+pub fn validate_shortcut(shortcut: &str) -> Result<(), String> {
+    parse_shortcut(shortcut)
+        .map(|_| ())
+        .ok_or_else(|| format!("could not parse the shortcut {shortcut:?}"))
+}
+
 /// Parse `"CmdOrCtrl+Shift+S"`-style accelerators into a `Shortcut`.
-fn parse_shortcut(s: &str) -> Option<Shortcut> {
+pub fn parse_shortcut(s: &str) -> Option<Shortcut> {
     let mut mods = Modifiers::empty();
     let mut code = None;
     for part in s.split('+') {
@@ -323,6 +368,8 @@ fn parse_shortcut(s: &str) -> Option<Shortcut> {
             "shift" => mods |= Modifiers::SHIFT,
             "alt" | "option" => mods |= Modifiers::ALT,
             "cmd" | "command" | "meta" | "super" | "cmdorctrl" => mods |= CMD_MOD,
+            // The settings window shows a "Win" chip (the Windows key).
+            "win" | "windows" => mods |= Modifiers::SUPER,
             "" => {}
             _ => code = Some(code_from_key(&p)?),
         }

@@ -1,7 +1,7 @@
 use rusqlite::{Connection, Result};
 
 /// Highest schema version this binary knows how to apply.
-pub const CURRENT_VERSION: i32 = 3;
+pub const CURRENT_VERSION: i32 = 4;
 
 /// Bring a connection up to CURRENT_VERSION. Each SQL file records its own
 /// version row, so no extra inserts are needed here. Forward-only.
@@ -39,6 +39,9 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         }
         if current < 3 {
             conn.execute_batch(include_str!("migrations/003_sync.sql"))?;
+        }
+        if current < 4 {
+            conn.execute_batch(include_str!("migrations/004_semantic.sql"))?;
         }
         Ok(())
     })();

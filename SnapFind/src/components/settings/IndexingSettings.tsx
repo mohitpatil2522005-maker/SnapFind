@@ -1,8 +1,8 @@
 //! Indexing settings: OneDrive placeholders, parallel workers, cache, re-index.
 
 import { useCallback, useEffect, useState } from 'react';
-import { useObservableState } from '@legendapp/state/react';
 import { Switch } from '@/components/ui/switch';
+import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { SettingsSection } from './SettingsSection';
 import {
@@ -11,6 +11,7 @@ import {
   rebuildSearchIndex,
   getStats,
 } from '@/tauri/commands';
+import { updateSetting, settings } from '@/state/settings';
 import type { AppSettings } from '@/state/settings';
 
 interface IndexingSettingsProps {
@@ -18,7 +19,7 @@ interface IndexingSettingsProps {
 }
 
 export function IndexingSettings({ settings }: IndexingSettingsProps) {
-  const s = useObservableState(settings);
+  const s = settings.get();
   const [cache, setCache] = useState<{ files: number; bytes: number } | null>(null);
   const [stats, setStats] = useState<{
     totalImages: number;
@@ -80,7 +81,9 @@ export function IndexingSettings({ settings }: IndexingSettingsProps) {
             </div>
             <Switch
               checked={s.one_drive_placeholders_enabled === 'true'}
-              onCheckedChange={() => {}}
+              onChange={(checked) => {
+                void updateSetting('one_drive_placeholders_enabled', String(checked));
+              }}
             />
           </div>
         </div>
@@ -98,7 +101,16 @@ export function IndexingSettings({ settings }: IndexingSettingsProps) {
             <div className="flex items-center gap-2">
               <input
                 type="number"
+                min={1}
+                max={16}
                 defaultValue={s.parallel_workers}
+                key={s.parallel_workers}
+                onBlur={(e) => {
+                  const raw = Number.parseInt(e.target.value, 10);
+                  const workers = Number.isNaN(raw) ? 6 : Math.min(16, Math.max(1, raw));
+                  e.target.value = String(workers);
+                  void updateSetting('parallel_workers', String(workers));
+                }}
                 className="w-16 rounded border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800"
               />
               <span className="text-xs text-slate-500">workers</span>

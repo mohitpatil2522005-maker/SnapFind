@@ -8,6 +8,8 @@ mod capture;
 mod commands;
 mod db;
 mod error;
+mod i18n;
+mod jina;
 mod ocr;
 mod utils;
 
@@ -18,6 +20,8 @@ use tauri::tray::TrayIconBuilder;
 use tauri::{Emitter, Manager};
 
 use crate::db::{DbState, open};
+use crate::jina::indexer::EmbeddingControl;
+use crate::jina::vector::EmbeddingCache;
 use crate::ocr::OcrControl;
 
 #[tauri::command]
@@ -46,8 +50,12 @@ pub fn run() {
             let db = DbState(Arc::new(std::sync::Mutex::new(conn)));
 
             let ocr_control = Arc::new(OcrControl::new());
+            let embedding_cache = Arc::new(EmbeddingCache::new());
+            let embedding_control = Arc::new(EmbeddingControl::new());
             app.manage(db.clone());
             app.manage(ocr_control.clone());
+            app.manage(embedding_cache.clone());
+            app.manage(embedding_control.clone());
             app.manage(capture::CaptureState::new());
             let capture_state = app.state::<capture::CaptureState>().inner().clone();
             if let Ok(conn) = app.state::<DbState>().lock() {
@@ -56,6 +64,12 @@ pub fn run() {
 
             capture::smart::cleanup_temp_captures();
             ocr::orchestrator::start_worker(app.handle(), &db, &ocr_control, &capture_state);
+            jina::indexer::start_worker(
+                app.handle(),
+                &db,
+                &embedding_cache,
+                &embedding_control,
+            );
             capture::smart::register_hotkey(app.handle(), capture_state.clone(), db.clone());
             capture::watcher::start_watcher(app.handle().clone(), db, capture_state);
 
@@ -126,9 +140,26 @@ pub fn run() {
             commands::ocr::retry_failed_ocr,
             commands::settings::get_settings,
             commands::settings::set_setting,
+            commands::settings::set_search_hotkey,
+            commands::settings::get_supported_locales,
+            commands::settings::get_ocr_language_suggestions,
+            commands::models::list_models,
+            commands::models::get_model_status,
+            commands::models::save_model_chunk,
+            commands::models::cancel_model_download,
             commands::search::search_images,
             commands::search::list_search_folders,
             commands::search::rebuild_search_index,
+            commands::semantic::get_semantic_status,
+            commands::semantic::start_semantic_index,
+            commands::semantic::pause_semantic_index,
+            commands::semantic::resume_semantic_index,
+            commands::semantic::rebuild_semantic_index,
+            commands::semantic::retry_failed_embeddings,
+            commands::semantic::set_jina_api_key,
+            commands::semantic::clear_jina_api_key,
+            commands::semantic::test_jina_connection,
+            commands::semantic::jina_key_configured,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

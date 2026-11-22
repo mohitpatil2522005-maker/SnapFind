@@ -147,6 +147,13 @@ fn import_one(
     let dest = thumb_dir.join(format!("{id}.jpg"));
     generate_thumbnail(file, &dest, THUMBNAIL_MAX_DIM)?;
     set_thumbnail_path(conn, &id, &dest.to_string_lossy())?;
+    // Visual search needs the thumbnail; the worker ignores this job while the
+    // visual-search toggle is off.
+    crate::db::semantic::enqueue_embedding(
+        conn,
+        &id,
+        crate::db::semantic_models::EmbeddingKind::Image,
+    )?;
     enqueue_ocr(conn, &id, 0)?;
     Ok(true)
 }

@@ -1,0 +1,47 @@
+// Produces `portable.exe` from the release build produced by the repo's existing
+// Tauri bundle configuration.
+//
+// Tauri v2 has no "portable" bundle target (`--bundles` only accepts `msi` and
+// `nsis`), so a portable build is the release binary itself: the frontend assets
+// and icons are embedded into the executable by `tauri-build`, and there are no
+// `bundle.resources` entries, so the exe runs from any folder with no
+// installation step.
+//
+// Usage: node scripts/build-portable.mjs
+
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const scriptDir = dirname(fileURLToPath(import.meta.url));
+const appDir = resolve(scriptDir, '..');
+const targetDir = process.env.CARGO_TARGET_DIR
+  ? resolve(appDir, process.env.CARGO_TARGET_DIR)
+  : join(appDir, 'src-tauri', 'target');
+const releaseDir = join(targetDir, 'release');
+const sourceExe = join(releaseDir, 'snapfind.exe');
+const outDir = join(releaseDir, 'bundle', 'portable');
+const outExe = join(outDir, 'portable.exe');
+
+if (!existsSync(sourceExe)) {
+  console.error(
+    `Missing ${sourceExe}.\n` +
+      'Run the release build first:  npm run tauri build -- --bundles nsis',
+  );
+  process.exit(1);
+}
+
+mkdirSync(outDir, { recursive: true });
+copyFileSync(sourceExe, outExe);
+
+const sha256 = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
+const sizeMb = (p) => (statSync(p).size / (1024 * 1024)).toFixed(2);
+
+console.log(`portable.exe written: ${outExe}`);
+console.log(`  size:   ${sizeMb(outExe)} MiB`);
+console.log(`  sha256: ${sha256(outExe)}`);
+console.log(`  source: ${sourceExe} (${sizeMb(sourceExe)} MiB)`);
+console.log(
+  '  note:   user data is still written to %APPDATA%\\com.mohit.snapfind (relative-config portable mode is not implemented).',
+);

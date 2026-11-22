@@ -1,19 +1,38 @@
-//! Tauri commands for the search subsystem.
+//! Tauri commands for the search subsystem. `search_images` is async because
+//! the hybrid path may call the Jina API for query embeddings and reranking;
+//! the work runs on a blocking thread so the UI never stalls.
+
+use std::sync::Arc;
 
 use tauri::State;
 
 use crate::db::DbState;
-use crate::db::search as search_db;
+use crate::db::search::{self as search_db, SemanticContext};
 use crate::db::search_models::{FolderInfo, SearchPage, SearchQuery};
 use crate::error::AppError;
+use crate::jina::load_config;
+use crate::jina::vector::EmbeddingCache;
 
 #[tauri::command]
-pub fn search_images(
+pub async fn search_images(
     query: SearchQuery,
     state: State<'_, DbState>,
+    cache: State<'_, Arc<EmbeddingCache>>,
 ) -> Result<SearchPage, AppError> {
-    let conn = state.lock()?;
-    search_db::search(&conn, &query).map_err(|e| AppError::Database(e.to_string()))
+    let db = state.inner().clone();
+    let cache = Arc::clone(cache.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn = db.lock()?;
+        let config = load_config(&conn);
+        let context = SemanticContext {
+            config: &config,
+            cache: cache.as_ref(),
+        };
+        search_db::search_with(&conn, &query, Some(&context))
+            .map_err(|e| AppError::Database(e.to_string()))
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("search task failed: {err}")))?
 }
 
 #[tauri::command]

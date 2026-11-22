@@ -1,27 +1,25 @@
-//! Label component — Radix UI primitive wrapper.
+//! Label component — simple HTML label with standard styling.
 
 import * as React from 'react';
-import * as LabelPrimitive from '@radix-ui/react-label';
 import { cn } from '@/lib/utils/cn';
 
 interface LabelProps
-  extends React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> {}
+  extends React.LabelHTMLAttributes<HTMLLabelElement> {}
 
 const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
-  function Label(props, ref) {
-    const { className, ...rest } = props;
+  function Label({ className, ...props }, ref) {
     return (
-      <LabelPrimitive.Root
+      <label
         ref={ref}
         className={cn(
-          'px-2 py-1.5 text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
+          'px-2 py-1.5 text-sm font-medium leading-none',
           className
         )}
-        {...rest}
+        {...props}
       />
     );
   }
 );
-Label.displayName = LabelPrimitive.Root.displayName;
+Label.displayName = 'Label';
 
 export { Label };

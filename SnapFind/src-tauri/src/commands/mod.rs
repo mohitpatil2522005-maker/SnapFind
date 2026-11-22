@@ -3,6 +3,8 @@
 
 pub mod capture;
 pub mod images;
+pub mod models;
 pub mod ocr;
 pub mod search;
+pub mod semantic;
 pub mod settings;

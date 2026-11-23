@@ -24,7 +24,8 @@ import { useOcrQueue } from '@/hooks/use-ocr';
 import { useCapture } from '@/hooks/use-capture';
 
 import { Button } from '@/components/ui/button';
-import { GearIcon } from '@/components/ui/icons';
+import { GearIcon, MoonIcon, SunIcon } from '@/components/ui/icons';
+import { useTheme } from '@/lib/use-theme';
 import { SearchBar } from '@/components/search/SearchBar';
 import { SearchFiltersPanel } from '@/components/search/SearchFilters';
 import { SearchResults } from '@/components/search/SearchResults';
@@ -48,6 +49,7 @@ export default function App() {
   const search = useSearch();
   const ocr = useOcrQueue();
   const capture = useCapture();
+  const { theme, resolved, toggleTheme } = useTheme();
 
   const [selected, setSelected] = useState<ImageRecord | null>(null);
   const [folders, setFolders] = useState<FolderInfo[]>([]);
@@ -179,6 +181,23 @@ export default function App() {
             </Button>
             <Button size="sm" onClick={() => void chooseFolder()} disabled={importing}>
               {importing ? 'Importing…' : 'Import folder'}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => void toggleTheme()}
+              aria-label={
+                theme === 'system'
+                  ? 'Use system theme'
+                  : `Switch to ${resolved === 'dark' ? 'light' : 'dark'} theme`
+              }
+              title={theme === 'system' ? 'Theme: system' : `Theme: ${theme}`}
+            >
+              {resolved === 'dark' ? (
+                <SunIcon className="size-4" />
+              ) : (
+                <MoonIcon className="size-4" />
+              )}
             </Button>
             <Button
               size="sm"

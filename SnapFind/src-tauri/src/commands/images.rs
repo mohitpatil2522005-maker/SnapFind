@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use base64::Engine;
 use serde::{Deserialize, Serialize};
-use sysinfo::System;
+use sysinfo::Disks;
 use tauri::{AppHandle, Emitter, Manager, State};
 use uuid::Uuid;
 use walkdir::WalkDir;
@@ -898,14 +898,14 @@ pub struct DriveInfo {
 #[tauri::command]
 pub fn list_drives() -> Result<Vec<DriveInfo>, AppError> {
     let mut drives = Vec::new();
-    let system = sysinfo::System::new_all();
-    for disk in system.disks() {
+    let disks = Disks::new_with_refreshed_list();
+    for disk in &disks {
         let path = disk.mount_point().to_string_lossy().to_string();
         let name = disk.name().to_string_lossy().to_string();
         let total_space = disk.total_space();
         let available_space = disk.available_space();
         let is_removable = disk.is_removable();
-        let file_system = String::from_utf8_lossy(disk.file_system()).to_string();
+        let file_system = disk.file_system().to_string_lossy().to_string();
         let file_system = if file_system.is_empty() { None } else { Some(file_system) };
 
         // On Windows, sysinfo returns drive letters like "C:\\", normalize to "C:"

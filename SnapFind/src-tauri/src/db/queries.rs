@@ -102,6 +102,30 @@ pub fn get_image(conn: &Connection, id: &str) -> Result<Option<ImageRecord>, App
     Ok(image)
 }
 
+/// Fetch several images by id in one round trip. Missing ids are skipped, so
+/// callers get a result no longer than `ids`. Order is not guaranteed.
+pub fn get_images(conn: &Connection, ids: &[String]) -> Result<Vec<ImageRecord>, AppError> {
+    // Stay well under SQLITE_MAX_VARIABLE_NUMBER on older builds.
+    const CHUNK: usize = 400;
+    let mut out = Vec::with_capacity(ids.len());
+    for chunk in ids.chunks(CHUNK) {
+        if chunk.is_empty() {
+            continue;
+        }
+        let placeholders = std::iter::repeat("?")
+            .take(chunk.len())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!("SELECT {IMAGE_COLUMNS} FROM images WHERE id IN ({placeholders})");
+        let mut stmt = conn.prepare(&sql)?;
+        let params: Vec<&dyn rusqlite::ToSql> =
+            chunk.iter().map(|id| id as &dyn rusqlite::ToSql).collect();
+        let rows = stmt.query_map(params.as_slice(), row_to_image)?;
+        out.extend(rows.collect::<rusqlite::Result<Vec<_>>>()?);
+    }
+    Ok(out)
+}
+
 pub fn list_images(
     conn: &Connection,
     limit: u32,

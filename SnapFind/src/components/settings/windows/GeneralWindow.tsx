@@ -6,10 +6,11 @@ import { useState } from 'react';
 import { useSelector } from '@legendapp/state/react';
 
 import { useI18n } from '@/lib/i18n';
+import { useTheme, type Theme } from '@/lib/use-theme';
 import { settings as settingsStore, updateSetting } from '@/state/settings';
 import { setSearchHotkey } from '@/tauri/commands';
 import { openSettingsWindow } from '@/tauri/settings-windows';
-import { KeyboardIcon, PowerIcon } from '@/components/ui/icons';
+import { KeyboardIcon, MoonIcon, PowerIcon, SunIcon } from '@/components/ui/icons';
 import { useFocusRequests } from '../focus';
 import { FOCUS } from '../focusIds';
 import { SettingsWindowShell, type SectionWindowProps } from '../SettingsWindowShell';
@@ -28,6 +29,7 @@ export function GeneralWindow({ focusId }: SectionWindowProps) {
   useFocusRequests(focusId);
   const { t } = useI18n();
   const state = useSelector(() => settingsStore.get());
+  const { theme, setTheme } = useTheme();
   const [hotkeyStatus, setHotkeyStatus] = useState<HotkeyStatus>('idle');
 
   const shortcut = parseShortcut(state.search_hotkey || 'Ctrl+Shift+S');
@@ -47,6 +49,45 @@ export function GeneralWindow({ focusId }: SectionWindowProps) {
   return (
     <SettingsWindowShell title={t('section.general')} onBack={() => void openSettingsWindow('hub')}>
       <div className="mt-8 space-y-3">
+        {/* Appearance lives beside the shortcut so light/dark is settable from
+            Settings too — the header button is a separate, dedicated control. */}
+        <SettingRow
+          as="div"
+          icon={theme === 'dark' ? <MoonIcon /> : <SunIcon />}
+          testId="general-appearance"
+          title={t('appearance.title')}
+          description={t('appearance.desc')}
+          children={
+            <div
+              role="group"
+              aria-label={t('appearance.title')}
+              className="flex items-center gap-1 rounded-xl bg-sf-field p-1"
+            >
+              {(
+                [
+                  ['system', t('appearance.system')],
+                  ['light', t('appearance.light')],
+                  ['dark', t('appearance.dark')],
+                ] as Array<[Theme, string]>
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={theme === value}
+                  onClick={() => setTheme(value)}
+                  className={
+                    theme === value
+                      ? 'rounded-lg bg-sf-accent px-2.5 py-1 text-xs font-medium text-sf-on-accent'
+                      : 'rounded-lg px-2.5 py-1 text-xs font-medium text-sf-muted hover:bg-sf-card-hover'
+                  }
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          }
+        />
+
         <SettingRow
           as="div"
           icon={<KeyboardIcon />}

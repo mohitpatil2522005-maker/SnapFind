@@ -16,6 +16,11 @@ import type {
   SearchPage,
   SearchQuery,
   SemanticStatus,
+  GroupImage,
+  GroupMember,
+  GroupingReport,
+  VisualGroup,
+  VisualSearchResponse,
 } from '@/lib/db/types';
 
 // ---------------------------------------------------------------------------
@@ -281,4 +286,64 @@ export function rebuildSemanticIndex(): Promise<SemanticStatus> {
 /** Re-arm embedding jobs that exhausted their retries. */
 export function retryFailedEmbeddings(): Promise<SemanticStatus> {
   return invoke<SemanticStatus>('retry_failed_embeddings');
+}
+
+// ---------------------------------------------------------------------------
+// Visual model: search with an image + virtual photo groups
+// ---------------------------------------------------------------------------
+
+/** Search the library with an image from disk (exact + look-alike matches). */
+export function searchByImage(path: string, limit?: number): Promise<VisualSearchResponse> {
+  return invoke<VisualSearchResponse>('search_by_image', { path, limit: limit ?? null });
+}
+
+/** Re-use an imported image's stored visual vector ("Find similar"). */
+export function searchSimilarImages(
+  imageId: string,
+  limit?: number,
+): Promise<VisualSearchResponse> {
+  return invoke<VisualSearchResponse>('search_similar_images', {
+    imageId,
+    limit: limit ?? null,
+  });
+}
+
+export function getImageGroups(): Promise<VisualGroup[]> {
+  return invoke<VisualGroup[]>('get_image_groups');
+}
+
+export function getGroupMembers(groupId: string): Promise<GroupMember[]> {
+  return invoke<GroupMember[]>('get_group_members', { groupId });
+}
+
+export function getGroupImages(groupId: string): Promise<GroupImage[]> {
+  return invoke<GroupImage[]>('get_group_images', { groupId });
+}
+
+export function getImageGroupsForImage(imageId: string): Promise<VisualGroup[]> {
+  return invoke<VisualGroup[]>('get_image_groups_for_image', { imageId });
+}
+
+export function rebuildImageGroups(): Promise<GroupingReport> {
+  return invoke<GroupingReport>('rebuild_image_groups');
+}
+
+export function createImageGroup(name: string): Promise<VisualGroup> {
+  return invoke<VisualGroup>('create_image_group', { name });
+}
+
+export function renameImageGroup(groupId: string, name: string): Promise<VisualGroup> {
+  return invoke<VisualGroup>('rename_image_group', { groupId, name });
+}
+
+export function deleteImageGroup(groupId: string): Promise<void> {
+  return invoke('delete_image_group', { groupId });
+}
+
+export function addImageToGroup(groupId: string, imageId: string): Promise<void> {
+  return invoke('add_image_to_group', { groupId, imageId });
+}
+
+export function removeImageFromGroup(groupId: string, imageId: string): Promise<void> {
+  return invoke('remove_image_from_group', { groupId, imageId });
 }

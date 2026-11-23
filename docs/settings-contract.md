@@ -189,6 +189,8 @@ failure is reported back to the settings window as a conflict — that is the
 |-----|---------|-----------|
 | `start_with_windows` | `false` | General window |
 | `visual_search_enabled` | `false` | Visual search window |
+| `visual_grouping_enabled` | `false` | Visual search window (photo groups) |
+| `visual_group_threshold` | `0.80` | Visual search window (grouping similarity, 0.55–0.99) |
 | `meaning_search_enabled` | `false` | Search-by-meaning window |
 | `gpu_acceleration_enabled` | `true` | Visual search window |
 | `one_drive_placeholders_enabled` | `false` | Indexing window |

@@ -8,6 +8,8 @@ import {
   type SearchCursor,
   type SearchFilters,
   type SearchResult,
+  type VisualMatch,
+  type VisualSearchResponse,
 } from '@/lib/db/types';
 
 const PAGE_SIZE = 50;
@@ -38,6 +40,89 @@ export const search$ = observable<SearchState>({
   reranked: false,
 });
 
+/**
+ * Image-as-query search ("show me photos like this one"). Kept separate from
+ * the text search so neither overwrites the other's results.
+ */
+interface VisualSearchState {
+  active: boolean;
+  loading: boolean;
+  error: string | null;
+  queryLabel: string;
+  exactImageId: string | null;
+  matches: VisualMatch[];
+  searched: number;
+  unindexed: number;
+}
+
+export const visualSearch$ = observable<VisualSearchState>({
+  active: false,
+  loading: false,
+  error: null,
+  queryLabel: '',
+  exactImageId: null,
+  matches: [],
+  searched: 0,
+  unindexed: 0,
+});
+
+function applyVisualPage(page: VisualSearchResponse): void {
+  visualSearch$.queryLabel.set(page.queryLabel);
+  visualSearch$.exactImageId.set(page.exactImageId);
+  visualSearch$.matches.set(page.matches);
+  visualSearch$.searched.set(page.searched);
+  visualSearch$.unindexed.set(page.unindexed);
+  visualSearch$.active.set(true);
+  visualSearch$.error.set(null);
+}
+
+/** Search with an image file the user picked from disk. */
+export async function searchWithImageFile(path: string): Promise<void> {
+  visualSearch$.loading.set(true);
+  visualSearch$.error.set(null);
+  try {
+    applyVisualPage(await commands.searchByImage(path));
+  } catch (err) {
+    visualSearch$.active.set(true);
+    visualSearch$.matches.set([]);
+    visualSearch$.queryLabel.set(fileName(path));
+    visualSearch$.error.set(toAppError(err).userMessage);
+  } finally {
+    visualSearch$.loading.set(false);
+  }
+}
+
+/** "Find similar" for an image that is already in the library. */
+export async function searchWithLibraryImage(imageId: string): Promise<void> {
+  visualSearch$.loading.set(true);
+  visualSearch$.error.set(null);
+  try {
+    applyVisualPage(await commands.searchSimilarImages(imageId));
+  } catch (err) {
+    visualSearch$.active.set(true);
+    visualSearch$.matches.set([]);
+    visualSearch$.error.set(toAppError(err).userMessage);
+  } finally {
+    visualSearch$.loading.set(false);
+  }
+}
+
+export function clearVisualSearch(): void {
+  visualSearch$.active.set(false);
+  visualSearch$.loading.set(false);
+  visualSearch$.error.set(null);
+  visualSearch$.queryLabel.set('');
+  visualSearch$.exactImageId.set(null);
+  visualSearch$.matches.set([]);
+  visualSearch$.searched.set(0);
+  visualSearch$.unindexed.set(0);
+}
+
+function fileName(path: string): string {
+  const parts = path.split(/[\\/]/);
+  return parts[parts.length - 1] || path;
+}
+
 function rememberQuery(text: string): void {
   const trimmed = text.trim();
   if (!trimmed) return;
@@ -54,6 +139,7 @@ export async function runSearch(): Promise<void> {
     search$.searched.set(false);
     return;
   }
+  clearVisualSearch();
   search$.loading.set(true);
   search$.error.set(null);
   try {

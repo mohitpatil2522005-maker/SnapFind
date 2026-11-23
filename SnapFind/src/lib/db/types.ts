@@ -143,6 +143,61 @@ export interface FolderInfo {
 }
 
 // ---------------------------------------------------------------------------
+// Visual model: search with an image + virtual photo groups
+// (`src-tauri/src/commands/visual.rs`, `src-tauri/src/db/groups.rs`)
+// ---------------------------------------------------------------------------
+
+export interface VisualMatch {
+  imageId: string;
+  /** Cosine similarity to the query image, 0..1. */
+  similarity: number;
+  /** Same bytes (SHA-256) or visually indistinguishable. */
+  exact: boolean;
+  image: ImageRecord;
+}
+
+export interface VisualSearchResponse {
+  queryLabel: string;
+  exactImageId: string | null;
+  matches: VisualMatch[];
+  /** Images with a visual vector that could be compared. */
+  searched: number;
+  /** Library images still waiting for a visual embedding. */
+  unindexed: number;
+}
+
+export type GroupKind = 'visual' | 'manual';
+
+export interface VisualGroup {
+  id: string;
+  name: string;
+  kind: GroupKind;
+  memberCount: number;
+  coverImageId: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface GroupMember {
+  imageId: string;
+  /** Similarity to the group's seed image; null for manual adds. */
+  similarity: number | null;
+}
+
+export interface GroupImage {
+  image: ImageRecord;
+  similarity: number | null;
+}
+
+export interface GroupingReport {
+  groupsCreated: number;
+  groupsKept: number;
+  imagesGrouped: number;
+  imagesSkipped: number;
+  threshold: number;
+}
+
+// ---------------------------------------------------------------------------
 // Misc
 // ---------------------------------------------------------------------------
 

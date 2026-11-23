@@ -24,11 +24,14 @@ import { useOcrQueue } from '@/hooks/use-ocr';
 import { useCapture } from '@/hooks/use-capture';
 
 import { Button } from '@/components/ui/button';
-import { GearIcon, MoonIcon, SunIcon } from '@/components/ui/icons';
+import { HeaderActions } from '@/components/app/HeaderActions';
 import { useTheme } from '@/lib/use-theme';
+import { useI18n } from '@/lib/i18n';
 import { SearchBar } from '@/components/search/SearchBar';
 import { SearchFiltersPanel } from '@/components/search/SearchFilters';
 import { SearchResults } from '@/components/search/SearchResults';
+import { VisualResults } from '@/components/search/VisualResults';
+import { GroupsPanel } from '@/components/groups/GroupsPanel';
 import { ImageGrid } from '@/components/image-grid/ImageGrid';
 import { EmptyLibrary } from '@/components/image-grid/EmptyLibrary';
 import { ImageDetail } from '@/components/image-detail/ImageDetail';
@@ -49,9 +52,11 @@ export default function App() {
   const search = useSearch();
   const ocr = useOcrQueue();
   const capture = useCapture();
-  const { theme, resolved, toggleTheme } = useTheme();
+  const { resolved, toggleTheme } = useTheme();
+  const { t } = useI18n();
 
   const [selected, setSelected] = useState<ImageRecord | null>(null);
+  const [showGroups, setShowGroups] = useState(false);
   const [folders, setFolders] = useState<FolderInfo[]>([]);
   const [stats, setStats] = useState<LibraryStats | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -146,6 +151,27 @@ export default function App() {
     }
   }, [importFolder]);
 
+  // Image-as-query search: pick a file from disk and let the visual model
+  // compare it against the library (exact match first, then look-alikes).
+  const searchWithImage = search.searchWithImage;
+  const findSimilar = search.findSimilar;
+  const chooseImageForSearch = useCallback(async () => {
+    const picked = await openDialog({
+      multiple: false,
+      directory: false,
+      title: t('search.withImage'),
+      filters: [
+        {
+          name: 'Images',
+          extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff'],
+        },
+      ],
+    });
+    if (typeof picked === 'string') {
+      await searchWithImage(picked);
+    }
+  }, [searchWithImage, t]);
+
   const openSearchResult = useCallback(async (result: SearchResult) => {
     try {
       setSelected(await getImage(result.imageId));
@@ -155,6 +181,8 @@ export default function App() {
   }, []);
 
   const searchActive = search.searched || search.query.trim().length > 0;
+  const visualActive = search.visual.active;
+  const themeTarget = resolved === 'dark' ? t('header.theme.light') : t('header.theme.dark');
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -170,7 +198,18 @@ export default function App() {
               searchable
             </span>
           ) : null}
-          <div className="ml-auto flex items-center gap-2">
+          <HeaderActions
+            isDark={resolved === 'dark'}
+            themeTarget={themeTarget}
+            onToggleTheme={() => void toggleTheme()}
+            onOpenSettings={() => void openSettingsWindow('hub')}
+            groupsOpen={showGroups}
+            onToggleGroups={() => {
+              // Photo groups are their own view; leave any search first.
+              search.clearVisual();
+              setShowGroups((value) => !value);
+            }}
+          >
             <Button
               size="sm"
               variant="secondary"
@@ -182,32 +221,7 @@ export default function App() {
             <Button size="sm" onClick={() => void chooseFolder()} disabled={importing}>
               {importing ? 'Importing…' : 'Import folder'}
             </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => void toggleTheme()}
-              aria-label={
-                theme === 'system'
-                  ? 'Use system theme'
-                  : `Switch to ${resolved === 'dark' ? 'light' : 'dark'} theme`
-              }
-              title={theme === 'system' ? 'Theme: system' : `Theme: ${theme}`}
-            >
-              {resolved === 'dark' ? (
-                <SunIcon className="size-4" />
-              ) : (
-                <MoonIcon className="size-4" />
-              )}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => void openSettingsWindow('hub')}
-              aria-label="Settings"
-            >
-              <GearIcon className="size-4" />
-            </Button>
-          </div>
+          </HeaderActions>
         </div>
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 pb-3">
           <SearchBar
@@ -219,6 +233,7 @@ export default function App() {
             recent={search.recent}
             onSelectRecent={(query) => search.setQuery(query)}
             loading={search.loading}
+            onSearchWithImage={() => void chooseImageForSearch()}
           />
           <SearchFiltersPanel
             filters={search.filters}
@@ -239,7 +254,19 @@ export default function App() {
             {libraryError}
           </div>
         ) : null}
-        {searchActive ? (
+        {visualActive ? (
+          <VisualResults
+            queryLabel={search.visual.queryLabel}
+            matches={search.visual.matches}
+            loading={search.visual.loading}
+            error={search.visual.error}
+            searched={search.visual.searched}
+            unindexed={search.visual.unindexed}
+            onSelect={(image) => void setSelected(image)}
+            onClear={search.clearVisual}
+            onPickAnother={() => void chooseImageForSearch()}
+          />
+        ) : searchActive ? (
           <SearchResults
             query={search.query}
             results={search.results}
@@ -251,6 +278,11 @@ export default function App() {
             reranked={search.reranked}
             onLoadMore={() => void search.loadMore()}
             onSelect={(result) => void openSearchResult(result)}
+          />
+        ) : showGroups ? (
+          <GroupsPanel
+            refreshToken={stats?.totalImages ?? 0}
+            onOpenImage={(image) => void setSelected(image)}
           />
         ) : items.length === 0 && !loading ? (
           <EmptyLibrary onImportFolder={(path) => void importFolder(path)} importing={importing} />
@@ -275,6 +307,11 @@ export default function App() {
       <ImageDetail
         image={selected}
         onClose={() => setSelected(null)}
+        onFindSimilar={(image) => {
+          setSelected(null);
+          setShowGroups(false);
+          void findSimilar(image.id);
+        }}
         onDeleted={() => {
           // ImageDetail performs the delete; refresh the stats and the
           // folder list (no double delete here).

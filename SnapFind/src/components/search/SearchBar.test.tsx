@@ -1,11 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createRef } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { I18nProvider } from '@/lib/i18n';
 import { SearchBar } from './SearchBar';
+
+function renderBar(ui: React.ReactElement) {
+  return render(<I18nProvider locale="en">{ui}</I18nProvider>);
+}
 
 describe('SearchBar', () => {
   it('Ctrl+K focuses the search box', () => {
-    render(
+    renderBar(
       <SearchBar
         value=""
         onChange={() => undefined}
@@ -19,7 +24,7 @@ describe('SearchBar', () => {
 
   it('supports external focus for the global desktop shortcut', () => {
     const ref = createRef<HTMLInputElement>();
-    render(
+    renderBar(
       <SearchBar
         ref={ref}
         value="wifi"
@@ -34,7 +39,7 @@ describe('SearchBar', () => {
   });
 
   it('shows recent searches on focus', () => {
-    render(
+    renderBar(
       <SearchBar
         value=""
         onChange={() => undefined}
@@ -50,7 +55,7 @@ describe('SearchBar', () => {
 
   it('Enter triggers an immediate search', () => {
     const onSearchNow = vi.fn();
-    render(
+    renderBar(
       <SearchBar
         value="wifi"
         onChange={() => undefined}
@@ -64,7 +69,7 @@ describe('SearchBar', () => {
 
   it('Escape clears the query', () => {
     const onClear = vi.fn();
-    render(
+    renderBar(
       <SearchBar
         value="wifi"
         onChange={() => undefined}

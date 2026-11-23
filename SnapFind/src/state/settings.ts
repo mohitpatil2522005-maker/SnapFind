@@ -32,6 +32,10 @@ export interface SettingsStore {
   one_drive_placeholders_enabled: string;
   parallel_workers: string;
   meaning_search_enabled: string;
+  /** Virtual photo groups (SnapFind-only folders of look-alike photos). */
+  visual_grouping_enabled: string;
+  /** Cosine similarity threshold for grouping, 0.55–0.99. */
+  visual_group_threshold: string;
 }
 
 const DEFAULTS: SettingsStore = {
@@ -56,6 +60,8 @@ const DEFAULTS: SettingsStore = {
   one_drive_placeholders_enabled: 'false',
   parallel_workers: String(navigator?.hardwareConcurrency ?? 4),
   meaning_search_enabled: 'false',
+  visual_grouping_enabled: 'false',
+  visual_group_threshold: '0.8',
 };
 
 export const settings = observable<SettingsStore>(DEFAULTS);

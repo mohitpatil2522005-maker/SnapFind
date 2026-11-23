@@ -7,6 +7,8 @@ const windowApiMock = vi.hoisted(() => ({
 const webviewWindowMock = vi.hoisted(() => ({
   WebviewWindow: vi.fn(),
   getAllWebviewWindows: vi.fn(),
+  /** Mirrors the real window registry so a created window becomes visible. */
+  registry: [] as { label: string }[],
 }));
 
 vi.mock('@tauri-apps/api/window', () => windowApiMock);
@@ -171,7 +173,13 @@ describe('openSettingsWindow', () => {
   beforeEach(() => {
     clearTauriInternals();
     resetHash('');
+    webviewWindowMock.registry.length = 0;
     webviewWindowMock.getAllWebviewWindows.mockReset();
+    // The real API lists the window shortly after it is constructed; the
+    // registry mirrors that so "the window exists" is a real fact in tests.
+    webviewWindowMock.getAllWebviewWindows.mockImplementation(async () =>
+      webviewWindowMock.registry.slice(),
+    );
     webviewWindowMock.WebviewWindow.mockReset();
     windowApiMock.getCurrentWindow.mockReset();
     windowApiMock.getCurrentWindow.mockReturnValue({
@@ -185,6 +193,13 @@ describe('openSettingsWindow', () => {
     ) {
       this.label = label;
       this.options = options;
+      webviewWindowMock.registry.push({
+        label,
+        setFocus: vi.fn().mockResolvedValue(undefined),
+        unminimize: vi.fn().mockResolvedValue(undefined),
+        show: vi.fn().mockResolvedValue(undefined),
+        setTitle: vi.fn().mockResolvedValue(undefined),
+      });
     });
   });
 
@@ -201,7 +216,6 @@ describe('openSettingsWindow', () => {
 
   it('creates the single settings window with hub dimensions', async () => {
     stubTauriInternals();
-    webviewWindowMock.getAllWebviewWindows.mockResolvedValue([]);
     await openSettingsWindow('hub');
     expect(webviewWindowMock.WebviewWindow).toHaveBeenCalledTimes(1);
     expect(webviewWindowMock.WebviewWindow).toHaveBeenCalledWith(
@@ -220,7 +234,6 @@ describe('openSettingsWindow', () => {
 
   it('opens a section in that same window instead of a second one', async () => {
     stubTauriInternals();
-    webviewWindowMock.getAllWebviewWindows.mockResolvedValue([]);
     await openSettingsWindow('visual', { focusId: 'gpu' });
     // Same label for every section: one window, routed by hash.
     expect(webviewWindowMock.WebviewWindow).toHaveBeenCalledTimes(1);
@@ -280,6 +293,37 @@ describe('openSettingsWindow', () => {
     expect(show).toHaveBeenCalled();
     expect(setTitle).toHaveBeenCalledWith('SnapFind Settings - Folders');
     expect(webviewWindowMock.WebviewWindow).not.toHaveBeenCalled();
+  });
+
+  it('never opens a second settings window for concurrent requests', async () => {
+    stubTauriInternals();
+    // Two clicks in quick succession: the second must reuse the window the
+    // first one is still creating, not start a parallel creation.
+    await Promise.all([openSettingsWindow('hub'), openSettingsWindow('general')]);
+    expect(webviewWindowMock.WebviewWindow).toHaveBeenCalledTimes(1);
+    expect(webviewWindowMock.registry).toHaveLength(1);
+  });
+
+  it('reuses a window that appeared while the first one was being created', async () => {
+    stubTauriInternals();
+    let listed = 0;
+    webviewWindowMock.getAllWebviewWindows.mockImplementation(async () => {
+      listed += 1;
+      // The window only shows up in the list on the second poll.
+      return listed === 1
+        ? []
+        : [
+            {
+              label: 'settings',
+              setFocus: vi.fn().mockResolvedValue(undefined),
+              unminimize: vi.fn().mockResolvedValue(undefined),
+              show: vi.fn().mockResolvedValue(undefined),
+              setTitle: vi.fn().mockResolvedValue(undefined),
+            },
+          ];
+    });
+    await openSettingsWindow('hub');
+    expect(webviewWindowMock.WebviewWindow).toHaveBeenCalledTimes(1);
   });
 
   it('degrades to in-page routing only inside a settings window', async () => {

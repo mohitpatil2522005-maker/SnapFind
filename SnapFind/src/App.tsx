@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from '@legendapp/state/react';
-import { open as openDialog } from '@tauri-apps/plugin-dialog';
+import { open as openDialog, confirm as confirmDialog } from '@tauri-apps/plugin-dialog';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 
 import {
@@ -178,11 +178,14 @@ export default function App() {
   const chooseFolder = useCallback(async () => {
     let selectedPath: string | null = null;
     try {
-      selectedPath = await openDialog({
+      const picked = await openDialog({
         directory: true,
         multiple: false,
         title: t('library.import.chooseFolder'),
       });
+      // `open()` resolves a path (or null when cancelled); it never resolves a
+      // button label.
+      selectedPath = typeof picked === 'string' ? picked : null;
     } catch (err) {
       // Dialog failed to open - show error and return
       const msg = toAppError(err).userMessage;
@@ -196,20 +199,30 @@ export default function App() {
     }
     console.log('[Import Folder] Selected folder:', selectedPath);
 
-    // Show confirmation dialog for folder import
+    // Confirm before indexing.
+    //
+    // This used to call `open({type:'info', title, text, buttons})` — the
+    // plugin-dialog v1 *message* shape. plugin-dialog v2's `open()` ignores
+    // `type`/`text`/`buttons` and resolves a *path* (or null), so the result
+    // could never equal the string 'import' and the import silently aborted
+    // every single time. v2's `confirm()` is the API that resolves a boolean.
     try {
-      const confirmed = await openDialog({
-        type: 'info',
-        title: t('library.import.confirmTitle'),
-        text: t('library.import.confirmText', { folder: selectedPath }),
-        buttons: ['cancel', 'import'],
-      });
-      if (confirmed !== 'import') {
+      const confirmed = await confirmDialog(
+        t('library.import.confirmText', { folder: selectedPath }),
+        {
+          title: t('library.import.confirmTitle'),
+          kind: 'info',
+          okLabel: t('library.import.confirmAction'),
+          cancelLabel: t('common.cancel'),
+        },
+      );
+      if (!confirmed) {
         console.log('[Import Folder] User cancelled at confirmation');
         return;  // User cancelled
       }
     } catch (dialogErr) {
-      // If confirmation dialog fails, proceed anyway
+      // If the confirmation dialog fails (e.g. the confirm permission is
+      // missing), proceed anyway — a broken dialog must never block an import.
       console.warn('[Import Folder] Confirmation dialog failed, proceeding anyway:', dialogErr);
     }
 

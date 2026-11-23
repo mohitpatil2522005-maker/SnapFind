@@ -8,7 +8,7 @@ export const ar: TypedCatalog = {
   'app.shortName': 'SnapFind',
   'nav.backToHub': 'كل الإعدادات',
   'hub.title': 'الإعدادات',
-  'hub.subtitle': 'اختر خيارًا لتهيئته. يفتح كل خيار في نافذة منفصلة.',
+  'hub.subtitle': 'اختر خيارًا لتهيئته. كل الخيارات تُفتح في هذه النافذة الواحدة.',
 
   'section.general': 'عام',
   'section.folders': 'المجلدات',
@@ -313,6 +313,7 @@ export const ar: TypedCatalog = {
   'library.loadingMore': 'جارٍ التحميل…',
   'library.import.chooseFolder': 'اختر مجلدًا للفهرسة',
   'library.import.confirmTitle': 'التأكيد على استيراد المجلد',
+  'library.import.confirmAction': 'استيراد',
   'library.import.confirmText': 'استيراد "{folder}"؟ سيتم إضافة جميع الصور المدعومة إلى مكتبتك وجعلها قابلة للبحث.',
   'library.import.scanning': 'جارٍ فحص المجلد…',
   'library.import.progress': 'جارٍ استيراد {processed} من {total}',

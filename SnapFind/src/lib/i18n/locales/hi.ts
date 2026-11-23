@@ -7,7 +7,7 @@ export const hi: TypedCatalog = {
   'app.shortName': 'SnapFind',
   'nav.backToHub': 'सभी सेटिंग्स',
   'hub.title': 'सेटिंग्स',
-  'hub.subtitle': 'कॉन्फ़िगर करने के लिए कोई विकल्प चुनें। हर विकल्प अपनी अलग विंडो में खुलता है।',
+  'hub.subtitle': 'कॉन्फ़िगर करने के लिए कोई विकल्प चुनें। हर विकल्प इसी एक विंडो में खुलता है।',
 
   'section.general': 'सामान्य',
   'section.folders': 'फ़ोल्डर',
@@ -278,6 +278,7 @@ export const hi: TypedCatalog = {
   'library.loadingMore': 'लोड हो रहा है…',
   'library.import.chooseFolder': 'इंडेक्स करने के लिए फ़ोल्डर चुनें',
   'library.import.confirmTitle': 'फ़ोल्डर आयात की पुष्टि करें',
+  'library.import.confirmAction': 'आयात करें',
   'library.import.confirmText': '"{folder}" आयात करें? इससे सभी समर्थित छवियाँ आपकी लाइब्रेरी में जोड़ दी जाएँगी और खोजने योग्य होंगी।',
   'library.import.scanning': 'फ़ोल्डर स्कैन हो रहा है…',
   'library.import.progress': '{total} में से {processed} आयात हो रहे हैं',

@@ -81,6 +81,9 @@ export const SETTINGS_FOCUS_EVENT = 'settings://focus';
  */
 export const SETTINGS_NAVIGATE_EVENT = 'settings://navigate';
 
+/** How long to wait for a freshly requested settings window to really exist. */
+const WINDOW_CREATION_TIMEOUT_MS = 2500;
+
 const SECTION_TITLES: Record<Exclude<SettingsSection, 'hub'>, string> = {
   general: 'General',
   folders: 'Folders',
@@ -271,34 +274,93 @@ async function openSettingsWindowUnlocked(
     const windows = await getAllWebviewWindows();
     const existing = windows.find((win) => win.label === label);
     if (existing) {
-      await Promise.allSettled([existing.setFocus(), existing.unminimize(), existing.show()]);
-      await Promise.allSettled([existing.setTitle(title)]);
-      try {
-        const { emitTo } = await import('@tauri-apps/api/event');
-        await emitTo(label, SETTINGS_NAVIGATE_EVENT, { hash });
-        if (opts?.focusId) {
-          await emitTo(label, SETTINGS_FOCUS_EVENT, { focusId: opts.focusId });
-        }
-      } catch {
-        // Navigation/focus requests are best-effort.
-      }
+      await focusSettingsWindow(existing, hash, title, opts?.focusId);
       return;
     }
+
     const hub = kind === 'hub';
-    new WebviewWindow(label, {
-      url: 'index.html' + hash,
-      width: hub ? 1000 : 920,
-      height: hub ? 860 : 760,
-      minWidth: 680,
-      minHeight: 520,
-      center: true,
-      title,
-    });
+    // `new WebviewWindow(...)` returns *before* the window exists: the create
+    // IPC is still in flight. Releasing the settings mutex at that moment let
+    // a second "open settings" call start a parallel creation; the duplicate
+    // label made one of the two fail and the failure was swallowed, so the
+    // user just saw extra windows appear. Wait until the window really exists
+    // before letting the next caller in, and re-use it if one showed up in
+    // the meantime.
+    try {
+      new WebviewWindow(label, {
+        url: 'index.html' + hash,
+        width: hub ? 1000 : 920,
+        height: hub ? 860 : 760,
+        minWidth: 680,
+        minHeight: 520,
+        center: true,
+        title,
+      });
+    } catch (err) {
+      // Creating a window can fail (permissions, duplicate label). The window
+      // list below decides what happens next; do not crash the caller.
+      console.error('[settings] could not create the settings window:', err);
+    }
+
+    const created = await waitForSettingsWindow(label, getAllWebviewWindows);
+    if (created) {
+      // The new window already carries the right hash in its URL, so it only
+      // needs focusing — no navigate event required.
+      await focusSettingsWindow(created, hash, title, opts?.focusId, false);
+    }
   } catch {
     // Window API unavailable (e.g. permission missing). Only the settings
     // window can degrade to in-page routing; the library window has no
     // settings surface to route to.
     if (inSettingsWindow) window.location.hash = hash;
+  }
+}
+
+/** Focus (and re-title) the one settings window; optionally re-route it. */
+async function focusSettingsWindow(
+  win: { label: string; setFocus: () => Promise<void>; unminimize: () => Promise<void>; show: () => Promise<void>; setTitle: (t: string) => Promise<void> },
+  hash: string,
+  title: string,
+  focusId: string | undefined,
+  navigate = true,
+): Promise<void> {
+  await Promise.allSettled([win.setFocus(), win.unminimize(), win.show()]);
+  await Promise.allSettled([win.setTitle(title)]);
+  if (!navigate) return;
+  try {
+    const { emitTo } = await import('@tauri-apps/api/event');
+    await emitTo(win.label, SETTINGS_NAVIGATE_EVENT, { hash });
+    if (focusId) {
+      await emitTo(win.label, SETTINGS_FOCUS_EVENT, { focusId });
+    }
+  } catch {
+    // Navigation/focus requests are best-effort.
+  }
+}
+
+/**
+ * Wait until a webview window with `label` exists.
+ *
+ * The window list is the source of truth (the create IPC is asynchronous), so
+ * polling it is what makes "the settings window is open" a real fact rather
+ * than an assumption. Returns the window, or null when it never showed up.
+ */
+async function waitForSettingsWindow(
+  label: string,
+  getAllWebviewWindows: () => Promise<{ label: string }[]>,
+): Promise<{
+  label: string;
+  setFocus: () => Promise<void>;
+  unminimize: () => Promise<void>;
+  show: () => Promise<void>;
+  setTitle: (t: string) => Promise<void>;
+} | null> {
+  const deadline = Date.now() + WINDOW_CREATION_TIMEOUT_MS;
+  for (;;) {
+    const found = (await getAllWebviewWindows()).find((win) => win.label === label);
+    if (found) return found as never;
+    if (Date.now() >= deadline) return null;
+    await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
 

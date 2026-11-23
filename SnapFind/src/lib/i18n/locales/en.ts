@@ -8,7 +8,7 @@ export const en = {
   'app.shortName': 'SnapFind',
   'nav.backToHub': 'All settings',
   'hub.title': 'Settings',
-  'hub.subtitle': 'Pick an option to configure it. Each one opens in its own window.',
+  'hub.subtitle': 'Pick an option to configure it. Every option opens in this one window.',
 
   // Sections --------------------------------------------------------------------
   'section.general': 'General',
@@ -297,6 +297,7 @@ export const en = {
   'library.loadingMore': 'Loading…',
   'library.import.chooseFolder': 'Choose a folder to index',
   'library.import.confirmTitle': 'Confirm Folder Import',
+  'library.import.confirmAction': 'Import',
   'library.import.confirmText': 'Import folder "{folder}"? This will add all supported images to your library and make them searchable.',
   'library.import.scanning': 'Scanning the folder…',
   'library.import.progress': 'Importing {processed} of {total}',

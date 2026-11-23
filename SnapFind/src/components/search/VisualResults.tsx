@@ -138,12 +138,20 @@ export function VisualResults({
       </div>
 
       {error ? (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
-        >
-          {error}
-        </div>
+        // Results on screen win: a failed attempt must not smear a red banner
+        // over a list that already answers the question.
+        matches.length > 0 && !loading ? (
+          <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
+            {error}
+          </p>
+        ) : (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+          >
+            {error}
+          </div>
+        )
       ) : null}
 
       {loading ? (

@@ -379,6 +379,16 @@ export const en = {
   'external.kind.pictures': 'pictures',
   'external.kind.desktop': 'desktop',
   'external.kind.downloads': 'downloads',
+  'hub.group.search.desc': 'How SnapFind understands your photos and how it searches them.',
+  'hub.group.library.desc': 'Where your photos come from and how they are indexed.',
+  'hub.group.app.desc': 'Shortcuts, language and version information.',
+  'hub.badge.cloud': 'Cloud',
+  'hub.badge.local': 'On this PC',
+  'ai.advancedModels': 'Advanced: choose the models',
+  'ai.advancedModelsHint': 'Only change these if you know which model you want.',
+  'settings.sharedToggle': 'This on/off switch lives in AI ranking — it is the same setting.',
+  'settings.openAiRanking': 'Open AI ranking',
+
   // Face search (local YuNet + SFace) -------------------------------------------
   'face.title': 'People & faces',
   'face.subtitle':

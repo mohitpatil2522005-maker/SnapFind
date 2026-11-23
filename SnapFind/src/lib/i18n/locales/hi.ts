@@ -360,6 +360,16 @@ export const hi: TypedCatalog = {
   'external.kind.pictures': 'चित्र',
   'external.kind.desktop': 'डेस्कटॉप',
   'external.kind.downloads': 'डाउनलोड',
+  'hub.group.search.desc': 'SnapFind आपकी फ़ोटो को कैसे समझता है और कैसे खोजता है।',
+  'hub.group.library.desc': 'फ़ोटो कहाँ से आती हैं और उनका इंडेक्स कैसे बनता है।',
+  'hub.group.app.desc': 'शॉर्टकट, भाषा और वर्शन की जानकारी।',
+  'hub.badge.cloud': 'क्लाउड',
+  'hub.badge.local': 'इसी PC पर',
+  'ai.advancedModels': 'एडवांस: मॉडल चुनें',
+  'ai.advancedModelsHint': 'इन्हें सिर्फ़ तब बदलें जब आपको पता हो कौन सा मॉडल चाहिए।',
+  'settings.sharedToggle': 'यह चालू/बंद स्विच AI ranking में है — वही सेटिंग है।',
+  'settings.openAiRanking': 'AI ranking खोलें',
+
   // Face search (local YuNet + SFace) -------------------------------------------
   'face.title': 'लोग और चेहरे',
   'face.subtitle':

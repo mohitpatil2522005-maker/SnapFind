@@ -176,6 +176,18 @@ fn handle_new_file(
     state: &CaptureState,
     path: &Path,
 ) -> Result<(), AppError> {
+    let display_path = path.to_string_lossy().into_owned();
+    // Already indexed? Windows fires Create + Modify while a screenshot is
+    // still being written, and each event used to hash a partial file, insert a
+    // new row and raise another "Screenshot detected" toast. One path, one row.
+    {
+        let conn = db.lock()?;
+        if crate::db::queries::image_id_for_path(&conn, &display_path)?.is_some() {
+            tracing::debug!("already indexed, skipping duplicate event: {display_path}");
+            return Ok(());
+        }
+    }
+
     // Hashing/probing run outside the DB lock so they don't block writers
     // during folder scans.
     let hash = sha256_file(path)?;
@@ -195,7 +207,7 @@ fn handle_new_file(
         id: id.clone(),
         device_id,
         file_hash: hash,
-        file_path: path.to_string_lossy().into_owned(),
+        file_path: display_path.clone(),
         thumbnail_path: None,
         width: width as i64,
         height: height as i64,

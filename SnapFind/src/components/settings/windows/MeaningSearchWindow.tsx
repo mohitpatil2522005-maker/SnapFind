@@ -41,6 +41,7 @@ export function MeaningSearchWindow({ focusId }: SectionWindowProps) {
           testId={FOCUS.meaningToggle}
           title={t('meaning.toggle.title')}
           description={t('meaning.toggle.desc')}
+          footer={<span className="text-xs text-sf-muted">{t('settings.sharedToggle')}</span>}
           children={
             <ToggleSwitch
               checked={meaningEnabled}

@@ -116,4 +116,15 @@ describe('JinaRankingSettings', () => {
 
     expect(await screen.findByText(/120 text and 0 image vectors/)).toBeInTheDocument();
   });
+
+  it('keeps the model pickers behind a collapsed Advanced section', async () => {
+    getSemanticStatus.mockResolvedValue(status);
+    renderPanel();
+
+    const advanced = await screen.findByTestId('jina-advanced-models');
+    expect(advanced.tagName).toBe('DETAILS');
+    // Collapsed by default: the dropdowns are inside, not on the main surface.
+    expect(advanced).not.toHaveAttribute('open');
+    expect(advanced.querySelector('select')).not.toBeNull();
+  });
 });

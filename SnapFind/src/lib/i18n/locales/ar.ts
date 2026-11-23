@@ -407,6 +407,16 @@ export const ar: TypedCatalog = {
   'external.kind.pictures': 'الصور',
   'external.kind.desktop': 'سطح المكتب',
   'external.kind.downloads': 'التنزيلات',
+  'hub.group.search.desc': 'كيف يفهم SnapFind صورك وكيف يبحث فيها.',
+  'hub.group.library.desc': 'من أين تأتي صورك وكيف تُفهرَس.',
+  'hub.group.app.desc': 'الاختصارات واللغة ومعلومات الإصدار.',
+  'hub.badge.cloud': 'سحابي',
+  'hub.badge.local': 'على هذا الحاسوب',
+  'ai.advancedModels': 'متقدم: اختيار النماذج',
+  'ai.advancedModelsHint': 'غيّرها فقط إذا كنت تعرف النموذج الذي تريده.',
+  'settings.sharedToggle': 'مفتاح التشغيل هذا موجود في ترتيب AI — إنه الإعداد نفسه.',
+  'settings.openAiRanking': 'فتح ترتيب AI',
+
   // Face search (local YuNet + SFace) -------------------------------------------
   'face.title': 'الأشخاص والوجوه',
   'face.subtitle':

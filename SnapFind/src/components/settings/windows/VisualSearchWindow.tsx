@@ -78,6 +78,7 @@ export function VisualSearchWindow({ focusId }: SectionWindowProps) {
           testId={FOCUS.visualToggle}
           title={t('visual.toggle.title')}
           description={t('visual.toggle.desc')}
+          footer={<span className="text-xs text-sf-muted">{t('settings.sharedToggle')}</span>}
           children={
             <ToggleSwitch
               checked={visualEnabled}

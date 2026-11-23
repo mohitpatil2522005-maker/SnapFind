@@ -68,19 +68,19 @@ tags: [feature, screenshots, OCR, UX, spec]
 
 ### Component ownership
 
-| Layer | Component | Responsibility |
-|-------|-----------|----------------|
-| Rust | `capture/smart.rs` | App-owned capture: screen → temp PNG → preview → **background analysis thread** (bounded OCR) |
-| Rust | `capture/watcher.rs` | `notify` watcher for OS-owned image saves; indexes the file and emits provisional rename suggestions |
-| Rust | `capture/suggest.rs` | **Pure** suggestion engine (slug + scoring + dedupe); no IO; fully unit-tested |
-| Rust | `capture/mod.rs` | IPC payloads (`CaptureRequest`, `FilenameSuggestion`, `CaptureError`), request registry (tracked/settled), `finalize_request`, `on_ocr_completed` |
-| Rust | `ocr/orchestrator.rs` | OCR queue worker; after persisting `ocr_results` it upgrades tracked watch-origin requests |
-| Rust | `commands/capture.rs` | Thin Tauri command wrappers (10 commands; no SQL in commands) |
-| TS | `src/state/capture.ts` | Legend-State store; routes events to toast/modal; patches requests in place by `id`; settled-id guard |
-| TS | `src/hooks/use-capture.ts` | Subscribes to `filename-suggestions` / `capture-error` with cleanup |
-| TS | `src/components/capture/CaptureModal.tsx` | Smart-origin pre-save dialog (preview, 3 cards, custom name, Save/Discard) |
-| TS | `src/components/capture/SuggestionToast.tsx` | Watch-origin rename toasts + analysis/error strip |
-| TS | `src/components/capture/SuggestionCard.tsx` | One suggestion: name, reason, confidence bar |
+| Layer | Component                                    | Responsibility                                                                                                                                    |
+| ----- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rust  | `capture/smart.rs`                           | App-owned capture: screen → temp PNG → preview → **background analysis thread** (bounded OCR)                                                     |
+| Rust  | `capture/watcher.rs`                         | `notify` watcher for OS-owned image saves; indexes the file and emits provisional rename suggestions                                              |
+| Rust  | `capture/suggest.rs`                         | **Pure** suggestion engine (slug + scoring + dedupe); no IO; fully unit-tested                                                                    |
+| Rust  | `capture/mod.rs`                             | IPC payloads (`CaptureRequest`, `FilenameSuggestion`, `CaptureError`), request registry (tracked/settled), `finalize_request`, `on_ocr_completed` |
+| Rust  | `ocr/orchestrator.rs`                        | OCR queue worker; after persisting `ocr_results` it upgrades tracked watch-origin requests                                                        |
+| Rust  | `commands/capture.rs`                        | Thin Tauri command wrappers (10 commands; no SQL in commands)                                                                                     |
+| TS    | `src/state/capture.ts`                       | Legend-State store; routes events to toast/modal; patches requests in place by `id`; settled-id guard                                             |
+| TS    | `src/hooks/use-capture.ts`                   | Subscribes to `filename-suggestions` / `capture-error` with cleanup                                                                               |
+| TS    | `src/components/capture/CaptureModal.tsx`    | Smart-origin pre-save dialog (preview, 3 cards, custom name, Save/Discard)                                                                        |
+| TS    | `src/components/capture/SuggestionToast.tsx` | Watch-origin rename toasts + analysis/error strip                                                                                                 |
+| TS    | `src/components/capture/SuggestionCard.tsx`  | One suggestion: name, reason, confidence bar                                                                                                      |
 
 ### Data flow
 
@@ -120,10 +120,10 @@ post-commit). We state this honestly instead of pretending.
 
 **Hybrid strategy** (matches the platform reality):
 
-| Origin | Trigger | Save timing | Suggestion strength |
-|--------|---------|-------------|---------------------|
-| **smart** | Global hotkey `CmdOrCtrl+Shift+S`, in-app button, tray menu | App captures → analyzes → prompts → **then** writes | Strong (OCR-first), true name-before-save |
-| **watch** | `notify` watcher on watched folders (image-save events) | OS writes first → app detects (≤ 500 ms debounce) → one-click rename | Provisional (stem/date), upgraded when queued OCR completes |
+| Origin    | Trigger                                                     | Save timing                                                          | Suggestion strength                                         |
+| --------- | ----------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------- |
+| **smart** | Global hotkey `CmdOrCtrl+Shift+S`, in-app button, tray menu | App captures → analyzes → prompts → **then** writes                  | Strong (OCR-first), true name-before-save                   |
+| **watch** | `notify` watcher on watched folders (image-save events)     | OS writes first → app detects (≤ 500 ms debounce) → one-click rename | Provisional (stem/date), upgraded when queued OCR completes |
 
 **Watcher details** (`capture/watcher.rs`)
 
@@ -161,13 +161,13 @@ apps always see the OS filename first.
 The analysis is **on-device OCR + a deterministic naming algorithm**, not a
 generative model:
 
-| Signal | Source | Effect on score |
-|--------|--------|-----------------|
-| OCR first meaningful line | `tauri-plugin-device-ai-apis` (Windows OCR / Apple Vision / Tesseract) | 0.95, reason `"From image text: …"` |
-| Original filename stem | watch path only, noise-stripped (`screenshot`, `snipping tool`, timestamps, …) | 0.75, reason `"From filename"` |
-| Capture date | `YYYY-MM-DD` label | 0.5 |
-| Date + time | `YYYY-MM-DD-HHMMSS` label | 0.4 |
-| Generic fallback | `capture-<datetime>` | 0.3 |
+| Signal                    | Source                                                                         | Effect on score                     |
+| ------------------------- | ------------------------------------------------------------------------------ | ----------------------------------- |
+| OCR first meaningful line | `tauri-plugin-device-ai-apis` (Windows OCR / Apple Vision / Tesseract)         | 0.95, reason `"From image text: …"` |
+| Original filename stem    | watch path only, noise-stripped (`screenshot`, `snipping tool`, timestamps, …) | 0.75, reason `"From filename"`      |
+| Capture date              | `YYYY-MM-DD` label                                                             | 0.5                                 |
+| Date + time               | `YYYY-MM-DD-HHMMSS` label                                                      | 0.4                                 |
+| Generic fallback          | `capture-<datetime>`                                                           | 0.3                                 |
 
 Rationale: the repo's scope rules (`plan.md`, `AGENTS.md`) require any model
 runtime (ONNX/CLIP/EmbeddingGemma) to land behind an explicit, benchmarkable
@@ -240,7 +240,7 @@ itself cannot be cancelled, so on expiry the worker thread is detached and its
 late result is dropped.
 
 **Watch path** — no dedicated thread: the file is already indexed and its
-`ocr_queue` job (priority 10) *is* the background analysis. The watcher
+`ocr_queue` job (priority 10) _is_ the background analysis. The watcher
 registers the request in `CaptureState::track`, and the queue worker upgrades
 it when the result is persisted:
 
@@ -270,31 +270,35 @@ image), and a settled id (saved/renamed/dismissed) is ignored entirely.
 **Smart capture (name before save)**
 
 1. Trigger: `CmdOrCtrl+Shift+S`, the **Smart capture** button, or tray
-   *Smart capture*.
+   _Smart capture_.
 2. Backend captures the primary monitor, writes
    `%TEMP%/snapfind-captures/<id>.png`, builds a base64 preview (≤ ~200 KB),
    emits `filename-suggestions` with `analysisStatus: 'pending'` and
    provisional suggestions — **no final-location write happens**.
 3. `CaptureModal` opens immediately: preview, **three suggestion cards**
-   (selectable), a custom-name input, *Discard capture*, and the hint
-   *"File is not saved until you choose a name"*. While
+   (selectable), a custom-name input, _Discard capture_, and the hint
+   _"File is not saved until you choose a name"_. While
    `analysisStatus === 'pending'` a live region announces
-   *"Analyzing screenshot text — suggestions will update in place…"*.
+   _"Analyzing screenshot text — suggestions will update in place…"_.
 4. Background analysis completes → same-id event → cards upgrade in place
    (top card becomes the OCR-derived name). On failure the modal shows
-   *"Text analysis unavailable — showing date-based names."*
+   _"Text analysis unavailable — showing date-based names."_
 5. Selection: click a card or submit a custom name (falls back to the top
    suggestion when empty). `save_captured_screenshot(id, name)` sanitizes the
    name to `[a-z0-9-]`, resolves `Pictures/SnapFind/<name>.png` with `-2`, `-3`
    collision suffixes, moves the temp file, inserts into `images` and
-   enqueues priority-10 OCR. *Discard* (or `Esc`) deletes the temp buffer.
+   enqueues priority-10 OCR. _Discard_ (or `Esc`) deletes the temp buffer.
 
 **Watch toast (rename after OS save)**
 
 1. Trigger: an image lands in a watched folder (OS screenshot or save).
+   _One file, one toast_: a watcher can report the same path several times while
+   Windows is still writing it (`Create` + `Modify`). The backend now skips a
+   path that is already indexed (`image_id_for_path`), and the frontend replaces
+   an older toast with the same `imagePath` instead of stacking duplicates.
 2. After the 500 ms debounce the file is hashed/indexed and a toast appears
-   bottom-right: *"Screenshot detected"* + path + three cards +
-   *"Analyzing screenshot text — suggestions will update…"*.
+   bottom-right: _"Screenshot detected"_ + path + three cards +
+   _"Analyzing screenshot text — suggestions will update…"_.
 3. When queued OCR finishes, the same toast is patched with content-based
    suggestions.
 4. Selection: clicking a card calls `apply_filename_suggestion(id, name)` →
@@ -320,48 +324,49 @@ except the width of the confidence bar).
 ## 6. IPC contract
 
 ### Commands (UI → Rust) — registered in `lib.rs`, wrapped in
+
 `src/tauri/commands.ts`
 
-| Command | Payload | Result |
-|---------|---------|--------|
-| `get_capture_settings` | — | `CaptureSettings` |
-| `set_capture_setting` | `{ key, value }` | `void` |
-| `list_watched_folders` | — | `string[]` |
-| `add_watched_folder` | `{ path }` | `void` |
-| `remove_watched_folder` | `{ path }` | `void` |
-| `capture_screen_now` | — | `CaptureRequest` (also emits the event) |
-| `save_captured_screenshot` | `{ id, name }` | `ImageRecord` |
-| `discard_captured` | `{ id }` | `void` |
-| `apply_filename_suggestion` | `{ id, name }` | `ImageRecord` |
-| `dismiss_suggestion` | `{ id }` | `void` |
+| Command                     | Payload          | Result                                  |
+| --------------------------- | ---------------- | --------------------------------------- |
+| `get_capture_settings`      | —                | `CaptureSettings`                       |
+| `set_capture_setting`       | `{ key, value }` | `void`                                  |
+| `list_watched_folders`      | —                | `string[]`                              |
+| `add_watched_folder`        | `{ path }`       | `void`                                  |
+| `remove_watched_folder`     | `{ path }`       | `void`                                  |
+| `capture_screen_now`        | —                | `CaptureRequest` (also emits the event) |
+| `save_captured_screenshot`  | `{ id, name }`   | `ImageRecord`                           |
+| `discard_captured`          | `{ id }`         | `void`                                  |
+| `apply_filename_suggestion` | `{ id, name }`   | `ImageRecord`                           |
+| `dismiss_suggestion`        | `{ id }`         | `void`                                  |
 
 ### Events (Rust → UI) — wrapped in `src/tauri/events.ts`
 
-| Event | Payload | When |
-|-------|---------|------|
+| Event                  | Payload          | When                                                                          |
+| ---------------------- | ---------------- | ----------------------------------------------------------------------------- |
 | `filename-suggestions` | `CaptureRequest` | First emission (`analysisStatus: 'pending'`) and the upgraded one (same `id`) |
-| `capture-error` | `CaptureError` | Capture failure, analysis timeout/failure |
+| `capture-error`        | `CaptureError`   | Capture failure, analysis timeout/failure                                     |
 
 ### Types (`src/lib/db/types.ts`, mirrored from `capture/mod.rs`, camelCase wire)
 
 ```ts
-type AnalysisStatus = 'pending' | 'complete' | 'failed';
+type AnalysisStatus = "pending" | "complete" | "failed";
 
 interface FilenameSuggestion {
-  name: string;    // sanitized [a-z0-9-], ≤ 48 chars
-  reason: string;  // human-readable provenance
-  score: number;   // 0.0–1.0
+  name: string; // sanitized [a-z0-9-], ≤ 48 chars
+  reason: string; // human-readable provenance
+  score: number; // 0.0–1.0
 }
 
 interface CaptureRequest {
   id: string;
-  origin: 'watch' | 'smart';
-  imagePath: string | null;        // watch: on-disk file
-  tempPath: string | null;         // smart: %TEMP% buffer before commit
-  previewDataUrl: string | null;   // smart: base64 PNG
+  origin: "watch" | "smart";
+  imagePath: string | null; // watch: on-disk file
+  tempPath: string | null; // smart: %TEMP% buffer before commit
+  previewDataUrl: string | null; // smart: base64 PNG
   width: number;
   height: number;
-  createdAt: number;               // epoch ms
+  createdAt: number; // epoch ms
   source: string;
   suggestions: FilenameSuggestion[]; // always 3
   ocrText: string | null;
@@ -372,14 +377,14 @@ interface CaptureSettings {
   enabled: boolean;
   watchEnabled: boolean;
   smartCaptureEnabled: boolean;
-  hotkey: string;             // default "CmdOrCtrl+Shift+S"
+  hotkey: string; // default "CmdOrCtrl+Shift+S"
   watchedFolders: string[];
-  maxSuggestions: number;     // clamped 1–5; the engine still emits 3
+  maxSuggestions: number; // clamped 1–5; the engine still emits 3
 }
 
 interface CaptureError {
   id: string | null;
-  code: string;    // 'CAPTURE_FAILED' | 'OCR_TIMEOUT' | 'ANALYSIS_FAILED' | ''
+  code: string; // 'CAPTURE_FAILED' | 'OCR_TIMEOUT' | 'ANALYSIS_FAILED' | ''
   message: string;
 }
 ```
@@ -414,17 +419,17 @@ change is **additive** (`CaptureRequest.analysisStatus`,
 
 ## 7. Error handling
 
-| Failure | Behavior | Stable code |
-|---------|----------|-------------|
-| Screen capture fails (no display, permission) | `capture-error` toast; nothing buffered | `CAPTURE_FAILED` |
-| OCR engine unavailable / recognize fails | Provisional suggestions finalized as `failed`; warn log | `ANALYSIS_FAILED` |
-| Analysis exceeds 5 s (`ANALYSIS_TIMEOUT`) | Fallback names kept; request finalized as `failed` | `OCR_TIMEOUT` |
-| Analysis result arrives after save/discard/dismiss | Dropped: registry take fails or `emit_if_active` suppresses | — |
-| Watcher per-file error (hash/probe/insert) | `tracing::warn!`, skip file, watcher keeps running | — |
-| Watcher thread panics | `catch_unwind` logs it; the app survives | — |
-| Rename collision | `-2`, `-3`, … suffix appended until free (both save and rename paths) | — |
-| DB locked | `AppError { code: "database" }` across IPC; frontend shows a retryable message | `database` |
-| Temp buffer orphaned by a crash | `cleanup_temp_captures()` on startup removes `snapfind-captures/*.png` older than 24 h | — |
+| Failure                                            | Behavior                                                                               | Stable code       |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------- |
+| Screen capture fails (no display, permission)      | `capture-error` toast; nothing buffered                                                | `CAPTURE_FAILED`  |
+| OCR engine unavailable / recognize fails           | Provisional suggestions finalized as `failed`; warn log                                | `ANALYSIS_FAILED` |
+| Analysis exceeds 5 s (`ANALYSIS_TIMEOUT`)          | Fallback names kept; request finalized as `failed`                                     | `OCR_TIMEOUT`     |
+| Analysis result arrives after save/discard/dismiss | Dropped: registry take fails or `emit_if_active` suppresses                            | —                 |
+| Watcher per-file error (hash/probe/insert)         | `tracing::warn!`, skip file, watcher keeps running                                     | —                 |
+| Watcher thread panics                              | `catch_unwind` logs it; the app survives                                               | —                 |
+| Rename collision                                   | `-2`, `-3`, … suffix appended until free (both save and rename paths)                  | —                 |
+| DB locked                                          | `AppError { code: "database" }` across IPC; frontend shows a retryable message         | `database`        |
+| Temp buffer orphaned by a crash                    | `cleanup_temp_captures()` on startup removes `snapfind-captures/*.png` older than 24 h | —                 |
 
 Invariants: no partial disk writes (smart saves are a single `rename`/
 copy+delete), every command returns `Result<T, AppError>` (no panics across
@@ -555,15 +560,15 @@ buffer cleanup. Verified with `cargo test`, `npm run test`,
 
 ## 12. Risks & follow-ups
 
-| Risk | Mitigation |
-|------|------------|
-| Pre-save impossible for OS-native saves | Hybrid design; honest UX copy ("rename" not "name") |
-| OCR call cannot be cancelled on timeout | Detach the worker thread; drop its late result |
+| Risk                                                  | Mitigation                                                                                                  |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Pre-save impossible for OS-native saves               | Hybrid design; honest UX copy ("rename" not "name")                                                         |
+| OCR call cannot be cancelled on timeout               | Detach the worker thread; drop its late result                                                              |
 | Save racing a running analysis (temp file moved away) | Registry take + `emit_if_active`; worst case the analysis fails silently and the request is already settled |
-| `tauri-plugin-device-ai-apis` availability on Linux | `ANALYSIS_FAILED` fallback keeps the flow usable; see `./ocr.md` |
-| Watcher quirks across OS (debounce, rename events) | Bounded debounce + path dedupe; per-OS manual QA matrix |
-| Hotkey conflicts with other apps | Configurable `hotkey`; parse failure logs and skips registration |
-| `dismissed` id set growth | Capped at 1024 entries, then cleared (it only guards emission races) |
+| `tauri-plugin-device-ai-apis` availability on Linux   | `ANALYSIS_FAILED` fallback keeps the flow usable; see `./ocr.md`                                            |
+| Watcher quirks across OS (debounce, rename events)    | Bounded debounce + path dedupe; per-OS manual QA matrix                                                     |
+| Hotkey conflicts with other apps                      | Configurable `hotkey`; parse failure logs and skips registration                                            |
+| `dismissed` id set growth                             | Capped at 1024 entries, then cleared (it only guards emission races)                                        |
 
 **Follow-ups (post-MVP)**
 

@@ -56,17 +56,30 @@ export function resetCaptureState(): void {
 export function enqueueSuggestion(request: CaptureRequest): void {
   if (settledIds.has(request.id)) return; // late event after settlement
   if (request.origin === 'watch') {
-    const exists = capture$.pending.get().some((r) => r.id === request.id);
+    const pending = capture$.pending.get();
+    const exists = pending.some((r) => r.id === request.id);
     if (exists) {
       patchSuggestions(request);
     } else {
-      // Cap the toast stack: a fast folder import would otherwise pile up
-      // un-dismissed toasts.
-      const MAX_PENDING = 5;
-      capture$.pending.set((prev) => {
-        const next = [...prev, request];
-        return next.length > MAX_PENDING ? next.slice(next.length - MAX_PENDING) : next;
-      });
+      // The watcher can see one screenshot more than once (create + modify
+      // events while the file is still being written) and it then arrives with
+      // a fresh id. Match on the file path too, so a single screenshot can
+      // never stack three identical toasts — the newest request replaces the
+      // older one in place, keeping its position in the stack.
+      const sameFile = request.imagePath
+        ? pending.findIndex((r) => r.imagePath === request.imagePath)
+        : -1;
+      if (sameFile >= 0) {
+        capture$.pending.set((prev) => prev.map((r, index) => (index === sameFile ? request : r)));
+      } else {
+        // Cap the toast stack: a fast folder import would otherwise pile up
+        // un-dismissed toasts.
+        const MAX_PENDING = 3;
+        capture$.pending.set((prev) => {
+          const next = [...prev, request];
+          return next.length > MAX_PENDING ? next.slice(next.length - MAX_PENDING) : next;
+        });
+      }
     }
   } else {
     const current = capture$.smart.get();

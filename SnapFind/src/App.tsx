@@ -140,15 +140,27 @@ export default function App() {
     };
   }, [capture, searchInputRef]);
 
-  // When the OCR queue drains, newly indexed images change the header's
-  // "X images · Y searchable" counts — refresh the stats.
+  // The header's "X images · Y searchable" counts must follow reality: a folder
+  // import or the watcher can add thousands of photos while the window is open.
+  // Refresh when the library size changes and, while OCR is chewing through the
+  // queue, every 25 images instead of on every single event.
+  const refreshStats = useCallback(() => {
+    void getStats()
+      .then(setStats)
+      .catch(() => undefined);
+  }, []);
+
   useEffect(() => {
-    if (ocr.progress?.status === 'done') {
-      void getStats()
-        .then(setStats)
-        .catch(() => undefined);
+    refreshStats();
+  }, [items.length, refreshStats]);
+
+  useEffect(() => {
+    if (!ocr.progress) return;
+    const { status, processed } = ocr.progress;
+    if (status === 'done' || (status === 'processing' && processed % 25 === 0)) {
+      refreshStats();
     }
-  }, [ocr.progress]);
+  }, [ocr.progress, refreshStats]);
 
   const chooseFolder = useCallback(async () => {
     const selectedPath = await openDialog({

@@ -96,6 +96,25 @@ pub fn insert_image(conn: &Connection, image: &ImageRecord) -> Result<bool, AppE
     Ok(changed > 0)
 }
 
+/// Id of a live image stored at `file_path`, if the library already knows it.
+///
+/// The watched-folder scanner uses this to recognise a file it has already
+/// indexed: Windows reports `Create` *and* `Modify` events for a screenshot that
+/// is still being written, and hashing each partial write produced a new row
+/// (and a duplicate "Screenshot detected" toast) per event.
+pub fn image_id_for_path(conn: &Connection, file_path: &str) -> Result<Option<String>, AppError> {
+    let id = conn
+        .query_row(
+            "SELECT id FROM images
+              WHERE file_path = ?1 AND is_deleted = 0
+              ORDER BY imported_at DESC LIMIT 1",
+            params![file_path],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()?;
+    Ok(id)
+}
+
 pub fn get_image(conn: &Connection, id: &str) -> Result<Option<ImageRecord>, AppError> {
     let sql = format!("SELECT {IMAGE_COLUMNS} FROM images WHERE id = ?1");
     let image = conn.query_row(&sql, params![id], row_to_image).optional()?;
@@ -540,6 +559,25 @@ mod tests {
             is_structured: false,
             error: None,
         }
+    }
+
+    #[test]
+    fn image_id_for_path_finds_one_row_per_path() {
+        let conn = setup();
+        let mut img = test_image("img-path", "hash-path", "/shots/Screenshot 1.png");
+        img.device_id = ensure_device(&conn, "Test Device", "linux").unwrap();
+        assert!(insert_image(&conn, &img).unwrap());
+
+        assert_eq!(
+            image_id_for_path(&conn, "/shots/Screenshot 1.png").unwrap().as_deref(),
+            Some("img-path")
+        );
+        assert!(image_id_for_path(&conn, "/shots/Screenshot 2.png").unwrap().is_none());
+
+        // A soft-deleted image no longer counts: re-saving the file is allowed.
+        conn.execute("UPDATE images SET is_deleted = 1 WHERE id = 'img-path'", [])
+            .unwrap();
+        assert!(image_id_for_path(&conn, "/shots/Screenshot 1.png").unwrap().is_none());
     }
 
     #[test]

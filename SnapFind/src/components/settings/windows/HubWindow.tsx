@@ -129,26 +129,27 @@ export function HubWindow() {
             {group.sections.map((kind) => {
               const badge = BADGES[kind];
               return (
-                <div key={kind} className="relative">
-                  <SettingRow
-                    icon={rows[kind].icon}
-                    title={rows[kind].title}
-                    description={rows[kind].description}
-                    onClick={open(kind)}
-                  />
-                  {badge ? (
-                    <span
-                      data-testid={`badge-${kind}`}
-                      className={
-                        badge.cloud
-                          ? 'pointer-events-none absolute right-5 top-5 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
-                          : 'pointer-events-none absolute right-5 top-5 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
-                      }
-                    >
-                      {t(badge.key)}
-                    </span>
-                  ) : null}
-                </div>
+                <SettingRow
+                  key={kind}
+                  icon={rows[kind].icon}
+                  title={rows[kind].title}
+                  description={rows[kind].description}
+                  onClick={open(kind)}
+                  badge={
+                    badge ? (
+                      <span
+                        data-testid={`badge-${kind}`}
+                        className={
+                          badge.cloud
+                            ? 'pointer-events-none whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                            : 'pointer-events-none whitespace-nowrap rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                        }
+                      >
+                        {t(badge.key)}
+                      </span>
+                    ) : undefined
+                  }
+                />
               );
             })}
           </section>

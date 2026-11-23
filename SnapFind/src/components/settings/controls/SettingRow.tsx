@@ -20,6 +20,7 @@ export function SettingRow({
   extra,
   trailing,
   children,
+  badge,
   as,
   className,
   onClick,
@@ -38,6 +39,12 @@ export function SettingRow({
   trailing?: ReactNode;
   /** Alternative to `trailing`, passed as JSX children. */
   children?: ReactNode;
+  /**
+   * Small status pill (e.g. "On this PC" / "Cloud") shown before the chevron.
+   * It lives in the row flow so it can never overlap the chevron or run under
+   * the description text — the previous absolute positioning did both.
+   */
+  badge?: ReactNode;
   /** Force the element kind; default is inferred from `onClick`/`trailing`. */
   as?: 'button' | 'div';
   className?: string;
@@ -73,8 +80,14 @@ export function SettingRow({
         )}
         {extraContent !== undefined && <span className="mt-2 block">{extraContent}</span>}
       </span>
+      {badge !== undefined && <span className="shrink-0">{badge}</span>}
+      {/* The trailing control wraps instead of being clipped: `overflow-hidden`
+          used to cut the AI-ranking index buttons off at the window edge, and
+          the toggle's On/Off word with it. */}
       {control !== undefined && (
-        <span className="flex shrink-0 items-center gap-2 max-w-full overflow-hidden">{control}</span>
+        <span className="flex min-w-0 shrink flex-wrap items-center justify-end gap-2">
+          {control}
+        </span>
       )}
       {interactive && (
         <svg

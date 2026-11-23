@@ -21,9 +21,7 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::db::DbState;
-use crate::db::groups::{
-    self, GroupMember, GroupingReport, VisualGroup,
-};
+use crate::db::groups::{self, GroupMember, GroupingReport, VisualGroup};
 use crate::db::models::ImageRecord;
 use crate::db::queries;
 use crate::db::semantic_models::EmbeddingKind;
@@ -76,9 +74,7 @@ pub struct VisualSearchResponse {
 // Search with an image
 // ---------------------------------------------------------------------------
 
-fn visual_config(
-    conn: &rusqlite::Connection,
-) -> Result<crate::jina::JinaConfig, AppError> {
+fn visual_config(conn: &rusqlite::Connection) -> Result<crate::jina::JinaConfig, AppError> {
     let config = load_config(conn);
     if !config.key_configured() {
         return Err(AppError::InvalidInput(
@@ -128,7 +124,11 @@ fn rank_library(
         .ensure_loaded(conn, EmbeddingKind::Image)
         .map_err(AppError::Internal)?;
 
-    let candidates = cache.top_k(EmbeddingKind::Image, query, limit.saturating_mul(3).max(limit));
+    let candidates = cache.top_k(
+        EmbeddingKind::Image,
+        query,
+        limit.saturating_mul(3).max(limit),
+    );
     if candidates.is_empty() {
         return Ok((Vec::new(), 0));
     }
@@ -511,10 +511,7 @@ pub fn rebuild_image_groups(
 }
 
 #[tauri::command]
-pub fn create_image_group(
-    name: String,
-    db: State<'_, DbState>,
-) -> Result<VisualGroup, AppError> {
+pub fn create_image_group(name: String, db: State<'_, DbState>) -> Result<VisualGroup, AppError> {
     let conn = db.lock()?;
     groups::create_group(&conn, &name)
 }
@@ -643,7 +640,11 @@ mod tests {
         let conn = db();
         conn.execute("UPDATE images SET is_deleted = 1 WHERE id = 'img3'", [])
             .unwrap();
-        let cache = cache_with(&[("img1", [1.0, 0.0]), ("img3", [1.0, 0.0]), ("ghost", [1.0, 0.0])]);
+        let cache = cache_with(&[
+            ("img1", [1.0, 0.0]),
+            ("img3", [1.0, 0.0]),
+            ("ghost", [1.0, 0.0]),
+        ]);
 
         let (matches, _) = rank_library(&conn, &cache, &[1.0, 0.0], 10, None, None).unwrap();
         assert_eq!(matches.len(), 1);

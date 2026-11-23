@@ -33,7 +33,7 @@ export function ToggleSwitch({
   const a11yName = accessibleName ?? label;
 
   return (
-    <span className={cn('inline-flex flex-col items-center gap-1', className)}>
+    <span className={cn('inline-flex flex-col items-center gap-1 w-11 shrink-0', className)}>
       <button
         type="button"
         role="switch"

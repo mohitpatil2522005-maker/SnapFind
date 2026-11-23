@@ -336,7 +336,8 @@ mod tests {
     use ::image::{Rgb, RgbImage};
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("snapfind-external-{tag}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("snapfind-external-{tag}-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -360,7 +361,11 @@ mod tests {
 
         let listing = list_external_images(path_string(&dir), None, None).unwrap();
         assert_eq!(listing.total, 2);
-        let names: Vec<&str> = listing.images.iter().map(|image| image.name.as_str()).collect();
+        let names: Vec<&str> = listing
+            .images
+            .iter()
+            .map(|image| image.name.as_str())
+            .collect();
         assert_eq!(names, vec!["A-photo.png", "b-photo.png"]);
         assert_eq!(listing.folders.len(), 1);
         assert!(listing.folders[0].ends_with("Trip"));

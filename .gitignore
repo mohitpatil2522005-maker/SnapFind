@@ -1,0 +1,38 @@
+# SnapFind Repository Root .gitignore
+
+# Build logs
+*.log
+
+# Local test/scratch directories
+test-env/
+.test-env/
+
+# IDE and OS files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.test-env
+
+# Generated build artifacts
+node_modules/
+dist/
+dist-ssr/
+target/
+gen/schemas/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment files
+.env*
+!.env.example
+
+# Lock files (keep for reproducibility)
+# package-lock.json
+# Cargo.lock

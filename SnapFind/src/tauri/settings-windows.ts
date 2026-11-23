@@ -45,6 +45,32 @@ const HUB_TITLE = 'SnapFind Settings';
 /** Label of the single settings webview (hub and every section share it). */
 export const SETTINGS_WINDOW_LABEL = 'settings';
 
+/** Guard against concurrent openSettingsWindow calls creating duplicate windows. */
+let openingSettings: Promise<void> | null = null;
+
+/** Acquire the settings window mutex. Returns a release function. */
+async function acquireSettingsMutex(): Promise<() => void> {
+  // Wait for any in-progress open to complete
+  while (openingSettings) {
+    try {
+      await openingSettings;
+    } catch {
+      // Ignore errors from previous attempts
+    }
+  }
+  
+  // Create a new mutex holder
+  let release: () => void;
+  openingSettings = new Promise((resolve) => {
+    release = () => {
+      openingSettings = null;
+      resolve();
+    };
+  });
+  
+  return release!;
+}
+
 /** Cross-window event: ask an open settings window to scroll to one row. */
 export const SETTINGS_FOCUS_EVENT = 'settings://focus';
 
@@ -199,6 +225,18 @@ export async function listenSettingsNavigate(handler: (hash: string) => void): P
  * Outside Tauri this navigates in-page.
  */
 export async function openSettingsWindow(
+  kind: SettingsSection,
+  opts?: { focusId?: string; title?: string },
+): Promise<void> {
+  const release = await acquireSettingsMutex();
+  try {
+    return await openSettingsWindowUnlocked(kind, opts);
+  } finally {
+    release();
+  }
+}
+
+async function openSettingsWindowUnlocked(
   kind: SettingsSection,
   opts?: { focusId?: string; title?: string },
 ): Promise<void> {

@@ -1,6 +1,6 @@
 //! Result card: thumbnail, highlighted snippet, badges, copy-text action.
 
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { loadThumbnail } from '@/lib/thumbnail-cache';
 import type { SearchResult } from '@/lib/db/types';
 import { formatConfidence, formatRelativeDate } from '@/lib/utils/format';
@@ -12,7 +12,7 @@ export interface ResultCardProps {
   onSelect?: (result: SearchResult) => void;
 }
 
-export function ResultCard({ result, onSelect }: ResultCardProps) {
+const ResultCardInner = ({ result, onSelect }: ResultCardProps) => {
   const [thumbnail, setThumbnail] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -101,4 +101,6 @@ export function ResultCard({ result, onSelect }: ResultCardProps) {
       </div>
     </article>
   );
-}
+};
+
+export const ResultCard = React.memo(ResultCardInner);

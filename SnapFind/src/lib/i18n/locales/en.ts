@@ -279,6 +279,7 @@ export const en = {
   'search.recent.title': 'Recent searches',
   'search.recent.clear': 'Clear all',
   'search.recent.remove': 'Remove “{query}” from history',
+  'search.clearHistory': 'Clear search history',
 
   'library.upload': 'Add photos',
   'library.uploading': 'Adding…',
@@ -295,6 +296,8 @@ export const en = {
   'library.loadMore': 'Load more',
   'library.loadingMore': 'Loading…',
   'library.import.chooseFolder': 'Choose a folder to index',
+  'library.import.confirmTitle': 'Confirm Folder Import',
+  'library.import.confirmText': 'Import folder "{folder}"? This will add all supported images to your library and make them searchable.',
   'library.import.scanning': 'Scanning the folder…',
   'library.import.progress': 'Importing {processed} of {total}',
   'library.import.summary':

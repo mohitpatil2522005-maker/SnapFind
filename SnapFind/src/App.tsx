@@ -45,7 +45,7 @@ import { ExternalBrowser, OpenExternalBrowserButton } from '@/components/library
 import { FacesView } from '@/components/faces/FacesView';
 import { autoLoadFaceEngine, faces$, refreshFaceStatus, searchByFaceId } from '@/state/faces';
 import { openCopyDialog } from '@/state/copy';
-import { setLibraryError } from '@/state/images';
+import { images$, setLibraryError, loadImages } from '@/state/images';
 import { closeExternalBrowser } from '@/state/external';
 import { openGroupCopy } from '@/state/group-copy';
 import { ImageDetail } from '@/components/image-detail/ImageDetail';
@@ -107,6 +107,7 @@ export default function App() {
     let unlisten: UnlistenFn | undefined;
     let cancelled = false;
     void listenIndexProgress((payload) => {
+      console.log('[Import Progress] Received:', payload);
       onImportProgress(payload.phase === 'done' ? null : payload);
     }).then((fn) => {
       if (cancelled) fn();
@@ -175,7 +176,7 @@ export default function App() {
   }, [ocr.progress, refreshStats]);
 
   const chooseFolder = useCallback(async () => {
-    let selectedPath: string | string[] | null = null;
+    let selectedPath: string | null = null;
     try {
       selectedPath = await openDialog({
         directory: true,
@@ -183,23 +184,51 @@ export default function App() {
         title: t('library.import.chooseFolder'),
       });
     } catch (err) {
-      // A dialog that cannot open (missing permission, no portal, window not
-      // focused) used to swallow the click silently.
-      setLibraryError(toAppError(err).userMessage);
+      // Dialog failed to open - show error and return
+      const msg = toAppError(err).userMessage;
+      console.error('[Import Folder] Dialog error:', msg);
+      setLibraryError(msg);
       return;
     }
-    if (typeof selectedPath !== 'string') return;
+    if (!selectedPath) {
+      console.log('[Import Folder] User cancelled folder selection');
+      return;  // User cancelled
+    }
+    console.log('[Import Folder] Selected folder:', selectedPath);
+
+    // Show confirmation dialog for folder import
     try {
+      const confirmed = await openDialog({
+        type: 'info',
+        title: t('library.import.confirmTitle'),
+        text: t('library.import.confirmText', { folder: selectedPath }),
+        buttons: ['cancel', 'import'],
+      });
+      if (confirmed !== 'import') {
+        console.log('[Import Folder] User cancelled at confirmation');
+        return;  // User cancelled
+      }
+    } catch (dialogErr) {
+      // If confirmation dialog fails, proceed anyway
+      console.warn('[Import Folder] Confirmation dialog failed, proceeding anyway:', dialogErr);
+    }
+
+    try {
+      console.log('[Import Folder] Starting import...');
+      images$.importing.set(true);
+      images$.error.set(null);
       await importFolder(selectedPath);
-      void getStats()
-        .then(setStats)
-        .catch(() => undefined);
-      void listSearchFolders()
-        .then(setFolders)
-        .catch(() => undefined);
+      console.log('[Import Folder] Import completed');
+      // lastReport will be set by importFromFolder inside the command
+      await loadImages();
+      await listSearchFolders();
+      images$.importing.set(false);
+      // Show success report - lastReport will be displayed by ImportStatus component
     } catch (err) {
-      // Error already recorded in the images store.
-      toAppError(err);
+      console.error('[Import Folder] Import failed:', err);
+      images$.importing.set(false);
+      images$.error.set(toAppError(err).userMessage);
+      throw err;
     }
   }, [importFolder, t]);
 
@@ -220,20 +249,28 @@ export default function App() {
         ],
       });
     } catch (err) {
-      setLibraryError(toAppError(err).userMessage);
+      const msg = toAppError(err).userMessage;
+      console.error('[Import Photos] Dialog error:', msg);
+      setLibraryError(msg);
       return;
     }
     const paths = Array.isArray(picked) ? picked : typeof picked === 'string' ? [picked] : [];
-    if (paths.length === 0) return;
+    if (paths.length === 0) {
+      console.log('[Import Photos] No files selected');
+      return;
+    }
+    console.log('[Import Photos] Selected', paths.length, 'files');
     try {
       await importFiles(paths);
+      console.log('[Import Photos] Import completed');
       void getStats()
         .then(setStats)
         .catch(() => undefined);
       void listSearchFolders()
         .then(setFolders)
         .catch(() => undefined);
-    } catch {
+    } catch (err) {
+      console.error('[Import Photos] Import failed:', err);
       // The library store already holds the localized error.
     }
   }, [importFiles, t]);

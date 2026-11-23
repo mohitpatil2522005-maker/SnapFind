@@ -42,7 +42,10 @@ impl SearchMode {
 
     /// Any embedding channel may run.
     pub fn uses_semantic(self) -> bool {
-        matches!(self, SearchMode::All | SearchMode::Text | SearchMode::Visual)
+        matches!(
+            self,
+            SearchMode::All | SearchMode::Text | SearchMode::Visual
+        )
     }
 
     /// Only the image-space channel may run.

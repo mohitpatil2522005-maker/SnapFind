@@ -45,9 +45,28 @@ pub async fn import_folder(
     db: State<'_, DbState>,
 ) -> Result<ImportReport, AppError> {
     let db = db.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || import_folder_blocking(&app, &db, path))
-        .await
-        .map_err(|err| AppError::Internal(format!("import task failed: {err}")))?
+    let app_clone = app.clone();
+
+    // Log the import attempt for debugging
+    tracing::info!("Starting folder import: {}", path);
+
+    let result =
+        tauri::async_runtime::spawn_blocking(move || import_folder_blocking(&app_clone, &db, path))
+            .await;
+
+    match result {
+        Ok(report) => {
+            tracing::info!("Folder import completed successfully");
+            report
+        }
+        Err(join_err) => {
+            // JoinError means the task panicked or was cancelled
+            tracing::error!("Folder import task failed: {}", join_err);
+            Err(AppError::Internal(format!(
+                "import task failed: {join_err}"
+            )))
+        }
+    }
 }
 
 fn import_folder_blocking(
@@ -123,7 +142,11 @@ fn import_files_blocking(
                 push(&path, &mut files);
             }
         } else if path.is_dir() {
-            for entry in WalkDir::new(&path).follow_links(false).into_iter().flatten() {
+            for entry in WalkDir::new(&path)
+                .follow_links(false)
+                .into_iter()
+                .flatten()
+            {
                 if entry.file_type().is_file() && is_supported_image(entry.path()) {
                     push(entry.path(), &mut files);
                 }
@@ -480,9 +503,9 @@ fn prepare_destination(destination: &str) -> Result<PathBuf, AppError> {
             requested.display()
         )));
     }
-    requested.canonicalize().map_err(|err| {
-        AppError::Io(format!("cannot open {}: {err}", requested.display()))
-    })
+    requested
+        .canonicalize()
+        .map_err(|err| AppError::Io(format!("cannot open {}: {err}", requested.display())))
 }
 
 /// Look up the original path for every id, under one short DB lock.
@@ -500,11 +523,7 @@ fn read_rows(
 }
 
 /// Copy every row into `dir`, verifying each copy and never touching the source.
-fn copy_rows_into(
-    dir: &Path,
-    rows: Vec<(String, Option<String>)>,
-    overwrite: bool,
-) -> CopyOutcome {
+fn copy_rows_into(dir: &Path, rows: Vec<(String, Option<String>)>, overwrite: bool) -> CopyOutcome {
     let mut outcome = CopyOutcome::default();
 
     for (image_id, file_path) in rows {
@@ -609,8 +628,8 @@ fn copy_rows_into(
 fn sanitize_folder_name(raw: &str) -> String {
     let mut cleaned = String::with_capacity(raw.len());
     for ch in raw.chars() {
-        let blocked = matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
-            || ch.is_control();
+        let blocked =
+            matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || ch.is_control();
         cleaned.push(if blocked { ' ' } else { ch });
     }
     let cleaned = cleaned.trim().trim_matches('.').trim();
@@ -620,8 +639,8 @@ fn sanitize_folder_name(raw: &str) -> String {
     }
     // Windows reserves these names for devices.
     const RESERVED: &[&str] = &[
-        "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7",
-        "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+        "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
+        "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
     ];
     if RESERVED.contains(&cleaned.to_ascii_lowercase().as_str()) {
         cleaned.push('_');
@@ -967,7 +986,11 @@ pub fn list_drives() -> Result<Vec<DriveInfo>, AppError> {
         let available_space = disk.available_space();
         let is_removable = disk.is_removable();
         let file_system = disk.file_system().to_string_lossy().to_string();
-        let file_system = if file_system.is_empty() { None } else { Some(file_system) };
+        let file_system = if file_system.is_empty() {
+            None
+        } else {
+            Some(file_system)
+        };
 
         // On Windows, sysinfo returns drive letters like "C:\\", normalize to "C:"
         let display_path = if cfg!(windows) {

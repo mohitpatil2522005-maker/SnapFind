@@ -622,15 +622,25 @@ mod tests {
         assert!(insert_image(&conn, &img).unwrap());
 
         assert_eq!(
-            image_id_for_path(&conn, "/shots/Screenshot 1.png").unwrap().as_deref(),
+            image_id_for_path(&conn, "/shots/Screenshot 1.png")
+                .unwrap()
+                .as_deref(),
             Some("img-path")
         );
-        assert!(image_id_for_path(&conn, "/shots/Screenshot 2.png").unwrap().is_none());
+        assert!(
+            image_id_for_path(&conn, "/shots/Screenshot 2.png")
+                .unwrap()
+                .is_none()
+        );
 
         // A soft-deleted image no longer counts: re-saving the file is allowed.
         conn.execute("UPDATE images SET is_deleted = 1 WHERE id = 'img-path'", [])
             .unwrap();
-        assert!(image_id_for_path(&conn, "/shots/Screenshot 1.png").unwrap().is_none());
+        assert!(
+            image_id_for_path(&conn, "/shots/Screenshot 1.png")
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]
@@ -665,7 +675,9 @@ mod tests {
         );
         assert_eq!(count_images(&conn).unwrap(), 1);
         assert_eq!(
-            image_id_for_hash(&conn, &device, "hash1").unwrap().as_deref(),
+            image_id_for_hash(&conn, &device, "hash1")
+                .unwrap()
+                .as_deref(),
             Some("img-1"),
             "the restored row keeps its id so its OCR text stays attached"
         );
@@ -689,15 +701,18 @@ mod tests {
         enqueue_ocr(&conn, "img-1", 0).unwrap();
         enqueue_ocr(&conn, "img-1", 10).unwrap();
         let rows: i64 = conn
-            .query_row("SELECT COUNT(*) FROM ocr_queue WHERE image_id = 'img-1'", [], |r| {
-                r.get(0)
-            })
+            .query_row(
+                "SELECT COUNT(*) FROM ocr_queue WHERE image_id = 'img-1'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(rows, 1, "re-importing must not stack duplicate OCR jobs");
 
         // Once the image has readable text, a re-import must not queue it again.
         upsert_ocr(&conn, &test_ocr("img-1", "hello", 0.9)).unwrap();
-        conn.execute("UPDATE ocr_queue SET status = 'done'", []).unwrap();
+        conn.execute("UPDATE ocr_queue SET status = 'done'", [])
+            .unwrap();
         enqueue_ocr(&conn, "img-1", 0).unwrap();
         let pending: i64 = conn
             .query_row(

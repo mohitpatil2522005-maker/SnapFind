@@ -4,7 +4,7 @@
 //! work at once. Cards can be selected (checkbox) for bulk actions such as
 //! "copy photos", and the grid pages through the library with "Load more".
 
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { loadThumbnail } from '@/lib/thumbnail-cache';
 import type { ImageRecord } from '@/lib/db/types';
 import { formatRelativeDate } from '@/lib/utils/format';
@@ -111,7 +111,9 @@ function Thumbnail({
       </button>
     </div>
   );
-}
+};
+
+const ThumbnailMemo = React.memo(Thumbnail);
 
 export interface ImageGridProps {
   images: ImageRecord[];
@@ -150,7 +152,7 @@ export function ImageGrid({
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {images.map((image) => (
-          <Thumbnail
+          <ThumbnailMemo
             key={image.id}
             image={image}
             onOpen={onOpen}

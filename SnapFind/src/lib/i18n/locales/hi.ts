@@ -260,6 +260,7 @@ export const hi: TypedCatalog = {
   'search.recent.title': 'हाल की खोजें',
   'search.recent.clear': 'सभी हटाएँ',
   'search.recent.remove': '“{query}” को इतिहास से हटाएँ',
+  'search.clearHistory': 'खोज इतिहास साफ़ करें',
 
   'library.upload': 'तस्वीरें जोड़ें',
   'library.uploading': 'जोड़ रहे हैं…',
@@ -276,6 +277,8 @@ export const hi: TypedCatalog = {
   'library.loadMore': 'और दिखाएँ',
   'library.loadingMore': 'लोड हो रहा है…',
   'library.import.chooseFolder': 'इंडेक्स करने के लिए फ़ोल्डर चुनें',
+  'library.import.confirmTitle': 'फ़ोल्डर आयात की पुष्टि करें',
+  'library.import.confirmText': '"{folder}" आयात करें? इससे सभी समर्थित छवियाँ आपकी लाइब्रेरी में जोड़ दी जाएँगी और खोजने योग्य होंगी।',
   'library.import.scanning': 'फ़ोल्डर स्कैन हो रहा है…',
   'library.import.progress': '{total} में से {processed} आयात हो रहे हैं',
   'library.import.summary':

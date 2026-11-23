@@ -292,6 +292,7 @@ export const ar: TypedCatalog = {
   'search.recent.title': 'عمليات البحث الأخيرة',
   'search.recent.clear': 'مسح الكل',
   'search.recent.remove': 'إزالة «{query}» من السجل',
+  'search.clearHistory': 'مسح سجل البحث',
 
   'library.upload': 'إضافة صور',
   'library.uploading': 'جارٍ الإضافة…',
@@ -311,6 +312,8 @@ export const ar: TypedCatalog = {
   'library.loadMore': 'عرض المزيد',
   'library.loadingMore': 'جارٍ التحميل…',
   'library.import.chooseFolder': 'اختر مجلدًا للفهرسة',
+  'library.import.confirmTitle': 'التأكيد على استيراد المجلد',
+  'library.import.confirmText': 'استيراد "{folder}"؟ سيتم إضافة جميع الصور المدعومة إلى مكتبتك وجعلها قابلة للبحث.',
   'library.import.scanning': 'جارٍ فحص المجلد…',
   'library.import.progress': 'جارٍ استيراد {processed} من {total}',
   'library.import.summary':

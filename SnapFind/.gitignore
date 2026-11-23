@@ -25,3 +25,8 @@ dist-ssr
 *.test-env
 test-env
 
+# Local dev leftovers
+errors.txt
+*.bat
+*.ps1
+

@@ -114,18 +114,16 @@ export function EyeIcon(props: IconProps) {
 }
 
 /**
- * Settings cog: a toothed wheel around a centre hole.
+ * Settings cog: a clear toothed gear wheel with a centre hole.
  *
- * The previous glyph was a circle with eight straight spokes, which is the
- * universal "brightness / sun" symbol and sat right next to the light/dark
- * toggle in the header — users read both buttons as theme switches. The teeth
- * here make it unmistakably a settings gear.
+ * A classic settings/preferences icon — distinct from the sun/moon theme
+ * toggle so the two header buttons are never confused.
  */
 export function GearIcon(props: IconProps) {
   return (
-    <svg {...base(props)}>
-      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-      <circle cx="12" cy="12" r="3" />
+    <svg {...base(props)} strokeWidth="2">
+      <circle cx="12" cy="12" r="5" />
+      <path d="M12 1a5 5 0 0 0-5 5h-1a5 5 0 0 0 5 5v1a5 5 0 0 0 5-5h1a5 5 0 0 0-5-5zM12 15v2M12 7v2M7.76 7.76l1.42 1.42M16.24 16.24l1.42 1.42M16.24 7.76l-1.42 1.42M7.76 16.24l-1.42 1.42" />
     </svg>
   );
 }

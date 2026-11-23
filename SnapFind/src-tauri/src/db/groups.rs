@@ -13,7 +13,7 @@
 
 use std::collections::HashMap;
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -116,11 +116,7 @@ fn cosine(a: &[f32], b: &[f32]) -> f32 {
         return 0.0;
     }
     let sim = dot / (na.sqrt() * nb.sqrt());
-    if sim.is_finite() {
-        sim as f32
-    } else {
-        0.0
-    }
+    if sim.is_finite() { sim as f32 } else { 0.0 }
 }
 
 fn centroid(vectors: &[(String, Vec<f32>)], indexes: &[usize]) -> Vec<f32> {
@@ -226,7 +222,10 @@ fn default_name(ordinal: u32) -> String {
 ///
 /// Names the user gave to a cluster are preserved by matching on the seed
 /// image. `manual` groups are never touched.
-pub fn rebuild(conn: &Connection, vectors: &[(String, Vec<f32>)]) -> Result<GroupingReport, AppError> {
+pub fn rebuild(
+    conn: &Connection,
+    vectors: &[(String, Vec<f32>)],
+) -> Result<GroupingReport, AppError> {
     let threshold = threshold(conn);
     let clusters = cluster(vectors, threshold);
 
@@ -313,9 +312,7 @@ pub fn rebuild(conn: &Connection, vectors: &[(String, Vec<f32>)]) -> Result<Grou
         conn.execute("DELETE FROM image_groups WHERE id = ?1", params![id])?;
     }
 
-    report.images_skipped = report
-        .images_skipped
-        .saturating_sub(report.images_grouped);
+    report.images_skipped = report.images_skipped.saturating_sub(report.images_grouped);
 
     Ok(report)
 }
@@ -390,7 +387,11 @@ pub fn create_group(conn: &Connection, name: &str) -> Result<VisualGroup, AppErr
     get_group(conn, &id)?.ok_or_else(|| AppError::Internal("group vanished after insert".into()))
 }
 
-pub fn rename_group(conn: &Connection, group_id: &str, name: &str) -> Result<VisualGroup, AppError> {
+pub fn rename_group(
+    conn: &Connection,
+    group_id: &str,
+    name: &str,
+) -> Result<VisualGroup, AppError> {
     let name = validate_name(name)?;
     let changed = conn.execute(
         "UPDATE image_groups SET name = ?1, updated_at = ?2 WHERE id = ?3",
@@ -617,7 +618,10 @@ mod tests {
         assert!(groups_for_image(&conn, "img1").unwrap().is_empty());
 
         rebuild(&conn, &[]).unwrap();
-        assert_eq!(get_group(&conn, &group.id).unwrap().unwrap().name, "Receipts");
+        assert_eq!(
+            get_group(&conn, &group.id).unwrap().unwrap().name,
+            "Receipts"
+        );
 
         delete_group(&conn, &group.id).unwrap();
         assert!(get_group(&conn, &group.id).unwrap().is_none());

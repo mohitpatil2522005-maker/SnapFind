@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -281,9 +281,7 @@ pub fn embedding_of(conn: &Connection, face_id: &str) -> Result<Vec<f32>, AppErr
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .map_err(|err| match err {
-            rusqlite::Error::QueryReturnedNoRows => {
-                AppError::NotFound(format!("face {face_id}"))
-            }
+            rusqlite::Error::QueryReturnedNoRows => AppError::NotFound(format!("face {face_id}")),
             other => other.into(),
         })?;
     if dims as usize != EMBEDDING_DIMS {
@@ -333,9 +331,8 @@ pub fn clear_index(conn: &Connection) -> Result<(), AppError> {
 }
 
 fn load_all_faces(conn: &Connection) -> Result<Vec<StoredFace>, AppError> {
-    let mut stmt = conn.prepare(
-        "SELECT id, image_id, x, y, w, h, det_score, embedding FROM faces ORDER BY id",
-    )?;
+    let mut stmt = conn
+        .prepare("SELECT id, image_id, x, y, w, h, det_score, embedding FROM faces ORDER BY id")?;
     let rows = stmt.query_map([], |row| {
         let bytes: Vec<u8> = row.get(7)?;
         Ok(StoredFace {
@@ -373,7 +370,9 @@ pub fn search_similar(
     }
     let mut probe = query.to_vec();
     if !normalize(&mut probe) {
-        return Err(AppError::InvalidInput("the face descriptor is empty".into()));
+        return Err(AppError::InvalidInput(
+            "the face descriptor is empty".into(),
+        ));
     }
     let effective_threshold = clamp_threshold(maybe_threshold.unwrap_or_else(|| threshold(conn)));
     let limit = limit.clamp(1, 200) as usize;
@@ -416,7 +415,10 @@ pub fn search_similar(
     ranked.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal));
     ranked.truncate(limit);
 
-    let ids: Vec<String> = ranked.iter().map(|(_, image_id, _)| image_id.clone()).collect();
+    let ids: Vec<String> = ranked
+        .iter()
+        .map(|(_, image_id, _)| image_id.clone())
+        .collect();
     let images: HashMap<String, ImageRecord> = get_images(conn, &ids)?
         .into_iter()
         .map(|image| (image.id.clone(), image))
@@ -444,7 +446,10 @@ pub fn search_similar(
 /// `db::groups::cluster` is written for image embeddings (threshold 0.55–0.99);
 /// face thresholds live around 0.3–0.5, so the maths is duplicated here with its
 /// own range instead of widening that module's contract.
-pub fn cluster(vectors: &[(String, Vec<f32>)], threshold: f32) -> Vec<(String, Vec<(String, f32)>)> {
+pub fn cluster(
+    vectors: &[(String, Vec<f32>)],
+    threshold: f32,
+) -> Vec<(String, Vec<(String, f32)>)> {
     let threshold = clamp_threshold(threshold);
     let mut items: Vec<(String, Vec<f32>)> = vectors
         .iter()
@@ -488,11 +493,7 @@ pub fn cluster(vectors: &[(String, Vec<f32>)], threshold: f32) -> Vec<(String, V
         clusters.push((items[seed].0.clone(), scored));
     }
 
-    clusters.sort_by(|a, b| {
-        b.1.len()
-            .cmp(&a.1.len())
-            .then_with(|| a.0.cmp(&b.0))
-    });
+    clusters.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then_with(|| a.0.cmp(&b.0)));
     clusters
 }
 
@@ -693,7 +694,9 @@ pub fn person_images(
           LIMIT ?2 OFFSET ?3",
     )?;
     let ids: Vec<String> = stmt
-        .query_map(params![person_id, limit, offset], |row| row.get::<_, String>(0))?
+        .query_map(params![person_id, limit, offset], |row| {
+            row.get::<_, String>(0)
+        })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(get_images(conn, &ids)?)
 }
@@ -743,7 +746,11 @@ pub fn person_image_count(conn: &Connection, person_id: &str) -> Result<u64, App
 }
 
 /// Convenience for the command layer: one page of the library (newest first).
-pub fn library_page(conn: &Connection, limit: u32, offset: u32) -> Result<Vec<ImageRecord>, AppError> {
+pub fn library_page(
+    conn: &Connection,
+    limit: u32,
+    offset: u32,
+) -> Result<Vec<ImageRecord>, AppError> {
     list_images(conn, limit, offset)
 }
 
@@ -857,7 +864,10 @@ mod tests {
             "img1",
             "sface",
             // Two photos of the same person + one unrelated face.
-            &[NewFace { embedding: base.clone(), ..face(1.0, 0.0) }],
+            &[NewFace {
+                embedding: base.clone(),
+                ..face(1.0, 0.0)
+            }],
         )
         .unwrap();
         save_scan(
@@ -865,7 +875,10 @@ mod tests {
             "img2",
             "sface",
             &[
-                NewFace { embedding: near(&base, 0.1), ..face(1.0, 0.0) },
+                NewFace {
+                    embedding: near(&base, 0.1),
+                    ..face(1.0, 0.0)
+                },
                 face(7.0, 0.0),
             ],
         )

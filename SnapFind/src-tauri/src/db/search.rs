@@ -1411,10 +1411,12 @@ mod tests {
         assert!(!page.semantic, "filename mode must not use embeddings");
 
         // The OCR channel cannot see a photo that was never analysed.
-        assert!(search(&conn, &query_in("beach sunset", SearchMode::Text))
-            .unwrap()
-            .results
-            .is_empty());
+        assert!(
+            search(&conn, &query_in("beach sunset", SearchMode::Text))
+                .unwrap()
+                .results
+                .is_empty()
+        );
     }
 
     #[test]
@@ -1427,10 +1429,12 @@ mod tests {
                 .len(),
             1
         );
-        assert!(search(&conn, &query_in("wifi receipt", SearchMode::Filename))
-            .unwrap()
-            .results
-            .is_empty());
+        assert!(
+            search(&conn, &query_in("wifi receipt", SearchMode::Filename))
+                .unwrap()
+                .results
+                .is_empty()
+        );
     }
 
     #[test]
@@ -1503,10 +1507,12 @@ mod tests {
         .unwrap();
 
         // "Quokka" only exists in the file name, so the text channel misses it.
-        assert!(search(&conn, &query_in("quokka", SearchMode::Text))
-            .unwrap()
-            .results
-            .is_empty());
+        assert!(
+            search(&conn, &query_in("quokka", SearchMode::Text))
+                .unwrap()
+                .results
+                .is_empty()
+        );
         assert_eq!(
             search(&conn, &query_in("quokka", SearchMode::Filename))
                 .unwrap()

@@ -275,10 +275,10 @@ export function unloadFaceEngine(): void {
 /**
  * Load a model the user already downloaded, without asking.
  *
- * This never downloads anything: face search is opt-in and the templates are
- * biometric data, so the files have to be on disk already. Called on app start
- * and whenever a face surface opens, so a restart does not require a trip to
- * Settings before searching.
+ * Purely local: no request is made. Runs whenever the face surface opens and
+ * the model files are already on disk, so a restart does not require a trip to
+ * Settings before searching. Does not enable face search — it only builds the
+ * ONNX sessions so they are ready when the user turns the feature on.
  */
 export async function autoLoadFaceEngine(): Promise<boolean> {
   if (faces$.engineReady.get()) return true;

@@ -8,7 +8,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils/cn';
-import { ImageIcon } from '@/components/ui/icons';
+import { ImageIcon, TrashIcon } from '@/components/ui/icons';
 import type { SearchMode } from '@/lib/db/types';
 
 export interface SearchBarProps {
@@ -160,6 +160,19 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
               className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
             >
               ✕
+            </button>
+          ) : recent.length > 0 && onClearRecent ? (
+            <button
+              type="button"
+              aria-label={t('search.clearHistory')}
+              onClick={() => {
+                onClearRecent?.();
+                setShowRecent(false);
+              }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+              title={t('search.clearHistory')}
+            >
+              <TrashIcon className="size-4" />
             </button>
           ) : (
             <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-400 sm:block dark:border-slate-700">

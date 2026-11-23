@@ -18,7 +18,9 @@ use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::db::DbState;
-use crate::db::faces::{self, FaceBox, FaceMatch, FaceStatus, NewFace, PeopleReport, PersonSummary};
+use crate::db::faces::{
+    self, FaceBox, FaceMatch, FaceStatus, NewFace, PeopleReport, PersonSummary,
+};
 use crate::db::models::ImageRecord;
 use crate::db::queries::{get_image as get_image_q, set_setting};
 use crate::error::AppError;
@@ -87,7 +89,9 @@ fn file_name(kind: &str) -> Result<&'static str, AppError> {
     match kind {
         "yunet" => Ok("yunet.onnx"),
         "sface" => Ok("sface.onnx"),
-        other => Err(AppError::InvalidInput(format!("unknown face model {other}"))),
+        other => Err(AppError::InvalidInput(format!(
+            "unknown face model {other}"
+        ))),
     }
 }
 
@@ -95,7 +99,13 @@ fn model_path(app: &AppHandle, kind: &str) -> Result<PathBuf, AppError> {
     Ok(models_dir(app)?.join(file_name(kind)?))
 }
 
-fn model_status(app: &AppHandle, kind: &str, expected: u64, license: &str, url: &str) -> FaceModelStatus {
+fn model_status(
+    app: &AppHandle,
+    kind: &str,
+    expected: u64,
+    license: &str,
+    url: &str,
+) -> FaceModelStatus {
     let (installed, bytes) = match model_path(app, kind) {
         Ok(path) => match std::fs::metadata(&path) {
             Ok(meta) if meta.len() == expected => (true, meta.len()),
@@ -267,9 +277,8 @@ fn download_one(
 #[tauri::command]
 pub fn read_face_model(kind: String, app: AppHandle) -> Result<Response, AppError> {
     let path = model_path(&app, &kind)?;
-    let bytes = std::fs::read(&path).map_err(|_| {
-        AppError::NotFound(format!("the {kind} face model is not downloaded yet"))
-    })?;
+    let bytes = std::fs::read(&path)
+        .map_err(|_| AppError::NotFound(format!("the {kind} face model is not downloaded yet")))?;
     Ok(Response::new(bytes))
 }
 
@@ -290,7 +299,11 @@ pub fn set_face_search_enabled(
     db: State<'_, DbState>,
 ) -> Result<FaceStatus, AppError> {
     let conn = db.lock()?;
-    set_setting(&conn, faces::SETTING_ENABLED, if enabled { "true" } else { "false" })?;
+    set_setting(
+        &conn,
+        faces::SETTING_ENABLED,
+        if enabled { "true" } else { "false" },
+    )?;
     faces::status(&conn)
 }
 
@@ -311,10 +324,7 @@ pub fn list_images_for_face_scan(
 /// dominated the indexing time and could balloon memory. This command decodes
 /// and re-encodes off the main thread at [`SCAN_SOURCE_MAX_DIM`] instead.
 #[tauri::command]
-pub async fn get_face_scan_source(
-    id: String,
-    db: State<'_, DbState>,
-) -> Result<String, AppError> {
+pub async fn get_face_scan_source(id: String, db: State<'_, DbState>) -> Result<String, AppError> {
     let path = {
         let conn = db.lock()?;
         match get_image_q(&conn, &id)? {
@@ -445,7 +455,10 @@ pub fn list_face_overview(
     let mut out = Vec::with_capacity(images.len());
     for image in images {
         let boxes = faces::faces_for_image(&conn, &image.id)?;
-        out.push(FaceOverview { image, faces: boxes });
+        out.push(FaceOverview {
+            image,
+            faces: boxes,
+        });
     }
     Ok(out)
 }

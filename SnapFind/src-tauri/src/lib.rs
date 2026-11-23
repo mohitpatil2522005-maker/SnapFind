@@ -46,6 +46,52 @@ fn focus_existing_window(app: &tauri::AppHandle) {
     }
 }
 
+/// Attempt to create the Tray icon with retry logic.
+///
+/// Windows can drop Shell_NotifyIcon submissions at logon before Explorer's
+/// notification area is ready. This function tries to create the tray with
+/// a retry mechanism to ensure it appears reliably.
+fn try_create_tray_icon(
+    app: tauri::AppHandle,
+    menu: Arc<tauri::menu::Menu<tauri::Wry>>,
+) -> Result<(), tauri::Error> {
+    let tray_icon = {
+        let img = ::image::load_from_memory(include_bytes!("../icons/32x32.png"))
+            .map_err(|e| tauri::Error::Anyhow(anyhow::Error::new(e)))?;
+        let (width, height) = (img.width(), img.height());
+        tauri::image::Image::new_owned(img.to_rgba8().into_raw(), width, height)
+    };
+    TrayIconBuilder::new()
+        .icon(tray_icon)
+        .menu(menu.as_ref())
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "quit" => app.exit(0),
+            "search" => {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+                let _ = app.emit("search-summoned", ());
+            }
+            "settings" => {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+                let _ = app.emit("settings-summoned", ());
+            }
+            "capture" => {
+                let _ = app.emit("tray-capture", ());
+            }
+            "reindex" => {
+                let _ = app.emit("tray-reindex", ());
+            }
+            _ => {}
+        })
+        .build(&app)?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -111,39 +157,36 @@ pub fn run() {
                 .build()?;
             // Surface the app icon in the tray — without an icon the glyph is
             // blank on Windows.
-            let tray_icon = {
-                let img = ::image::load_from_memory(include_bytes!("../icons/32x32.png"))?;
-                let (width, height) = (img.width(), img.height());
-                tauri::image::Image::new_owned(img.to_rgba8().into_raw(), width, height)
-            };
-            TrayIconBuilder::new()
-                .icon(tray_icon)
-                .menu(&menu)
-                .on_menu_event(|app, event| match event.id().as_ref() {
-                    "quit" => app.exit(0),
-                    "search" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.set_focus();
+            let menu = std::sync::Arc::new(menu.clone());
+            let app_clone = app.handle().clone();
+            std::thread::spawn(move || {
+                let start = std::time::Instant::now();
+                let delay = if cfg!(windows) {
+                    // Windows needs more time for system tray initialization
+                    std::time::Duration::from_millis(1000)
+                } else {
+                    std::time::Duration::from_millis(800)
+                };
+                while start.elapsed() < delay {
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                    if let Some(window) = app_clone.get_webview_window("main") {
+                        // Check if the app is still running
+                        if window.is_visible().unwrap_or(false) {
+                            break;
                         }
-                        let _ = app.emit("search-summoned", ());
                     }
-                    "settings" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.set_focus();
-                        }
-                        let _ = app.emit("settings-summoned", ());
+                }
+                // Try to create the tray icon with retry
+                let mut attempts = 0;
+                let max_attempts = 3;
+                while attempts < max_attempts {
+                    if try_create_tray_icon(app_clone.clone(), menu.clone()).is_ok() {
+                        return;
                     }
-                    "capture" => {
-                        let _ = app.emit("tray-capture", ());
-                    }
-                    "reindex" => {
-                        let _ = app.emit("tray-reindex", ());
-                    }
-                    _ => {}
-                })
-                .build(app)?;
+                    attempts += 1;
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                }
+            });
 
             Ok(())
         })

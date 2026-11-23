@@ -5,7 +5,7 @@
 //! the Rust side only stores descriptors. The feature stays opt-in because face
 //! templates are biometric data — hence the switch and "Delete face index".
 
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSelector } from '@legendapp/state/react';
 
 import type { FacePerson, ImageRecord } from '@/lib/db/types';
@@ -436,7 +436,7 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
               <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                 {visiblePeople.map((person) => (
                   <li key={person.id}>
-                    <PersonCard person={person} onOpen={() => void openPerson(person)} />
+                    <PersonCardMemo person={person} onOpen={() => void openPerson(person)} />
                   </li>
                 ))}
               </ul>
@@ -482,7 +482,9 @@ function PersonCard({ person, onOpen }: { person: FacePerson; onOpen: () => void
       </span>
     </button>
   );
-}
+};
+
+const PersonCardMemo = React.memo(PersonCard);
 
 function PersonHeader({
   personId,

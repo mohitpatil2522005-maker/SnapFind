@@ -73,7 +73,9 @@ export function SettingRow({
         )}
         {extraContent !== undefined && <span className="mt-2 block">{extraContent}</span>}
       </span>
-      {control !== undefined && <span className="flex shrink-0 items-center gap-2">{control}</span>}
+      {control !== undefined && (
+        <span className="flex shrink-0 items-center gap-2 max-w-full overflow-hidden">{control}</span>
+      )}
       {interactive && (
         <svg
           aria-hidden="true"

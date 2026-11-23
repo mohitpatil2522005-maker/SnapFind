@@ -195,6 +195,23 @@ pub fn run() {
             commands::visual::add_image_to_group,
             commands::visual::remove_image_from_group,
             commands::visual::image_group_similarity,
+            commands::faces::face_models_status,
+            commands::faces::download_face_models,
+            commands::faces::read_face_model,
+            commands::faces::get_face_status,
+            commands::faces::set_face_search_enabled,
+            commands::faces::list_images_for_face_scan,
+            commands::faces::save_face_scan,
+            commands::faces::get_image_faces,
+            commands::faces::list_face_overview,
+            commands::faces::search_by_face,
+            commands::faces::search_by_face_id,
+            commands::faces::rebuild_face_people,
+            commands::faces::list_face_people,
+            commands::faces::get_face_person_images,
+            commands::faces::rename_face_person,
+            commands::faces::delete_face_person,
+            commands::faces::clear_face_index,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -7,6 +7,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 import {
+  clearFaceIndex,
   copyImageGroups,
   copyImages,
   getExternalDataUrl,
@@ -18,6 +19,9 @@ import {
   listExternalImages,
   listPhotoLocations,
   planSimilarFolders,
+  saveFaceScan,
+  searchByFace,
+  searchByFaceId,
   searchImages,
   setSetting,
 } from './commands';
@@ -119,5 +123,34 @@ describe('tauri command wrappers', () => {
 
     await getExternalDataUrl('E:\\a.png');
     expect(invoke).toHaveBeenCalledWith('get_external_data_url', { path: 'E:\\a.png' });
+  });
+
+  it('stores a face scan and searches by descriptor or by face id', async () => {
+    await saveFaceScan('img1', [
+      { x: 0.1, y: 0.1, w: 0.2, h: 0.2, detScore: 0.9, embedding: [0.1, 0.2] },
+    ]);
+    expect(invoke).toHaveBeenCalledWith('save_face_scan', {
+      imageId: 'img1',
+      faces: [{ x: 0.1, y: 0.1, w: 0.2, h: 0.2, detScore: 0.9, embedding: [0.1, 0.2] }],
+    });
+
+    await searchByFace([0.1, 0.2], 0.36, 20);
+    expect(invoke).toHaveBeenCalledWith('search_by_face', {
+      embedding: [0.1, 0.2],
+      threshold: 0.36,
+      limit: 20,
+    });
+
+    await searchByFaceId('face-1');
+    expect(invoke).toHaveBeenCalledWith('search_by_face_id', {
+      faceId: 'face-1',
+      threshold: undefined,
+      limit: 60,
+    });
+  });
+
+  it('clears the face index', async () => {
+    await clearFaceIndex();
+    expect(invoke).toHaveBeenCalledWith('clear_face_index');
   });
 });

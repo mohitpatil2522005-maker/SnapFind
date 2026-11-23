@@ -5,6 +5,7 @@
 //! status and the image detail dialog.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSelector } from '@legendapp/state/react';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 
@@ -40,6 +41,8 @@ import { PhotoSelectionBar } from '@/components/library/PhotoSelectionBar';
 import { CopyPhotosDialog } from '@/components/library/CopyPhotosDialog';
 import { GroupCopyDialog } from '@/components/library/GroupCopyDialog';
 import { ExternalBrowser, OpenExternalBrowserButton } from '@/components/library/ExternalBrowser';
+import { FacesView } from '@/components/faces/FacesView';
+import { faces$, refreshFaceStatus, searchByFaceId } from '@/state/faces';
 import { openCopyDialog } from '@/state/copy';
 import { openGroupCopy } from '@/state/group-copy';
 import { ImageDetail } from '@/components/image-detail/ImageDetail';
@@ -70,6 +73,8 @@ export default function App() {
   const [selected, setSelected] = useState<ImageRecord | null>(null);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [showGroups, setShowGroups] = useState(false);
+  const [showFaces, setShowFaces] = useState(false);
+  const faceSearchEnabled = useSelector(() => faces$.enabled.get());
   const [folders, setFolders] = useState<FolderInfo[]>([]);
   const [stats, setStats] = useState<LibraryStats | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -82,6 +87,9 @@ export default function App() {
     void listSearchFolders()
       .then(setFolders)
       .catch(() => setFolders([]));
+    // Face search is opt-in; a cheap status read just tells the UI whether the
+    // "People" view has anything to work with (no model is loaded here).
+    void refreshFaceStatus();
   }, [refresh]);
 
   // Import progress events from the backend scanner.
@@ -264,7 +272,14 @@ export default function App() {
             onToggleGroups={() => {
               // Photo groups are their own view; leave any search first.
               search.clearVisual();
+              setShowFaces(false);
               setShowGroups((value) => !value);
+            }}
+            facesOpen={showFaces}
+            onToggleFaces={() => {
+              search.clearVisual();
+              setShowGroups(false);
+              setShowFaces((value) => !value);
             }}
           >
             <Button
@@ -353,6 +368,11 @@ export default function App() {
             onLoadMore={() => void search.loadMore()}
             onSelect={(result) => void openSearchResult(result)}
           />
+        ) : showFaces ? (
+          <FacesView
+            refreshToken={stats?.totalImages ?? 0}
+            onOpenImage={(image) => void setSelected(image)}
+          />
         ) : showGroups ? (
           <GroupsPanel
             refreshToken={stats?.totalImages ?? 0}
@@ -409,6 +429,15 @@ export default function App() {
           setSelected(null);
           setShowGroups(false);
           void findSimilar(image.id);
+        }}
+        faceSearchEnabled={faceSearchEnabled}
+        onSearchFace={(faceId) => {
+          // "Show me every photo of this face": leave the dialog and switch to
+          // the People view with the matches already loaded.
+          setSelected(null);
+          setShowGroups(false);
+          setShowFaces(true);
+          void searchByFaceId(faceId);
         }}
         onDeleted={() => {
           // ImageDetail performs the delete; refresh the stats and the

@@ -35,7 +35,7 @@ Covers six user-facing abilities added on top of the OCR search core:
 - Frontend: **Add photos** in the header (`App.tsx`, test id `add-photos`) opens
   `@tauri-apps/plugin-dialog` with `multiple: true` and image filters, then calls
   `import_files` with the returned paths.
-- Backend: `commands::images::import_files` accepts files *and* folders, expands
+- Backend: `commands::images::import_files` accepts files _and_ folders, expands
   folders with `walkdir`, de-duplicates by canonical path, and runs the same
   pipeline as `import_folder` (hash → probe/EXIF → insert → thumbnail → OCR/visual
   queue). Progress is emitted as `index-progress` events.
@@ -48,12 +48,12 @@ Covers six user-facing abilities added on top of the OCR search core:
 use. It travels on `SearchQuery.mode` (`"all" | "text" | "filename" | "visual"`,
 serde default `all`), so old clients keep working.
 
-| Mode | Channels | Notes |
-|------|----------|-------|
-| `all` (default) | FTS5 OCR text + file name + meaning (text embedding) + visual (image embedding) | hybrid RRF fusion, then optional Jina rerank |
-| `text` | FTS5 OCR text + meaning | for "what is written in the picture" |
-| `filename` | `file_path` token match only | works before OCR has run; never reranked |
-| `visual` | image-space embedding of the query text | universe is `images`, so photos without OCR are searchable |
+| Mode            | Channels                                                                        | Notes                                                      |
+| --------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `all` (default) | FTS5 OCR text + file name + meaning (text embedding) + visual (image embedding) | hybrid RRF fusion, then optional Jina rerank               |
+| `text`          | FTS5 OCR text + meaning                                                         | for "what is written in the picture"                       |
+| `filename`      | `file_path` token match only                                                    | works before OCR has run; never reranked                   |
+| `visual`        | image-space embedding of the query text                                         | universe is `images`, so photos without OCR are searchable |
 
 - `filename_channel` requires **every** query token to appear somewhere in
   `file_path` (case-insensitive `instr`), applies the same filter predicates as the
@@ -82,12 +82,12 @@ serde default `all`), so old clients keep working.
 `commands::images::copy_images(ids, destination, overwrite, allow_system_dirs)`
 returns a `CopyReport` rather than erroring on system destinations:
 
-| Field | Meaning |
-|-------|---------|
-| `copied[]` | `image_id`, `source_path`, `destination_path`, `renamed`, `source_unchanged` |
-| `failed[]` / `skipped[]` | `image_id`, `source_path`, `reason`, `detail` |
-| `requires_confirmation` | `true` → nothing was copied, ask the user first |
-| `restricted_reason` | `drive_root` or `system_directory` |
+| Field                    | Meaning                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------- |
+| `copied[]`               | `image_id`, `source_path`, `destination_path`, `renamed`, `source_unchanged` |
+| `failed[]` / `skipped[]` | `image_id`, `source_path`, `reason`, `detail`                                |
+| `requires_confirmation`  | `true` → nothing was copied, ask the user first                              |
+| `restricted_reason`      | `drive_root` or `system_directory`                                           |
 
 Rules:
 
@@ -156,7 +156,7 @@ library. Nothing is indexed until the user presses an add action.
   PC”): place chips, folder chips, breadcrumb + Up, lazy thumbnail grid, and a
   preview with three actions — **Search by this photo** (visual query over the
   library), **Add to library** (one file), **Add this folder to library**
-  (recursive, via `import_files`). Copying photos *to* a pendrive is the normal
+  (recursive, via `import_files`). Copying photos _to_ a pendrive is the normal
   copy flow: the native folder picker lists mounted drives, so `E:\` can be a
   destination just like `C:\`.
 
@@ -170,18 +170,26 @@ library. Nothing is indexed until the user presses an add action.
 
 ## IPC contract
 
-| Command | Arguments | Returns |
-|---------|-----------|---------|
-| `search_images` | `{ query: SearchQuery }` (`mode` optional) | `SearchPage` |
-| `import_files` | `{ paths: string[] }` | `ImportReport` |
-| `copy_images` | `{ ids, destination, overwrite, allowSystemDirs }` | `CopyReport` |
-| `plan_similar_folders` | `{ imageIds }` | `SimilarFoldersPlan` (dry run) |
-| `copy_image_groups` | `{ groups, destination, overwrite, allowSystemDirs }` | `CopyGroupsReport` |
-| `list_photo_locations` | — | `PhotoLocation[]` (drives, removable media, picture folders) |
-| `list_external_images` | `{ folder, limit?, offset? }` | `ExternalListing` (read-only) |
-| `get_external_thumbnail` | `{ path }` | data URL (256px JPEG) |
-| `get_external_data_url` | `{ path }` | data URL (full size) |
-| `list_images` | `{ limit, offset }` | `ImageRecord[]` |
+| Command                                                                                  | Arguments                                             | Returns                                                      |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------ |
+| `search_images`                                                                          | `{ query: SearchQuery }` (`mode` optional)            | `SearchPage`                                                 |
+| `import_files`                                                                           | `{ paths: string[] }`                                 | `ImportReport`                                               |
+| `copy_images`                                                                            | `{ ids, destination, overwrite, allowSystemDirs }`    | `CopyReport`                                                 |
+| `plan_similar_folders`                                                                   | `{ imageIds }`                                        | `SimilarFoldersPlan` (dry run)                               |
+| `copy_image_groups`                                                                      | `{ groups, destination, overwrite, allowSystemDirs }` | `CopyGroupsReport`                                           |
+| `list_photo_locations`                                                                   | —                                                     | `PhotoLocation[]` (drives, removable media, picture folders) |
+| `list_external_images`                                                                   | `{ folder, limit?, offset? }`                         | `ExternalListing` (read-only)                                |
+| `get_external_thumbnail`                                                                 | `{ path }`                                            | data URL (256px JPEG)                                        |
+| `get_external_data_url`                                                                  | `{ path }`                                            | data URL (full size)                                         |
+| `list_images`                                                                            | `{ limit, offset }`                                   | `ImageRecord[]`                                              |
+| `face_models_status`                                                                     | —                                                     | `FaceModelsStatus` (YuNet + SFace on disk?)                  |
+| `download_face_models`                                                                   | —                                                     | `FaceModelsStatus` (≈39 MB, emits `face-model-progress`)     |
+| `read_face_model`                                                                        | `{ kind }`                                            | raw ONNX bytes for the webview                               |
+| `get_face_status` / `set_face_search_enabled`                                            | `{ enabled }`                                         | `FaceStatus`                                                 |
+| `list_images_for_face_scan` / `save_face_scan`                                           | `{ limit? }` / `{ imageId, faces }`                   | pending photos / stored face ids                             |
+| `get_image_faces` / `search_by_face` / `search_by_face_id`                               | see `docs/face-search.md`                             | faces, `FaceMatch[]`                                         |
+| `rebuild_face_people` / `list_face_people` / `rename_face_person` / `delete_face_person` | —                                                     | People clustering and naming                                 |
+| `clear_face_index`                                                                       | —                                                     | wipes faces/people; photos untouched                         |
 
 Typed wrappers live in `src/tauri/commands.ts`; mirrored types in
 `src/lib/db/types.ts`. Registered in `src-tauri/src/lib.rs`.

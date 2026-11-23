@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils/cn';
 import { normalizeRect, selectionText } from '@/lib/utils/selection';
 import { Button } from '@/components/ui/button';
 import { ImageIcon } from '@/components/ui/icons';
+import { FaceChips } from '@/components/faces/FaceChips';
 
 export interface ImageDetailProps {
   image: ImageRecord | null;
@@ -27,6 +28,10 @@ export interface ImageDetailProps {
   onDeleted: (id: string) => void;
   /** Run an image-as-query visual search from this photo. */
   onFindSimilar?: (image: ImageRecord) => void;
+  /** Face search is on (index built or still building). */
+  faceSearchEnabled?: boolean;
+  /** "Show me every photo of this face." */
+  onSearchFace?: (faceId: string) => void;
 }
 
 interface DragRect {
@@ -36,7 +41,14 @@ interface DragRect {
   height: number;
 }
 
-export function ImageDetail({ image, onClose, onDeleted, onFindSimilar }: ImageDetailProps) {
+export function ImageDetail({
+  image,
+  onClose,
+  onDeleted,
+  onFindSimilar,
+  faceSearchEnabled = false,
+  onSearchFace,
+}: ImageDetailProps) {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [ocr, setOcr] = useState<OcrRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -342,6 +354,15 @@ export function ImageDetail({ image, onClose, onDeleted, onFindSimilar }: ImageD
                     ) : null}
                   </dl>
                 </section>
+              ) : null}
+
+              {image && onSearchFace ? (
+                <FaceChips
+                  imageId={image.id}
+                  imageUrl={dataUrl}
+                  enabled={faceSearchEnabled}
+                  onSearchFace={onSearchFace}
+                />
               ) : null}
 
               {image ? (

@@ -362,7 +362,7 @@ fn load_all_faces(conn: &Connection) -> Result<Vec<StoredFace>, AppError> {
 pub fn search_similar(
     conn: &Connection,
     query: &[f32],
-    threshold: Option<f32>,
+    maybe_threshold: Option<f32>,
     limit: u32,
 ) -> Result<Vec<FaceMatch>, AppError> {
     if query.len() != EMBEDDING_DIMS {
@@ -375,7 +375,8 @@ pub fn search_similar(
     if !normalize(&mut probe) {
         return Err(AppError::InvalidInput("the face descriptor is empty".into()));
     }
-    let threshold = clamp_threshold(threshold.unwrap_or_else(|| threshold(conn)));
+    let effective_threshold = clamp_threshold(maybe_threshold.unwrap_or_else(|| threshold(conn)));
+    let limit = limit.clamp(1, 200) as usize;
     let limit = limit.clamp(1, 200) as usize;
 
     let mut stmt = conn.prepare(
@@ -397,7 +398,7 @@ pub fn search_similar(
     for row in rows {
         let (face_id, image_id, embedding) = row?;
         let score = cosine(&probe, &embedding);
-        if score < threshold {
+        if score < effective_threshold {
             continue;
         }
         match best.get(&image_id) {

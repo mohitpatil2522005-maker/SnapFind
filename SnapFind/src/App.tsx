@@ -25,7 +25,7 @@ import { useOcrQueue } from '@/hooks/use-ocr';
 import { useCapture } from '@/hooks/use-capture';
 
 import { Button } from '@/components/ui/button';
-import { FolderPlusIcon } from '@/components/ui/icons';
+import { FolderPlusIcon, DriveIcon } from '@/components/ui/icons';
 import { HeaderActions } from '@/components/app/HeaderActions';
 import { useTheme } from '@/lib/use-theme';
 import { useI18n } from '@/lib/i18n';
@@ -39,6 +39,7 @@ import { EmptyLibrary } from '@/components/image-grid/EmptyLibrary';
 import { PhotoSelectionBar } from '@/components/library/PhotoSelectionBar';
 import { CopyPhotosDialog } from '@/components/library/CopyPhotosDialog';
 import { GroupCopyDialog } from '@/components/library/GroupCopyDialog';
+import { PendriveBrowser } from '@/components/library/PendriveBrowser';
 import { openCopyDialog } from '@/state/copy';
 import { openGroupCopy } from '@/state/group-copy';
 import { ImageDetail } from '@/components/image-detail/ImageDetail';
@@ -68,7 +69,8 @@ export default function App() {
 
   const [selected, setSelected] = useState<ImageRecord | null>(null);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
-  const [showGroups, setShowGroups] = useState(false);
+const [showGroups, setShowGroups] = useState(false);
+  const [showPendrive, setShowPendrive] = useState(false);
   const [folders, setFolders] = useState<FolderInfo[]>([]);
   const [stats, setStats] = useState<LibraryStats | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -288,6 +290,15 @@ export default function App() {
             <Button size="sm" onClick={() => void chooseFolder()} disabled={importing}>
               {importing ? 'Importing…' : 'Import folder'}
             </Button>
+<Button
+              size="sm"
+              variant={showPendrive ? 'primary' : 'secondary'}
+              onClick={() => setShowPendrive((v) => !v)}
+              title={t('pendrive.removableDrives')}
+            >
+              <DriveIcon className="size-4" />
+              <span className="hidden sm:inline">{t('pendrive.removableDrives')}</span>
+            </Button>
           </HeaderActions>
         </div>
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 pb-3">
@@ -311,6 +322,19 @@ export default function App() {
             folders={folders}
             onChange={search.setFilter}
           />
+          {showPendrive && (
+            <div className="mx-auto w-full max-w-7xl px-4 py-2 border-t border-slate-200 dark:border-slate-700">
+              <PendriveBrowser
+                showOnlyRemovable
+                onSelectAsDestination={(path) => {
+                  setShowPendrive(false);
+                  if (selectedIds.size > 0) {
+                    openCopyDialog([...selectedIds], path);
+                  }
+                }}
+              />
+            </div>
+          )}
         </div>
       </header>
 

@@ -370,4 +370,21 @@ export const ar: TypedCatalog = {
   'groupcopy.summary': '{folders} مجلدات · {copied} منسوخة · {failed} فاشلة',
   'groupcopy.error': 'فشل النسخ: {message}',
   'copy.reason.folder_failed': 'تعذّر إنشاء المجلد.',
+
+  // Pendrive / removable drives ---------------------------------------------------
+  'pendrive.loading': 'جارٍ تحميل محركات الأقراص…',
+  'pendrive.error': 'فشل تحميل محركات الأقراص: {message}',
+  'pendrive.retry': 'إعادة المحاولة',
+  'pendrive.refresh': 'تحديث',
+  'pendrive.noDrives': 'لم يتم العثور على محركات أقراص',
+  'pendrive.noRemovable': 'لم يتم العثور على محركات أقراص قابلة للإزالة',
+  'pendrive.allDrives': 'جميع محركات الأقراص',
+  'pendrive.removableDrives': 'محركات الأقراص القابلة للإزالة',
+  'pendrive.removable': 'قابلة للإزالة',
+  'pendrive.freeOf': 'مجاني من {total}',
+  'pendrive.import': 'استيراد',
+  'pendrive.importFrom': 'استيراد الصور من هذا المحرك',
+  'pendrive.useForCopy': 'استخدام للنسخ',
+  'pendrive.selected': 'محدّد',
+  'pendrive.selectAsDestination': 'استخدام هذا المحرك كوجهة للنسخ',
 };

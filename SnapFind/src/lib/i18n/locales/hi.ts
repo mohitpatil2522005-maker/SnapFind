@@ -327,4 +327,21 @@ export const hi: TypedCatalog = {
   'groupcopy.summary': '{folders} फ़ोल्डर · {copied} कॉपी · {failed} विफल',
   'groupcopy.error': 'कॉपी विफल: {message}',
   'copy.reason.folder_failed': 'फ़ोल्डर नहीं बनाया जा सका।',
+
+  // Pendrive / removable drives ---------------------------------------------------
+  'pendrive.loading': 'ड्राइव लोड हो रहे हैं…',
+  'pendrive.error': 'ड्राइव लोड नहीं हो सके: {message}',
+  'pendrive.retry': 'पुनः प्रयास करें',
+  'pendrive.refresh': 'रीफ़्रेश',
+  'pendrive.noDrives': 'कोई ड्राइव नहीं मिला',
+  'pendrive.noRemovable': 'कोई रिमूवेबल ड्राइव नहीं मिला',
+  'pendrive.allDrives': 'सभी ड्राइव',
+  'pendrive.removableDrives': 'रिमूवेबल ड्राइव',
+  'pendrive.removable': 'रिमूवेबल',
+  'pendrive.freeOf': '{total} में से खाली',
+  'pendrive.import': 'इम्पोर्ट करें',
+  'pendrive.importFrom': 'इस ड्राइव से तस्वीरें इम्पोर्ट करें',
+  'pendrive.useForCopy': 'कॉपी के लिए उपयोग करें',
+  'pendrive.selected': 'चुना गया',
+  'pendrive.selectAsDestination': 'इस ड्राइव को कॉपी का गंतव्य बनाएँ',
 };

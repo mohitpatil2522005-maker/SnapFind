@@ -299,7 +299,7 @@ pub fn rebuild(conn: &Connection, vectors: &[(String, Vec<f32>)]) -> Result<Grou
         }
 
         report.images_grouped += cluster.members.len() as u32;
-        kept_seeds.push(cluster.seed);
+        kept_seeds.push(cluster.seed.clone());
     }
 
     // Drop visual groups that no longer exist in the new clustering, and

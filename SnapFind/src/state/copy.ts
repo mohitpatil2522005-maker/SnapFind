@@ -36,7 +36,7 @@ export const copy$ = observable<CopyState>({
 });
 
 /** Open the dialog for the given photo ids. */
-export function openCopyDialog(ids: string[]): void {
+export function openCopyDialog(ids: string[], destination?: string): void {
   copy$.open.set(true);
   copy$.ids.set([...ids]);
   copy$.busy.set(false);
@@ -44,6 +44,9 @@ export function openCopyDialog(ids: string[]): void {
   copy$.report.set(null);
   copy$.needsConfirmation.set(false);
   copy$.restrictedReason.set(null);
+  if (destination) {
+    copy$.destination.set(destination);
+  }
 }
 
 /** Close and forget the previous run (the destination is remembered). */

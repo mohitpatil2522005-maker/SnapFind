@@ -345,7 +345,24 @@ export const en = {
   'groupcopy.done': 'Folders created',
   'groupcopy.summary': '{folders} folders · {copied} copied · {failed} failed',
   'groupcopy.error': 'Copy failed: {message}',
-  'copy.reason.folder_failed': 'The folder could not be created.',
+'copy.reason.folder_failed': 'The folder could not be created.',
+
+  // Pendrive / removable drives ---------------------------------------------------
+  'pendrive.loading': 'Loading drives…',
+  'pendrive.error': 'Failed to load drives: {message}',
+  'pendrive.retry': 'Retry',
+  'pendrive.refresh': 'Refresh',
+  'pendrive.noDrives': 'No drives found',
+  'pendrive.noRemovable': 'No removable drives found',
+  'pendrive.allDrives': 'All drives',
+  'pendrive.removableDrives': 'Removable drives',
+  'pendrive.removable': 'Removable',
+  'pendrive.freeOf': 'free of {total}',
+  'pendrive.import': 'Import',
+  'pendrive.importFrom': 'Import photos from this drive',
+  'pendrive.useForCopy': 'Use for copy',
+  'pendrive.selected': 'Selected',
+  'pendrive.selectAsDestination': 'Use this drive as copy destination',
 } satisfies Catalog;
 
 export type MessageKey = keyof typeof en;

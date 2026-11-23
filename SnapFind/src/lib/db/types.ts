@@ -39,6 +39,85 @@ export interface IndexProgress {
   currentFile: string | null;
 }
 
+/**
+ * Copying photos out of the library. The originals are only ever read, so a
+ * copy never changes, moves or renames `ImageRecord.filePath`.
+ */
+export interface CopiedFile {
+  imageId: string;
+  sourcePath: string;
+  destinationPath: string;
+  /** The name was already taken, so ` (1)`-style suffix was added. */
+  renamed: boolean;
+  /** False if the original changed size/timestamp while it was being copied. */
+  sourceUnchanged: boolean;
+}
+
+export type CopyIssueReason =
+  'missing_photo' | 'missing_source' | 'already_in_destination' | 'copy_failed' | 'size_mismatch';
+
+export interface CopyIssue {
+  imageId: string;
+  sourcePath: string;
+  reason: CopyIssueReason;
+  detail: string | null;
+}
+
+export interface CopyReport {
+  destinationDir: string;
+  /** Nothing was copied: the UI must confirm before retrying. */
+  requiresConfirmation: boolean;
+  restrictedReason: 'drive_root' | 'system_directory' | null;
+  copied: CopiedFile[];
+  failed: CopyIssue[];
+  skipped: CopyIssue[];
+}
+
+export interface CopyRequest {
+  ids: string[];
+  destination: string;
+  /** Replace a file with the same name instead of adding ` (1)`. */
+  overwrite: boolean;
+  /** Set only after the user confirmed a system folder / drive root. */
+  allowSystemDirs: boolean;
+}
+
+/** One look-alike cluster: the folder that would be created for it. */
+export interface PhotoFolderPlan {
+  name: string;
+  imageIds: string[];
+}
+
+/** How the current matches split into per-group folders (nothing written yet). */
+export interface SimilarFoldersPlan {
+  folders: PhotoFolderPlan[];
+  threshold: number;
+  /** Matches without a visual embedding; they land in "Other photos". */
+  ungrouped: number;
+}
+
+export interface CopiedFolder {
+  name: string;
+  path: string;
+  copied: CopiedFile[];
+  failed: CopyIssue[];
+  skipped: CopyIssue[];
+}
+
+export interface CopyGroupsReport {
+  destinationDir: string;
+  requiresConfirmation: boolean;
+  restrictedReason: 'drive_root' | 'system_directory' | null;
+  folders: CopiedFolder[];
+}
+
+export interface CopyGroupsRequest {
+  groups: PhotoFolderPlan[];
+  destination: string;
+  overwrite: boolean;
+  allowSystemDirs: boolean;
+}
+
 // ---------------------------------------------------------------------------
 // OCR
 // ---------------------------------------------------------------------------
@@ -99,9 +178,20 @@ export interface SearchFilters {
   source: string | null;
 }
 
+/**
+ * Which channels a query may use:
+ * - `all` — OCR text, file name and meaning/visual embeddings
+ * - `text` — OCR text only (what was written in the image)
+ * - `filename` — file/folder names only, works before OCR has run
+ * - `visual` — the meaning of the words compared against the pictures
+ */
+export type SearchMode = 'all' | 'text' | 'filename' | 'visual';
+
 export interface SearchQuery {
   text: string;
   filters: SearchFilters;
+  /** Defaults to `all` when omitted. */
+  mode?: SearchMode;
   limit: number;
   cursor: SearchCursor | null;
 }

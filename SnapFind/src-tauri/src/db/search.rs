@@ -6,7 +6,8 @@ use rusqlite::{Connection, named_params};
 
 use super::hybrid::{self, ChannelRanks, FusedCandidate};
 use super::search_models::{
-    FolderInfo, SearchCursor, SearchError, SearchFilters, SearchPage, SearchQuery, SearchResult,
+    FolderInfo, SearchCursor, SearchError, SearchFilters, SearchMode, SearchPage, SearchQuery,
+    SearchResult,
 };
 use super::semantic_models::EmbeddingKind;
 use crate::jina::client;
@@ -244,21 +245,40 @@ pub fn search_with(
     let parts = match_parts(&search_text);
     let terms = hybrid::query_terms(&search_text);
     let limit = query.limit.clamp(1, 200);
+    let mode = query.mode;
 
-    let lexical = if parts.is_empty() {
-        Vec::new()
-    } else {
+    let lexical = if mode.uses_text() && !parts.is_empty() {
         lexical_channel(conn, &parts, &search_text, &parsed_filters)?
+    } else {
+        Vec::new()
     };
     let lexical_ranks: Vec<String> = lexical.iter().map(|(id, _)| id.clone()).collect();
 
-    let (text_ranks, visual_ranks, semantic_used, visual_used) =
-        semantic_channels(conn, &search_text, &parsed_filters, semantic);
+    // File-name matches work for photos that were never OCR'd, so they are a
+    // channel of their own rather than part of the FTS query.
+    let filename_ranks = if mode.uses_filename() {
+        filename_channel(conn, &terms, &parsed_filters)?
+    } else {
+        Vec::new()
+    };
+
+    let (text_ranks, visual_ranks, semantic_used, visual_used) = if mode.uses_semantic() {
+        semantic_channels(
+            conn,
+            &search_text,
+            &parsed_filters,
+            semantic,
+            mode.visual_only(),
+        )
+    } else {
+        (Vec::new(), Vec::new(), false, false)
+    };
 
     let ranks = ChannelRanks {
         lexical: lexical_ranks,
         text: text_ranks,
         visual: visual_ranks,
+        filename: filename_ranks,
     };
     if ranks.is_empty() {
         return Ok(SearchPage {
@@ -272,13 +292,18 @@ pub fn search_with(
 
     let fused = hybrid::fuse(&ranks);
 
-    let (ordered, reranked) = rerank(
-        conn,
-        &search_text,
-        &fused,
-        semantic,
-        semantic_used || visual_used,
-    );
+    // A file-name search must not be reordered by the OCR-text reranker.
+    let (ordered, reranked) = if mode == SearchMode::Filename {
+        (hybrid::apply_rerank(&fused, &[]), false)
+    } else {
+        rerank(
+            conn,
+            &search_text,
+            &fused,
+            semantic,
+            semantic_used || visual_used,
+        )
+    };
 
     // Pagination needs `created_at` for every candidate, but full rows only for
     // the page that is actually returned.
@@ -431,17 +456,96 @@ fn lexical_channel(
     Ok(out)
 }
 
+/// File-name / path channel: every query token must appear somewhere in the
+/// image path (case-insensitive), newest first. Needs no OCR row, so photos and
+/// screenshots that were never analysed are still findable by name.
+fn filename_channel(
+    conn: &Connection,
+    tokens: &[String],
+    filters: &SearchFilters,
+) -> Result<Vec<String>, SearchError> {
+    if tokens.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut conditions: Vec<String> = vec!["i.is_deleted = 0".to_string()];
+    let mut values: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
+
+    for token in tokens {
+        conditions.push(format!(
+            "instr(lower(i.file_path), lower(?{})) > 0",
+            values.len() + 1
+        ));
+        values.push(Box::new(token.clone()));
+    }
+    if let Some(from) = filters.date_from {
+        conditions.push(format!("i.created_at >= ?{}", values.len() + 1));
+        values.push(Box::new(from));
+    }
+    if let Some(to) = filters.date_to {
+        conditions.push(format!("i.created_at <= ?{}", values.len() + 1));
+        values.push(Box::new(to));
+    }
+    if let Some(folder) = &filters.folder {
+        conditions.push(format!("i.folder = ?{}", values.len() + 1));
+        values.push(Box::new(folder.clone()));
+    }
+    if let Some(source) = &filters.source {
+        conditions.push(format!("i.source = ?{}", values.len() + 1));
+        values.push(Box::new(source.clone()));
+    }
+    if let Some(min) = filters.confidence_min {
+        conditions.push(format!(
+            "(SELECT o.confidence_avg FROM ocr_results AS o WHERE o.image_id = i.id) >= ?{}",
+            values.len() + 1
+        ));
+        values.push(Box::new(min));
+    }
+
+    let sql = format!(
+        "SELECT i.id FROM images AS i WHERE {} \
+         ORDER BY i.created_at DESC, i.id DESC LIMIT {}",
+        conditions.join(" AND "),
+        CHANNEL_WINDOW
+    );
+
+    let params: Vec<&dyn rusqlite::ToSql> = values.iter().map(|value| value.as_ref()).collect();
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(params.as_slice(), |row| row.get::<_, String>(0))?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
 /// Image ids allowed by the active filters (also the semantic channel universe).
-fn allowed_ids(conn: &Connection, filters: &SearchFilters) -> Result<HashSet<String>, SearchError> {
-    let mut stmt = conn.prepare(
+/// `require_ocr = false` keeps photos that have no OCR row at all.
+fn allowed_ids(
+    conn: &Connection,
+    filters: &SearchFilters,
+    require_ocr: bool,
+) -> Result<HashSet<String>, SearchError> {
+    let sql = if require_ocr {
         "SELECT i.id FROM images AS i JOIN ocr_results AS o ON o.image_id = i.id
          WHERE i.is_deleted = 0
            AND (:date_from IS NULL OR i.created_at >= :date_from)
            AND (:date_to IS NULL OR i.created_at <= :date_to)
            AND (:folder IS NULL OR i.folder = :folder)
            AND (:confidence_min IS NULL OR o.confidence_avg >= :confidence_min)
-           AND (:source IS NULL OR i.source = :source)",
-    )?;
+           AND (:source IS NULL OR i.source = :source)"
+    } else {
+        "SELECT i.id FROM images AS i
+         WHERE i.is_deleted = 0
+           AND (:date_from IS NULL OR i.created_at >= :date_from)
+           AND (:date_to IS NULL OR i.created_at <= :date_to)
+           AND (:folder IS NULL OR i.folder = :folder)
+           AND (:source IS NULL OR i.source = :source)
+           AND (:confidence_min IS NULL OR EXISTS (
+                 SELECT 1 FROM ocr_results AS o
+                  WHERE o.image_id = i.id AND o.confidence_avg >= :confidence_min))"
+    };
+    let mut stmt = conn.prepare(sql)?;
     let rows = stmt.query_map(
         named_params! {
             ":date_from": filters.date_from,
@@ -466,6 +570,7 @@ fn semantic_channels(
     search_text: &str,
     filters: &SearchFilters,
     semantic: Option<&SemanticContext<'_>>,
+    visual_only: bool,
 ) -> (Vec<String>, Vec<String>, bool, bool) {
     let Some(ctx) = semantic else {
         return (Vec::new(), Vec::new(), false, false);
@@ -475,13 +580,15 @@ fn semantic_channels(
         // match arbitrary images.
         return (Vec::new(), Vec::new(), false, false);
     }
-    let text_on = ctx.config.text_channel_on();
+    // Visual-only mode must find photos that have never had OCR text, so the
+    // allowed universe comes from `images` instead of the OCR join.
+    let text_on = ctx.config.text_channel_on() && !visual_only;
     let visual_on = ctx.config.visual_channel_on();
     if !text_on && !visual_on {
         return (Vec::new(), Vec::new(), false, false);
     }
 
-    let allowed = match allowed_ids(conn, filters) {
+    let allowed = match allowed_ids(conn, filters, !visual_only) {
         Ok(allowed) => allowed,
         Err(err) => {
             tracing::warn!("semantic filters failed: {err}");
@@ -757,9 +864,12 @@ fn fetch_rows(
     }
     let placeholders = placeholders(ids.len());
     let sql = format!(
+        // LEFT JOIN: a photo that has never been OCR'd still deserves a result
+        // row (file-name and visual search must be able to return it).
         "SELECT i.id, i.file_path, i.thumbnail_path, i.folder, i.source, \
-                o.engine, o.confidence_avg, o.full_text \
-         FROM images AS i JOIN ocr_results AS o ON o.image_id = i.id \
+                COALESCE(o.engine, ''), COALESCE(o.confidence_avg, 0.0), \
+                COALESCE(o.full_text, '') \
+         FROM images AS i LEFT JOIN ocr_results AS o ON o.image_id = i.id \
          WHERE i.is_deleted = 0 AND i.id IN ({placeholders})"
     );
     let mut stmt = conn.prepare(&sql)?;
@@ -841,8 +951,16 @@ mod tests {
         SearchQuery {
             text: text.to_string(),
             filters: SearchFilters::default(),
+            mode: SearchMode::All,
             limit: 50,
             cursor: None,
+        }
+    }
+
+    fn query_in(text: &str, mode: SearchMode) -> SearchQuery {
+        SearchQuery {
+            mode,
+            ..query(text)
         }
     }
 
@@ -1270,6 +1388,132 @@ mod tests {
         let page = search_with(&conn, &query("wifi"), Some(&ctx)).unwrap();
         assert!(!page.semantic);
         assert_eq!(page.results.len(), 2);
+    }
+
+    #[test]
+    fn filename_mode_finds_photos_without_any_ocr_text() {
+        let conn = db();
+        conn.execute(
+            "INSERT INTO images (
+                id, device_id, file_hash, file_path, width, height,
+                mime_type, file_size, created_at, modified_at, source, folder
+             ) VALUES ('img_photo', 'dev1', 'hash_photo',
+                       '/photos/Holiday/Beach_Sunset.jpg', 4000, 3000,
+                       'image/jpeg', 5000, 1700000000000, 1700000000000,
+                       'import', 'Holiday')",
+            [],
+        )
+        .unwrap();
+
+        let page = search(&conn, &query_in("beach sunset", SearchMode::Filename)).unwrap();
+        assert_eq!(page.results.len(), 1);
+        assert_eq!(page.results[0].image_id, "img_photo");
+        assert!(!page.semantic, "filename mode must not use embeddings");
+
+        // The OCR channel cannot see a photo that was never analysed.
+        assert!(search(&conn, &query_in("beach sunset", SearchMode::Text))
+            .unwrap()
+            .results
+            .is_empty());
+    }
+
+    #[test]
+    fn filename_mode_requires_every_token() {
+        let conn = db();
+        assert_eq!(
+            search(&conn, &query_in("wifi", SearchMode::Filename))
+                .unwrap()
+                .results
+                .len(),
+            1
+        );
+        assert!(search(&conn, &query_in("wifi receipt", SearchMode::Filename))
+            .unwrap()
+            .results
+            .is_empty());
+    }
+
+    #[test]
+    fn filename_mode_ignores_ocr_text_matches() {
+        let conn = db();
+        // img3 has "wifi" only inside its OCR text, not in its file name.
+        let page = search(&conn, &query_in("wifi", SearchMode::Filename)).unwrap();
+        assert_eq!(page.results.len(), 1);
+        assert_eq!(page.results[0].image_id, "img1");
+    }
+
+    #[test]
+    fn visual_mode_finds_photos_without_ocr() {
+        let conn = db();
+        conn.execute(
+            "INSERT INTO images (
+                id, device_id, file_hash, file_path, width, height,
+                mime_type, file_size, created_at, modified_at, source, folder
+             ) VALUES ('img_photo', 'dev1', 'hash_photo',
+                       '/photos/Holiday/img_0001.jpg', 4000, 3000,
+                       'image/jpeg', 5000, 1700000000000, 1700000000000,
+                       'import', 'Holiday')",
+            [],
+        )
+        .unwrap();
+
+        let config = JinaConfig {
+            api_key: "jina_test".into(),
+            visual_enabled: true,
+            meaning_enabled: false,
+            rerank_enabled: false,
+            ..JinaConfig::default()
+        };
+        let cache = EmbeddingCache::new();
+        let mut vector = vec![0.0f32; IMAGE_DIMENSIONS];
+        vector[0] = 1.0;
+        upsert_embedding(
+            &conn,
+            "img_photo",
+            EmbeddingKind::Image,
+            &config.omni_model,
+            "h",
+            &vector,
+        )
+        .unwrap();
+        cache.store_query_embedding(format!("Image|{}|sunset", config.omni_model), vector);
+
+        let ctx = SemanticContext {
+            config: &config,
+            cache: &cache,
+        };
+        let page = search_with(&conn, &query_in("sunset", SearchMode::Visual), Some(&ctx)).unwrap();
+        assert_eq!(page.results.len(), 1);
+        assert_eq!(page.results[0].image_id, "img_photo");
+        assert!(page.semantic, "the visual channel ran");
+    }
+
+    #[test]
+    fn text_mode_skips_filename_and_visual_channels() {
+        let conn = db();
+        conn.execute(
+            "INSERT INTO images (
+                id, device_id, file_hash, file_path, width, height,
+                mime_type, file_size, created_at, modified_at, source, folder
+             ) VALUES ('img_quokka', 'dev1', 'hash_quokka',
+                       '/photos/Quokka.png', 100, 100, 'image/png', 1000,
+                       1700000000000, 1700000000000, 'import', 'Notes')",
+            [],
+        )
+        .unwrap();
+
+        // "Quokka" only exists in the file name, so the text channel misses it.
+        assert!(search(&conn, &query_in("quokka", SearchMode::Text))
+            .unwrap()
+            .results
+            .is_empty());
+        assert_eq!(
+            search(&conn, &query_in("quokka", SearchMode::Filename))
+                .unwrap()
+                .results[0]
+                .image_id,
+            "img_quokka"
+        );
     }
 
     #[test]

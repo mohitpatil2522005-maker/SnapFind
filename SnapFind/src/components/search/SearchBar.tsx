@@ -1,12 +1,15 @@
 //! Search bar: debounced-as-you-type input with Cmd/Ctrl+K focus, Escape
-//! clear, Enter immediate search and a recent-queries dropdown. The image
-//! button next to the field starts an image-as-query search ("show me photos
-//! like this one") — a different mode from typing text.
+//! clear, Enter immediate search, a channel selector (all / written text /
+//! file name / visual) and a recent-queries dropdown with per-entry delete and
+//! a clear-all action. The image button next to the field starts an
+//! image-as-query search ("show me photos like this one") — a different mode
+//! from typing text.
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils/cn';
 import { ImageIcon } from '@/components/ui/icons';
+import type { SearchMode } from '@/lib/db/types';
 
 export interface SearchBarProps {
   value: string;
@@ -15,10 +18,19 @@ export interface SearchBarProps {
   onClear: () => void;
   recent?: string[];
   onSelectRecent?: (query: string) => void;
+  /** Delete one recent-search entry without running it. */
+  onRemoveRecent?: (query: string) => void;
+  /** Delete the whole recent-search history. */
+  onClearRecent?: () => void;
+  /** Which channels the query uses. */
+  mode?: SearchMode;
+  onChangeMode?: (mode: SearchMode) => void;
   loading?: boolean;
   /** Open the file picker to search the library with an image. */
   onSearchWithImage?: () => void;
 }
+
+const MODES: readonly SearchMode[] = ['all', 'text', 'filename', 'visual'];
 
 export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function SearchBar(
   {
@@ -28,6 +40,10 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
     onClear,
     recent = [],
     onSelectRecent,
+    onRemoveRecent,
+    onClearRecent,
+    mode = 'all',
+    onChangeMode,
     loading = false,
     onSearchWithImage,
   }: SearchBarProps,
@@ -70,6 +86,35 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
         </button>
       ) : null}
       <div className="relative flex-1">
+        <div
+          role="radiogroup"
+          aria-label={t('search.mode.label')}
+          className="mb-1.5 flex flex-wrap items-center gap-1"
+        >
+          {MODES.map((option) => {
+            const active = option === mode;
+            return (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                data-testid={`search-mode-${option}`}
+                title={t(`search.mode.hint.${option}`)}
+                onClick={() => onChangeMode?.(option)}
+                className={cn(
+                  'rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40',
+                  active
+                    ? 'border-indigo-500 bg-indigo-500 text-white'
+                    : 'border-slate-300 text-slate-600 hover:border-indigo-400 hover:text-indigo-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500 dark:hover:text-indigo-300',
+                )}
+              >
+                {t(`search.mode.${option}`)}
+              </button>
+            );
+          })}
+        </div>
         <div className="relative">
           <svg
             aria-hidden="true"
@@ -86,8 +131,8 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
             ref={inputRef}
             type="search"
             role="searchbox"
-            aria-label="Search text in images"
-            placeholder="Search text in images… (Ctrl+K)"
+            aria-label={t('search.inputLabel')}
+            placeholder={t('search.placeholder')}
             value={value}
             onChange={(event) => onChange(event.target.value)}
             onFocus={() => setShowRecent(true)}
@@ -110,7 +155,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
           {value ? (
             <button
               type="button"
-              aria-label="Clear search"
+              aria-label={t('search.clear')}
               onClick={onClear}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
             >
@@ -121,37 +166,70 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
               Ctrl K
             </kbd>
           )}
+          {loading ? (
+            <span
+              role="status"
+              aria-label={t('search.searching')}
+              className="absolute right-12 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent"
+            />
+          ) : null}
         </div>
 
         {showRecent && recent.length > 0 && !value ? (
-          <ul
-            role="listbox"
-            aria-label="Recent searches"
-            className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
-          >
-            {recent.map((query) => (
-              <li key={query} role="option" aria-selected={query === value}>
-                <button
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => {
-                    onSelectRecent?.(query);
-                    setShowRecent(false);
-                  }}
-                  className="block w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+          <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-100 px-3 py-1.5 dark:border-slate-800">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                {t('search.recent.title')}
+              </span>
+              <button
+                type="button"
+                data-testid="search-recent-clear"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onClearRecent?.();
+                  setShowRecent(false);
+                }}
+                className="rounded px-1 text-[11px] font-medium text-slate-500 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:text-slate-400 dark:hover:text-rose-400"
+              >
+                {t('search.recent.clear')}
+              </button>
+            </div>
+            <ul role="listbox" aria-label={t('search.recent.title')}>
+              {recent.map((query) => (
+                <li
+                  key={query}
+                  role="option"
+                  aria-selected={query === value}
+                  className="flex items-center gap-1 pr-1"
                 >
-                  {query}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {loading ? (
-          <span
-            role="status"
-            aria-label="Searching"
-            className="absolute right-12 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent"
-          />
+                  <button
+                    type="button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      onSelectRecent?.(query);
+                      setShowRecent(false);
+                    }}
+                    className="min-w-0 flex-1 truncate px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    {query}
+                  </button>
+                  {onRemoveRecent ? (
+                    <button
+                      type="button"
+                      data-testid={`search-recent-remove-${query}`}
+                      aria-label={t('search.recent.remove', { query })}
+                      title={t('search.recent.remove', { query })}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => onRemoveRecent(query)}
+                      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:hover:bg-slate-800 dark:hover:text-rose-400"
+                    >
+                      ✕
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
       </div>
     </div>

@@ -19,6 +19,8 @@ export interface VisualResultsProps {
   onSelect: (image: ImageRecord) => void;
   onClear: () => void;
   onPickAnother: () => void;
+  /** Split the matches into look-alike folders and copy them to disk. */
+  onCopyFolders?: () => void;
 }
 
 function MatchCard({
@@ -102,6 +104,7 @@ export function VisualResults({
   onSelect,
   onClear,
   onPickAnother,
+  onCopyFolders,
 }: VisualResultsProps) {
   const { t } = useI18n();
 
@@ -119,7 +122,12 @@ export function VisualResults({
             {searched > 0 ? ` · ${t('visual.results.searched', { count: searched })}` : ''}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {onCopyFolders && matches.length > 0 ? (
+            <Button size="sm" data-testid="visual-copy-folders" onClick={onCopyFolders}>
+              {t('visual.copyFolders')}
+            </Button>
+          ) : null}
           <Button size="sm" variant="secondary" onClick={onPickAnother}>
             {t('visual.results.pickAnother')}
           </Button>

@@ -7,16 +7,20 @@ import {
   DEFAULT_FILTERS,
   type SearchCursor,
   type SearchFilters,
+  type SearchMode,
   type SearchResult,
   type VisualMatch,
   type VisualSearchResponse,
 } from '@/lib/db/types';
 
 const PAGE_SIZE = 50;
+const RECENT_LIMIT = 8;
+const RECENT_KEY = 'snapfind.recent-searches';
 
 interface SearchState {
   query: string;
   filters: SearchFilters;
+  mode: SearchMode;
   results: SearchResult[];
   nextCursor: SearchCursor | null;
   loading: boolean;
@@ -30,12 +34,13 @@ interface SearchState {
 export const search$ = observable<SearchState>({
   query: '',
   filters: { ...DEFAULT_FILTERS },
+  mode: 'all',
   results: [],
   nextCursor: null,
   loading: false,
   error: null,
   searched: false,
-  recent: [],
+  recent: readRecent(),
   semantic: false,
   reranked: false,
 });
@@ -123,10 +128,48 @@ function fileName(path: string): string {
   return parts[parts.length - 1] || path;
 }
 
+/** Recent searches survive restarts: they are small and purely local. */
+function readRecent(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .slice(0, RECENT_LIMIT);
+  } catch {
+    return [];
+  }
+}
+
+function storeRecent(next: string[]): void {
+  search$.recent.set(next);
+  if (typeof window === 'undefined') return;
+  try {
+    if (next.length === 0) window.localStorage.removeItem(RECENT_KEY);
+    else window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch {
+    // Storage can be full or disabled: history is a convenience, not data.
+  }
+}
+
 function rememberQuery(text: string): void {
   const trimmed = text.trim();
   if (!trimmed) return;
-  search$.recent.set((recent) => [trimmed, ...recent.filter((q) => q !== trimmed)].slice(0, 8));
+  storeRecent(
+    [trimmed, ...search$.recent.get().filter((q) => q !== trimmed)].slice(0, RECENT_LIMIT),
+  );
+}
+
+/** Drop one entry from the recent-search list (the × in the search field). */
+export function forgetQuery(text: string): void {
+  storeRecent(search$.recent.get().filter((query) => query !== text));
+}
+
+/** Drop the whole recent-search list (the "Clear all" button). */
+export function clearRecent(): void {
+  storeRecent([]);
 }
 
 /** Execute the current query (first page). */
@@ -146,6 +189,7 @@ export async function runSearch(): Promise<void> {
     const page = await commands.searchImages({
       text,
       filters,
+      mode: search$.mode.get(),
       limit: PAGE_SIZE,
       cursor: null,
     });
@@ -171,6 +215,7 @@ export async function loadMoreResults(): Promise<void> {
     const page = await commands.searchImages({
       text: search$.query.get().trim(),
       filters: search$.filters.get(),
+      mode: search$.mode.get(),
       limit: PAGE_SIZE,
       cursor,
     });
@@ -192,9 +237,15 @@ export function setFilter<K extends keyof SearchFilters>(key: K, value: SearchFi
   search$.filters.set((filters) => ({ ...filters, [key]: value }));
 }
 
+/** Pick which channels the next query uses (text / file name / visual). */
+export function setMode(mode: SearchMode): void {
+  search$.mode.set(mode);
+}
+
 export function clearSearch(): void {
   search$.query.set('');
   search$.filters.set({ ...DEFAULT_FILTERS });
+  search$.mode.set('all');
   search$.results.set([]);
   search$.nextCursor.set(null);
   search$.searched.set(false);

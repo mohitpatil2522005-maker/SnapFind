@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('@/tauri/commands', () => ({
   getThumbnail: vi.fn().mockResolvedValue('data:image/png;base64,abc'),
@@ -91,5 +91,19 @@ describe('VisualResults', () => {
     renderResults();
     expect(screen.getByRole('button', { name: /Back to library/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pick another image' })).toBeInTheDocument();
+  });
+
+  it('offers copying the matches into look-alike folders', () => {
+    const onCopyFolders = vi.fn();
+    renderResults({ matches: [baseMatch('a', 0.9)], onCopyFolders });
+
+    fireEvent.click(screen.getByTestId('visual-copy-folders'));
+
+    expect(onCopyFolders).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides the folder action when it is not wired up', () => {
+    renderResults({ matches: [baseMatch('a', 0.9)] });
+    expect(screen.queryByTestId('visual-copy-folders')).not.toBeInTheDocument();
   });
 });

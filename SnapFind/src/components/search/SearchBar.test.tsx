@@ -80,4 +80,63 @@ describe('SearchBar', () => {
     fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
     expect(onClear).toHaveBeenCalledTimes(1);
   });
+
+  it('switches the search channel', () => {
+    const onChangeMode = vi.fn();
+    renderBar(
+      <SearchBar
+        value="wifi"
+        onChange={() => undefined}
+        onSearchNow={() => undefined}
+        onClear={() => undefined}
+        mode="all"
+        onChangeMode={onChangeMode}
+      />,
+    );
+    const group = screen.getByRole('radiogroup', { name: 'Search in' });
+    expect(group).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Everything' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'File name' }));
+    expect(onChangeMode).toHaveBeenCalledWith('filename');
+  });
+
+  it('deletes a single recent search without running it', () => {
+    const onRemoveRecent = vi.fn();
+    const onSelectRecent = vi.fn();
+    renderBar(
+      <SearchBar
+        value=""
+        onChange={() => undefined}
+        onSearchNow={() => undefined}
+        onClear={() => undefined}
+        recent={['wifi', 'receipt']}
+        onSelectRecent={onSelectRecent}
+        onRemoveRecent={onRemoveRecent}
+      />,
+    );
+    fireEvent.focus(screen.getByRole('searchbox'));
+    fireEvent.click(screen.getByTestId('search-recent-remove-wifi'));
+    expect(onRemoveRecent).toHaveBeenCalledWith('wifi');
+    expect(onSelectRecent).not.toHaveBeenCalled();
+  });
+
+  it('clears the whole recent-search history', () => {
+    const onClearRecent = vi.fn();
+    renderBar(
+      <SearchBar
+        value=""
+        onChange={() => undefined}
+        onSearchNow={() => undefined}
+        onClear={() => undefined}
+        recent={['wifi', 'receipt']}
+        onClearRecent={onClearRecent}
+      />,
+    );
+    fireEvent.focus(screen.getByRole('searchbox'));
+    fireEvent.click(screen.getByTestId('search-recent-clear'));
+    expect(onClearRecent).toHaveBeenCalledTimes(1);
+  });
 });

@@ -113,17 +113,26 @@ SnapFind/                        # repo root
 
 **All npm commands run from `SnapFind/`** (the app directory). There is no root `package.json`.
 
-Migrations: `001_core.sql`, `002_tags.sql`, `003_sync.sql`, `004_semantic.sql`;
-`CURRENT_VERSION = 4` (`src-tauri/src/db/migrations.rs`). The next migration is `005_*.sql`.
+Migrations: `001_core.sql`, `002_tags.sql`, `003_sync.sql`, `004_semantic.sql`,
+`005_visual_groups.sql`; `CURRENT_VERSION = 5` (`src-tauri/src/db/migrations.rs`).
+The next migration is `006_*.sql`.
 
-Implemented Tauri commands: `import_folder`, `list_images`, `get_image`, `delete_image`,
-`get_thumbnail`, `get_image_data_url`, `get_stats`, `get_settings`, `set_setting`, `get_ocr_result`,
+Implemented Tauri commands: `import_folder`, `import_files` (upload), `copy_images`
+(originals → any folder, with a `CopyReport`), `plan_similar_folders` +
+`copy_image_groups` (one photo → one folder per look-alike group), `list_images`, `get_image`, `delete_image`,
+`get_thumbnail`, `get_image_data_url`, `get_thumbnail_cache_stats`, `clear_thumbnail_cache`,
+`get_stats`, `get_settings`, `set_setting`, `get_ocr_result`,
 `start_ocr_queue`, `pause_ocr_queue`, `resume_ocr_queue`, `retry_failed_ocr`, `get_queue_status`,
 `search_images`, `list_search_folders`, `rebuild_search_index`,
 `get_semantic_status`, `start_semantic_index`, `pause_semantic_index`, `resume_semantic_index`,
 `rebuild_semantic_index`, `retry_failed_embeddings`, `set_jina_api_key`, `clear_jina_api_key`,
-`test_jina_connection`, `jina_key_configured`, plus capture commands. Registered in
-`src-tauri/src/lib.rs`.
+`test_jina_connection`, `jina_key_configured`, visual commands (`search_by_image`,
+`search_similar_images`, `get_image_groups`, `get_group_members`, `get_group_images`,
+`get_image_groups_for_image`, `rebuild_image_groups`, `create_image_group`,
+`rename_image_group`, …), plus capture commands. Registered in `src-tauri/src/lib.rs`.
+
+`search_images` accepts an optional `mode` (`all` default, `text`, `filename`,
+`visual`) that selects the search channels — see `docs/photo-management.md`.
 
 Settings-window commands: `set_search_hotkey`, `get_supported_locales`,
 `get_ocr_language_suggestions`, `list_models`, `get_model_status`,
@@ -285,7 +294,7 @@ against their APIs without asking.
 | E2E (Playwright / Appium) | `test:e2e` and `test:mobile` are stubs that exit 1; no `tests/` directory | `docs/testing-plan.md` |
 | Crash reporting / telemetry | None in the repo | `docs/observability-plan.md` |
 | Auto-updater | No updater plugin configured in `tauri.conf.json` | `docs/deployment-plan.md` |
-| i18n | A renderer i18n layer exists (`src/lib/i18n/**`: typed catalogs for `en`, `hi`, `ar`, `Intl`-based date/number/byte formatting, `dir` handling, plural forms). Integration is complete for the settings windows only — the rest of the app still shows English copy, and catalogs for `es`/`fr`/`de`/`ja`/`zh`/`he` do not exist yet | `docs/i18n-plan.md` |
+| i18n | A renderer i18n layer exists (`src/lib/i18n/**`: typed catalogs for `en`, `hi`, `ar`, `Intl`-based date/number/byte formatting, `dir` handling, plural forms). Integration covers the settings windows plus the main window's search bar, channel selector, gallery controls and copy dialog; the rest of the main window still shows English copy, and catalogs for `es`/`fr`/`de`/`ja`/`zh`/`he` do not exist yet | `docs/i18n-plan.md` |
 | Local/offline semantic or visual search | Not implemented (no ONNX/EmbeddingGemma/CLIP runtime). The opt-in Jina cloud path (embeddings + rerank, RRF fusion, migration `004_semantic.sql`) is implemented — see `docs/semantic-search-jina.md` | `plan.md` |
 | Mobile clients | Deferred | `plan.md` |
 
@@ -311,6 +320,7 @@ An earlier version of this file stated "MSRV 1.77". Rust edition 2024 requires a
 | Architecture & data model | `docs/design-plan.md`, `docs/architecture.md` |
 | OCR engines | `docs/ocr.md` |
 | Search subsystem | `docs/search-subsystem.md` |
+| Upload, search modes, gallery, copy, history | `docs/photo-management.md` |
 | Week-by-week implementation | `docs/implementation-plan.md` |
 | Database schema & migrations | `docs/database-plan.md`, `docs/database.md` |
 | Testing strategy | `docs/testing-plan.md` |

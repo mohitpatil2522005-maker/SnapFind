@@ -1,7 +1,8 @@
 //! PhotoText Search (SnapFind) — app shell.
 //!
-//! Library grid (browse), search view (FTS5 results), import via native
-//! folder dialog, OCR queue status and the image detail dialog.
+//! Library grid (browse), search view (FTS5 results), photo upload plus folder
+//! import via native dialogs, copy-to-folder for selected photos, OCR queue
+//! status and the image detail dialog.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
@@ -24,6 +25,7 @@ import { useOcrQueue } from '@/hooks/use-ocr';
 import { useCapture } from '@/hooks/use-capture';
 
 import { Button } from '@/components/ui/button';
+import { FolderPlusIcon } from '@/components/ui/icons';
 import { HeaderActions } from '@/components/app/HeaderActions';
 import { useTheme } from '@/lib/use-theme';
 import { useI18n } from '@/lib/i18n';
@@ -34,6 +36,11 @@ import { VisualResults } from '@/components/search/VisualResults';
 import { GroupsPanel } from '@/components/groups/GroupsPanel';
 import { ImageGrid } from '@/components/image-grid/ImageGrid';
 import { EmptyLibrary } from '@/components/image-grid/EmptyLibrary';
+import { PhotoSelectionBar } from '@/components/library/PhotoSelectionBar';
+import { CopyPhotosDialog } from '@/components/library/CopyPhotosDialog';
+import { GroupCopyDialog } from '@/components/library/GroupCopyDialog';
+import { openCopyDialog } from '@/state/copy';
+import { openGroupCopy } from '@/state/group-copy';
 import { ImageDetail } from '@/components/image-detail/ImageDetail';
 import { OcrQueuePanel } from '@/components/settings/OcrQueuePanel';
 import { SuggestionToast } from '@/components/capture/SuggestionToast';
@@ -43,10 +50,14 @@ export default function App() {
   const {
     items,
     loading,
+    loadingMore,
+    hasMore,
     importing,
     error: libraryError,
     refresh,
+    loadMore,
     importFolder,
+    importFiles,
     onImportProgress,
   } = useImages();
   const search = useSearch();
@@ -56,6 +67,7 @@ export default function App() {
   const { t } = useI18n();
 
   const [selected, setSelected] = useState<ImageRecord | null>(null);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [showGroups, setShowGroups] = useState(false);
   const [folders, setFolders] = useState<FolderInfo[]>([]);
   const [stats, setStats] = useState<LibraryStats | null>(null);
@@ -151,6 +163,50 @@ export default function App() {
     }
   }, [importFolder]);
 
+  // Photo upload: pick files from disk and index them in place (they are never
+  // moved or rewritten, so the originals stay untouched).
+  const choosePhotos = useCallback(async () => {
+    const picked = await openDialog({
+      multiple: true,
+      directory: false,
+      title: t('library.upload'),
+      filters: [
+        {
+          name: 'Images',
+          extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff'],
+        },
+      ],
+    });
+    const paths = Array.isArray(picked) ? picked : typeof picked === 'string' ? [picked] : [];
+    if (paths.length === 0) return;
+    try {
+      await importFiles(paths);
+      void getStats()
+        .then(setStats)
+        .catch(() => undefined);
+      void listSearchFolders()
+        .then(setFolders)
+        .catch(() => undefined);
+    } catch {
+      // The library store already holds the localized error.
+    }
+  }, [importFiles, t]);
+
+  const toggleSelect = useCallback((id: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+
+  const selectAll = useCallback(() => {
+    setSelectedIds(new Set(items.map((image) => image.id)));
+  }, [items]);
+
   // Image-as-query search: pick a file from disk and let the visual model
   // compare it against the library (exact match first, then look-alikes).
   const searchWithImage = search.searchWithImage;
@@ -218,6 +274,17 @@ export default function App() {
             >
               Smart capture
             </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              data-testid="add-photos"
+              onClick={() => void choosePhotos()}
+              disabled={importing}
+              title={t('library.uploadHint')}
+            >
+              <FolderPlusIcon className="size-4" />
+              {importing ? t('library.uploading') : t('library.upload')}
+            </Button>
             <Button size="sm" onClick={() => void chooseFolder()} disabled={importing}>
               {importing ? 'Importing…' : 'Import folder'}
             </Button>
@@ -232,6 +299,10 @@ export default function App() {
             onClear={search.clear}
             recent={search.recent}
             onSelectRecent={(query) => search.setQuery(query)}
+            onRemoveRecent={search.removeRecent}
+            onClearRecent={search.clearRecent}
+            mode={search.mode}
+            onChangeMode={search.setMode}
             loading={search.loading}
             onSearchWithImage={() => void chooseImageForSearch()}
           />
@@ -265,6 +336,7 @@ export default function App() {
             onSelect={(image) => void setSelected(image)}
             onClear={search.clearVisual}
             onPickAnother={() => void chooseImageForSearch()}
+            onCopyFolders={() => openGroupCopy(search.visual.matches.map((match) => match.imageId))}
           />
         ) : searchActive ? (
           <SearchResults
@@ -288,7 +360,23 @@ export default function App() {
           <EmptyLibrary onImportFolder={(path) => void importFolder(path)} importing={importing} />
         ) : (
           <div className="flex flex-col gap-4">
-            <ImageGrid images={items} loading={loading} onOpen={(image) => setSelected(image)} />
+            <PhotoSelectionBar
+              count={selectedIds.size}
+              available={items.length}
+              onCopy={() => openCopyDialog([...selectedIds])}
+              onSelectAll={selectAll}
+              onClear={clearSelection}
+            />
+            <ImageGrid
+              images={items}
+              loading={loading}
+              onOpen={(image) => setSelected(image)}
+              selectedIds={selectedIds}
+              onToggleSelect={toggleSelect}
+              hasMore={hasMore}
+              loadingMore={loadingMore}
+              onLoadMore={() => void loadMore()}
+            />
           </div>
         )}
       </main>
@@ -324,6 +412,8 @@ export default function App() {
         }}
       />
 
+      <CopyPhotosDialog onCopied={() => clearSelection()} />
+      <GroupCopyDialog />
       <SuggestionToast />
       <CaptureModal />
     </div>

@@ -13,6 +13,10 @@ use crate::jina::vector::rrf;
 /// OCR text for document-style screenshots).
 pub const VISUAL_WEIGHT: f64 = 0.8;
 
+/// File-name matches are precise user intent ("IMG_2043"), so they outrank the
+/// fuzzy text channels slightly.
+pub const FILENAME_WEIGHT: f64 = 1.2;
+
 /// Fused score of the reranked window stays in `[RERANK_FLOOR, 1.0]`; every
 /// other candidate stays below `RERANK_CEILING`, so the reranker can reorder
 /// the top window but never drags an unrelated image to the top.
@@ -28,6 +32,7 @@ pub struct FusedCandidate {
     pub lexical_rank: Option<usize>,
     pub text_rank: Option<usize>,
     pub visual_rank: Option<usize>,
+    pub filename_rank: Option<usize>,
 }
 
 /// One channel's ranked ids, best first.
@@ -36,23 +41,29 @@ pub struct ChannelRanks {
     pub lexical: Vec<String>,
     pub text: Vec<String>,
     pub visual: Vec<String>,
+    /// Images whose file name/path matched the query tokens.
+    pub filename: Vec<String>,
 }
 
 impl ChannelRanks {
     pub fn is_empty(&self) -> bool {
-        self.lexical.is_empty() && self.text.is_empty() && self.visual.is_empty()
+        self.lexical.is_empty()
+            && self.text.is_empty()
+            && self.visual.is_empty()
+            && self.filename.is_empty()
     }
 }
 
-/// Reciprocal rank fusion over the three channels. Result is sorted by score
+/// Reciprocal rank fusion over the four channels. Result is sorted by score
 /// (desc), with the id as a deterministic tie-breaker.
 pub fn fuse(ranks: &ChannelRanks) -> Vec<FusedCandidate> {
     let mut merged: HashMap<String, FusedCandidate> = HashMap::new();
 
-    let channels: [(Channel, &[String], f64); 3] = [
+    let channels: [(Channel, &[String], f64); 4] = [
         (Channel::Lexical, &ranks.lexical, 1.0),
         (Channel::Text, &ranks.text, 1.0),
         (Channel::Visual, &ranks.visual, VISUAL_WEIGHT),
+        (Channel::Filename, &ranks.filename, FILENAME_WEIGHT),
     ];
 
     for (channel, ids, weight) in channels {
@@ -63,12 +74,14 @@ pub fn fuse(ranks: &ChannelRanks) -> Vec<FusedCandidate> {
                 lexical_rank: None,
                 text_rank: None,
                 visual_rank: None,
+                filename_rank: None,
             });
             entry.fused += rrf(index + 1) * weight;
             match channel {
                 Channel::Lexical => entry.lexical_rank = Some(index + 1),
                 Channel::Text => entry.text_rank = Some(index + 1),
                 Channel::Visual => entry.visual_rank = Some(index + 1),
+                Channel::Filename => entry.filename_rank = Some(index + 1),
             }
         }
     }
@@ -88,6 +101,7 @@ enum Channel {
     Lexical,
     Text,
     Visual,
+    Filename,
 }
 
 /// Apply reranker output to the fused list.
@@ -232,6 +246,7 @@ mod tests {
             lexical: lexical.iter().map(|s| s.to_string()).collect(),
             text: text.iter().map(|s| s.to_string()).collect(),
             visual: visual.iter().map(|s| s.to_string()).collect(),
+            filename: Vec::new(),
         }
     }
 
@@ -244,6 +259,20 @@ mod tests {
         assert_eq!(fused[0].visual_rank, Some(1));
         assert!(fused.len() == 4);
         assert!(fused[0].fused > fused[1].fused);
+    }
+
+    #[test]
+    fn filename_matches_outrank_text_only_matches() {
+        let ranks = ChannelRanks {
+            lexical: vec!["text-only".into()],
+            text: Vec::new(),
+            visual: Vec::new(),
+            filename: vec!["named".into()],
+        };
+        let fused = fuse(&ranks);
+        assert_eq!(fused[0].image_id, "named");
+        assert_eq!(fused[0].filename_rank, Some(1));
+        assert_eq!(fused[1].lexical_rank, Some(1));
     }
 
     #[test]

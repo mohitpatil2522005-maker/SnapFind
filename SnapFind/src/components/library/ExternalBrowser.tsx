@@ -60,7 +60,10 @@ function ExternalThumb({ image, onOpen }: { image: ExternalImage; onOpen: () => 
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) load();
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        load();
+        // One read per card: the callback used to fire again on every scroll.
+        observer.disconnect();
       },
       { rootMargin: '200px' },
     );

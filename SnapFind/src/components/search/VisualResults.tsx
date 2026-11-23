@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 
 import { useI18n } from '@/lib/i18n';
-import { getThumbnail } from '@/tauri/commands';
+import { loadThumbnail } from '@/lib/thumbnail-cache';
 import type { ImageRecord, VisualMatch } from '@/lib/db/types';
 import { formatRelativeDate } from '@/lib/utils/format';
 import { Button } from '@/components/ui/button';
@@ -35,13 +35,9 @@ function MatchCard({
 
   useEffect(() => {
     let cancelled = false;
-    void getThumbnail(match.imageId)
-      .then((url) => {
-        if (!cancelled) setThumbnail(url);
-      })
-      .catch(() => {
-        if (!cancelled) setThumbnail(null);
-      });
+    void loadThumbnail(match.imageId).then((url) => {
+      if (!cancelled) setThumbnail(url);
+    });
     return () => {
       cancelled = true;
     };

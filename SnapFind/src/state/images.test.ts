@@ -12,7 +12,15 @@ vi.mock('@/tauri/commands', () => ({
   deleteImage: (...args: unknown[]) => deleteImage(...args),
 }));
 
-import { LIBRARY_PAGE_SIZE, images$, importFromFiles, loadImages, loadMoreImages } from './images';
+import {
+  LIBRARY_PAGE_SIZE,
+  clearImportReport,
+  images$,
+  importFromFiles,
+  importFromFolder,
+  loadImages,
+  loadMoreImages,
+} from './images';
 import type { ImageRecord } from '@/lib/db/types';
 
 function image(id: string): ImageRecord {
@@ -99,5 +107,50 @@ describe('library pagination and upload', () => {
     const report = await importFromFiles([]);
     expect(importFiles).not.toHaveBeenCalled();
     expect(report.added).toBe(0);
+  });
+});
+
+describe('import feedback', () => {
+  beforeEach(() => {
+    listImages.mockReset();
+    importFiles.mockReset();
+    importFolder.mockReset();
+    listImages.mockResolvedValue([]);
+    images$.importing.set(false);
+    images$.importProgress.set(null);
+    images$.lastReport.set(null);
+    images$.error.set(null);
+  });
+
+  it('keeps the report of a finished folder import for the status strip', async () => {
+    const report = { added: 3, duplicates: 1, skipped: 0, errors: [] };
+    importFolder.mockResolvedValue(report);
+
+    const result = await importFromFolder('/photos');
+
+    expect(importFolder).toHaveBeenCalledWith('/photos');
+    expect(result).toEqual(report);
+    expect(images$.lastReport.get()).toEqual(report);
+    expect(images$.importing.get()).toBe(false);
+    expect(images$.importProgress.get()).toBeNull();
+  });
+
+  it('reports a failed folder import instead of failing silently', async () => {
+    importFolder.mockRejectedValue(new Error('not a directory'));
+
+    await expect(importFromFolder('/nope')).rejects.toThrow('not a directory');
+
+    expect(images$.error.get()).toBeTruthy();
+    expect(images$.importing.get()).toBe(false);
+    expect(images$.lastReport.get()).toBeNull();
+  });
+
+  it('clears the summary when dismissed', async () => {
+    importFolder.mockResolvedValue({ added: 1, duplicates: 0, skipped: 0, errors: [] });
+    await importFromFolder('/photos');
+    expect(images$.lastReport.get()).not.toBeNull();
+
+    clearImportReport();
+    expect(images$.lastReport.get()).toBeNull();
   });
 });

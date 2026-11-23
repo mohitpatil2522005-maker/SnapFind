@@ -18,8 +18,8 @@ use walkdir::WalkDir;
 use crate::db::DbState;
 use crate::db::models::{ImageRecord, ImportReport, IndexProgress, LibraryStats, OcrRecord};
 use crate::db::queries::{
-    enqueue_ocr, ensure_device, get_image as get_image_q, get_ocr, insert_image, library_stats,
-    list_images as list_images_q, now_ms, set_thumbnail_path, soft_delete_image,
+    enqueue_ocr, ensure_device, get_image as get_image_q, get_ocr, image_id_for_hash, insert_image,
+    library_stats, list_images as list_images_q, now_ms, set_thumbnail_path, soft_delete_image,
 };
 use crate::error::AppError;
 use crate::ocr::OcrControl;
@@ -31,11 +31,29 @@ use crate::utils::{classify_source, is_supported_image, mime_type};
 /// Event emitted with [`IndexProgress`] while a folder import runs.
 pub const INDEX_PROGRESS_EVENT: &str = "index-progress";
 
+/// Import every supported image under `path` ("Import folder").
+///
+/// Async on purpose: Tauri runs sync commands on the main thread, so hashing
+/// and thumbnailing a folder of photos froze the whole window (no painting, no
+/// progress events, buttons unresponsive) until the last file was done — which
+/// reads exactly like "Import folder does nothing". The walk and the per-file
+/// work now run on the blocking pool and the UI stays live.
 #[tauri::command]
-pub fn import_folder(
+pub async fn import_folder(
     path: String,
     app: AppHandle,
     db: State<'_, DbState>,
+) -> Result<ImportReport, AppError> {
+    let db = db.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || import_folder_blocking(&app, &db, path))
+        .await
+        .map_err(|err| AppError::Internal(format!("import task failed: {err}")))?
+}
+
+fn import_folder_blocking(
+    app: &AppHandle,
+    db: &DbState,
+    path: String,
 ) -> Result<ImportReport, AppError> {
     let root = PathBuf::from(&path);
     if !root.is_dir() {
@@ -55,17 +73,31 @@ pub fn import_folder(
             Err(err) => tracing::warn!("failed to walk {path}: {err}"),
         }
     }
-    run_import(&app, &db, files)
+    run_import(app, db, files)
 }
 
 /// Add user-picked files or folders ("upload"). Images are indexed where they
 /// already live and never moved or rewritten, so the original file is the
 /// source of truth and stays byte-identical.
+///
+/// Async for the same reason as [`import_folder`]: the hash/thumbnail work must
+/// not run on the main thread.
 #[tauri::command]
-pub fn import_files(
+pub async fn import_files(
     paths: Vec<String>,
     app: AppHandle,
     db: State<'_, DbState>,
+) -> Result<ImportReport, AppError> {
+    let db = db.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || import_files_blocking(&app, &db, paths))
+        .await
+        .map_err(|err| AppError::Internal(format!("import task failed: {err}")))?
+}
+
+fn import_files_blocking(
+    app: &AppHandle,
+    db: &DbState,
+    paths: Vec<String>,
 ) -> Result<ImportReport, AppError> {
     if paths.is_empty() {
         return Err(AppError::InvalidInput("no files were selected".into()));
@@ -106,14 +138,14 @@ pub fn import_files(
             "none of the selected files are supported images".into(),
         ));
     }
-    run_import(&app, &db, files)
+    run_import(app, db, files)
 }
 
 /// Shared import pipeline: hash/probe/metadata outside the DB lock, then
 /// insert + thumbnail + OCR queue under it.
 fn run_import(
     app: &AppHandle,
-    db: &State<'_, DbState>,
+    db: &DbState,
     files: Vec<PathBuf>,
 ) -> Result<ImportReport, AppError> {
     let total = files.len() as u32;
@@ -216,11 +248,16 @@ fn persist_record(
         return Ok(false);
     }
 
-    let dest = thumb_dir.join(format!("{}.jpg", record.id));
+    // A resurrected (previously soft-deleted) row keeps its own id, so every
+    // follow-up write must use the id the database actually holds.
+    let stored_id = image_id_for_hash(conn, &record.device_id, &record.file_hash)?
+        .unwrap_or_else(|| record.id.clone());
+
+    let dest = thumb_dir.join(format!("{stored_id}.jpg"));
     // Thumbnail generation is best-effort: the row must stay searchable via
     // OCR even when the thumbnail fails.
     if generate_thumbnail(file, &dest, THUMBNAIL_MAX_DIM).is_ok() {
-        set_thumbnail_path(conn, &record.id, &dest.to_string_lossy())?;
+        set_thumbnail_path(conn, &stored_id, &dest.to_string_lossy())?;
     } else {
         tracing::warn!("thumbnail generation failed for {}", record.file_path);
     }
@@ -228,10 +265,10 @@ fn persist_record(
     // visual-search toggle is off.
     crate::db::semantic::enqueue_embedding(
         conn,
-        &record.id,
+        &stored_id,
         crate::db::semantic_models::EmbeddingKind::Image,
     )?;
-    enqueue_ocr(conn, &record.id, 0)?;
+    enqueue_ocr(conn, &stored_id, 0)?;
     Ok(true)
 }
 
@@ -727,11 +764,18 @@ pub fn get_stats(db: State<'_, DbState>) -> Result<LibraryStats, AppError> {
     library_stats(&conn)
 }
 
+/// 256px thumbnail for a tile, as a data URL.
+///
+/// Async on purpose: decoding a 40 MP phone photo to make its thumbnail takes
+/// hundreds of milliseconds, and a sync command runs on the main thread — a
+/// grid of tiles opening at once used to stutter the whole window. The DB lookup
+/// stays on the caller's thread (a short lock), the decode runs on the blocking
+/// pool.
 #[tauri::command]
-pub fn get_thumbnail(
+pub async fn get_thumbnail(
     id: String,
-    db: State<'_, DbState>,
     app: AppHandle,
+    db: State<'_, DbState>,
 ) -> Result<Option<String>, AppError> {
     let (thumbnail_path, file_path) = {
         let conn = db.lock()?;
@@ -740,18 +784,23 @@ pub fn get_thumbnail(
             None => return Ok(None),
         }
     };
+    let db = db.inner().clone();
 
-    // Decode + thumbnail generation happen outside the writer lock: opening
-    // large screenshots is slow and must not block OCR/import.
-    let buf: Vec<u8> = match &thumbnail_path {
-        Some(path) => match std::fs::read(path) {
-            Ok(bytes) if !bytes.is_empty() => bytes,
-            // Missing or unreadable thumbnail: generate from the source below.
-            _ => generate_thumbnail_buf(&db, &id, &app, &file_path)?,
-        },
-        None => generate_thumbnail_buf(&db, &id, &app, &file_path)?,
-    };
-    Ok(Some(data_url("image/jpeg", &buf)))
+    tauri::async_runtime::spawn_blocking(move || -> Result<Option<String>, AppError> {
+        // Decode + thumbnail generation happen outside the writer lock: opening
+        // large screenshots is slow and must not block OCR/import.
+        let buf: Vec<u8> = match &thumbnail_path {
+            Some(path) => match std::fs::read(path) {
+                Ok(bytes) if !bytes.is_empty() => bytes,
+                // Missing or unreadable thumbnail: generate from the source below.
+                _ => generate_thumbnail_buf(&db, &id, &app, &file_path)?,
+            },
+            None => generate_thumbnail_buf(&db, &id, &app, &file_path)?,
+        };
+        Ok(Some(data_url("image/jpeg", &buf)))
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("thumbnail task failed: {err}")))?
 }
 
 /// Decode the source image outside the DB lock, re-encode as a 256px JPEG
@@ -778,17 +827,29 @@ fn generate_thumbnail_buf(
     Ok(buf)
 }
 
+/// Full-size image as a data URL (detail view; no filesystem capability).
+///
+/// Async for the same reason as [`get_thumbnail`]: reading and base64-encoding a
+/// 20–40 MB screenshot on the main thread froze the viewer while it opened.
 #[tauri::command]
-pub fn get_image_data_url(id: String, db: State<'_, DbState>) -> Result<String, AppError> {
-    let conn = db.lock()?;
-    let image =
-        get_image_q(&conn, &id)?.ok_or_else(|| AppError::NotFound(format!("image {id}")))?;
-    if image.is_deleted {
-        return Err(AppError::NotFound(format!("image {id} is deleted")));
-    }
-    let source = Path::new(&image.file_path);
-    let bytes = std::fs::read(source)?;
-    Ok(data_url(mime_type(source), &bytes))
+pub async fn get_image_data_url(id: String, db: State<'_, DbState>) -> Result<String, AppError> {
+    let file_path = {
+        let conn = db.lock()?;
+        let image =
+            get_image_q(&conn, &id)?.ok_or_else(|| AppError::NotFound(format!("image {id}")))?;
+        if image.is_deleted {
+            return Err(AppError::NotFound(format!("image {id} is deleted")));
+        }
+        image.file_path
+    };
+
+    tauri::async_runtime::spawn_blocking(move || -> Result<String, AppError> {
+        let source = Path::new(&file_path);
+        let bytes = std::fs::read(source)?;
+        Ok(data_url(mime_type(source), &bytes))
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("image read task failed: {err}")))?
 }
 
 #[tauri::command]

@@ -21,14 +21,25 @@ import type {
 } from '@/lib/db/types';
 import type { FaceEngine } from '@/lib/faces/engine';
 
+export interface FaceModelFileState {
+  installed: boolean;
+  bytes: number;
+  expectedBytes: number;
+  license: string;
+}
+
 export interface FaceModelsState {
-  /** Both ONNX files are on disk. */
+  /** Status has been read at least once (the UI can say "checking…" before). */
+  checked: boolean;
+  /** Both ONNX files are on disk, so the engine can be built. */
   ready: boolean;
   downloading: boolean;
   /** 0..1 across the two files. */
   progress: number;
   downloadedBytes: number;
   totalBytes: number;
+  /** Per-file state, so Settings can show what is installed. */
+  files: { yunet: FaceModelFileState; sface: FaceModelFileState } | null;
   error: string | null;
 }
 
@@ -60,17 +71,25 @@ export interface FacesState {
 }
 
 const MAX_SCAN_BATCH = 24;
+/**
+ * Photos pipelined at once. ONNX Runtime Web runs single-threaded here, so the
+ * second worker only overlaps Rust-side decode + IPC with inference — the two
+ * heaviest halves of a photo never queue behind each other.
+ */
+const SCAN_WORKERS = 2;
 
 export const faces$ = observable<FacesState>({
   enabled: false,
   status: null,
   statusLoading: false,
   models: {
+    checked: false,
     ready: false,
     downloading: false,
     progress: 0,
     downloadedBytes: 0,
     totalBytes: 0,
+    files: null,
     error: null,
   },
   engineLoading: false,
@@ -95,6 +114,8 @@ export const faces$ = observable<FacesState>({
 let enginePromise: Promise<FaceEngine> | null = null;
 /** Set by the UI to stop a running scan between photos. */
 let scanCancelled = false;
+/** Bytes streamed per model file during the current download. */
+let downloadFileBytes: Record<string, number> = {};
 
 function report(err: unknown): string {
   return toAppError(err).userMessage;
@@ -119,15 +140,61 @@ export async function refreshFaceModels(): Promise<FaceModelsStatus | null> {
 }
 
 function applyModelsStatus(status: FaceModelsStatus): void {
+  faces$.models.checked.set(true);
   faces$.models.ready.set(status.ready);
+  faces$.models.error.set(null);
   faces$.models.totalBytes.set(status.yunet.expectedBytes + status.sface.expectedBytes);
-  faces$.models.downloadedBytes.set(status.yunet.bytes + status.sface.bytes);
-  if (status.ready) {
-    faces$.models.progress.set(1);
-  } else {
-    const total = status.yunet.expectedBytes + status.sface.expectedBytes;
-    faces$.models.progress.set(total > 0 ? (status.yunet.bytes + status.sface.bytes) / total : 0);
+  faces$.models.files.set({
+    yunet: {
+      installed: status.yunet.installed,
+      bytes: status.yunet.bytes,
+      expectedBytes: status.yunet.expectedBytes,
+      license: status.yunet.license,
+    },
+    sface: {
+      installed: status.sface.installed,
+      bytes: status.sface.bytes,
+      expectedBytes: status.sface.expectedBytes,
+      license: status.sface.license,
+    },
+  });
+  const total = status.yunet.expectedBytes + status.sface.expectedBytes;
+  const downloaded = status.yunet.bytes + status.sface.bytes;
+  faces$.models.downloadedBytes.set(downloaded);
+  // A partial/corrupt file counts as "not installed", so never show 100 % unless
+  // both files match their expected size.
+  faces$.models.progress.set(
+    status.ready ? 1 : total > 0 ? Math.min(0.999, downloaded / total) : 0,
+  );
+}
+
+/**
+ * Fold a per-file download event into the two-file progress bar.
+ *
+ * Rust reports progress for the file it is streaming (`total` is that file's
+ * size), so the bar used to run 0→100 % twice. Bytes of the file that already
+ * finished are kept and the current file is added on top.
+ */
+function applyModelProgress(kind: string, downloaded: number, reportedTotal: number): void {
+  downloadFileBytes[kind] = downloaded;
+  const files = faces$.models.files.get();
+  const total = faces$.models.totalBytes.get();
+  if (total <= 0) {
+    if (reportedTotal > 0) {
+      faces$.models.progress.set(Math.min(0.999, downloaded / reportedTotal));
+      faces$.models.downloadedBytes.set(downloaded);
+    }
+    return;
   }
+  // Both halves: what this session already streamed, plus what the last status
+  // snapshot says is on disk (the file that finished before this download).
+  const bytesFor = (name: 'yunet' | 'sface'): number =>
+    Math.max(downloadFileBytes[name] ?? 0, files?.[name].bytes ?? 0);
+  const bytes = Math.min(total, bytesFor('yunet') + bytesFor('sface'));
+  // Monotonic: a fresh event for the second file must not shrink the bar.
+  const next = Math.max(faces$.models.downloadedBytes.get(), bytes);
+  faces$.models.downloadedBytes.set(next);
+  faces$.models.progress.set(Math.min(0.999, next / total));
 }
 
 /** Download YuNet + SFace (≈39 MB), streaming progress from Rust events. */
@@ -135,18 +202,13 @@ export async function downloadFaceModels(): Promise<boolean> {
   if (faces$.models.downloading.get()) return false;
   faces$.models.downloading.set(true);
   faces$.models.error.set(null);
+  downloadFileBytes = {};
   const unlisten = await listenFaceModelProgress((payload) => {
     if (payload.error) {
       faces$.models.error.set(payload.error);
       return;
     }
-    const total = payload.total > 0 ? payload.total : faces$.models.totalBytes.get();
-    if (total > 0) {
-      // Two files: YuNet (232 KB) then SFace (39 MB); the event is per file, so
-      // show the current file's share and let the final status settle it.
-      faces$.models.progress.set(Math.min(1, payload.downloaded / total));
-    }
-    faces$.models.downloadedBytes.set(payload.downloaded);
+    applyModelProgress(payload.kind, payload.downloaded, payload.total);
   });
   try {
     const status = await commands.downloadFaceModels();
@@ -188,6 +250,45 @@ export async function ensureFaceEngine(): Promise<FaceEngine> {
   }
 }
 
+/**
+ * Build the ONNX sessions for the files already on disk ("Load models").
+ *
+ * Purely local: no request is made. Returns false when the files are missing or
+ * the sessions cannot be created; the error lands in `faces$.error`.
+ */
+export async function loadFaceEngine(): Promise<boolean> {
+  if (faces$.engineReady.get()) return true;
+  try {
+    await ensureFaceEngine();
+    return true;
+  } catch {
+    // ensureFaceEngine already published the message.
+    return false;
+  }
+}
+
+/** Drop the ONNX sessions and hand their memory (~40 MB) back to the app. */
+export function unloadFaceEngine(): void {
+  resetFaceEngine();
+}
+
+/**
+ * Load a model the user already downloaded, without asking.
+ *
+ * This never downloads anything: face search is opt-in and the templates are
+ * biometric data, so the files have to be on disk already. Called on app start
+ * and whenever a face surface opens, so a restart does not require a trip to
+ * Settings before searching.
+ */
+export async function autoLoadFaceEngine(): Promise<boolean> {
+  if (faces$.engineReady.get()) return true;
+  const models = await refreshFaceModels();
+  if (!models?.ready) return false;
+  if (faces$.status.get() === null) await refreshFaceStatus();
+  if (!faces$.enabled.get()) return false;
+  return loadFaceEngine();
+}
+
 export async function refreshFaceStatus(): Promise<void> {
   faces$.statusLoading.set(true);
   try {
@@ -208,6 +309,14 @@ export async function setFaceSearchEnabled(enabled: boolean): Promise<void> {
   try {
     const status = await commands.setFaceSearchEnabled(enabled);
     faces$.status.set(status);
+    if (enabled) {
+      // Models already on disk? Build the sessions now so searching works
+      // straight away; the files are never downloaded here.
+      if (faces$.models.ready.get()) void loadFaceEngine();
+    } else {
+      // Off means "not using my photos": free the inference memory too.
+      unloadFaceEngine();
+    }
   } catch (err) {
     faces$.enabled.set(previous);
     faces$.error.set(report(err));
@@ -220,7 +329,11 @@ export function stopFaceScan(): void {
 
 /**
  * Analyse photos until the index is complete (or the user stops).
- * Each photo: data URL → detect → embed → store.
+ *
+ * Each photo: downscaled data URL → detect → embed → store. Two photos are
+ * pipelined so the Rust-side decode of the next photo overlaps the inference of
+ * the current one; `analyze` itself stays serialised because ONNX Runtime Web
+ * runs on one thread here.
  */
 export async function startFaceScan(): Promise<void> {
   if (faces$.scanning.get()) return;
@@ -236,10 +349,20 @@ export async function startFaceScan(): Promise<void> {
   faces$.sessionFaces.set(0);
   try {
     if (!faces$.models.ready.get()) {
-      const ok = await downloadFaceModels();
-      if (!ok) return;
+      // Never download behind the user's back: the model files are an explicit
+      // choice (Settings → Face search → Download models).
+      faces$.notice.set('face.modelsNeeded');
+      return;
     }
     const engine = await ensureFaceEngine();
+
+    // Inference is single-threaded, so only one analyze() may run at a time.
+    let analyzeQueue: Promise<unknown> = Promise.resolve();
+    const analyze = (source: string) => {
+      const run = analyzeQueue.then(() => engine.analyze(source));
+      analyzeQueue = run.catch(() => undefined);
+      return run;
+    };
 
     // A photo that cannot be analysed stays pending in SQLite, so remember it
     // here — otherwise the loop would pick the same broken photo forever.
@@ -252,31 +375,41 @@ export async function startFaceScan(): Promise<void> {
       );
       if (batch.length === 0) break;
       let processed = 0;
-      for (const image of batch) {
-        if (scanCancelled) break;
-        try {
-          const dataUrl = await commands.getImageDataUrl(image.id);
-          const found = await engine.analyze(dataUrl);
-          await commands.saveFaceScan(
-            image.id,
-            found.map((face) => ({
-              x: face.x,
-              y: face.y,
-              w: face.w,
-              h: face.h,
-              detScore: face.detScore,
-              embedding: face.embedding,
-            })),
-          );
-          faces$.sessionFaces.set(faces$.sessionFaces.get() + found.length);
-          faces$.sessionScanned.set(faces$.sessionScanned.get() + 1);
-          processed += 1;
-        } catch (err) {
-          skipped.add(image.id);
-          faces$.error.set(report(err));
+      let cursor = 0;
+      const worker = async (): Promise<void> => {
+        for (;;) {
+          if (scanCancelled) return;
+          const index = cursor;
+          cursor += 1;
+          if (index >= batch.length) return;
+          const image = batch[index];
+          try {
+            const source = await commands.getFaceScanSource(image.id);
+            const found = await analyze(source);
+            await commands.saveFaceScan(
+              image.id,
+              found.map((face) => ({
+                x: face.x,
+                y: face.y,
+                w: face.w,
+                h: face.h,
+                detScore: face.detScore,
+                embedding: face.embedding,
+              })),
+            );
+            faces$.sessionFaces.set(faces$.sessionFaces.get() + found.length);
+            faces$.sessionScanned.set(faces$.sessionScanned.get() + 1);
+            processed += 1;
+          } catch (err) {
+            skipped.add(image.id);
+            faces$.error.set(report(err));
+          }
         }
-      }
+      };
+      await Promise.all(Array.from({ length: Math.min(SCAN_WORKERS, batch.length) }, worker));
       await refreshFaceStatus();
+      // Nothing in this batch worked (unreadable files, or a broken engine):
+      // stop instead of grinding through the same photos again.
       if (processed === 0) break;
     }
 

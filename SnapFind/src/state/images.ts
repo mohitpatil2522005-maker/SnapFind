@@ -4,6 +4,7 @@
 import { observable } from '@legendapp/state';
 import * as commands from '@/tauri/commands';
 import { toAppError } from '@/lib/errors';
+import { forgetThumbnail } from '@/lib/thumbnail-cache';
 import type { ImageRecord, ImportReport, IndexProgress } from '@/lib/db/types';
 
 /** Thumbnails are cheap to request but each page mounts its own fetches. */
@@ -17,6 +18,8 @@ interface ImagesState {
   error: string | null;
   importProgress: IndexProgress | null;
   importing: boolean;
+  /** Result of the last finished import, shown until dismissed. */
+  lastReport: ImportReport | null;
 }
 
 export const images$ = observable<ImagesState>({
@@ -27,6 +30,7 @@ export const images$ = observable<ImagesState>({
   error: null,
   importProgress: null,
   importing: false,
+  lastReport: null,
 });
 
 function appendUnique(current: ImageRecord[], incoming: ImageRecord[]): ImageRecord[] {
@@ -70,12 +74,27 @@ export function setImportProgress(progress: IndexProgress | null): void {
   images$.importProgress.set(progress);
 }
 
+/** Surface a library-level message (dialog failures, import errors). */
+export function setLibraryError(message: string | null): void {
+  images$.error.set(message);
+}
+
+/** Hide the "import finished" summary. */
+export function clearImportReport(): void {
+  images$.lastReport.set(null);
+}
+
 /** Import all images under a folder (path comes from the native dialog). */
 export async function importFromFolder(path: string): Promise<ImportReport> {
   images$.importing.set(true);
   images$.error.set(null);
+  images$.lastReport.set(null);
   try {
     const report = await commands.importFolder(path);
+    // The report is what tells the user the import actually ran: a folder of
+    // already-indexed photos adds nothing visible, and a silent no-op looks
+    // exactly like a broken button.
+    images$.lastReport.set(report);
     await loadImages();
     return report;
   } catch (err) {
@@ -97,8 +116,10 @@ export async function importFromFiles(paths: string[]): Promise<ImportReport> {
   }
   images$.importing.set(true);
   images$.error.set(null);
+  images$.lastReport.set(null);
   try {
     const report = await commands.importFiles(paths);
+    images$.lastReport.set(report);
     await loadImages();
     return report;
   } catch (err) {
@@ -114,6 +135,8 @@ export async function removeImage(id: string): Promise<void> {
   try {
     await commands.deleteImage(id);
     images$.items.set((items) => items.filter((img) => img.id !== id));
+    // Do not keep a deleted photo's thumbnail in memory.
+    forgetThumbnail(id);
   } catch (err) {
     images$.error.set(toAppError(err).userMessage);
   }

@@ -79,7 +79,7 @@ tags: [roadmap, implementation, tauri, rust, react]
 | SHA256 hash | [`src-tauri/src/utils/hash.rs`](../SnapFind/src-tauri/src/utils/hash.rs) | `sha2::Sha256`, streaming read (1MB chunks) |
 | Thumbnail generator | [`src-tauri/src/utils/image.rs`](../SnapFind/src-tauri/src/utils/image.rs) | `image` crate, resize to 256px max, save as WebP |
 | EXIF extractor | [`src-tauri/src/utils/exif.rs`](../SnapFind/src-tauri/src/utils/exif.rs) | `exif` crate, parse GPS, datetime, orientation (auto-rotate before OCR not implemented) |
-| DB insert (dedup) | [`src-tauri/src/db/queries.rs`](../SnapFind/src-tauri/src/db/queries.rs) | `INSERT OR IGNORE ON CONFLICT(file_hash, device_id)` |
+| DB insert (dedup) | [`src-tauri/src/db/queries.rs`](../SnapFind/src-tauri/src/db/queries.rs) | upsert on `(device_id, file_hash)`; duplicates skipped, soft-deleted rows restored under their original id |
 | Incremental indexer | [`src-tauri/src/ocr/orchestrator.rs`](../SnapFind/src-tauri/src/ocr/orchestrator.rs) | Queue unprocessed images; priority queue (screenshots=10); batch-of-10 processing not implemented |
 
 ### Frontend (React)

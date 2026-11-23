@@ -148,15 +148,21 @@ sequenceDiagram
 
   U->>UI: Choose folder / drop files
   UI->>C: invoke('import_folder', { path })
-  C->>W: recursive walk, filter image/* + PDF
+  C->>W: recursive walk, filter image/* + PDF (blocking pool, never the UI thread)
   W->>W: SHA-256 hash (1 MiB chunks)
-  W->>DB: INSERT OR IGNORE images (device_id, file_hash)
+  W->>DB: insert images (device_id, file_hash); a soft-deleted row is restored in place
   W->>W: generate 256px thumbnail, read EXIF
   W->>Q: enqueue OCR job (screenshots priority 10)
   C-->>UI: ImportReport { found, added, duplicates, failed }
   Note over Q,DB: OCR worker claims jobs → upserts ocr_results → FTS5 triggers fire
   UI->>DB: invoke('search_images', { query }) → SearchPage
 ```
+
+`import_folder` / `import_files` are async commands: the walk, hashing and
+thumbnailing run on Tauri's blocking pool so the window keeps painting and the
+`index-progress` events reach the UI. Re-importing a folder resurrects rows the
+user had soft-deleted (same id, so their OCR text stays attached) instead of
+reporting the whole folder as duplicates.
 
 Key invariant: **a row becomes searchable only when `ocr_results` is written**;
 the FTS5 triggers (`ocr_ai/ocr_ad/ocr_au`) maintain `image_search`. Rebuilding

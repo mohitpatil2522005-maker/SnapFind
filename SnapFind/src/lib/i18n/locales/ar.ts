@@ -14,6 +14,7 @@ export const ar: TypedCatalog = {
   'section.folders': 'المجلدات',
   'section.visual': 'البحث البصري',
   'section.meaning': 'البحث بالمعنى',
+  'section.faces': 'البحث بالوجوه',
   'section.indexing': 'الفهرسة',
   'section.language': 'اللغة والمنطقة',
   'section.about': 'حول',
@@ -309,6 +310,16 @@ export const ar: TypedCatalog = {
   'library.selection.selectAll': 'اختيار الكل',
   'library.loadMore': 'عرض المزيد',
   'library.loadingMore': 'جارٍ التحميل…',
+  'library.import.chooseFolder': 'اختر مجلدًا للفهرسة',
+  'library.import.scanning': 'جارٍ فحص المجلد…',
+  'library.import.progress': 'جارٍ استيراد {processed} من {total}',
+  'library.import.summary':
+    'اكتمل الاستيراد: {added} مُضافة · {duplicates} موجودة مسبقًا · {skipped} تم تخطّيها',
+  'library.import.empty': 'لم يتم العثور على صور مدعومة في هذا المجلد.',
+  'library.import.errors': 'تعذّرت قراءة {count} ملفات',
+  'library.import.addedHint':
+    'الصور الجديدة في «All photos»، الأحدث التقاطًا أولًا — استخدم مرشّح Folder لرؤية هذا الاستيراد فقط.',
+  'library.import.dismiss': 'إخفاء ملخّص الاستيراد',
 
   'copy.title': 'نسخ الصور',
   'copy.desc': {
@@ -431,6 +442,24 @@ export const ar: TypedCatalog = {
   'face.models.download': 'تنزيل النماذج',
   'face.models.downloading': 'جارٍ التنزيل…',
   'face.models.ready': 'جاهز ✓',
+  'face.models.installed': 'مثبَّت — حمِّله للاستخدام',
+  'face.models.loaded': 'محمَّل ✓',
+  'face.models.load': 'تحميل النماذج',
+  'face.models.unload': 'إلغاء التحميل',
+  'face.models.loading': 'جارٍ التحميل…',
+  'face.models.checking': 'جارٍ التحقق…',
+  'face.modelsNeeded': 'نزِّل نماذج الوجوه أولًا — الإعدادات ← البحث بالوجوه.',
+  'face.models.file.yunet': 'YuNet — كاشف الوجوه',
+  'face.models.file.sface': 'SFace — مطابقة الوجوه',
+  'face.models.file.missing': 'غير منزَّل',
+  'face.engine.title': 'محرّك النماذج',
+  'face.engine.desc':
+    'ينشئ جلسات ONNX داخل التطبيق. التحميل يستخدم نحو 40 ميجابايت من الذاكرة، وإلغاؤه يحرّرها.',
+  'face.engine.autoload':
+    'النماذج الموجودة على هذا الجهاز تُحمَّل تلقائيًا عند بدء SnapFind، ويمكن تحميلها أو إلغاء تحميلها من هنا.',
+  'face.privacy':
+    'قوالب الوجوه تبقى في قاعدة البيانات المحلية على هذا الجهاز. لا تُرفع أي صورة أو قالب.',
+  'face.threshold.hint': 'قيمة أقل = تطابقات أكثر، وقيمة أعلى = تطابق أدق.',
   'face.models.license':
     'YuNet برخصة MIT وSFace برخصة Apache-2.0 (OpenCV Zoo). الاستخدام التجاري مسموح.',
   'face.scan.title': 'فهرس الوجوه',
@@ -458,6 +487,7 @@ export const ar: TypedCatalog = {
   'face.results.title': 'صور هذا الشخص ({count})',
   'face.results.loading': 'جارٍ البحث عن الوجه نفسه…',
   'face.results.clear': 'مسح',
+  'face.results.empty': 'لا توجد صور أخرى لهذا الوجه بعد.',
   'face.results.similarity': 'تطابق {value}',
   'face.threshold.label': 'صرامة تطابق الشخص',
   'face.threshold.apply': 'إعادة التجميع',

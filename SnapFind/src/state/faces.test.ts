@@ -8,6 +8,7 @@ const cmdSetFaceSearchEnabled = vi.fn();
 const cmdListImagesForFaceScan = vi.fn();
 const cmdSaveFaceScan = vi.fn();
 const cmdGetImageDataUrl = vi.fn();
+const cmdGetFaceScanSource = vi.fn();
 const cmdSearchByFaceId = vi.fn();
 const cmdRebuildFacePeople = vi.fn();
 const cmdListFacePeople = vi.fn();
@@ -25,6 +26,7 @@ vi.mock('@/tauri/commands', () => ({
   listImagesForFaceScan: (...args: unknown[]) => cmdListImagesForFaceScan(...args),
   saveFaceScan: (...args: unknown[]) => cmdSaveFaceScan(...args),
   getImageDataUrl: (...args: unknown[]) => cmdGetImageDataUrl(...args),
+  getFaceScanSource: (...args: unknown[]) => cmdGetFaceScanSource(...args),
   searchByFaceId: (...args: unknown[]) => cmdSearchByFaceId(...args),
   rebuildFacePeople: (...args: unknown[]) => cmdRebuildFacePeople(...args),
   listFacePeople: (...args: unknown[]) => cmdListFacePeople(...args),
@@ -50,6 +52,7 @@ vi.mock('@/lib/faces/engine', () => ({
 }));
 
 import {
+  autoLoadFaceEngine,
   clearFaceIndex,
   deletePerson,
   downloadFaceModels,
@@ -144,11 +147,13 @@ describe('face search state', () => {
       status: null,
       statusLoading: false,
       models: {
+        checked: false,
         ready: false,
         downloading: false,
         progress: 0,
         downloadedBytes: 0,
         totalBytes: 0,
+        files: null,
         error: null,
       },
       engineLoading: false,
@@ -180,6 +185,7 @@ describe('face search state', () => {
       },
     ]);
     cmdGetImageDataUrl.mockResolvedValue('data:image/jpeg;base64,AAAA');
+    cmdGetFaceScanSource.mockResolvedValue('data:image/jpeg;base64,AAAA');
     cmdSaveFaceScan.mockResolvedValue(['face-1']);
   });
 
@@ -245,23 +251,62 @@ describe('face search state', () => {
     expect(faces$.scanning.get()).toBe(false);
   });
 
-  it('downloads the models first when they are missing', async () => {
+  it("asks for the download instead of downloading behind the user's back", async () => {
     faces$.enabled.set(true);
-    cmdDownloadFaceModels.mockResolvedValue(modelsReady);
     cmdListImagesForFaceScan.mockResolvedValue([]);
-    cmdRebuildFacePeople.mockResolvedValue({
-      threshold: 0.36,
-      people: 0,
-      facesGrouped: 0,
-      facesAlone: 0,
-    });
-    cmdListFacePeople.mockResolvedValue([]);
     cmdGetFaceStatus.mockResolvedValue(baseStatus);
 
     await startFaceScan();
 
-    expect(cmdDownloadFaceModels).toHaveBeenCalledTimes(1);
-    expect(faces$.models.ready.get()).toBe(true);
+    // Biometric models are an explicit choice: no automatic download, and no
+    // photo is touched until the files are on disk.
+    expect(cmdDownloadFaceModels).not.toHaveBeenCalled();
+    expect(cmdListImagesForFaceScan).not.toHaveBeenCalled();
+    expect(faces$.notice.get()).toBe('face.modelsNeeded');
+  });
+
+  it('loads a model that is already installed without downloading it', async () => {
+    cmdFaceModelsStatus.mockResolvedValue(modelsReady);
+    cmdGetFaceStatus.mockResolvedValue({ ...baseStatus, enabled: true });
+
+    expect(await autoLoadFaceEngine()).toBe(true);
+
+    expect(cmdDownloadFaceModels).not.toHaveBeenCalled();
+    expect(cmdReadFaceModel).toHaveBeenCalledTimes(2);
+    expect(faces$.engineReady.get()).toBe(true);
+  });
+
+  it('does not load a model while face search is off', async () => {
+    cmdFaceModelsStatus.mockResolvedValue(modelsReady);
+    cmdGetFaceStatus.mockResolvedValue({ ...baseStatus, enabled: false });
+
+    expect(await autoLoadFaceEngine()).toBe(false);
+    expect(cmdReadFaceModel).not.toHaveBeenCalled();
+  });
+
+  it('reports the two files in one progress bar instead of 0→100 % twice', async () => {
+    cmdFaceModelsStatus.mockResolvedValue(modelsMissing);
+    await refreshFaceModels();
+    let halfwayProgress = 0;
+    cmdDownloadFaceModels.mockImplementation(async () => {
+      progressHandler({
+        kind: 'yunet',
+        downloaded: 232_589,
+        total: 232_589,
+        done: true,
+        error: null,
+      });
+      progressHandler({ kind: 'sface', downloaded: 500, total: 1_000, done: false, error: null });
+      halfwayProgress = faces$.models.progress.get();
+      return modelsReady;
+    });
+
+    await downloadFaceModels();
+    // SFace half way carries the finished YuNet file, so the bar does not jump
+    // back to ~0 % for the second file.
+    const halfway = (232_589 + 500) / (232_589 + 1_000);
+    expect(halfwayProgress).toBeCloseTo(halfway, 3);
+    expect(faces$.models.progress.get()).toBe(1);
   });
 
   it('skips a photo that cannot be read instead of looping forever', async () => {
@@ -269,7 +314,7 @@ describe('face search state', () => {
     faces$.models.ready.set(true);
     cmdGetFaceStatus.mockResolvedValue(baseStatus);
     cmdListImagesForFaceScan.mockResolvedValue([image('broken')]);
-    cmdGetImageDataUrl.mockRejectedValue(new Error('cannot read'));
+    cmdGetFaceScanSource.mockRejectedValue(new Error('cannot read'));
     cmdRebuildFacePeople.mockResolvedValue({
       threshold: 0.36,
       people: 0,

@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import { useSelector } from '@legendapp/state/react';
 import {
   images$,
+  clearImportReport,
   importFromFiles,
   importFromFolder,
   loadImages,
@@ -21,6 +22,9 @@ export interface UseImages {
   importing: boolean;
   error: string | null;
   importProgress: IndexProgress | null;
+  /** Result of the last finished import (null when nothing ran yet). */
+  lastReport: ImportReport | null;
+  clearImportReport: () => void;
   refresh: () => Promise<void>;
   loadMore: () => Promise<void>;
   importFolder: (path: string) => Promise<ImportReport>;
@@ -38,6 +42,7 @@ export function useImages(): UseImages {
   const importing = useSelector(() => images$.importing.get());
   const error = useSelector(() => images$.error.get());
   const importProgress = useSelector(() => images$.importProgress.get());
+  const lastReport = useSelector(() => images$.lastReport.get());
 
   const refresh = useCallback(() => loadImages(), []);
   const loadMore = useCallback(() => loadMoreImages(), []);
@@ -48,6 +53,7 @@ export function useImages(): UseImages {
     (progress: IndexProgress | null) => setImportProgress(progress),
     [],
   );
+  const clearReport = useCallback(() => clearImportReport(), []);
 
   return {
     items,
@@ -57,6 +63,8 @@ export function useImages(): UseImages {
     importing,
     error,
     importProgress,
+    lastReport,
+    clearImportReport: clearReport,
     refresh,
     loadMore,
     importFolder,

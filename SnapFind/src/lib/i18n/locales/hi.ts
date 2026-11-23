@@ -13,6 +13,7 @@ export const hi: TypedCatalog = {
   'section.folders': 'फ़ोल्डर',
   'section.visual': 'विज़ुअल खोज',
   'section.meaning': 'अर्थ से खोज',
+  'section.faces': 'चेहरा खोज',
   'section.indexing': 'इंडेक्सिंग',
   'section.language': 'भाषा और क्षेत्र',
   'section.about': 'परिचय',
@@ -274,6 +275,16 @@ export const hi: TypedCatalog = {
   'library.selection.selectAll': 'सभी चुनें',
   'library.loadMore': 'और दिखाएँ',
   'library.loadingMore': 'लोड हो रहा है…',
+  'library.import.chooseFolder': 'इंडेक्स करने के लिए फ़ोल्डर चुनें',
+  'library.import.scanning': 'फ़ोल्डर स्कैन हो रहा है…',
+  'library.import.progress': '{total} में से {processed} आयात हो रहे हैं',
+  'library.import.summary':
+    'आयात पूरा: {added} जोड़े गए · {duplicates} पहले से लाइब्रेरी में · {skipped} छोड़े गए',
+  'library.import.empty': 'उस फ़ोल्डर में कोई समर्थित इमेज नहीं मिली।',
+  'library.import.errors': '{count} फ़ाइलें पढ़ी नहीं जा सकीं',
+  'library.import.addedHint':
+    'नई फ़ोटो “All photos” में हैं, सबसे नई कैप्चर पहले — सिर्फ़ इस आयात को देखने के लिए Folder फ़िल्टर लगाएँ।',
+  'library.import.dismiss': 'आयात सारांश छिपाएँ',
 
   'copy.title': 'तस्वीरें कॉपी करें',
   'copy.desc': {
@@ -384,6 +395,23 @@ export const hi: TypedCatalog = {
   'face.models.download': 'मॉडल डाउनलोड करें',
   'face.models.downloading': 'डाउनलोड हो रहा है…',
   'face.models.ready': 'तैयार ✓',
+  'face.models.installed': 'इंस्टॉल है — उपयोग के लिए लोड करें',
+  'face.models.loaded': 'लोड हो गया ✓',
+  'face.models.load': 'मॉडल लोड करें',
+  'face.models.unload': 'अनलोड करें',
+  'face.models.loading': 'लोड हो रहा है…',
+  'face.models.checking': 'जाँच हो रही है…',
+  'face.modelsNeeded': 'पहले चेहरा मॉडल डाउनलोड करें — सेटिंग्स → चेहरा खोज।',
+  'face.models.file.yunet': 'YuNet — चेहरा डिटेक्टर',
+  'face.models.file.sface': 'SFace — चेहरा मिलान',
+  'face.models.file.missing': 'डाउनलोड नहीं है',
+  'face.engine.title': 'मॉडल इंजन',
+  'face.engine.desc':
+    'ऐप के अंदर ONNX सेशन बनाता है। लोड करने पर लगभग 40 MB मेमोरी लगती है; अनलोड करने पर मुक्त हो जाती है।',
+  'face.engine.autoload':
+    'इस PC पर मौजूद मॉडल SnapFind शुरू होते ही अपने आप लोड हो जाते हैं; यहाँ से लोड या अनलोड कर सकते हैं।',
+  'face.privacy': 'चेहरे के टेम्पलेट इसी PC के लोकल डेटाबेस में रहते हैं। कोई फ़ोटो या टेम्पलेट अपलोड नहीं होता।',
+  'face.threshold.hint': 'कम मान = ज़्यादा मिलान, ज़्यादा मान = सख़्त मिलान।',
   'face.models.license':
     'YuNet MIT लाइसेंस पर, SFace Apache-2.0 (OpenCV Zoo) पर। व्यावसायिक उपयोग की अनुमति है।',
   'face.scan.title': 'चेहरा इंडेक्स',
@@ -411,6 +439,7 @@ export const hi: TypedCatalog = {
   'face.results.title': 'इस व्यक्ति की फ़ोटो ({count})',
   'face.results.loading': 'वही चेहरा खोजा जा रहा है…',
   'face.results.clear': 'हटाएँ',
+  'face.results.empty': 'इस चेहरे की अभी कोई और फ़ोटो नहीं मिली।',
   'face.results.similarity': 'मेल {value}',
   'face.threshold.label': 'एक ही व्यक्ति की कड़ाई',
   'face.threshold.apply': 'फिर से समूह बनाएँ',

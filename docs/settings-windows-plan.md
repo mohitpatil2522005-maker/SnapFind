@@ -39,8 +39,10 @@ tags: [settings, windows, tauri, i18n, localization, rtl, ui]
 | 4   | Settings window, bottom   | **Indexing** tail (index actions, thumbnail cache + `Clear`), **About** (version, description, `Open data folder`, `Open log`)                                                                         |
 | 5   | Main search window        | Search field, result grid with highlighted matches, preview pane with `1250×1770 · Saturday, October 3, 2026, 18:06 · screenshots`, status bar, and the **gear icon** that opens the settings surface  |
 
-The required interaction change over the reference: the settings **page** is an index of options;
-**clicking any option opens a separate window** holding that option's configuration controls.
+The required interaction change over the reference: the settings **page** is an index of options,
+and **clicking any option shows that option's configuration controls**. The reference opened a new
+OS window per option; SnapFind keeps **one** settings window and routes between sections inside it,
+so browsing every option cannot litter the taskbar with a window per click.
 
 ---
 
@@ -50,7 +52,7 @@ The required interaction change over the reference: the settings **page** is an 
 
 | Element                 | Visual cue                                                          | Purpose                                                            | Typical use case                                                     |
 | ----------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| App icon + window title | Rounded-square indigo icon with white magnifier, `Glimpse Settings` | Identifies the window in the taskbar/Alt-Tab and to screen readers | User with several windows open switches back to settings via Alt-Tab |
+| App icon + window title | Rounded-square indigo icon with white magnifier, `SnapFind Settings` (plus ` - <section>`) | Identifies the window in the taskbar/Alt-Tab and to screen readers | Finding the one settings window again via Alt-Tab |
 | Window controls         | `— □ ✕` at the trailing edge of the title bar                       | Native minimize / maximize / close                                 | Closing settings after changing a shortcut                           |
 | Page title `Settings`   | 30–34 px bold, top of content                                       | Confirms surface; anchor for `document.title`                      | First glance after opening from the gear icon                        |
 
@@ -119,7 +121,7 @@ The required interaction change over the reference: the settings **page** is an 
 
 | Element                     | Visual cue                                                                               | Purpose                                      | Typical use case                                     |
 | --------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------- |
-| Gear icon                   | Trailing edge of the search row                                                          | **Opens the settings hub window**            | Reaching settings without leaving search             |
+| Gear (cog) icon             | Trailing edge of the search row; a toothed cog, deliberately not the sun glyph of the theme toggle | **Opens — or focuses — the settings window** | Reaching settings without leaving search |
 | Result tiles / preview meta | `1250×1770 · Saturday, October 3, 2026, 18:06 · screenshots`                             | Regional date/time formatting lives here too | Confirming the settings' locale choice took effect   |
 | Status bar                  | `254 images · 215 with text · visual off · indexed 1 new image · Ctrl+Shift+S to summon` | Live index summary + the current shortcut    | Discovering the hotkey the shortcut setting controls |
 
@@ -129,24 +131,36 @@ The required interaction change over the reference: the settings **page** is an 
 
 ```
 main window (label "main")
-   └─ gear button ─────────────► settings hub window (label "settings", hash #/settings/hub)
-                                    └─ click any option ─► section window
-                                           labels "settings-<section>", hash #/settings/<section>[/<focusId>]
-                                           sections: general | folders | visual | meaning | indexing | about | language
+   └─ gear button ─────────────► settings window (label "settings")
+                                    hash #/settings/hub            ← hub, the index of options
+                                    hash #/settings/<section>[/<focusId>]
+                                      sections: general | folders | visual | meaning
+                                                | faces | indexing | about | language | ai
 ```
 
-- **One SPA, many windows.** `index.html` boots the same bundle in every window;
+- **One SPA, one settings window.** `index.html` boots the same bundle in every window;
   `SettingsWindowHost` routes on `location.hash` (`#/settings/<section>`) and falls back to the
-  webview label (`getCurrentWindow().label`). Hash routing (not query strings) so the production
-  asset resolver never sees a query.
+  webview label (`getCurrentWindow().label`, legacy `settings-<section>` labels included). Hash
+  routing (not query strings) so the production asset resolver never sees a query.
+- **One window, many routes.** Clicking an option inside the settings window changes the hash in
+  place (plus the OS title, `setCurrentSettingsTitle`), so the hub, all eight sections and
+  "All settings" share the window labelled `settings`. A window per option was the original
+  design and left a taskbar full of `SnapFind Settings` entries for one visit.
 - **Window lifecycle** (`src/tauri/settings-windows.ts`): `openSettingsWindow(kind, { focusId })`
-  re-uses an existing window (focus + unminimize) or creates a `WebviewWindow` centred,
-  1000×860 (hub) / 920×760 (sections), min 680×520. Outside Tauri (browser/tests) it degrades to
-  hash routing in-page.
-- **`focusId`** lets the hub deep-link to one control inside a section window: the section window
-  scrolls to `[data-focus-id="…"]` and flashes it.
+  from the library window focuses the existing settings window (unminimize + show + focus),
+  retitles it and asks it to navigate via the `settings://navigate` event; when none is open it
+  creates one centred `WebviewWindow` labelled `settings` — 1000×860 (hub) / 920×760 (sections),
+  min 680×520. Inside the settings window it only navigates. The library window never takes a
+  settings hash (a reload would boot it into the settings SPA). Outside Tauri (browser/tests) it
+  degrades to hash routing in-page.
+- **Single process.** `tauri-plugin-single-instance` (registered first in `lib.rs`) focuses the
+  running window instead of starting a second app, watcher, OCR queue and tray icon.
+- **`focusId`** lets the hub deep-link to one control inside a section: the section scrolls to
+  `[data-focus-id="…"]` and flashes it.
 - **Permissions** (`src-tauri/capabilities/default.json`, minimal edit):
-  `windows: ["main", "settings*"]` + `core:webview:allow-create-webview-window`.
+  `windows: ["main", "settings*"]` + `core:webview:allow-create-webview-window`,
+  `core:webview:allow-get-all-webviews`, `core:window:allow-show`,
+  `core:window:allow-set-focus`, `core:window:allow-set-title`, `core:window:allow-unminimize`.
   Verified against `tauri-2.12.7` sources: `core:webview:default` is only
   `allow-get-all-webviews`, `allow-webview-position`, `allow-webview-size`,
   `allow-internal-toggle-devtools` — it does **not** include window creation, and a capability
@@ -301,22 +315,24 @@ through the formatters.
 | `src/lib/i18n/types.ts`, `locales/{en,hi,ar}.ts` | Typed catalogs, locale metadata (incl. `dir`)                                                                                                            |
 | `src/lib/i18n/format.ts`                         | `Intl`-based number/date/time/relative/bytes/percent                                                                                                     |
 | `src/lib/i18n/index.tsx`                         | `I18nProvider`, `useI18n()`, `t()` with plurals + interpolation, `<html lang dir>` sync                                                                  |
-| `src/tauri/settings-windows.ts`                  | Window labels, hash routing (`parseSettingsRoute`), `openSettingsWindow`, `currentSettingsKind`, `SETTINGS_FOCUS_EVENT`, `openExternal`                  |
+| `src/tauri/settings-windows.ts`                  | Window label, hash routing (`parseSettingsRoute`), `openSettingsWindow`, `currentSettingsKind`, `settingsWindowTitle`, `SETTINGS_FOCUS_EVENT`, `SETTINGS_NAVIGATE_EVENT`, `openExternal` |
 | `src/state/i18n.ts`                              | Locale persistence + cross-window sync event                                                                                                             |
 | `src/state/model-downloads.ts`                   | Model download state machine (backend-fed, degrades)                                                                                                     |
 | `src/components/ui/icons.tsx`                    | Inline SVG glyphs (no new dependency)                                                                                                                    |
 | `src/components/settings/controls/`              | `SettingRow`, `ToggleSwitch`, `NumberStepper`, `ProgressBar`, `ShortcutPicker`, `ModelDownloadCard`, `FolderRow`, `SettingsButton`                       |
-| `src/components/settings/windows/HubWindow.tsx`  | Settings hub: one option row per section, each opening its own window                                                                                    |
-| `src/components/settings/windows/*.tsx`          | One window per section (general, folders, visual, meaning, indexing, language, ai, about)                                                                |
-| `src/components/settings/SettingsWindowHost.tsx` | Hash/label router that mounts hub or a section window                                                                                                    |
+| `src/components/settings/windows/HubWindow.tsx`  | Settings hub: one option row per section, each routing the settings window to that section                                                               |
+| `src/components/settings/windows/*.tsx`          | One component per section (general, folders, visual, meaning, faces, indexing, language, ai, about)                                                       |
+| `src/components/settings/SettingsWindowHost.tsx` | Hash/label router that mounts the hub or a section, and applies `settings://navigate` + window titles                                                     |
 | `src/main.tsx`                                   | Mounts host vs. `App` per window label, wraps `I18nProvider`                                                                                             |
 | `src/App.tsx`                                    | Gear button in the main window opens the hub                                                                                                             |
-| `src-tauri/capabilities/default.json`            | `settings*` labels + `core:webview:allow-create-webview-window`, `core:window:allow-show`, `core:window:allow-set-focus`, `core:window:allow-unminimize` |
+| `src-tauri/capabilities/default.json`            | `settings*` labels + `core:webview:allow-create-webview-window`, `core:webview:allow-get-all-webviews`, `core:window:allow-show`, `core:window:allow-set-focus`, `core:window:allow-set-title`, `core:window:allow-unminimize` |
+| `src-tauri/src/lib.rs`                           | `tauri-plugin-single-instance` (one process) + `focus_existing_window`                                                                                   |
 
 Tests: `src/lib/i18n/i18n.test.tsx` (key parity, plurals, interpolation, formatting,
-RTL), `src/tauri/settings-windows.test.ts` (routing, create vs. focus-or-create),
-`src/components/settings/windows/HubWindow.test.tsx` (every option row opens its
-window), `src/state/model-downloads.test.ts` (verified IPC contract).
+RTL), `src/tauri/settings-windows.test.ts` (routing, in-place section switching, create vs.
+focus-and-retarget),
+`src/components/settings/windows/HubWindow.test.tsx` (every option row routes to its
+section), `src/state/model-downloads.test.ts` (verified IPC contract).
 
 ## 9. Verification
 

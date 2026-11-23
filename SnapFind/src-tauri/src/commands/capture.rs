@@ -198,7 +198,7 @@ pub fn save_captured_screenshot(
     };
     let metadata = extract_metadata(&dest);
 
-    let record = ImageRecord {
+    let mut record = ImageRecord {
         id: image_id.clone(),
         device_id,
         file_hash: hash,
@@ -225,12 +225,20 @@ pub fn save_captured_screenshot(
         state.dismiss(&id);
         return Ok(record);
     }
+    // The hash may have resolved onto a soft-deleted row, which keeps its own
+    // id; the queue rows must point at the id the database holds.
+    let stored_id =
+        crate::db::queries::image_id_for_hash(&conn, &record.device_id, &record.file_hash)?
+            .unwrap_or_else(|| image_id.clone());
+    if stored_id != record.id {
+        record.id = stored_id.clone();
+    }
     crate::db::semantic::enqueue_embedding(
         &conn,
-        &image_id,
+        &stored_id,
         crate::db::semantic_models::EmbeddingKind::Image,
     )?;
-    enqueue_ocr(&conn, &image_id, 10)?;
+    enqueue_ocr(&conn, &stored_id, 10)?;
 
     state.dismiss(&id);
     Ok(record)

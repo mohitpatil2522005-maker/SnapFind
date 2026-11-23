@@ -17,10 +17,7 @@ export function AboutWindow({ focusId }: SectionWindowProps) {
   const { version } = useSettingsData();
 
   return (
-    <SettingsWindowShell
-      title={t('about.title')}
-      onBack={() => void openSettingsWindow('hub', { title: t('app.title') })}
-    >
+    <SettingsWindowShell title={t('about.title')} onBack={() => void openSettingsWindow('hub')}>
       <div className="mt-8 space-y-6">
         <div className="flex items-start gap-4 rounded-2xl bg-sf-card px-6 py-5">
           <AppLogo className="size-14 rounded-2xl" />

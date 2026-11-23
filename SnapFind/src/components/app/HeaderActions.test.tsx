@@ -50,6 +50,20 @@ describe('HeaderActions', () => {
     expect(onOpenSettings).not.toHaveBeenCalled();
   });
 
+  it('gives Settings its own cog glyph, not the theme glyph', () => {
+    renderActions();
+    const themeIcon = screen.getByTestId('theme-toggle').querySelector('svg');
+    const settingsIcon = screen.getByTestId('open-settings').querySelector('svg');
+
+    expect(settingsIcon).not.toBeNull();
+    expect(themeIcon).not.toBeNull();
+    // The old settings glyph was a circle with eight spokes — the same sun
+    // shape as the theme toggle. A cog is a toothed outline around a centre.
+    expect(settingsIcon?.innerHTML).not.toBe(themeIcon?.innerHTML);
+    expect(settingsIcon?.querySelector('circle')).not.toBeNull();
+    expect(settingsIcon?.querySelectorAll('path')).toHaveLength(1);
+  });
+
   it('the Settings button only opens Settings', () => {
     const { onToggleTheme, onOpenSettings } = renderActions();
     fireEvent.click(screen.getByTestId('open-settings'));

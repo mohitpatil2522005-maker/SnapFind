@@ -26,6 +26,7 @@ const TITLES: Record<string, string> = {
   folders: '#/settings/folders',
   visual: '#/settings/visual',
   meaning: '#/settings/meaning',
+  faces: '#/settings/faces',
   indexing: '#/settings/indexing',
   language: '#/settings/language',
   about: '#/settings/about',
@@ -40,7 +41,10 @@ function clearTauriInternals(): void {
 }
 
 function resetHash(hash: string): void {
-  history.replaceState({}, '', hash);
+  // An empty relative URL keeps the current fragment, so clear the hash by
+  // rewriting the path instead.
+  const target = hash === '' ? window.location.pathname + window.location.search : hash;
+  history.replaceState({}, '', target);
 }
 
 describe('parseSettingsRoute', () => {
@@ -169,6 +173,11 @@ describe('openSettingsWindow', () => {
     resetHash('');
     webviewWindowMock.getAllWebviewWindows.mockReset();
     webviewWindowMock.WebviewWindow.mockReset();
+    windowApiMock.getCurrentWindow.mockReset();
+    windowApiMock.getCurrentWindow.mockReturnValue({
+      label: 'main',
+      setTitle: vi.fn().mockResolvedValue(undefined),
+    } as never);
     webviewWindowMock.WebviewWindow.mockImplementation(function (
       this: { label: string; options: unknown },
       label: string,
@@ -190,10 +199,11 @@ describe('openSettingsWindow', () => {
     expect(webviewWindowMock.WebviewWindow).not.toHaveBeenCalled();
   });
 
-  it('creates a hub window with hub dimensions', async () => {
+  it('creates the single settings window with hub dimensions', async () => {
     stubTauriInternals();
     webviewWindowMock.getAllWebviewWindows.mockResolvedValue([]);
     await openSettingsWindow('hub');
+    expect(webviewWindowMock.WebviewWindow).toHaveBeenCalledTimes(1);
     expect(webviewWindowMock.WebviewWindow).toHaveBeenCalledWith(
       'settings',
       expect.objectContaining({
@@ -203,16 +213,19 @@ describe('openSettingsWindow', () => {
         minWidth: 680,
         minHeight: 520,
         center: true,
+        title: 'SnapFind Settings',
       }),
     );
   });
 
-  it('creates a section window with section dimensions and title', async () => {
+  it('opens a section in that same window instead of a second one', async () => {
     stubTauriInternals();
     webviewWindowMock.getAllWebviewWindows.mockResolvedValue([]);
     await openSettingsWindow('visual', { focusId: 'gpu' });
+    // Same label for every section: one window, routed by hash.
+    expect(webviewWindowMock.WebviewWindow).toHaveBeenCalledTimes(1);
     expect(webviewWindowMock.WebviewWindow).toHaveBeenCalledWith(
-      'settings-visual',
+      'settings',
       expect.objectContaining({
         url: 'index.html#/settings/visual/gpu',
         width: 920,
@@ -225,24 +238,72 @@ describe('openSettingsWindow', () => {
     );
   });
 
-  it('focuses and unminimizes an existing window', async () => {
+  it('switches section in place when already inside the settings window', async () => {
     stubTauriInternals();
-    const setFocus = vi.fn().mockResolvedValue(undefined);
-    const unminimize = vi.fn().mockResolvedValue(undefined);
-    webviewWindowMock.getAllWebviewWindows.mockResolvedValue([
-      { label: 'settings-general', setFocus, unminimize },
-    ] as never);
-    await openSettingsWindow('general');
-    expect(setFocus).toHaveBeenCalled();
-    expect(unminimize).toHaveBeenCalled();
+    const setTitle = vi.fn().mockResolvedValue(undefined);
+    windowApiMock.getCurrentWindow.mockReturnValue({ label: 'settings', setTitle } as never);
+    webviewWindowMock.getAllWebviewWindows.mockResolvedValue([]);
+
+    await openSettingsWindow('ai');
+
+    expect(parseSettingsRoute(window.location.hash)).toEqual({ kind: 'ai' });
+    expect(setTitle).toHaveBeenCalledWith('SnapFind Settings - AI ranking');
     expect(webviewWindowMock.WebviewWindow).not.toHaveBeenCalled();
   });
 
-  it('degrades to in-page navigation when the window API fails', async () => {
+  it('treats legacy settings-<section> labels as the settings window', async () => {
     stubTauriInternals();
+    windowApiMock.getCurrentWindow.mockReturnValue({
+      label: 'settings-indexing',
+      setTitle: vi.fn().mockResolvedValue(undefined),
+    } as never);
+    webviewWindowMock.getAllWebviewWindows.mockResolvedValue([]);
+
+    await openSettingsWindow('general');
+
+    expect(parseSettingsRoute(window.location.hash)).toEqual({ kind: 'general' });
+    expect(webviewWindowMock.WebviewWindow).not.toHaveBeenCalled();
+  });
+
+  it('focuses, unminimizes and re-targets an existing settings window', async () => {
+    stubTauriInternals();
+    const setFocus = vi.fn().mockResolvedValue(undefined);
+    const unminimize = vi.fn().mockResolvedValue(undefined);
+    const show = vi.fn().mockResolvedValue(undefined);
+    const setTitle = vi.fn().mockResolvedValue(undefined);
+    webviewWindowMock.getAllWebviewWindows.mockResolvedValue([
+      { label: 'settings', setFocus, unminimize, show, setTitle },
+    ] as never);
+    await openSettingsWindow('folders');
+    expect(setFocus).toHaveBeenCalled();
+    expect(unminimize).toHaveBeenCalled();
+    expect(show).toHaveBeenCalled();
+    expect(setTitle).toHaveBeenCalledWith('SnapFind Settings - Folders');
+    expect(webviewWindowMock.WebviewWindow).not.toHaveBeenCalled();
+  });
+
+  it('degrades to in-page routing only inside a settings window', async () => {
+    stubTauriInternals();
+    windowApiMock.getCurrentWindow.mockReturnValue({
+      label: 'settings',
+      setTitle: vi.fn().mockImplementation(() => {
+        throw new Error('permission denied');
+      }),
+    } as never);
+    // The in-place branch never consults the window list, so navigation still
+    // happens even when the title permission is missing.
     webviewWindowMock.getAllWebviewWindows.mockRejectedValue(new Error('permission denied'));
     await openSettingsWindow('about');
     expect(parseSettingsRoute(window.location.hash)).toEqual({ kind: 'about' });
+  });
+
+  it('never puts a settings hash on the library window when the API fails', async () => {
+    stubTauriInternals();
+    webviewWindowMock.getAllWebviewWindows.mockRejectedValue(new Error('permission denied'));
+    await openSettingsWindow('about');
+    // A settings hash on `main` would boot the library window into the
+    // settings SPA after a reload.
+    expect(parseSettingsRoute(window.location.hash)).toBeNull();
   });
 });
 

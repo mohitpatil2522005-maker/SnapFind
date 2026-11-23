@@ -67,12 +67,35 @@ const IMAGE_COLUMNS: &str = "id, device_id, file_hash, file_path, thumbnail_path
      is_deleted, deleted_at";
 
 /// Insert an image; returns `false` when it is a duplicate (same device + hash).
+///
+/// `UNIQUE(device_id, file_hash)` also matches rows the user soft-deleted, and
+/// a soft-deleted row used to win the conflict silently: re-importing a folder
+/// the user had cleared reported "duplicates" while the library stayed empty.
+/// A deleted row is therefore *resurrected* in place (same id, so its OCR text
+/// and embeddings stay valid) and `true` is returned — the caller must resolve
+/// the stored id with [`image_id_for_hash`]. Live rows are never touched.
 pub fn insert_image(conn: &Connection, image: &ImageRecord) -> Result<bool, AppError> {
     let changed = conn.execute(
-        "INSERT OR IGNORE INTO images (id, device_id, file_hash, file_path, thumbnail_path, \
+        "INSERT INTO images (id, device_id, file_hash, file_path, thumbnail_path, \
          width, height, mime_type, file_size, created_at, modified_at, imported_at, source, \
          folder, metadata, is_deleted, deleted_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17) \
+         ON CONFLICT(device_id, file_hash) DO UPDATE SET \
+           file_path = excluded.file_path, \
+           thumbnail_path = excluded.thumbnail_path, \
+           width = excluded.width, \
+           height = excluded.height, \
+           mime_type = excluded.mime_type, \
+           file_size = excluded.file_size, \
+           created_at = excluded.created_at, \
+           modified_at = excluded.modified_at, \
+           imported_at = excluded.imported_at, \
+           source = excluded.source, \
+           folder = excluded.folder, \
+           metadata = excluded.metadata, \
+           is_deleted = 0, \
+           deleted_at = NULL \
+         WHERE images.is_deleted = 1",
         params![
             image.id,
             image.device_id,
@@ -109,6 +132,26 @@ pub fn image_id_for_path(conn: &Connection, file_path: &str) -> Result<Option<St
               WHERE file_path = ?1 AND is_deleted = 0
               ORDER BY imported_at DESC LIMIT 1",
             params![file_path],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()?;
+    Ok(id)
+}
+
+/// Id of the row holding this content (live **or** soft-deleted).
+///
+/// [`insert_image`] resolves a hash conflict on an existing id, so callers that
+/// need to attach thumbnails, OCR jobs or embeddings must ask for the stored id
+/// instead of assuming the freshly generated uuid was used.
+pub fn image_id_for_hash(
+    conn: &Connection,
+    device_id: &str,
+    file_hash: &str,
+) -> Result<Option<String>, AppError> {
+    let id = conn
+        .query_row(
+            "SELECT id FROM images WHERE device_id = ?1 AND file_hash = ?2 LIMIT 1",
+            params![device_id, file_hash],
             |row| row.get::<_, String>(0),
         )
         .optional()?;
@@ -296,9 +339,19 @@ pub fn get_ocr(conn: &Connection, image_id: &str) -> Result<Option<OcrRecord>, A
 
 /// Queue an image for OCR. Screenshots get priority 10 (see implementation plan).
 pub fn enqueue_ocr(conn: &Connection, image_id: &str, priority: i64) -> Result<(), AppError> {
+    // Idempotent: an image that is already queued, being processed, or already
+    // has readable text must not get another row — re-importing a folder used to
+    // stack duplicate jobs (and re-OCR text it already had).
     conn.execute(
         "INSERT INTO ocr_queue (image_id, priority, status, created_at) \
-         VALUES (?1, ?2, 'pending', ?3)",
+         SELECT ?1, ?2, 'pending', ?3 \
+         WHERE NOT EXISTS ( \
+           SELECT 1 FROM ocr_queue WHERE image_id = ?1 AND status IN ('pending', 'processing') \
+         ) \
+         AND NOT EXISTS ( \
+           SELECT 1 FROM ocr_results \
+            WHERE image_id = ?1 AND (error IS NULL OR error = '') \
+         )",
         params![image_id, priority, now_ms()],
     )?;
     Ok(())
@@ -588,6 +641,72 @@ mod tests {
         assert!(insert_image(&conn, &img).unwrap());
         assert!(!insert_image(&conn, &img).unwrap(), "same hash must dedup");
         assert_eq!(count_images(&conn).unwrap(), 1);
+    }
+
+    #[test]
+    fn reimporting_a_soft_deleted_image_brings_it_back() {
+        let conn = setup();
+        let device = ensure_device(&conn, "Test Device", "linux").unwrap();
+        let mut img = test_image("img-1", "hash1", "/p/1.png");
+        img.device_id = device.clone();
+        assert!(insert_image(&conn, &img).unwrap());
+
+        soft_delete_image(&conn, "img-1").unwrap();
+        assert_eq!(count_images(&conn).unwrap(), 0, "deleted photos are hidden");
+
+        // Re-import (the user picks the same folder again): same content hash,
+        // new uuid, different path. The photo must come back instead of being
+        // reported as a duplicate forever.
+        let mut again = test_image("img-2", "hash1", "/moved/1.png");
+        again.device_id = device.clone();
+        assert!(
+            insert_image(&conn, &again).unwrap(),
+            "a soft-deleted photo must be restored on re-import"
+        );
+        assert_eq!(count_images(&conn).unwrap(), 1);
+        assert_eq!(
+            image_id_for_hash(&conn, &device, "hash1").unwrap().as_deref(),
+            Some("img-1"),
+            "the restored row keeps its id so its OCR text stays attached"
+        );
+        let restored = get_image(&conn, "img-1").unwrap().unwrap();
+        assert_eq!(restored.file_path, "/moved/1.png");
+        assert!(!restored.is_deleted);
+
+        // A live row is still deduplicated.
+        assert!(!insert_image(&conn, &again).unwrap());
+        assert_eq!(count_images(&conn).unwrap(), 1);
+    }
+
+    #[test]
+    fn enqueue_ocr_is_idempotent_while_a_job_is_pending() {
+        let conn = setup();
+        let device = ensure_device(&conn, "Test Device", "linux").unwrap();
+        let mut img = test_image("img-1", "hash1", "/p/1.png");
+        img.device_id = device;
+        insert_image(&conn, &img).unwrap();
+
+        enqueue_ocr(&conn, "img-1", 0).unwrap();
+        enqueue_ocr(&conn, "img-1", 10).unwrap();
+        let rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM ocr_queue WHERE image_id = 'img-1'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(rows, 1, "re-importing must not stack duplicate OCR jobs");
+
+        // Once the image has readable text, a re-import must not queue it again.
+        upsert_ocr(&conn, &test_ocr("img-1", "hello", 0.9)).unwrap();
+        conn.execute("UPDATE ocr_queue SET status = 'done'", []).unwrap();
+        enqueue_ocr(&conn, "img-1", 0).unwrap();
+        let pending: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM ocr_queue WHERE image_id = 'img-1' AND status = 'pending'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(pending, 0, "an image with OCR text needs no new job");
     }
 
     #[test]

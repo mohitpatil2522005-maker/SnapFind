@@ -171,7 +171,7 @@ Native folder dialog
   -> import_folder
   -> enumerate files recursively
   -> SHA-256 stream
-  -> INSERT OR IGNORE by (device_id, file_hash)
+  -> insert by (device_id, file_hash); soft-deleted rows are restored, not skipped
   -> probe image/EXIF
   -> generate 256px thumbnail
   -> enqueue ocr_queue (priority 0)

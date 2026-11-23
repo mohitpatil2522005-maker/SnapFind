@@ -1,6 +1,6 @@
 ---
 title: "Settings Interface Contract"
-description: "Element-by-element inventory of the settings screens, the multi-window behaviour, the IPC commands behind every control, and the internationalization rules the settings UI must satisfy."
+description: "Element-by-element inventory of the settings screens, the single settings window and its hash routing, the IPC commands behind every control, and the internationalization rules the settings UI must satisfy."
 status: reference
 last_updated: 2026-11-21
 tags: [settings, windows, i18n, rtl, tauri, contract]
@@ -8,9 +8,10 @@ tags: [settings, windows, i18n, rtl, tauri, contract]
 
 # Settings interface contract
 
-Cross-layer contract for the SnapFind settings interface: a **hub window** that
-lists every settings option and a **separate window per option** that holds the
-configuration controls. This document is the shared reference between the
+Cross-layer contract for the SnapFind settings interface: a **hub** that lists
+every settings option and a **section route** (`#/settings/<section>`) inside the
+same settings window that holds the configuration controls. There is exactly one
+settings window, so opening option after option never stacks windows. This document is the shared reference between the
 renderer (React) and the backend (Rust) — the renderer implements what is
 described here, the backend provides the commands listed here.
 
@@ -94,6 +95,22 @@ behaviour it needs in SnapFind.
 | 37 | "Search the text in images by what it means" + toggle | ""invoice" also finds "receipt" … Works across 100+ languages. Runs entirely on this PC." | Master switch for semantic search | Toggle writes `meaning_search_enabled` |
 | 38 | Model card | "Model: EmbeddingGemma 2 (text)", 330 MB, progress bar, caption, "Cancel" | Same pattern as the CLIP card | Model id `embeddinggemma-2-text` |
 
+### 1.6a Face search section
+
+Route `#/settings/faces`. Face templates are biometric data, so the switch is off
+by default, the two model files are only fetched by an explicit click, and the
+index can be deleted at any time. An already-downloaded model **is** loaded
+automatically (app start and whenever the section opens).
+
+| #   | Element | Cue | Purpose | Behaviour |
+| --- | ------- | --- | ------- | --------- |
+| F1 | Face icon + "Search photos by face" + toggle | "Face search is off. Turn it on to index the faces in your photos; you can delete the face index at any time." | Master switch | Toggle writes `face_search_enabled`; turning it off unloads the ONNX sessions |
+| F2 | Privacy line | "Face templates stay in the local database on this PC. No photo or template is uploaded." | Reassurance | Static, localized |
+| F3 | Model icon + "Model engine" | Per-file state (`YuNet — … · SFace — …`), progress bar, licence, `~40 MB` memory note | Download / load / unload the ONNX files | "Download models" only when a file is missing; otherwise "Load models" or "Unload". Status word: `Checking…`, `Installed — load to use`, `Loading…`, `Loaded ✓` |
+| F4 | Layers icon + "Face index" | `{scanned} of {total} photos analysed · {n} faces found · {n} photos left` + progress | Run/stop the local indexer | "Analyse photos" disabled until both files are installed and the switch is on; "Re-group" re-clusters People |
+| F5 | "Same-person strictness" slider | `0.36` (0.20–0.70) | Cluster threshold | Applying writes `face_person_threshold` and re-clusters; People count shown underneath |
+| F6 | Trash icon + "Delete face index" | "Faces, people and names are removed. Your photos are never touched." | Wipe the biometric index | Two-step confirm that resets after 5 s |
+
 ### 1.7 Indexing section
 
 | # | Element | Cue | Purpose | Behaviour |
@@ -130,20 +147,23 @@ behaviour it needs in SnapFind.
 
 ```
 main window (library + search)
-  └── [gear] ──► settings            (hub: list of options)
-                       ├── [General]  ──► settings-general
-                       ├── [Folders]  ──► settings-folders
-                       ├── [Visual]   ──► settings-visual
-                       ├── [Meaning]  ──► settings-meaning
-                       ├── [Indexing] ──► settings-indexing
-                       ├── [About]    ──► settings-about
-                       └── [Language] ──► settings-language
+  └── [gear] ──► settings window (label `settings`, hash-routed)
+                       ├── #/settings/hub
+                       ├── #/settings/general
+                       ├── #/settings/folders
+                       ├── #/settings/visual
+                       ├── #/settings/meaning
+                       ├── #/settings/faces
+                       ├── #/settings/ai
+                       ├── #/settings/indexing
+                       ├── #/settings/language
+                       └── #/settings/about
 ```
 
 | Rule | Detail |
 |------|--------|
-| Labels | Hub `settings`; sections `settings-<sectionId>`. Section ids: `general`, `folders`, `visual`, `meaning`, `indexing`, `about`, `language` |
-| Focus-or-create | Clicking an option that is already open must **focus the existing window**, never open a second one |
+| Labels | One webview label, `settings`; the section is the hash `#/settings/<sectionId>`. Section ids: `general`, `folders`, `visual`, `meaning`, `faces`, `ai`, `indexing`, `language`, `about` (legacy `settings-<sectionId>` labels still map) |
+| Focus-or-create | Clicking an option must **focus the existing settings window and navigate it** (`settings://navigate`), never open a second one |
 | Independence | A section window owns its controls; closing it must not affect the hub or the main window |
 | Persistence | Settings live in the `settings` table, so every window sees the same values |
 | Cross-window sync | A change made in a section window is visible in the hub and in other windows the next time they read the settings |

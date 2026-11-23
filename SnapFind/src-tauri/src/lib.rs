@@ -29,9 +29,34 @@ fn greet(name: &str) -> String {
     format!("Hello, {}! You've been greeted from Rust!", name)
 }
 
+/// Bring the running app forward when a second launch is refused.
+///
+/// Prefers a visible settings window (that is where the user just was) and
+/// falls back to the library window. Every call is best-effort: a window that
+/// cannot be focused must not make the launch fail.
+fn focus_existing_window(app: &tauri::AppHandle) {
+    let settings = app
+        .get_webview_window("settings")
+        .filter(|window| window.is_visible().unwrap_or(false));
+    let target = settings.or_else(|| app.get_webview_window("main"));
+    if let Some(window) = target {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Single instance: launching SnapFind again (Start menu, tray shortcut,
+        // portable exe, double click) must focus the window that is already
+        // running instead of starting a second process with its own watcher,
+        // OCR queue, tray icon and "Screenshot detected" toasts. The plugin
+        // has to be registered before every other plugin.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            focus_existing_window(app);
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -202,6 +227,7 @@ pub fn run() {
             commands::faces::get_face_status,
             commands::faces::set_face_search_enabled,
             commands::faces::list_images_for_face_scan,
+            commands::faces::get_face_scan_source,
             commands::faces::save_face_scan,
             commands::faces::get_image_faces,
             commands::faces::list_face_overview,

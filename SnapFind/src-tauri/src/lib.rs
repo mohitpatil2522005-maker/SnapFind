@@ -151,6 +151,7 @@ pub fn run() {
             commands::images::get_ocr_result,
             commands::images::get_thumbnail_cache_stats,
             commands::images::clear_thumbnail_cache,
+            commands::images::list_drives,
             commands::ocr::get_queue_status,
             commands::ocr::start_ocr_queue,
             commands::ocr::pause_ocr_queue,

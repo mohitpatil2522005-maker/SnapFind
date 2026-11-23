@@ -44,6 +44,7 @@ import { ExternalBrowser, OpenExternalBrowserButton } from '@/components/library
 import { FacesView } from '@/components/faces/FacesView';
 import { faces$, refreshFaceStatus, searchByFaceId } from '@/state/faces';
 import { openCopyDialog } from '@/state/copy';
+import { closeExternalBrowser } from '@/state/external';
 import { openGroupCopy } from '@/state/group-copy';
 import { ImageDetail } from '@/components/image-detail/ImageDetail';
 import { OcrQueuePanel } from '@/components/settings/OcrQueuePanel';
@@ -465,7 +466,14 @@ export default function App() {
 
       <CopyPhotosDialog onCopied={() => clearSelection()} />
       <GroupCopyDialog />
-      <ExternalBrowser />
+      <ExternalBrowser
+        onUseDriveForCopy={(path) => {
+          // Same promise as the drive panel's "Use for copy": the photos ticked
+          // in the library are copied to this drive.
+          closeExternalBrowser();
+          if (selectedIds.size > 0) openCopyDialog([...selectedIds], path);
+        }}
+      />
       <SuggestionToast />
       <CaptureModal />
     </div>

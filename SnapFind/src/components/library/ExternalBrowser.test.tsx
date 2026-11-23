@@ -8,6 +8,7 @@ const getExternalDataUrl = vi.fn();
 const importFiles = vi.fn();
 const searchByImage = vi.fn();
 const openDialog = vi.fn();
+const listDrives = vi.fn();
 
 vi.mock('@tauri-apps/plugin-dialog', () => ({
   open: (...args: unknown[]) => openDialog(...args),
@@ -20,6 +21,7 @@ vi.mock('@/tauri/commands', () => ({
   getExternalDataUrl: (...args: unknown[]) => getExternalDataUrl(...args),
   importFiles: (...args: unknown[]) => importFiles(...args),
   listImages: vi.fn().mockResolvedValue([]),
+  listDrives: (...args: unknown[]) => listDrives(...args),
   searchByImage: (...args: unknown[]) => searchByImage(...args),
 }));
 
@@ -67,6 +69,16 @@ describe('ExternalBrowser', () => {
       unindexed: 0,
     });
     openDialog.mockReset();
+    listDrives.mockReset().mockResolvedValue([
+      {
+        path: 'E:\\',
+        name: 'Pendrive',
+        totalSpace: 32 * 1024 ** 3,
+        availableSpace: 8 * 1024 ** 3,
+        isRemovable: true,
+        fileSystem: 'FAT32',
+      },
+    ]);
     closeExternalBrowser();
     external$.folder.set(null);
     external$.locationsLoaded.set(false);
@@ -120,6 +132,29 @@ describe('ExternalBrowser', () => {
     fireEvent.click(screen.getByTestId('external-add-folder'));
 
     await waitFor(() => expect(importFiles).toHaveBeenCalledWith(['E:\\']));
+  });
+
+  it('keeps the drive list and its free space inside the same dialog', async () => {
+    await openExternalBrowser();
+    renderBrowser();
+
+    expect(await screen.findByTestId('external-drives-panel')).toBeInTheDocument();
+    expect(await screen.findByText('Pendrive')).toBeInTheDocument();
+    expect(screen.getByText(/free of/)).toBeInTheDocument();
+  });
+
+  it('opens a drive from the panel and sends it as the copy destination', async () => {
+    const onUseDriveForCopy = vi.fn();
+    await openExternalBrowser();
+    render(
+      <I18nProvider locale="en">
+        <ExternalBrowser onUseDriveForCopy={onUseDriveForCopy} />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(await screen.findByText('Use for copy'));
+
+    expect(onUseDriveForCopy).toHaveBeenCalledWith('E:\\');
   });
 
   it('navigates into a sub-folder', async () => {

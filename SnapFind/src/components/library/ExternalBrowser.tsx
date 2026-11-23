@@ -25,6 +25,8 @@ import {
   selectExternalImage,
 } from '@/state/external';
 import type { ExternalImage, PhotoLocationKind } from '@/lib/db/types';
+import { DriveIcon } from '@/components/ui/icons';
+import { PendriveBrowser } from './PendriveBrowser';
 
 const KIND_LABEL: Record<PhotoLocationKind, MessageKey> = {
   drive: 'external.kind.drive',
@@ -188,7 +190,15 @@ function ExternalPreview() {
   );
 }
 
-export function ExternalBrowser() {
+export interface ExternalBrowserProps {
+  /**
+   * "Use for copy" from the removable-drives panel: copy the photos selected in
+   * the library to this drive. Optional so the dialog also works on its own.
+   */
+  onUseDriveForCopy?: (path: string) => void;
+}
+
+export function ExternalBrowser({ onUseDriveForCopy }: ExternalBrowserProps = {}) {
   const { t } = useI18n();
   const open = useSelector(() => external$.open.get());
   const locations = useSelector(() => external$.locations.get());
@@ -264,6 +274,29 @@ export function ExternalBrowser() {
             {t('external.chooseFolder')}
           </Button>
         </div>
+
+        {/* Drives with free space (the panel that used to be a second header
+            button): open a drive here, or send the selected photos to it. */}
+        <details
+          className="group rounded-xl border border-slate-200 px-3 py-2 dark:border-slate-700"
+          data-testid="external-drives-panel"
+        >
+          <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <span>
+              <DriveIcon className="mr-1 inline size-3.5 align-[-2px]" />
+              {t('external.drivesPanel')}
+            </span>
+            <span className="text-slate-400 group-open:hidden">▾</span>
+            <span className="hidden text-slate-400 group-open:inline">▴</span>
+          </summary>
+          <div className="mt-2">
+            <PendriveBrowser
+              showOnlyRemovable
+              onOpenDrive={(path) => void browseExternal(path)}
+              onSelectAsDestination={onUseDriveForCopy}
+            />
+          </div>
+        </details>
 
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
           <Button

@@ -159,6 +159,15 @@ library. Nothing is indexed until the user presses an add action.
   (recursive, via `import_files`). Copying photos _to_ a pendrive is the normal
   copy flow: the native folder picker lists mounted drives, so `E:\` can be a
   destination just like `C:\`.
+- `list_drives` (`commands/images.rs`) returns every mounted drive with total and
+  free space and an `is_removable` flag. `components/library/PendriveBrowser.tsx`
+  renders it as a compact list (usage bar, "8.0 GB free of 32.0 GB"), and the
+  photo browser embeds it in a collapsed **Removable drives & free space**
+  section (`<details data-testid="external-drives-panel">`) so there is still
+  only one pendrive entry point in the header. From there **Open photos** jumps
+  the browser to that drive and **Use for copy** sends the photos ticked in the
+  library straight to it. It has no header button of its own — this replaces the
+  separate removable-drives button that arrived with the pendrive branch.
 
 ## Search history
 

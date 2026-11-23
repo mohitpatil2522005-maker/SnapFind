@@ -10,6 +10,7 @@ import type {
   CopyGroupsRequest,
   CopyReport,
   CopyRequest,
+  DriveInfo,
   SimilarFoldersPlan,
   FolderInfo,
   ImageRecord,
@@ -138,6 +139,13 @@ export function getThumbnailCacheStats(): Promise<CacheStats> {
 
 export function clearThumbnailCache(): Promise<void> {
   return invoke('clear_thumbnail_cache');
+}
+
+/**
+ * List all mounted drives with details (removable flag, space, file system).
+ */
+export function listDrives(): Promise<DriveInfo[]> {
+  return invoke<DriveInfo[]>('list_drives');
 }
 
 // ---------------------------------------------------------------------------

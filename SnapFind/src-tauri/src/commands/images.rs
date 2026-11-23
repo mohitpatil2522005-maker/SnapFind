@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use base64::Engine;
 use serde::{Deserialize, Serialize};
+use sysinfo::Disks;
 use tauri::{AppHandle, Emitter, Manager, State};
 use uuid::Uuid;
 use walkdir::WalkDir;
@@ -873,6 +874,57 @@ fn data_url(mime: &str, bytes: &[u8]) -> String {
         "data:{mime};base64,{}",
         base64::engine::general_purpose::STANDARD.encode(bytes)
     )
+}
+
+/// Information about a storage drive.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DriveInfo {
+    /// The drive letter or mount point (e.g., "C:", "E:", "/media/user/USB").
+    pub path: String,
+    /// Human-readable name (e.g., "Windows (C:)", "USB Drive (E:)").
+    pub name: String,
+    /// Total space in bytes.
+    pub total_space: u64,
+    /// Available space in bytes.
+    pub available_space: u64,
+    /// Whether this is a removable drive (USB, SD card, etc.).
+    pub is_removable: bool,
+    /// File system type (e.g., "NTFS", "FAT32", "exFAT", "ext4").
+    pub file_system: Option<String>,
+}
+
+/// List all mounted drives, with extra detail for removable ones.
+#[tauri::command]
+pub fn list_drives() -> Result<Vec<DriveInfo>, AppError> {
+    let mut drives = Vec::new();
+    let disks = Disks::new_with_refreshed_list();
+    for disk in &disks {
+        let path = disk.mount_point().to_string_lossy().to_string();
+        let name = disk.name().to_string_lossy().to_string();
+        let total_space = disk.total_space();
+        let available_space = disk.available_space();
+        let is_removable = disk.is_removable();
+        let file_system = disk.file_system().to_string_lossy().to_string();
+        let file_system = if file_system.is_empty() { None } else { Some(file_system) };
+
+        // On Windows, sysinfo returns drive letters like "C:\\", normalize to "C:"
+        let display_path = if cfg!(windows) {
+            path.trim_end_matches('\\').to_string()
+        } else {
+            path
+        };
+
+        drives.push(DriveInfo {
+            path: display_path,
+            name,
+            total_space,
+            available_space,
+            is_removable,
+            file_system,
+        });
+    }
+    Ok(drives)
 }
 
 #[cfg(test)]

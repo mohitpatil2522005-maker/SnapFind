@@ -363,6 +363,7 @@ export const en = {
   'external.up': 'Up',
   'external.noFolder': 'No folder chosen yet',
   'external.total': '{count} photos here',
+  'external.drivesPanel': 'Removable drives & free space',
   'external.addFolder': 'Add this folder to library',
   'external.addPhoto': 'Add to library',
   'external.searchPhoto': 'Search by this photo',
@@ -438,6 +439,24 @@ export const en = {
   'face.chips.title': 'Faces in this photo ({count})',
   'face.chips.search': 'Same person',
   'face.chips.alt': 'Face in this photo',
+
+  // Pendrive / removable drives ---------------------------------------------------
+  'pendrive.loading': 'Loading drives…',
+  'pendrive.error': 'Failed to load drives: {message}',
+  'pendrive.retry': 'Retry',
+  'pendrive.refresh': 'Refresh',
+  'pendrive.noDrives': 'No drives found',
+  'pendrive.noRemovable': 'No removable drives found',
+  'pendrive.allDrives': 'All drives',
+  'pendrive.removableDrives': 'Removable drives',
+  'pendrive.open': 'Open photos',
+  'pendrive.removable': 'Removable',
+  'pendrive.freeOf': 'free of {total}',
+  'pendrive.import': 'Import',
+  'pendrive.importFrom': 'Import photos from this drive',
+  'pendrive.useForCopy': 'Use for copy',
+  'pendrive.selected': 'Selected',
+  'pendrive.selectAsDestination': 'Use this drive as copy destination',
 } satisfies Catalog;
 
 export type MessageKey = keyof typeof en;

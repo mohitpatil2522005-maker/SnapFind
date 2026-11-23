@@ -332,6 +332,19 @@ export interface CacheStats {
   bytes: number;
 }
 
+// ---------------------------------------------------------------------------
+// Drives
+// ---------------------------------------------------------------------------
+
+export interface DriveInfo {
+  path: string;
+  name: string;
+  totalSpace: number;
+  availableSpace: number;
+  isRemovable: boolean;
+  fileSystem: string | null;
+}
+
 export const DEFAULT_FILTERS: SearchFilters = {
   dateFrom: null,
   dateTo: null,

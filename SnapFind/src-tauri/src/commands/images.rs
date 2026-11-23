@@ -200,9 +200,18 @@ fn run_import(
         // block OCR/search writers.
         let record = prepare_record(file, &device_id)?;
 
+        // Generate the thumbnail outside the DB lock: decoding a full image
+        // into memory while holding the single write mutex blocks the OCR
+        // worker and search for every photo, and the retained allocations grow
+        // until the process stalls or runs out of memory after hundreds of
+        // images. The temp file is keyed by the generated id; the stored id is
+        // resolved under the lock below.
+        let temp_dest = thumb_dir.join(format!("{}.jpg", record.id));
+        let thumb_ok = generate_thumbnail(file, &temp_dest, THUMBNAIL_MAX_DIM).is_ok();
+
         let outcome = {
             let conn = db.lock()?;
-            persist_record(&conn, file, &record, &thumb_dir)
+            persist_record(&conn, &record, &thumb_dir, &temp_dest, thumb_ok)
         };
         match outcome {
             Ok(true) => {
@@ -261,13 +270,20 @@ fn prepare_record(file: &Path, device_id: &str) -> Result<ImageRecord, AppError>
 
 /// Insert + thumbnail + enqueue, under the caller's DB lock. Returns `true`
 /// when the image was inserted, `false` when it was a duplicate.
+///
+/// `temp_dest` holds a thumbnail that was already generated outside the lock
+/// (see [`run_import`]); this function only moves it into place and stores its
+/// path, so the lock is never held during full-image decode/encode.
 fn persist_record(
     conn: &rusqlite::Connection,
-    file: &Path,
     record: &ImageRecord,
     thumb_dir: &Path,
+    temp_dest: &Path,
+    thumb_ok: bool,
 ) -> Result<bool, AppError> {
     if !insert_image(conn, record)? {
+        // A duplicate was not inserted: the temp thumbnail is not needed.
+        let _ = std::fs::remove_file(temp_dest);
         return Ok(false);
     }
 
@@ -279,7 +295,13 @@ fn persist_record(
     let dest = thumb_dir.join(format!("{stored_id}.jpg"));
     // Thumbnail generation is best-effort: the row must stay searchable via
     // OCR even when the thumbnail fails.
-    if generate_thumbnail(file, &dest, THUMBNAIL_MAX_DIM).is_ok() {
+    if thumb_ok && temp_dest.exists() {
+        // Move the pre-generated thumbnail into place under the stored id.
+        // A resurrected row kept a different id than the temp file was keyed
+        // by, so rename when they differ.
+        if dest != temp_dest {
+            let _ = std::fs::rename(temp_dest, &dest);
+        }
         set_thumbnail_path(conn, &stored_id, &dest.to_string_lossy())?;
     } else {
         tracing::warn!("thumbnail generation failed for {}", record.file_path);

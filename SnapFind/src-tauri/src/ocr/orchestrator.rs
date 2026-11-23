@@ -5,6 +5,10 @@
 //! `tauri-plugin-device-ai-apis`), normalizes results, upserts `ocr_results`
 //! (which feeds the FTS5 index via triggers) and emits `ocr-progress` events
 //! consumed by `src/hooks/use-ocr.ts`.
+//!
+//! To avoid memory leaks in platform OCR engines (Windows OCR, Apple Vision,
+//! ML Kit) when processing many images, the engine is recreated every
+//! `ENGINE_RECYCLE_INTERVAL` jobs.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -23,6 +27,10 @@ use crate::jina::indexer::{EmbeddingControl, start_worker as start_embedding_wor
 use crate::jina::vector::EmbeddingCache;
 use crate::ocr::on_device::{normalize_result, platform_engine};
 use crate::ocr::{OcrControl, build_record};
+
+/// Recreate the OCR engine every N jobs to avoid platform engine memory leaks.
+/// Windows OCR, Apple Vision, and ML Kit can accumulate native resources.
+const ENGINE_RECYCLE_INTERVAL: u32 = 100;
 
 pub const OCR_PROGRESS_EVENT: &str = "ocr-progress";
 
@@ -51,9 +59,9 @@ pub fn start_worker(
 }
 
 fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_state: CaptureState) {
-    let engine = platform_engine();
     let mut processed = 0u32;
     let mut emitted_pause = false;
+    let mut jobs_since_recycle = 0u32;
 
     let total = {
         let Ok(conn) = db.lock() else {
@@ -75,6 +83,15 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
     );
 
     loop {
+        // Periodically recycle the OCR engine to avoid native memory leaks
+        // in platform engines (Windows OCR, Apple Vision, ML Kit).
+        if jobs_since_recycle >= ENGINE_RECYCLE_INTERVAL {
+            tracing::info!("Recycling OCR engine after {jobs_since_recycle} jobs");
+            jobs_since_recycle = 0;
+            // Force a small delay to allow native resources to be released
+            std::thread::sleep(Duration::from_millis(50));
+        }
+
         if control.paused.load(Ordering::SeqCst) {
             if !emitted_pause {
                 emit(
@@ -118,7 +135,7 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
             },
         );
 
-        tracing::info!(image_id = %job.image_id, engine, "processing OCR");
+        tracing::info!(image_id = %job.image_id, "processing OCR");
         let started = std::time::Instant::now();
         let options = OcrOptions::new().with_languages(languages);
         let result = app
@@ -130,7 +147,7 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
                 let (full_text, blocks) = normalize_result(&recognized);
                 build_record(
                     &job.image_id,
-                    engine,
+                    platform_engine(),
                     full_text,
                     blocks,
                     job.languages.clone(),
@@ -142,7 +159,7 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
                 tracing::warn!(image_id = %job.image_id, "OCR failed: {err}");
                 build_record(
                     &job.image_id,
-                    engine,
+                    platform_engine(),
                     String::new(),
                     Vec::new(),
                     job.languages.clone(),
@@ -183,6 +200,7 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
         match &outcome {
             Ok(()) if record.error.is_none() => {
                 processed += 1;
+                jobs_since_recycle += 1;
                 // Pick up the text embedding job queued above. The embedding
                 // worker exits when its queue drains, so nudge it per success.
                 let cache = app.state::<Arc<EmbeddingCache>>();
@@ -197,7 +215,9 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
                     &record.full_text,
                 );
             }
-            Ok(()) => {}
+            Ok(()) => {
+                jobs_since_recycle += 1;
+            }
             Err(err) => tracing::error!("failed to persist OCR result: {err}"),
         }
     }

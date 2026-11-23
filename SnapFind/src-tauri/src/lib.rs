@@ -174,6 +174,19 @@ pub fn run() {
             commands::semantic::clear_jina_api_key,
             commands::semantic::test_jina_connection,
             commands::semantic::jina_key_configured,
+            commands::visual::search_by_image,
+            commands::visual::search_similar_images,
+            commands::visual::get_image_groups,
+            commands::visual::get_group_members,
+            commands::visual::get_group_images,
+            commands::visual::get_image_groups_for_image,
+            commands::visual::rebuild_image_groups,
+            commands::visual::create_image_group,
+            commands::visual::rename_image_group,
+            commands::visual::delete_image_group,
+            commands::visual::add_image_to_group,
+            commands::visual::remove_image_from_group,
+            commands::visual::image_group_similarity,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -9,3 +9,4 @@ pub mod ocr;
 pub mod search;
 pub mod semantic;
 pub mod settings;
+pub mod visual;

@@ -7,17 +7,26 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
-import { deleteImage, getImageDataUrl, getOcrResult } from '@/tauri/commands';
-import type { ImageRecord, OcrRecord } from '@/lib/db/types';
+import {
+  addImageToGroup,
+  deleteImage,
+  getImageDataUrl,
+  getImageGroups,
+  getOcrResult,
+} from '@/tauri/commands';
+import type { ImageRecord, OcrRecord, VisualGroup } from '@/lib/db/types';
 import { formatBytes, formatConfidence, formatDate } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 import { normalizeRect, selectionText } from '@/lib/utils/selection';
 import { Button } from '@/components/ui/button';
+import { ImageIcon } from '@/components/ui/icons';
 
 export interface ImageDetailProps {
   image: ImageRecord | null;
   onClose: () => void;
   onDeleted: (id: string) => void;
+  /** Run an image-as-query visual search from this photo. */
+  onFindSimilar?: (image: ImageRecord) => void;
 }
 
 interface DragRect {
@@ -27,13 +36,18 @@ interface DragRect {
   height: number;
 }
 
-export function ImageDetail({ image, onClose, onDeleted }: ImageDetailProps) {
+export function ImageDetail({ image, onClose, onDeleted, onFindSimilar }: ImageDetailProps) {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [ocr, setOcr] = useState<OcrRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [copiedRegion, setCopiedRegion] = useState(false);
   const [hasSelection, setHasSelection] = useState(false);
+  // SnapFind-only photo groups: the user can file this photo into a named
+  // folder without touching the filesystem.
+  const [groups, setGroups] = useState<VisualGroup[]>([]);
+  const [targetGroup, setTargetGroup] = useState('');
+  const [groupNotice, setGroupNotice] = useState<string | null>(null);
 
   // Region selection state.
   const imageWrapRef = useRef<HTMLDivElement>(null);
@@ -55,6 +69,15 @@ export function ImageDetail({ image, onClose, onDeleted }: ImageDetailProps) {
     setSelection(null);
     selectionRef.current = null;
     setHasSelection(false);
+    setGroupNotice(null);
+    setTargetGroup('');
+    void getImageGroups()
+      .then((list) => {
+        if (!cancelled) setGroups(list);
+      })
+      .catch(() => {
+        if (!cancelled) setGroups([]);
+      });
     void getImageDataUrl(image.id)
       .then((url) => {
         if (!cancelled) setDataUrl(url);
@@ -321,6 +344,61 @@ export function ImageDetail({ image, onClose, onDeleted }: ImageDetailProps) {
                 </section>
               ) : null}
 
+              {image ? (
+                <section>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Photo groups
+                  </h3>
+                  {groups.length === 0 ? (
+                    <p className="mt-1 text-sm text-slate-400">
+                      Create a group from the Photo groups button first.
+                    </p>
+                  ) : (
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <label htmlFor="detail-group-select" className="sr-only">
+                        Choose a photo group
+                      </label>
+                      <select
+                        id="detail-group-select"
+                        data-testid="detail-group-select"
+                        value={targetGroup}
+                        onChange={(event) => {
+                          setTargetGroup(event.target.value);
+                          setGroupNotice(null);
+                        }}
+                        className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      >
+                        <option value="">Choose a group…</option>
+                        {groups.map((group) => (
+                          <option key={group.id} value={group.id}>
+                            {group.name}
+                          </option>
+                        ))}
+                      </select>
+                      <Button
+                        size="sm"
+                        disabled={!targetGroup}
+                        onClick={() => {
+                          void addImageToGroup(targetGroup, image.id)
+                            .then(() => {
+                              const name = groups.find((group) => group.id === targetGroup)?.name;
+                              setGroupNotice(`Added to ${name ?? 'the group'}.`);
+                            })
+                            .catch(() => setGroupNotice('Could not add the photo to that group.'));
+                        }}
+                      >
+                        Add
+                      </Button>
+                    </div>
+                  )}
+                  {groupNotice ? (
+                    <p role="status" className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      {groupNotice}
+                    </p>
+                  ) : null}
+                </section>
+              ) : null}
+
               <div className="mt-auto flex flex-wrap gap-2">
                 <Button
                   variant="secondary"
@@ -338,6 +416,17 @@ export function ImageDetail({ image, onClose, onDeleted }: ImageDetailProps) {
                 >
                   {copied ? 'Copied ✓' : 'Copy text'}
                 </Button>
+                {image && onFindSimilar ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    data-testid="find-similar"
+                    onClick={() => onFindSimilar(image)}
+                  >
+                    <ImageIcon className="size-4" />
+                    Find similar
+                  </Button>
+                ) : null}
                 {image ? (
                   <Button
                     variant="danger"

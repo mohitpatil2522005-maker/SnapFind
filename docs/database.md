@@ -64,6 +64,8 @@ enabled today.
 | `ocr_ai/ad/au` | triggers keeping FTS5 in sync | `001_core.sql` |
 | `tags`, `image_tags`, `smart_collections`, `settings` | organization + prefs | `002_tags.sql` |
 | `powersync_metadata`, `ocr_queue` | sync state + OCR work queue | `003_sync.sql` |
+| `image_embeddings`, `embedding_queue` | Jina semantic/visual vectors + work queue | `004_semantic.sql` |
+| `image_groups`, `image_group_members` | SnapFind-only photo groups (virtual folders) | `005_visual_groups.sql` |
 
 Indexes: device/folder, created_at, source, soft-delete partial index, OCR
 engine/processed/confidence, queue status/image, tag lookups.
@@ -75,16 +77,18 @@ Migration SQL files live in
 
 ## 3. Migrations
 
-`db/migrations.rs` is forward-only with `CURRENT_VERSION = 3`:
+`db/migrations.rs` is forward-only with `CURRENT_VERSION = 5`:
 
 ```text
 fresh DB → 001_core.sql (creates schema_version + version 1 row)
          → 002_tags.sql (version 2 row)
          → 003_sync.sql (version 3 row)
+         → 004_semantic.sql (version 4 row: Jina embeddings + queue)
+         → 005_visual_groups.sql (version 5 row: photo groups + grouping settings)
 ```
 
 Each SQL file records its own `schema_version` row. Downgrades are not
-supported. When adding `004_*`, bump `CURRENT_VERSION` and add a guarded block.
+supported. When adding `006_*`, bump `CURRENT_VERSION` and add a guarded block.
 See [`SnapFind/src-tauri/src/db/migrations.rs`](../SnapFind/src-tauri/src/db/migrations.rs).
 
 ---

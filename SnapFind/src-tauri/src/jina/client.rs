@@ -198,6 +198,22 @@ pub fn embed_query_visual(config: &JinaConfig, text: &str) -> Result<Vec<f32>, J
         .ok_or_else(|| JinaError::Decode("no visual query embedding returned".into()))
 }
 
+/// Embed a user-supplied image as the query, in the same multimodal space as
+/// the stored image vectors. This is what powers "search with an image": the
+/// query image itself is sent to Jina once.
+pub fn embed_query_image(config: &JinaConfig, data_url: &str) -> Result<Vec<f32>, JinaError> {
+    let mut vectors = embed(
+        config,
+        &config.omni_model,
+        TASK_QUERY,
+        &[EmbedInput::ImageDataUrl(data_url.to_string())],
+        IMAGE_DIMENSIONS,
+    )?;
+    vectors
+        .pop()
+        .ok_or_else(|| JinaError::Decode("no image query embedding returned".into()))
+}
+
 /// Embed stored OCR passages.
 pub fn embed_passages(config: &JinaConfig, texts: &[String]) -> Result<Vec<Vec<f32>>, JinaError> {
     let inputs: Vec<EmbedInput> = texts

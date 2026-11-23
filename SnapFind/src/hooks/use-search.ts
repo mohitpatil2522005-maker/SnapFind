@@ -4,13 +4,17 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useSelector } from '@legendapp/state/react';
 import {
   clearSearch,
+  clearVisualSearch,
   loadMoreResults,
   runSearch,
   search$,
+  searchWithImageFile,
+  searchWithLibraryImage,
   setFilter,
   setQuery,
+  visualSearch$,
 } from '@/state/search';
-import type { SearchCursor, SearchFilters, SearchResult } from '@/lib/db/types';
+import type { SearchCursor, SearchFilters, SearchResult, VisualMatch } from '@/lib/db/types';
 
 const DEBOUNCE_MS = 150;
 
@@ -30,6 +34,22 @@ export interface UseSearch {
   recent: string[];
   semantic: boolean;
   reranked: boolean;
+  /** Image-as-query search state ("show me photos like this one"). */
+  visual: VisualSearchState;
+  searchWithImage: (path: string) => Promise<void>;
+  findSimilar: (imageId: string) => Promise<void>;
+  clearVisual: () => void;
+}
+
+export interface VisualSearchState {
+  active: boolean;
+  loading: boolean;
+  error: string | null;
+  queryLabel: string;
+  exactImageId: string | null;
+  matches: VisualMatch[];
+  searched: number;
+  unindexed: number;
 }
 
 export function useSearch(): UseSearch {
@@ -43,6 +63,7 @@ export function useSearch(): UseSearch {
   const recent = useSelector(() => search$.recent.get());
   const semantic = useSelector(() => search$.semantic.get());
   const reranked = useSelector(() => search$.reranked.get());
+  const visual = useSelector(() => visualSearch$.get()) as VisualSearchState;
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -100,5 +121,9 @@ export function useSearch(): UseSearch {
     recent,
     semantic,
     reranked,
+    visual,
+    searchWithImage: searchWithImageFile,
+    findSimilar: searchWithLibraryImage,
+    clearVisual: clearVisualSearch,
   };
 }

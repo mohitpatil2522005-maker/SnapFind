@@ -173,6 +173,41 @@ impl EmbeddingCache {
         scored
     }
 
+    /// Every loaded vector of one kind, cloned. Used by visual grouping,
+    /// which needs the whole matrix rather than a top-k slice.
+    pub fn snapshot(&self, kind: EmbeddingKind) -> Vec<(String, Vec<f32>)> {
+        let guard = match self.inner.lock() {
+            Ok(guard) => guard,
+            Err(_) => return Vec::new(),
+        };
+        Self::channel(&guard, kind)
+            .vectors
+            .iter()
+            .map(|(id, vector)| (id.clone(), (**vector).clone()))
+            .collect()
+    }
+
+    /// How many vectors are loaded for one kind (no cloning).
+    pub fn len(&self, kind: EmbeddingKind) -> usize {
+        match self.inner.lock() {
+            Ok(guard) => Self::channel(&guard, kind).vectors.len(),
+            Err(_) => 0,
+        }
+    }
+
+    pub fn is_empty(&self, kind: EmbeddingKind) -> bool {
+        self.len(kind) == 0
+    }
+
+    /// One image's stored vector, if it has been indexed for this kind.
+    pub fn get_vector(&self, kind: EmbeddingKind, image_id: &str) -> Option<Arc<Vec<f32>>> {
+        let guard = self.inner.lock().ok()?;
+        Self::channel(&guard, kind)
+            .vectors
+            .get(image_id)
+            .map(Arc::clone)
+    }
+
     pub fn query_embedding(&self, key: &str) -> Option<Arc<Vec<f32>>> {
         let guard = self.inner.lock().ok()?;
         guard
@@ -225,6 +260,15 @@ impl EmbeddingCache {
             let cache = Self::channel_mut(&mut guard, kind);
             cache.loaded = false;
         }
+    }
+
+    /// Seed the cache from a test without touching SQLite.
+    #[cfg(test)]
+    pub fn put_for_test(&self, kind: EmbeddingKind, image_id: &str, vector: Vec<f32>) {
+        let mut guard = self.inner.lock().expect("cache poisoned");
+        let cache = Self::channel_mut(&mut guard, kind);
+        cache.loaded = true;
+        cache.vectors.insert(image_id.to_string(), Arc::new(vector));
     }
 
     fn channel(inner: &Inner, kind: EmbeddingKind) -> &KindCache {

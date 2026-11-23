@@ -1,3 +1,4 @@
+pub mod groups;
 pub mod hybrid;
 pub mod migrations;
 pub mod models;

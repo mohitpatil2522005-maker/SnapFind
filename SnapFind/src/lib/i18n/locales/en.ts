@@ -179,6 +179,80 @@ export const en = {
   'language.preview': 'Preview',
   'language.previewValue': '{count} · {date} · {size}',
 
+  // Appearance & header (theme and Settings are separate buttons) --------------
+  'appearance.title': 'Appearance',
+  'appearance.desc': 'Dark, light, or follow Windows.',
+  'appearance.system': 'System',
+  'appearance.light': 'Light',
+  'appearance.dark': 'Dark',
+  'header.settings': 'Settings',
+  'header.theme.light': 'Light mode',
+  'header.theme.dark': 'Dark mode',
+  'header.theme.system': 'System theme',
+  'header.theme.switchTo': 'Switch to {mode}',
+  'header.groups': 'Photo groups',
+
+  // Search with an image -------------------------------------------------------
+  'search.withImage': 'Search with image',
+  'search.withImageHint':
+    'Pick a picture: SnapFind shows the exact match first, then look-alike photos.',
+  'image.findSimilar': 'Find similar',
+  'visual.image.title': 'Search with an image',
+  'visual.image.desc':
+    'Pick a picture and SnapFind shows the exact match plus look-alike photos, best first. The query image is uploaded to Jina once.',
+  'visual.results.title': 'Photos like {name}',
+  'visual.results.exact': 'Exact match',
+  'visual.results.similar': '{percent}% similar',
+  'visual.results.count.one': '{count} photo',
+  'visual.results.count.other': '{count} photos',
+  'visual.results.searched': '{count} photos compared',
+  'visual.results.clear': 'Back to library',
+  'visual.results.pickAnother': 'Pick another image',
+  'visual.results.analysing': 'Analysing the image…',
+  'visual.results.empty': 'No look-alike photos yet. Index more images for visual search.',
+  'visual.results.unindexed': '{count} photos are not indexed for visual search yet.',
+
+  // Visual photo groups --------------------------------------------------------
+  'visual.groups.toggle.title': 'Group look-alike photos',
+  'visual.groups.toggle.desc':
+    'Collects photos that look the same (same person, same scene) into named folders. These folders exist only inside SnapFind — your files stay where they are.',
+  'visual.groups.threshold.title': 'How alike photos must be',
+  'visual.groups.threshold.desc': 'Higher means fewer, more certain groups. Currently {percent}%.',
+  'visual.groups.manage': 'Manage photo groups',
+  'visual.groups.manageHint': 'Name groups from the Photo groups button in the main window.',
+  'groups.title': 'Photo groups',
+  'groups.desc':
+    'Virtual folders of look-alike photos. They exist only inside SnapFind; nothing on disk is moved or renamed.',
+  'groups.rebuild': 'Group look-alike photos',
+  'groups.rebuildHint':
+    'Re-clusters the visual index and keeps the names you chose for existing folders.',
+  'groups.rebuilding': 'Grouping…',
+  'groups.new': 'New group',
+  'groups.empty': 'No groups yet. Group look-alike photos, or create a group and add photos to it.',
+  'groups.members.one': '{count} photo',
+  'groups.members.other': '{count} photos',
+  'groups.kind.visual': 'Grouped by look',
+  'groups.kind.manual': 'Created by you',
+  'groups.open': 'Open',
+  'groups.rename': 'Rename',
+  'groups.delete': 'Delete group',
+  'groups.back': 'All groups',
+  'groups.nameTitle': 'What should this folder be called?',
+  'groups.nameDesc':
+    'Pick a name like “Family”, “Passport photos” or a person’s name. It is stored on this PC and shown only inside SnapFind.',
+  'groups.namePlaceholder': 'Folder name',
+  'groups.nameSave': 'Save name',
+  'groups.nameEmpty': 'Enter a name first.',
+  'groups.renameTitle': 'Rename folder',
+  'groups.nameThis': 'Name this folder',
+  'groups.loading': 'Loading groups…',
+  'groups.emptyMembers':
+    'No photos in this group yet. Open any photo and add it under “Photo groups”.',
+  'groups.removePhoto': 'Remove',
+  'groups.noCover': 'No cover',
+  'groups.deleteConfirm': 'Delete this group? The photos stay on disk.',
+  'groups.report': 'Grouped {grouped} photos into {groups} folders; {skipped} left alone.',
+
   // Byte units (localized symbols; SI-style symbols stay as-is where natural) ----
   'unit.b': 'B',
   'unit.kb': 'KB',

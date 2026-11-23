@@ -17,6 +17,8 @@ Covers six user-facing abilities added on top of the OCR search core:
 5. Copy **originals**, leaving the source untouched.
 6. Manage **search history** (recent list, per-entry delete, clear all).
 7. From one photo, split the look-alike matches into **one folder per group**.
+8. Browse a **pendrive, another drive or any folder** read-only and view those
+   photos without importing them.
 
 ## Table of contents
 
@@ -133,6 +135,31 @@ results header.
 This keeps the "alag alag" intent: every look-alike cluster gets its own folder
 under one top-level destination, and the originals never move.
 
+## Photos on this PC (pendrive / any folder)
+
+`commands/external.rs` is a read-only window onto photos that live outside the
+library. Nothing is indexed until the user presses an add action.
+
+- `list_photo_locations` returns browsable places, pendrives first: removable
+  mounts (`/media/*`, `/run/media/*`, `/Volumes/*`, `/mnt/*` on Linux/macOS;
+  drive letters such as `E:\` on Windows), then `Pictures` / `Desktop` /
+  `Downloads`.
+- `list_external_images(folder, limit, offset)` lists one folder: sub-folders for
+  navigation plus up to 500 images (default 200) sorted by name, with
+  `total` for the real count. Hidden entries, `$RECYCLE.BIN`,
+  `System Volume Information`, `lost+found` and other system folders are skipped.
+  Non-image files are ignored. A file path is rejected (`invalid_input`).
+- `get_external_thumbnail(path)` → 256px JPEG data URL; `get_external_data_url(path)`
+  → full-size data URL. Both validate the extension, refuse files over 60 MB to
+  decode / 40 MB for a preview, and read only.
+- UI (`components/library/ExternalBrowser.tsx`, header button “Photos on this
+  PC”): place chips, folder chips, breadcrumb + Up, lazy thumbnail grid, and a
+  preview with three actions — **Search by this photo** (visual query over the
+  library), **Add to library** (one file), **Add this folder to library**
+  (recursive, via `import_files`). Copying photos *to* a pendrive is the normal
+  copy flow: the native folder picker lists mounted drives, so `E:\` can be a
+  destination just like `C:\`.
+
 ## Search history
 
 - `state/search.ts` stores up to 8 recent queries in Legend-State and mirrors them to
@@ -150,6 +177,10 @@ under one top-level destination, and the originals never move.
 | `copy_images` | `{ ids, destination, overwrite, allowSystemDirs }` | `CopyReport` |
 | `plan_similar_folders` | `{ imageIds }` | `SimilarFoldersPlan` (dry run) |
 | `copy_image_groups` | `{ groups, destination, overwrite, allowSystemDirs }` | `CopyGroupsReport` |
+| `list_photo_locations` | — | `PhotoLocation[]` (drives, removable media, picture folders) |
+| `list_external_images` | `{ folder, limit?, offset? }` | `ExternalListing` (read-only) |
+| `get_external_thumbnail` | `{ path }` | data URL (256px JPEG) |
+| `get_external_data_url` | `{ path }` | data URL (full size) |
 | `list_images` | `{ limit, offset }` | `ImageRecord[]` |
 
 Typed wrappers live in `src/tauri/commands.ts`; mirrored types in
@@ -158,7 +189,9 @@ Typed wrappers live in `src/tauri/commands.ts`; mirrored types in
 ## Permission and safety model
 
 - No new Tauri capability: upload uses `dialog:default` (already allow-listed) and
-  indexing; copy uses standard Rust filesystem APIs inside the app process.
+  indexing; copy and pendrive browsing use standard Rust filesystem APIs inside
+  the app process. Browsing is read-only: no file operation ever writes to the
+  external device.
 - The app never deletes or rewrites an original. Copy is the only write path, and
   only into a folder the user picked.
 - System-level destinations are gated behind an explicit confirmation, and write

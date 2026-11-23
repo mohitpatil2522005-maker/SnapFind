@@ -119,6 +119,34 @@ export interface CopyGroupsRequest {
 }
 
 // ---------------------------------------------------------------------------
+// External browsing (pendrive / any folder, read-only)
+// ---------------------------------------------------------------------------
+
+export type PhotoLocationKind = 'drive' | 'removable' | 'pictures' | 'desktop' | 'downloads';
+
+export interface PhotoLocation {
+  path: string;
+  label: string;
+  kind: PhotoLocationKind;
+}
+
+export interface ExternalImage {
+  path: string;
+  name: string;
+  size: number;
+  modifiedAt: number;
+}
+
+export interface ExternalListing {
+  folder: string;
+  parent: string | null;
+  folders: string[];
+  images: ExternalImage[];
+  /** Total images in the folder, before paging. */
+  total: number;
+}
+
+// ---------------------------------------------------------------------------
 // OCR
 // ---------------------------------------------------------------------------
 

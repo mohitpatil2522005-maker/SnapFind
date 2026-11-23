@@ -13,10 +13,12 @@ import type {
   SimilarFoldersPlan,
   FolderInfo,
   ImageRecord,
+  ExternalListing,
   ImportReport,
   JinaTestResult,
   LibraryStats,
   OcrRecord,
+  PhotoLocation,
   QueueStatus,
   SearchPage,
   SearchQuery,
@@ -42,6 +44,33 @@ export function importFolder(path: string): Promise<ImportReport> {
  */
 export function importFiles(paths: string[]): Promise<ImportReport> {
   return invoke<ImportReport>('import_files', { paths });
+}
+
+/**
+ * Drives, pendrives and picture folders that can be browsed read-only
+ * ("Photos on this PC").
+ */
+export function listPhotoLocations(): Promise<PhotoLocation[]> {
+  return invoke<PhotoLocation[]>('list_photo_locations');
+}
+
+/** List photos inside an external folder without importing anything. */
+export function listExternalImages(
+  folder: string,
+  limit?: number,
+  offset?: number,
+): Promise<ExternalListing> {
+  return invoke<ExternalListing>('list_external_images', { folder, limit, offset });
+}
+
+/** 256px preview of a file outside the library. */
+export function getExternalThumbnail(path: string): Promise<string> {
+  return invoke<string>('get_external_thumbnail', { path });
+}
+
+/** Full-size preview of a file outside the library. */
+export function getExternalDataUrl(path: string): Promise<string> {
+  return invoke<string>('get_external_data_url', { path });
 }
 
 /**

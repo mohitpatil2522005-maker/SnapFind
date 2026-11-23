@@ -117,7 +117,9 @@ Migrations: `001_core.sql`, `002_tags.sql`, `003_sync.sql`, `004_semantic.sql`,
 `005_visual_groups.sql`; `CURRENT_VERSION = 5` (`src-tauri/src/db/migrations.rs`).
 The next migration is `006_*.sql`.
 
-Implemented Tauri commands: `import_folder`, `import_files` (upload), `copy_images`
+Implemented Tauri commands: `list_photo_locations`, `list_external_images`,
+`get_external_thumbnail`, `get_external_data_url` (read-only pendrive/folder
+browsing), `import_folder`, `import_files` (upload), `copy_images`
 (originals → any folder, with a `CopyReport`), `plan_similar_folders` +
 `copy_image_groups` (one photo → one folder per look-alike group), `list_images`, `get_image`, `delete_image`,
 `get_thumbnail`, `get_image_data_url`, `get_thumbnail_cache_stats`, `clear_thumbnail_cache`,

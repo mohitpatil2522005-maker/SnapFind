@@ -39,6 +39,7 @@ import { EmptyLibrary } from '@/components/image-grid/EmptyLibrary';
 import { PhotoSelectionBar } from '@/components/library/PhotoSelectionBar';
 import { CopyPhotosDialog } from '@/components/library/CopyPhotosDialog';
 import { GroupCopyDialog } from '@/components/library/GroupCopyDialog';
+import { ExternalBrowser, OpenExternalBrowserButton } from '@/components/library/ExternalBrowser';
 import { openCopyDialog } from '@/state/copy';
 import { openGroupCopy } from '@/state/group-copy';
 import { ImageDetail } from '@/components/image-detail/ImageDetail';
@@ -285,6 +286,7 @@ export default function App() {
               <FolderPlusIcon className="size-4" />
               {importing ? t('library.uploading') : t('library.upload')}
             </Button>
+            <OpenExternalBrowserButton />
             <Button size="sm" onClick={() => void chooseFolder()} disabled={importing}>
               {importing ? 'Importing…' : 'Import folder'}
             </Button>
@@ -360,6 +362,14 @@ export default function App() {
           <EmptyLibrary onImportFolder={(path) => void importFolder(path)} importing={importing} />
         ) : (
           <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {t('library.allPhotos')}
+              </h2>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {t('library.photoCount', { count: stats?.totalImages ?? items.length })}
+              </span>
+            </div>
             <PhotoSelectionBar
               count={selectedIds.size}
               available={items.length}
@@ -414,6 +424,7 @@ export default function App() {
 
       <CopyPhotosDialog onCopied={() => clearSelection()} />
       <GroupCopyDialog />
+      <ExternalBrowser />
       <SuggestionToast />
       <CaptureModal />
     </div>

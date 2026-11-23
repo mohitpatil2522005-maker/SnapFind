@@ -9,10 +9,14 @@ vi.mock('@tauri-apps/api/core', () => ({
 import {
   copyImageGroups,
   copyImages,
+  getExternalDataUrl,
+  getExternalThumbnail,
   getQueueStatus,
   getThumbnail,
   importFiles,
   importFolder,
+  listExternalImages,
+  listPhotoLocations,
   planSimilarFolders,
   searchImages,
   setSetting,
@@ -94,5 +98,26 @@ describe('tauri command wrappers', () => {
     };
     await copyImageGroups(request);
     expect(invoke).toHaveBeenCalledWith('copy_image_groups', request);
+  });
+
+  it('browses places outside the library (pendrives, folders)', async () => {
+    await listPhotoLocations();
+    expect(invoke).toHaveBeenCalledWith('list_photo_locations');
+
+    await listExternalImages('E:\\', 50, 100);
+    expect(invoke).toHaveBeenCalledWith('list_external_images', {
+      folder: 'E:\\',
+      limit: 50,
+      offset: 100,
+    });
+  });
+
+  it('previews external photos read-only', async () => {
+    invoke.mockResolvedValue('data:image/jpeg;base64,abc');
+    await expect(getExternalThumbnail('E:\\a.png')).resolves.toBeTruthy();
+    expect(invoke).toHaveBeenCalledWith('get_external_thumbnail', { path: 'E:\\a.png' });
+
+    await getExternalDataUrl('E:\\a.png');
+    expect(invoke).toHaveBeenCalledWith('get_external_data_url', { path: 'E:\\a.png' });
   });
 });

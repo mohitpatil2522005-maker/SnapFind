@@ -346,6 +346,38 @@ export const en = {
   'groupcopy.summary': '{folders} folders · {copied} copied · {failed} failed',
   'groupcopy.error': 'Copy failed: {message}',
   'copy.reason.folder_failed': 'The folder could not be created.',
+
+  // Photos on this PC (pendrive / any folder) ----------------------------------
+  'library.allPhotos': 'All photos',
+  'library.photoCount': {
+    one: '{count} photo in the library',
+    other: '{count} photos in the library',
+  },
+  'external.open': 'Photos on this PC',
+  'external.openHint': 'Browse a pendrive, another drive or any folder without importing it.',
+  'external.title': 'Photos on this PC',
+  'external.desc':
+    'Pick a drive or folder and SnapFind shows the photos there. Nothing is added to the library unless you ask.',
+  'external.chooseFolder': 'Choose folder',
+  'external.up': 'Up',
+  'external.noFolder': 'No folder chosen yet',
+  'external.total': '{count} photos here',
+  'external.addFolder': 'Add this folder to library',
+  'external.addPhoto': 'Add to library',
+  'external.searchPhoto': 'Search by this photo',
+  'external.adding': 'Adding…',
+  'external.loading': 'Reading folder…',
+  'external.empty': 'No photos in this folder.',
+  'external.error': 'Could not read this folder: {message}',
+  'external.previewFailed': 'This photo cannot be previewed.',
+  'external.showing': 'Showing the first {shown} of {total} photos.',
+  'external.readOnly': 'Photos are read from the device — nothing is copied or changed.',
+  'external.close': 'Close',
+  'external.kind.drive': 'drive',
+  'external.kind.removable': 'removable',
+  'external.kind.pictures': 'pictures',
+  'external.kind.desktop': 'desktop',
+  'external.kind.downloads': 'downloads',
 } satisfies Catalog;
 
 export type MessageKey = keyof typeof en;

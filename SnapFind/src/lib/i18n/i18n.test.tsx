@@ -35,6 +35,7 @@ const PLURAL_KEYS = [
   'library.selection.count',
   'copy.desc',
   'groupcopy.photoCount',
+  'library.photoCount',
 ] as const;
 
 const AR_CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'] as const;

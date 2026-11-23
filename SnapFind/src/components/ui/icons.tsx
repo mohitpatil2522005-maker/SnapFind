@@ -246,6 +246,17 @@ export function SearchIcon(props: IconProps) {
   );
 }
 
+/** Search by face / People (a smiley: two eyes and a mouth). */
+export function FaceIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 10h.01M16 10h.01" />
+      <path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" />
+    </svg>
+  );
+}
+
 export function DriveIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

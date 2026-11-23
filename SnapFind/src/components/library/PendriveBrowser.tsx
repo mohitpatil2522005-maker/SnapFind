@@ -1,15 +1,24 @@
 import { useEffect, useState } from 'react';
 import { listDrives } from '@/tauri/commands';
+import type { DriveInfo } from '@/lib/db/types';
 import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils/cn';
-import { DriveIcon, RefreshIcon, FolderIcon, CheckIcon, AlertTriangleIcon } from '@/components/ui/icons';
+import {
+  DriveIcon,
+  RefreshIcon,
+  FolderIcon,
+  CheckIcon,
+  AlertTriangleIcon,
+} from '@/components/ui/icons';
 
 export interface PendriveBrowserProps {
   /** Called when a pendrive is selected for import. */
   onImportFromDrive?: (drivePath: string) => void;
   /** Called when a pendrive is selected as copy destination. */
   onSelectAsDestination?: (drivePath: string) => void;
+  /** Called when the user wants to browse the drive's photos in the app. */
+  onOpenDrive?: (drivePath: string) => void;
   /** Show only removable drives (pendrives, SD cards). */
   showOnlyRemovable?: boolean;
   /** Hide the import/copy action buttons (read-only view). */
@@ -18,6 +27,7 @@ export interface PendriveBrowserProps {
 
 export function PendriveBrowser({
   onImportFromDrive,
+  onOpenDrive,
   onSelectAsDestination,
   showOnlyRemovable = false,
   readOnly = false,
@@ -27,15 +37,6 @@ export function PendriveBrowser({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedDrive, setSelectedDrive] = useState<string | null>(null);
-
-  type DriveInfo = {
-    path: string;
-    name: string;
-    totalSpace: number;
-    availableSpace: number;
-    isRemovable: boolean;
-    fileSystem: string | null;
-  };
 
   const loadDrives = async () => {
     setLoading(true);
@@ -175,15 +176,29 @@ export function PendriveBrowser({
                   />
                 </div>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {formatBytes(drive.availableSpace)} {t('pendrive.freeOf', {
+                  {formatBytes(drive.availableSpace)}{' '}
+                  {t('pendrive.freeOf', {
                     total: formatBytes(drive.totalSpace),
                   })}
                 </span>
               </div>
             </div>
 
-            {!readOnly && (onImportFromDrive || onSelectAsDestination) && (
+            {!readOnly && (onImportFromDrive || onSelectAsDestination || onOpenDrive) && (
               <div className="flex flex-col items-end gap-1">
+                {onOpenDrive && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenDrive(drive.path);
+                    }}
+                    title={t('pendrive.open')}
+                  >
+                    {t('pendrive.open')}
+                  </Button>
+                )}
                 {onImportFromDrive && (
                   <Button
                     size="sm"

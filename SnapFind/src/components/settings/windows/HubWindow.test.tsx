@@ -86,4 +86,12 @@ describe('settings hub', () => {
     // Backend unavailable → zeroed summary, still localized and complete.
     expect(screen.getByText(/0 folders/)).toBeInTheDocument();
   });
+
+  it('marks which options use the cloud and which stay on this PC', () => {
+    renderHub();
+    expect(screen.getByTestId('badge-ai')).toHaveTextContent('Cloud');
+    expect(screen.getByTestId('badge-visual')).toHaveTextContent('On this PC');
+    expect(screen.getByTestId('badge-meaning')).toHaveTextContent('On this PC');
+    expect(screen.queryByTestId('badge-folders')).not.toBeInTheDocument();
+  });
 });

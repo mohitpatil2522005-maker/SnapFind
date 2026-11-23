@@ -17,6 +17,8 @@ Covers six user-facing abilities added on top of the OCR search core:
 5. Copy **originals**, leaving the source untouched.
 6. Manage **search history** (recent list, per-entry delete, clear all).
 7. From one photo, split the look-alike matches into **one folder per group**.
+8. Browse a **pendrive, another drive or any folder** read-only and view those
+   photos without importing them.
 
 ## Table of contents
 
@@ -33,7 +35,7 @@ Covers six user-facing abilities added on top of the OCR search core:
 - Frontend: **Add photos** in the header (`App.tsx`, test id `add-photos`) opens
   `@tauri-apps/plugin-dialog` with `multiple: true` and image filters, then calls
   `import_files` with the returned paths.
-- Backend: `commands::images::import_files` accepts files *and* folders, expands
+- Backend: `commands::images::import_files` accepts files _and_ folders, expands
   folders with `walkdir`, de-duplicates by canonical path, and runs the same
   pipeline as `import_folder` (hash → probe/EXIF → insert → thumbnail → OCR/visual
   queue). Progress is emitted as `index-progress` events.
@@ -46,12 +48,12 @@ Covers six user-facing abilities added on top of the OCR search core:
 use. It travels on `SearchQuery.mode` (`"all" | "text" | "filename" | "visual"`,
 serde default `all`), so old clients keep working.
 
-| Mode | Channels | Notes |
-|------|----------|-------|
-| `all` (default) | FTS5 OCR text + file name + meaning (text embedding) + visual (image embedding) | hybrid RRF fusion, then optional Jina rerank |
-| `text` | FTS5 OCR text + meaning | for "what is written in the picture" |
-| `filename` | `file_path` token match only | works before OCR has run; never reranked |
-| `visual` | image-space embedding of the query text | universe is `images`, so photos without OCR are searchable |
+| Mode            | Channels                                                                        | Notes                                                      |
+| --------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `all` (default) | FTS5 OCR text + file name + meaning (text embedding) + visual (image embedding) | hybrid RRF fusion, then optional Jina rerank               |
+| `text`          | FTS5 OCR text + meaning                                                         | for "what is written in the picture"                       |
+| `filename`      | `file_path` token match only                                                    | works before OCR has run; never reranked                   |
+| `visual`        | image-space embedding of the query text                                         | universe is `images`, so photos without OCR are searchable |
 
 - `filename_channel` requires **every** query token to appear somewhere in
   `file_path` (case-insensitive `instr`), applies the same filter predicates as the
@@ -80,12 +82,12 @@ serde default `all`), so old clients keep working.
 `commands::images::copy_images(ids, destination, overwrite, allow_system_dirs)`
 returns a `CopyReport` rather than erroring on system destinations:
 
-| Field | Meaning |
-|-------|---------|
-| `copied[]` | `image_id`, `source_path`, `destination_path`, `renamed`, `source_unchanged` |
-| `failed[]` / `skipped[]` | `image_id`, `source_path`, `reason`, `detail` |
-| `requires_confirmation` | `true` → nothing was copied, ask the user first |
-| `restricted_reason` | `drive_root` or `system_directory` |
+| Field                    | Meaning                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------- |
+| `copied[]`               | `image_id`, `source_path`, `destination_path`, `renamed`, `source_unchanged` |
+| `failed[]` / `skipped[]` | `image_id`, `source_path`, `reason`, `detail`                                |
+| `requires_confirmation`  | `true` → nothing was copied, ask the user first                              |
+| `restricted_reason`      | `drive_root` or `system_directory`                                           |
 
 Rules:
 
@@ -133,6 +135,40 @@ results header.
 This keeps the "alag alag" intent: every look-alike cluster gets its own folder
 under one top-level destination, and the originals never move.
 
+## Photos on this PC (pendrive / any folder)
+
+`commands/external.rs` is a read-only window onto photos that live outside the
+library. Nothing is indexed until the user presses an add action.
+
+- `list_photo_locations` returns browsable places, pendrives first: removable
+  mounts (`/media/*`, `/run/media/*`, `/Volumes/*`, `/mnt/*` on Linux/macOS;
+  drive letters such as `E:\` on Windows), then `Pictures` / `Desktop` /
+  `Downloads`.
+- `list_external_images(folder, limit, offset)` lists one folder: sub-folders for
+  navigation plus up to 500 images (default 200) sorted by name, with
+  `total` for the real count. Hidden entries, `$RECYCLE.BIN`,
+  `System Volume Information`, `lost+found` and other system folders are skipped.
+  Non-image files are ignored. A file path is rejected (`invalid_input`).
+- `get_external_thumbnail(path)` → 256px JPEG data URL; `get_external_data_url(path)`
+  → full-size data URL. Both validate the extension, refuse files over 60 MB to
+  decode / 40 MB for a preview, and read only.
+- UI (`components/library/ExternalBrowser.tsx`, header button “Photos on this
+  PC”): place chips, folder chips, breadcrumb + Up, lazy thumbnail grid, and a
+  preview with three actions — **Search by this photo** (visual query over the
+  library), **Add to library** (one file), **Add this folder to library**
+  (recursive, via `import_files`). Copying photos _to_ a pendrive is the normal
+  copy flow: the native folder picker lists mounted drives, so `E:\` can be a
+  destination just like `C:\`.
+- `list_drives` (`commands/images.rs`) returns every mounted drive with total and
+  free space and an `is_removable` flag. `components/library/PendriveBrowser.tsx`
+  renders it as a compact list (usage bar, "8.0 GB free of 32.0 GB"), and the
+  photo browser embeds it in a collapsed **Removable drives & free space**
+  section (`<details data-testid="external-drives-panel">`) so there is still
+  only one pendrive entry point in the header. From there **Open photos** jumps
+  the browser to that drive and **Use for copy** sends the photos ticked in the
+  library straight to it. It has no header button of its own — this replaces the
+  separate removable-drives button that arrived with the pendrive branch.
+
 ## Search history
 
 - `state/search.ts` stores up to 8 recent queries in Legend-State and mirrors them to
@@ -143,14 +179,26 @@ under one top-level destination, and the originals never move.
 
 ## IPC contract
 
-| Command | Arguments | Returns |
-|---------|-----------|---------|
-| `search_images` | `{ query: SearchQuery }` (`mode` optional) | `SearchPage` |
-| `import_files` | `{ paths: string[] }` | `ImportReport` |
-| `copy_images` | `{ ids, destination, overwrite, allowSystemDirs }` | `CopyReport` |
-| `plan_similar_folders` | `{ imageIds }` | `SimilarFoldersPlan` (dry run) |
-| `copy_image_groups` | `{ groups, destination, overwrite, allowSystemDirs }` | `CopyGroupsReport` |
-| `list_images` | `{ limit, offset }` | `ImageRecord[]` |
+| Command                                                                                  | Arguments                                             | Returns                                                      |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------ |
+| `search_images`                                                                          | `{ query: SearchQuery }` (`mode` optional)            | `SearchPage`                                                 |
+| `import_files`                                                                           | `{ paths: string[] }`                                 | `ImportReport`                                               |
+| `copy_images`                                                                            | `{ ids, destination, overwrite, allowSystemDirs }`    | `CopyReport`                                                 |
+| `plan_similar_folders`                                                                   | `{ imageIds }`                                        | `SimilarFoldersPlan` (dry run)                               |
+| `copy_image_groups`                                                                      | `{ groups, destination, overwrite, allowSystemDirs }` | `CopyGroupsReport`                                           |
+| `list_photo_locations`                                                                   | —                                                     | `PhotoLocation[]` (drives, removable media, picture folders) |
+| `list_external_images`                                                                   | `{ folder, limit?, offset? }`                         | `ExternalListing` (read-only)                                |
+| `get_external_thumbnail`                                                                 | `{ path }`                                            | data URL (256px JPEG)                                        |
+| `get_external_data_url`                                                                  | `{ path }`                                            | data URL (full size)                                         |
+| `list_images`                                                                            | `{ limit, offset }`                                   | `ImageRecord[]`                                              |
+| `face_models_status`                                                                     | —                                                     | `FaceModelsStatus` (YuNet + SFace on disk?)                  |
+| `download_face_models`                                                                   | —                                                     | `FaceModelsStatus` (≈39 MB, emits `face-model-progress`)     |
+| `read_face_model`                                                                        | `{ kind }`                                            | raw ONNX bytes for the webview                               |
+| `get_face_status` / `set_face_search_enabled`                                            | `{ enabled }`                                         | `FaceStatus`                                                 |
+| `list_images_for_face_scan` / `save_face_scan`                                           | `{ limit? }` / `{ imageId, faces }`                   | pending photos / stored face ids                             |
+| `get_image_faces` / `search_by_face` / `search_by_face_id`                               | see `docs/face-search.md`                             | faces, `FaceMatch[]`                                         |
+| `rebuild_face_people` / `list_face_people` / `rename_face_person` / `delete_face_person` | —                                                     | People clustering and naming                                 |
+| `clear_face_index`                                                                       | —                                                     | wipes faces/people; photos untouched                         |
 
 Typed wrappers live in `src/tauri/commands.ts`; mirrored types in
 `src/lib/db/types.ts`. Registered in `src-tauri/src/lib.rs`.
@@ -158,7 +206,9 @@ Typed wrappers live in `src/tauri/commands.ts`; mirrored types in
 ## Permission and safety model
 
 - No new Tauri capability: upload uses `dialog:default` (already allow-listed) and
-  indexing; copy uses standard Rust filesystem APIs inside the app process.
+  indexing; copy and pendrive browsing use standard Rust filesystem APIs inside
+  the app process. Browsing is read-only: no file operation ever writes to the
+  external device.
 - The app never deletes or rewrites an original. Copy is the only write path, and
   only into a folder the user picked.
 - System-level destinations are gated behind an explicit confirmation, and write

@@ -1,3 +1,4 @@
+pub mod faces;
 pub mod groups;
 pub mod hybrid;
 pub mod migrations;

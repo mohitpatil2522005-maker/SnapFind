@@ -303,51 +303,64 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
         </div>
       </div>
 
-      {/* --- Models --------------------------------------------------------- */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 space-y-4">
-        <label className="block">
-          <span className="text-sm font-medium">{t('ai.textModelLabel')}</span>
-          <select
-            value={status?.textModel ?? TEXT_MODELS[0].id}
-            onChange={(e) => void chooseModel('jina_text_model', e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-          >
-            {TEXT_MODELS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium">{t('ai.imageModelLabel')}</span>
-          <select
-            value={status?.imageModel ?? IMAGE_MODELS[0].id}
-            onChange={(e) => void chooseModel('jina_omni_model', e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-          >
-            {IMAGE_MODELS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium">{t('ai.rerankerModelLabel')}</span>
-          <select
-            value={status?.rerankerModel ?? RERANKER_MODELS[0].id}
-            onChange={(e) => void chooseModel('jina_reranker_model', e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-          >
-            {RERANKER_MODELS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {/* --- Models (advanced, collapsed by default) ------------------------ */}
+      <details
+        className="group rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"
+        data-testid="jina-advanced-models"
+      >
+        <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium text-slate-700 dark:text-slate-200">
+          <span>{t('ai.advancedModels')}</span>
+          <span className="text-xs text-slate-400 group-open:hidden">▾</span>
+          <span className="hidden text-xs text-slate-400 group-open:inline">▴</span>
+        </summary>
+        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          {t('ai.advancedModelsHint')}
+        </p>
+        <div className="mt-3 space-y-4">
+          <label className="block">
+            <span className="text-sm font-medium">{t('ai.textModelLabel')}</span>
+            <select
+              value={status?.textModel ?? TEXT_MODELS[0].id}
+              onChange={(e) => void chooseModel('jina_text_model', e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            >
+              {TEXT_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="text-sm font-medium">{t('ai.imageModelLabel')}</span>
+            <select
+              value={status?.imageModel ?? IMAGE_MODELS[0].id}
+              onChange={(e) => void chooseModel('jina_omni_model', e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            >
+              {IMAGE_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="text-sm font-medium">{t('ai.rerankerModelLabel')}</span>
+            <select
+              value={status?.rerankerModel ?? RERANKER_MODELS[0].id}
+              onChange={(e) => void chooseModel('jina_reranker_model', e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            >
+              {RERANKER_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </details>
 
       {/* --- Index ---------------------------------------------------------- */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">

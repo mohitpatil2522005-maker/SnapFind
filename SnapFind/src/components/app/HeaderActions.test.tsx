@@ -12,6 +12,7 @@ function renderActions(overrides: Partial<React.ComponentProps<typeof HeaderActi
   const onToggleTheme = vi.fn();
   const onOpenSettings = vi.fn();
   const onToggleGroups = vi.fn();
+  const onToggleFaces = vi.fn();
   render(
     <I18nProvider locale="en">
       <HeaderActions
@@ -21,11 +22,13 @@ function renderActions(overrides: Partial<React.ComponentProps<typeof HeaderActi
         onOpenSettings={onOpenSettings}
         onToggleGroups={onToggleGroups}
         groupsOpen={false}
+        facesOpen={false}
+        onToggleFaces={onToggleFaces}
         {...overrides}
       />
     </I18nProvider>,
   );
-  return { onToggleTheme, onOpenSettings, onToggleGroups };
+  return { onToggleTheme, onOpenSettings, onToggleGroups, onToggleFaces };
 }
 
 describe('HeaderActions', () => {

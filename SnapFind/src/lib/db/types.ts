@@ -119,6 +119,34 @@ export interface CopyGroupsRequest {
 }
 
 // ---------------------------------------------------------------------------
+// External browsing (pendrive / any folder, read-only)
+// ---------------------------------------------------------------------------
+
+export type PhotoLocationKind = 'drive' | 'removable' | 'pictures' | 'desktop' | 'downloads';
+
+export interface PhotoLocation {
+  path: string;
+  label: string;
+  kind: PhotoLocationKind;
+}
+
+export interface ExternalImage {
+  path: string;
+  name: string;
+  size: number;
+  modifiedAt: number;
+}
+
+export interface ExternalListing {
+  folder: string;
+  parent: string | null;
+  folders: string[];
+  images: ExternalImage[];
+  /** Total images in the folder, before paging. */
+  total: number;
+}
+
+// ---------------------------------------------------------------------------
 // OCR
 // ---------------------------------------------------------------------------
 
@@ -410,4 +438,97 @@ export interface EmbeddingProgress {
   processed: number;
   total: number;
   failed: number;
+}
+
+// ---------------------------------------------------------------------------
+// Face search (local YuNet + SFace, see docs/face-search.md)
+// ---------------------------------------------------------------------------
+
+/** One detected face, box and landmarks normalised to 0..1 of the image. */
+export interface FaceBox {
+  id: string;
+  imageId: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  detScore: number;
+}
+
+/** A face as sent from the webview to be stored. */
+export interface NewFace {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  detScore: number;
+  /** 128 numbers, L2-normalised. */
+  embedding: number[];
+}
+
+export interface FaceStatus {
+  enabled: boolean;
+  threshold: number;
+  totalImages: number;
+  scannedImages: number;
+  pendingImages: number;
+  faces: number;
+  people: number;
+}
+
+export interface FaceMatch {
+  faceId: string;
+  imageId: string;
+  similarity: number;
+  image: ImageRecord;
+}
+
+export interface FacePerson {
+  id: string;
+  /** Null until the user names the person. */
+  name: string | null;
+  /** `auto` clusters get renamed as the collection grows, `manual` are pinned. */
+  kind: string;
+  faces: number;
+  images: number;
+  coverFaceId: string | null;
+  coverImageId: string | null;
+  /** Box of the cover face inside `coverImageId`, for the crop preview. */
+  cover: FaceBox | null;
+}
+
+export interface PeopleReport {
+  threshold: number;
+  people: number;
+  facesGrouped: number;
+  facesAlone: number;
+}
+
+export interface FaceModelInfo {
+  kind: string;
+  installed: boolean;
+  bytes: number;
+  expectedBytes: number;
+  license: string;
+  sourceUrl: string;
+}
+
+export interface FaceModelsStatus {
+  yunet: FaceModelInfo;
+  sface: FaceModelInfo;
+  ready: boolean;
+}
+
+export interface FaceModelProgress {
+  kind: string;
+  downloaded: number;
+  total: number;
+  done: boolean;
+  error: string | null;
+}
+
+/** Result of `list_face_overview`: a photo plus the faces found in it. */
+export interface FaceOverview {
+  image: ImageRecord;
+  faces: FaceBox[];
 }

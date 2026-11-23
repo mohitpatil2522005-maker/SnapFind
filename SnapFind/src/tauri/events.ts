@@ -6,11 +6,13 @@ import type {
   CaptureRequest,
   CaptureError,
   EmbeddingProgress,
+  FaceModelProgress,
   IndexProgress,
   OcrProgress,
 } from '@/lib/db/types';
 
 export const INDEX_PROGRESS_EVENT = 'index-progress';
+export const FACE_MODEL_PROGRESS_EVENT = 'face-model-progress';
 export const OCR_PROGRESS_EVENT = 'ocr-progress';
 export const EMBEDDING_PROGRESS_EVENT = 'embedding-progress';
 export const FILENAME_SUGGESTIONS_EVENT = 'filename-suggestions';
@@ -61,4 +63,11 @@ export function listenSearchSummoned(handler: () => void): Promise<UnlistenFn> {
 
 export function listenSettingsSummoned(handler: () => void): Promise<UnlistenFn> {
   return listen(SETTINGS_SUMMONED_EVENT, () => handler());
+}
+
+/** Download progress of the local face models (YuNet + SFace). */
+export function listenFaceModelProgress(
+  handler: (payload: FaceModelProgress) => void,
+): Promise<UnlistenFn> {
+  return listen<FaceModelProgress>(FACE_MODEL_PROGRESS_EVENT, (event) => handler(event.payload));
 }

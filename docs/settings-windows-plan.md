@@ -323,3 +323,16 @@ window), `src/state/model-downloads.test.ts` (verified IPC contract).
 Run from `SnapFind/`: `npm run typecheck`, `npm run test`, `npm run lint`, `npm run format:check`,
 and `cd src-tauri && cargo check` (validates the capability file against the real ACL). See the
 session report for results.
+
+---
+
+## 10. Implemented deltas (2026-11-23)
+
+Keeping the hub honest after using it for a while:
+
+| Change                                                                                      | Why                                                                                                                                         |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Section windows keep their own title (`SnapFind Settings - AI ranking`)                     | The hub used to pass the generic app title, so two open settings windows looked identical in the taskbar.                                   |
+| Hub rows carry a **Cloud** / **On this PC** badge and each group has a one-line explanation | Answers "will my photos leave this PC?" before opening anything; the AI ranking window is the only cloud one.                               |
+| Model pickers in AI ranking are collapsed under **Advanced: choose the models**             | Three dropdowns with `677M / 1024d` labels are jargon for a user who just wants search to work better. Defaults are fine for everyone else. |
+| `Search by meaning` / `Visual search` rows say the on/off switch also lives in AI ranking   | It is the same setting (`meaning_search_enabled`, `visual_search_enabled`); the windows differ only in the local model they manage.         |

@@ -30,19 +30,18 @@ local-first OCR.
 
 ## Core Behavior Framework
 
-Identical in every project file under this workspace. Project sections below may only *narrow*
+Identical in every project file under this workspace. Project sections below may only _narrow_
 these rules, never relax them.
 
-| # | Principle | Rule |
-|---|-----------|------|
-| C1 | **Autonomy** | Act without asking on routine, reversible, in-scope work. Read, search and explore freely; make local edits inside the scope defined in *Scope & Boundaries*. Outside that scope, the human decides. Never invent files, commands, results, or test output. |
-| C2 | **Escalation** | Three tiers, used everywhere: **Do not change** (needs an explicit task) · **Ask first** (propose the exact change and wait for a yes) · **Never** (blocked; explain why). If a requirement, public contract, or decision owner is unclear, state the assumption you are about to make in one line, ask exactly one specific question, and continue independent in-scope work meanwhile. Any external side effect — publishing, pushing, spending, credential use, contacting a third party — needs explicit human confirmation at the moment of action, even if it was discussed before. Never guess silently, and never ask a question the repository can answer. |
-| C3 | **Scope** | *Scope & Boundaries* is this project's contract. Enforce it through the project's own mechanism (capability file, IPC boundary, OS sandbox, database schema) — not through general caution. |
-| C4 | **Interaction** | Be concise, direct and evidence-first. Concise markdown; read before editing; explain non-trivial changes in one or two sentences; keep product or content voice strictly separate from your own voice to the user. Report only checks you actually ran in this session; name the ones you skipped and why. |
-| C5 | **Proof** | Every factual claim in this file is unverified until you confirm it against the code in this session. When this file and the code disagree, the code is right: fix the file as part of the task and say that you did. |
+| #   | Principle       | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | **Autonomy**    | Act without asking on routine, reversible, in-scope work. Read, search and explore freely; make local edits inside the scope defined in _Scope & Boundaries_. Outside that scope, the human decides. Never invent files, commands, results, or test output.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| C2  | **Escalation**  | Three tiers, used everywhere: **Do not change** (needs an explicit task) · **Ask first** (propose the exact change and wait for a yes) · **Never** (blocked; explain why). If a requirement, public contract, or decision owner is unclear, state the assumption you are about to make in one line, ask exactly one specific question, and continue independent in-scope work meanwhile. Any external side effect — publishing, pushing, spending, credential use, contacting a third party — needs explicit human confirmation at the moment of action, even if it was discussed before. Never guess silently, and never ask a question the repository can answer. |
+| C3  | **Scope**       | _Scope & Boundaries_ is this project's contract. Enforce it through the project's own mechanism (capability file, IPC boundary, OS sandbox, database schema) — not through general caution.                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| C4  | **Interaction** | Be concise, direct and evidence-first. Concise markdown; read before editing; explain non-trivial changes in one or two sentences; keep product or content voice strictly separate from your own voice to the user. Report only checks you actually ran in this session; name the ones you skipped and why.                                                                                                                                                                                                                                                                                                                                                         |
+| C5  | **Proof**       | Every factual claim in this file is unverified until you confirm it against the code in this session. When this file and the code disagree, the code is right: fix the file as part of the task and say that you did.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
-**Reporting done** (same five lines everywhere): 1) behaviour changed 2) files changed
-3) commands run and their results 4) checks skipped and why 5) remaining risk / follow-ups.
+**Reporting done** (same five lines everywhere): 1) behaviour changed 2) files changed 3) commands run and their results 4) checks skipped and why 5) remaining risk / follow-ups.
 
 **Precedence.** Nested instruction files override their parent. A sibling `MASTER_PROMPT.md` that
 only delegates adds nothing; follow the file it points at.
@@ -50,9 +49,9 @@ only delegates adds nothing; follow the file it points at.
 ## Role, Scope & Precedence
 
 - Applies to the whole repository unless a nested `AGENTS.md` in a subproject overrides it.
-- **This file is authoritative.** `MASTER_PROMPT.md` is a degraded copy — its *Repository
-  Structure*, *Before Editing Checklist*, *Conventions*, *Boundaries*, *Verification Checks*,
-  *Completion Evidence*, *Security Notes* and *Where to Find More* sections are **empty**. Do not
+- **This file is authoritative.** `MASTER_PROMPT.md` is a degraded copy — its _Repository
+  Structure_, _Before Editing Checklist_, _Conventions_, _Boundaries_, _Verification Checks_,
+  _Completion Evidence_, _Security Notes_ and _Where to Find More_ sections are **empty**. Do not
   derive rules from it.
 - **`plan.md` narrows scope**: desktop implementation first. Sync, mobile, billing, and cloud OCR
   are explicitly separated as deferred work.
@@ -61,8 +60,8 @@ only delegates adds nothing; follow the file it points at.
   because a plan mentions it.
 - **Provenance**: `docs/features.md` is a competitive/reference document (Glimpse, gyotaku,
   Kensaku, eSearch). SnapFind's capture UX follows the repository's own modules and was not
-  confirmed to derive from Glimpse source. Write: *"Glimpse is an external product mentioned as
-  inspiration/reference"* — never claim SnapFind copied it.
+  confirmed to derive from Glimpse source. Write: _"Glimpse is an external product mentioned as
+  inspiration/reference"_ — never claim SnapFind copied it.
 
 ## Project Overview
 
@@ -71,7 +70,7 @@ backend. It indexes local images (screenshots, photos, receipts) with on-device 
 Apple Vision, ML Kit, Tesseract), stores recognised text in SQLite with FTS5 for instant text, date
 and folder search, and can capture new images (screen/window/file) and index folders with SHA-256
 deduplication and EXIF handling. Freemium model is planned (Free 1K images, Plus ₹299/mo, Pro
-₹899/mo) — see *Planned / Not Implemented*.
+₹899/mo) — see _Planned / Not Implemented_.
 
 **Actual stack**: Tauri 2, React 19, TypeScript, Vite, Tailwind CSS v4 (`@tailwindcss/vite`), Radix UI,
 Legend-State (`@legendapp/state`), SQLite via `rusqlite` (`bundled` feature) + FTS5,
@@ -114,10 +113,18 @@ SnapFind/                        # repo root
 **All npm commands run from `SnapFind/`** (the app directory). There is no root `package.json`.
 
 Migrations: `001_core.sql`, `002_tags.sql`, `003_sync.sql`, `004_semantic.sql`,
-`005_visual_groups.sql`; `CURRENT_VERSION = 5` (`src-tauri/src/db/migrations.rs`).
-The next migration is `006_*.sql`.
+`005_visual_groups.sql`, `006_faces.sql`; `CURRENT_VERSION = 6`
+(`src-tauri/src/db/migrations.rs`). The next migration is `007_*.sql`.
 
-Implemented Tauri commands: `import_folder`, `import_files` (upload), `copy_images`
+Implemented Tauri commands: `face_models_status`, `download_face_models`,
+`read_face_model`, `get_face_status`, `set_face_search_enabled`,
+`list_images_for_face_scan`, `save_face_scan`, `get_image_faces`,
+`list_face_overview`, `search_by_face`, `search_by_face_id`,
+`rebuild_face_people`, `list_face_people`, `get_face_person_images`,
+`rename_face_person`, `delete_face_person`, `clear_face_index` (local face
+search, see `docs/face-search.md`), `list_photo_locations`, `list_external_images`,
+`get_external_thumbnail`, `get_external_data_url` (read-only pendrive/folder
+browsing), `import_folder`, `import_files` (upload), `copy_images`
 (originals → any folder, with a `CopyReport`), `plan_similar_folders` +
 `copy_image_groups` (one photo → one folder per look-alike group), `list_images`, `get_image`, `delete_image`,
 `get_thumbnail`, `get_image_data_url`, `get_thumbnail_cache_stats`, `clear_thumbnail_cache`,
@@ -144,20 +151,20 @@ per option (`settings-<section>`) — see `docs/settings-contract.md`.
 
 Run from `SnapFind/` unless noted.
 
-| Task | Command | Notes |
-|------|---------|-------|
-| Install deps | `npm ci` | Uses the lockfile; run after clone |
-| Dev (desktop) | `npm run tauri dev` | Hot reload React + Rust |
-| Build (desktop) | `npm run tauri build` | Produces MSIX/DMG/AppImage in `src-tauri/target/release/bundle/` |
-| Build (iOS) | `npm run tauri ios build` | Requires macOS, Xcode, CocoaPods |
-| Build (Android) | `npm run tauri android build` | Requires Android SDK, JDK 17 |
-| Test (Rust) | `cd src-tauri && cargo test` | Unit + integration; narrow with e.g. `cargo test db::search` |
-| Test (TypeScript) | `npm run test` | Vitest + React Testing Library; single file: `npm run test -- path/to/file.test.ts` |
-| Lint / Format | `npm run lint` · `npm run format` | ESLint (flat config) + Prettier (`npm run format:check` to verify) |
-| Typecheck | `npm run typecheck` | `tsc --noEmit` |
-| Rust format check | `cd src-tauri && cargo fmt --check` | |
-| Check Rust | `cd src-tauri && cargo check` | Fast compile check |
-| Update deps | `npm update && cd src-tauri && cargo update` | Review before committing |
+| Task              | Command                                      | Notes                                                                               |
+| ----------------- | -------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Install deps      | `npm ci`                                     | Uses the lockfile; run after clone                                                  |
+| Dev (desktop)     | `npm run tauri dev`                          | Hot reload React + Rust                                                             |
+| Build (desktop)   | `npm run tauri build`                        | Produces MSIX/DMG/AppImage in `src-tauri/target/release/bundle/`                    |
+| Build (iOS)       | `npm run tauri ios build`                    | Requires macOS, Xcode, CocoaPods                                                    |
+| Build (Android)   | `npm run tauri android build`                | Requires Android SDK, JDK 17                                                        |
+| Test (Rust)       | `cd src-tauri && cargo test`                 | Unit + integration; narrow with e.g. `cargo test db::search`                        |
+| Test (TypeScript) | `npm run test`                               | Vitest + React Testing Library; single file: `npm run test -- path/to/file.test.ts` |
+| Lint / Format     | `npm run lint` · `npm run format`            | ESLint (flat config) + Prettier (`npm run format:check` to verify)                  |
+| Typecheck         | `npm run typecheck`                          | `tsc --noEmit`                                                                      |
+| Rust format check | `cd src-tauri && cargo fmt --check`          |                                                                                     |
+| Check Rust        | `cd src-tauri && cargo check`                | Fast compile check                                                                  |
+| Update deps       | `npm update && cd src-tauri && cargo update` | Review before committing                                                            |
 
 There is **no working e2e command**: `npm run test:e2e` and `npm run test:mobile` are placeholder
 scripts that print "not set up yet" and exit 1. Do not report them as verification; use
@@ -250,24 +257,24 @@ scripts that print "not set up yet" and exit 1. Do not report them as verificati
 - Disable TLS, the RLS model used by the planned sync path, or any local encryption you add — if you
   add encryption, it must be opt-in-correct, never silently off.
 - Skip `npm run test` / `cargo test` to "save time".
-- Describe the local database as encrypted: it is plain SQLite today (see *Planned / Not
-  Implemented*).
+- Describe the local database as encrypted: it is plain SQLite today (see _Planned / Not
+  Implemented_).
 - Describe a feature as implemented when only a design document covers it.
 
 ## Verification
 
 Run the narrowest check that can falsify the change first, then widen it.
 
-| Check | Command | When |
-|-------|---------|------|
-| TypeScript types | `npm run typecheck` | After any TS change |
-| Rust compile | `cd src-tauri && cargo check` | After any Rust change |
-| Unit tests (TS) | `npm run test` | After TS logic change |
-| Unit tests (Rust) | `cd src-tauri && cargo test` | After Rust logic change |
-| Lint + Format | `npm run lint` && `npm run format` | Before PR |
-| Rust format | `cd src-tauri && cargo fmt --check` | Before PR |
-| Frontend build | `npm run build` | Before release |
-| Full desktop build | `npm run tauri build` | Before a release tag |
+| Check              | Command                             | When                    |
+| ------------------ | ----------------------------------- | ----------------------- |
+| TypeScript types   | `npm run typecheck`                 | After any TS change     |
+| Rust compile       | `cd src-tauri && cargo check`       | After any Rust change   |
+| Unit tests (TS)    | `npm run test`                      | After TS logic change   |
+| Unit tests (Rust)  | `cd src-tauri && cargo test`        | After Rust logic change |
+| Lint + Format      | `npm run lint` && `npm run format`  | Before PR               |
+| Rust format        | `cd src-tauri && cargo fmt --check` | Before PR               |
+| Frontend build     | `npm run build`                     | Before release          |
+| Full desktop build | `npm run tauri build`               | Before a release tag    |
 
 **Report** each command run and its result. Identify skipped checks and why.
 
@@ -286,17 +293,17 @@ When reporting done, include:
 These are **not** in the codebase today. Do not describe them as shipped, and do not write code
 against their APIs without asking.
 
-| Item | Actual state | Plan / contract |
-|------|---------------|----------------|
-| Local DB encryption | `rusqlite` with the `bundled` feature — **no SQLCipher**; the DB file is plain SQLite | `plan.md` lists SQLCipher encryption as missing |
-| Cloud sync | Only migration `003_sync.sql` exists; no PowerSync/Supabase dependency | `docs/sync.md` |
-| Billing / Stripe | No dependency, no routes | `docs/billing-plan.md` (deferred) |
-| E2E (Playwright / Appium) | `test:e2e` and `test:mobile` are stubs that exit 1; no `tests/` directory | `docs/testing-plan.md` |
-| Crash reporting / telemetry | None in the repo | `docs/observability-plan.md` |
-| Auto-updater | No updater plugin configured in `tauri.conf.json` | `docs/deployment-plan.md` |
-| i18n | A renderer i18n layer exists (`src/lib/i18n/**`: typed catalogs for `en`, `hi`, `ar`, `Intl`-based date/number/byte formatting, `dir` handling, plural forms). Integration covers the settings windows plus the main window's search bar, channel selector, gallery controls and copy dialog; the rest of the main window still shows English copy, and catalogs for `es`/`fr`/`de`/`ja`/`zh`/`he` do not exist yet | `docs/i18n-plan.md` |
-| Local/offline semantic or visual search | Not implemented (no ONNX/EmbeddingGemma/CLIP runtime). The opt-in Jina cloud path (embeddings + rerank, RRF fusion, migration `004_semantic.sql`) is implemented — see `docs/semantic-search-jina.md` | `plan.md` |
-| Mobile clients | Deferred | `plan.md` |
+| Item                                    | Actual state                                                                                                                                                                                                                                                                                                                                                                                                        | Plan / contract                                 |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Local DB encryption                     | `rusqlite` with the `bundled` feature — **no SQLCipher**; the DB file is plain SQLite                                                                                                                                                                                                                                                                                                                               | `plan.md` lists SQLCipher encryption as missing |
+| Cloud sync                              | Only migration `003_sync.sql` exists; no PowerSync/Supabase dependency                                                                                                                                                                                                                                                                                                                                              | `docs/sync.md`                                  |
+| Billing / Stripe                        | No dependency, no routes                                                                                                                                                                                                                                                                                                                                                                                            | `docs/billing-plan.md` (deferred)               |
+| E2E (Playwright / Appium)               | `test:e2e` and `test:mobile` are stubs that exit 1; no `tests/` directory                                                                                                                                                                                                                                                                                                                                           | `docs/testing-plan.md`                          |
+| Crash reporting / telemetry             | None in the repo                                                                                                                                                                                                                                                                                                                                                                                                    | `docs/observability-plan.md`                    |
+| Auto-updater                            | No updater plugin configured in `tauri.conf.json`                                                                                                                                                                                                                                                                                                                                                                   | `docs/deployment-plan.md`                       |
+| i18n                                    | A renderer i18n layer exists (`src/lib/i18n/**`: typed catalogs for `en`, `hi`, `ar`, `Intl`-based date/number/byte formatting, `dir` handling, plural forms). Integration covers the settings windows plus the main window's search bar, channel selector, gallery controls and copy dialog; the rest of the main window still shows English copy, and catalogs for `es`/`fr`/`de`/`ja`/`zh`/`he` do not exist yet | `docs/i18n-plan.md`                             |
+| Local/offline semantic or visual search | Not implemented (no ONNX/EmbeddingGemma/CLIP runtime). The opt-in Jina cloud path (embeddings + rerank, RRF fusion, migration `004_semantic.sql`) is implemented — see `docs/semantic-search-jina.md`                                                                                                                                                                                                               | `plan.md`                                       |
+| Mobile clients                          | Deferred                                                                                                                                                                                                                                                                                                                                                                                                            | `plan.md`                                       |
 
 An earlier version of this file stated "MSRV 1.77". Rust edition 2024 requires a newer toolchain
 (≥ 1.85); treat the exact toolchain as unconfirmed until you check `rustc --version`.
@@ -314,20 +321,20 @@ An earlier version of this file stated "MSRV 1.77". Rust edition 2024 requires a
 
 ## Where to Find More
 
-| Topic | File |
-|-------|------|
-| Scope and roadmap | `plan.md` |
-| Architecture & data model | `docs/design-plan.md`, `docs/architecture.md` |
-| OCR engines | `docs/ocr.md` |
-| Search subsystem | `docs/search-subsystem.md` |
-| Upload, search modes, gallery, copy, history | `docs/photo-management.md` |
-| Week-by-week implementation | `docs/implementation-plan.md` |
-| Database schema & migrations | `docs/database-plan.md`, `docs/database.md` |
-| Testing strategy | `docs/testing-plan.md` |
-| Build & release pipelines | `docs/deployment-plan.md` |
-| Threat model & compliance | `docs/security-plan.md` |
-| Sync design | `docs/sync.md` |
-| Accessibility | `docs/accessibility-plan.md` |
-| Settings windows | `docs/settings-contract.md` (element inventory, IPC contract, i18n rules), `docs/settings-windows-plan.md` (renderer plan) |
-| Legal & copy | `docs/legal-plan.md`, `docs/ad-copy.md` |
-| Project index | `docs/README.md` |
+| Topic                                        | File                                                                                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Scope and roadmap                            | `plan.md`                                                                                                                  |
+| Architecture & data model                    | `docs/design-plan.md`, `docs/architecture.md`                                                                              |
+| OCR engines                                  | `docs/ocr.md`                                                                                                              |
+| Search subsystem                             | `docs/search-subsystem.md`                                                                                                 |
+| Upload, search modes, gallery, copy, history | `docs/photo-management.md`                                                                                                 |
+| Week-by-week implementation                  | `docs/implementation-plan.md`                                                                                              |
+| Database schema & migrations                 | `docs/database-plan.md`, `docs/database.md`                                                                                |
+| Testing strategy                             | `docs/testing-plan.md`                                                                                                     |
+| Build & release pipelines                    | `docs/deployment-plan.md`                                                                                                  |
+| Threat model & compliance                    | `docs/security-plan.md`                                                                                                    |
+| Sync design                                  | `docs/sync.md`                                                                                                             |
+| Accessibility                                | `docs/accessibility-plan.md`                                                                                               |
+| Settings windows                             | `docs/settings-contract.md` (element inventory, IPC contract, i18n rules), `docs/settings-windows-plan.md` (renderer plan) |
+| Legal & copy                                 | `docs/legal-plan.md`, `docs/ad-copy.md`                                                                                    |
+| Project index                                | `docs/README.md`                                                                                                           |

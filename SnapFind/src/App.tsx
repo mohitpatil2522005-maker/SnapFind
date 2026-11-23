@@ -5,6 +5,7 @@
 //! status and the image detail dialog.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSelector } from '@legendapp/state/react';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 
@@ -25,7 +26,7 @@ import { useOcrQueue } from '@/hooks/use-ocr';
 import { useCapture } from '@/hooks/use-capture';
 
 import { Button } from '@/components/ui/button';
-import { FolderPlusIcon, DriveIcon } from '@/components/ui/icons';
+import { FolderPlusIcon } from '@/components/ui/icons';
 import { HeaderActions } from '@/components/app/HeaderActions';
 import { useTheme } from '@/lib/use-theme';
 import { useI18n } from '@/lib/i18n';
@@ -39,8 +40,11 @@ import { EmptyLibrary } from '@/components/image-grid/EmptyLibrary';
 import { PhotoSelectionBar } from '@/components/library/PhotoSelectionBar';
 import { CopyPhotosDialog } from '@/components/library/CopyPhotosDialog';
 import { GroupCopyDialog } from '@/components/library/GroupCopyDialog';
-import { PendriveBrowser } from '@/components/library/PendriveBrowser';
+import { ExternalBrowser, OpenExternalBrowserButton } from '@/components/library/ExternalBrowser';
+import { FacesView } from '@/components/faces/FacesView';
+import { faces$, refreshFaceStatus, searchByFaceId } from '@/state/faces';
 import { openCopyDialog } from '@/state/copy';
+import { closeExternalBrowser } from '@/state/external';
 import { openGroupCopy } from '@/state/group-copy';
 import { ImageDetail } from '@/components/image-detail/ImageDetail';
 import { OcrQueuePanel } from '@/components/settings/OcrQueuePanel';
@@ -69,8 +73,9 @@ export default function App() {
 
   const [selected, setSelected] = useState<ImageRecord | null>(null);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
-const [showGroups, setShowGroups] = useState(false);
-  const [showPendrive, setShowPendrive] = useState(false);
+  const [showGroups, setShowGroups] = useState(false);
+  const [showFaces, setShowFaces] = useState(false);
+  const faceSearchEnabled = useSelector(() => faces$.enabled.get());
   const [folders, setFolders] = useState<FolderInfo[]>([]);
   const [stats, setStats] = useState<LibraryStats | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -83,6 +88,9 @@ const [showGroups, setShowGroups] = useState(false);
     void listSearchFolders()
       .then(setFolders)
       .catch(() => setFolders([]));
+    // Face search is opt-in; a cheap status read just tells the UI whether the
+    // "People" view has anything to work with (no model is loaded here).
+    void refreshFaceStatus();
   }, [refresh]);
 
   // Import progress events from the backend scanner.
@@ -133,15 +141,27 @@ const [showGroups, setShowGroups] = useState(false);
     };
   }, [capture, searchInputRef]);
 
-  // When the OCR queue drains, newly indexed images change the header's
-  // "X images · Y searchable" counts — refresh the stats.
+  // The header's "X images · Y searchable" counts must follow reality: a folder
+  // import or the watcher can add thousands of photos while the window is open.
+  // Refresh when the library size changes and, while OCR is chewing through the
+  // queue, every 25 images instead of on every single event.
+  const refreshStats = useCallback(() => {
+    void getStats()
+      .then(setStats)
+      .catch(() => undefined);
+  }, []);
+
   useEffect(() => {
-    if (ocr.progress?.status === 'done') {
-      void getStats()
-        .then(setStats)
-        .catch(() => undefined);
+    refreshStats();
+  }, [items.length, refreshStats]);
+
+  useEffect(() => {
+    if (!ocr.progress) return;
+    const { status, processed } = ocr.progress;
+    if (status === 'done' || (status === 'processing' && processed % 25 === 0)) {
+      refreshStats();
     }
-  }, [ocr.progress]);
+  }, [ocr.progress, refreshStats]);
 
   const chooseFolder = useCallback(async () => {
     const selectedPath = await openDialog({
@@ -265,7 +285,14 @@ const [showGroups, setShowGroups] = useState(false);
             onToggleGroups={() => {
               // Photo groups are their own view; leave any search first.
               search.clearVisual();
+              setShowFaces(false);
               setShowGroups((value) => !value);
+            }}
+            facesOpen={showFaces}
+            onToggleFaces={() => {
+              search.clearVisual();
+              setShowGroups(false);
+              setShowFaces((value) => !value);
             }}
           >
             <Button
@@ -287,17 +314,9 @@ const [showGroups, setShowGroups] = useState(false);
               <FolderPlusIcon className="size-4" />
               {importing ? t('library.uploading') : t('library.upload')}
             </Button>
+            <OpenExternalBrowserButton />
             <Button size="sm" onClick={() => void chooseFolder()} disabled={importing}>
               {importing ? 'Importing…' : 'Import folder'}
-            </Button>
-<Button
-              size="sm"
-              variant={showPendrive ? 'primary' : 'secondary'}
-              onClick={() => setShowPendrive((v) => !v)}
-              title={t('pendrive.removableDrives')}
-            >
-              <DriveIcon className="size-4" />
-              <span className="hidden sm:inline">{t('pendrive.removableDrives')}</span>
             </Button>
           </HeaderActions>
         </div>
@@ -322,19 +341,6 @@ const [showGroups, setShowGroups] = useState(false);
             folders={folders}
             onChange={search.setFilter}
           />
-          {showPendrive && (
-            <div className="mx-auto w-full max-w-7xl px-4 py-2 border-t border-slate-200 dark:border-slate-700">
-              <PendriveBrowser
-                showOnlyRemovable
-                onSelectAsDestination={(path) => {
-                  setShowPendrive(false);
-                  if (selectedIds.size > 0) {
-                    openCopyDialog([...selectedIds], path);
-                  }
-                }}
-              />
-            </div>
-          )}
         </div>
       </header>
 
@@ -375,6 +381,11 @@ const [showGroups, setShowGroups] = useState(false);
             onLoadMore={() => void search.loadMore()}
             onSelect={(result) => void openSearchResult(result)}
           />
+        ) : showFaces ? (
+          <FacesView
+            refreshToken={stats?.totalImages ?? 0}
+            onOpenImage={(image) => void setSelected(image)}
+          />
         ) : showGroups ? (
           <GroupsPanel
             refreshToken={stats?.totalImages ?? 0}
@@ -384,6 +395,14 @@ const [showGroups, setShowGroups] = useState(false);
           <EmptyLibrary onImportFolder={(path) => void importFolder(path)} importing={importing} />
         ) : (
           <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {t('library.allPhotos')}
+              </h2>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {t('library.photoCount', { count: stats?.totalImages ?? items.length })}
+              </span>
+            </div>
             <PhotoSelectionBar
               count={selectedIds.size}
               available={items.length}
@@ -424,6 +443,15 @@ const [showGroups, setShowGroups] = useState(false);
           setShowGroups(false);
           void findSimilar(image.id);
         }}
+        faceSearchEnabled={faceSearchEnabled}
+        onSearchFace={(faceId) => {
+          // "Show me every photo of this face": leave the dialog and switch to
+          // the People view with the matches already loaded.
+          setSelected(null);
+          setShowGroups(false);
+          setShowFaces(true);
+          void searchByFaceId(faceId);
+        }}
         onDeleted={() => {
           // ImageDetail performs the delete; refresh the stats and the
           // folder list (no double delete here).
@@ -438,6 +466,14 @@ const [showGroups, setShowGroups] = useState(false);
 
       <CopyPhotosDialog onCopied={() => clearSelection()} />
       <GroupCopyDialog />
+      <ExternalBrowser
+        onUseDriveForCopy={(path) => {
+          // Same promise as the drive panel's "Use for copy": the photos ticked
+          // in the library are copied to this drive.
+          closeExternalBrowser();
+          if (selectedIds.size > 0) openCopyDialog([...selectedIds], path);
+        }}
+      />
       <SuggestionToast />
       <CaptureModal />
     </div>

@@ -97,6 +97,35 @@ describe('capture store', () => {
       enqueueSuggestion(createWatchRequest());
       expect(capture$.error.get()).toBeNull();
     });
+
+    it('keeps one toast per file even when the watcher sees it three times', () => {
+      // Windows fires Create + Modify(Name) + Modify(Data) while a screenshot is
+      // still being written; each event used to arrive with a fresh id.
+      for (const id of ['watch-a', 'watch-b', 'watch-c']) {
+        enqueueSuggestion(
+          createWatchRequest({
+            id,
+            imagePath: '/tmp/Screenshot 2026-11-23 073436.png',
+            suggestions: [{ name: `screenshot-${id}`, reason: 'x', score: 0.5 }],
+          }),
+        );
+      }
+
+      const pending = capture$.pending.get();
+      expect(pending).toHaveLength(1);
+      // The newest request wins, so Apply/Dismiss talk to the live backend id.
+      expect(pending[0].id).toBe('watch-c');
+    });
+
+    it('still stacks different screenshots, capped at three', () => {
+      for (const id of ['a', 'b', 'c', 'd']) {
+        enqueueSuggestion(createWatchRequest({ id, imagePath: `/tmp/shot-${id}.png` }));
+      }
+
+      const pending = capture$.pending.get();
+      expect(pending).toHaveLength(3);
+      expect(pending.map((request) => request.id)).toEqual(['b', 'c', 'd']);
+    });
   });
 
   describe('background analysis updates', () => {
@@ -176,8 +205,8 @@ describe('capture store', () => {
 
   describe('removePending', () => {
     it('removes the pending item by id', () => {
-      const req1 = createWatchRequest({ id: 'watch-1' });
-      const req2 = createWatchRequest({ id: 'watch-2' });
+      const req1 = createWatchRequest({ id: 'watch-1', imagePath: '/tmp/one.png' });
+      const req2 = createWatchRequest({ id: 'watch-2', imagePath: '/tmp/two.png' });
       enqueueSuggestion(req1);
       enqueueSuggestion(req2);
       expect(capture$.pending.get()).toHaveLength(2);

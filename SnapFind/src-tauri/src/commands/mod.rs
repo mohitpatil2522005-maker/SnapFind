@@ -3,6 +3,8 @@
 
 pub mod app;
 pub mod capture;
+pub mod external;
+pub mod faces;
 pub mod images;
 pub mod models;
 pub mod ocr;

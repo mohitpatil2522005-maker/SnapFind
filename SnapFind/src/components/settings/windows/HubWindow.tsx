@@ -25,12 +25,30 @@ import { useSettingsData } from '../useSettingsData';
 
 type HubSection = Exclude<SettingsSection, 'hub'>;
 
-/** Hub categories, in display order. */
-const GROUPS: ReadonlyArray<{ name: MessageKey; sections: readonly HubSection[] }> = [
-  { name: 'hub.group.search', sections: ['visual', 'meaning', 'ai'] },
-  { name: 'hub.group.library', sections: ['folders', 'indexing'] },
-  { name: 'hub.group.app', sections: ['general', 'language', 'about'] },
+/** Hub categories, in display order, each with a one-line explanation. */
+const GROUPS: ReadonlyArray<{
+  name: MessageKey;
+  hint: MessageKey;
+  sections: readonly HubSection[];
+}> = [
+  {
+    name: 'hub.group.search',
+    hint: 'hub.group.search.desc',
+    sections: ['visual', 'meaning', 'ai'],
+  },
+  { name: 'hub.group.library', hint: 'hub.group.library.desc', sections: ['folders', 'indexing'] },
+  { name: 'hub.group.app', hint: 'hub.group.app.desc', sections: ['general', 'language', 'about'] },
 ];
+
+/**
+ * Where the work happens: local model switches vs. the opt-in cloud ranking.
+ * The badge is the fastest answer to "will my photos leave this PC?".
+ */
+const BADGES: Partial<Record<HubSection, { key: MessageKey; cloud: boolean }>> = {
+  visual: { key: 'hub.badge.local', cloud: false },
+  meaning: { key: 'hub.badge.local', cloud: false },
+  ai: { key: 'hub.badge.cloud', cloud: true },
+};
 
 export function HubWindow() {
   const { t } = useI18n();
@@ -84,8 +102,10 @@ export function HubWindow() {
     images: t('folders.imagesIndexed', { count: indexedImages }),
   });
 
+  // No title override: each window must keep its own name ("SnapFind Settings -
+  // AI ranking"), otherwise two open windows look identical in the taskbar.
   const open = (section: HubSection) => () => {
-    void openSettingsWindow(section, { title: t('app.title') });
+    void openSettingsWindow(section, {});
   };
 
   return (
@@ -93,18 +113,37 @@ export function HubWindow() {
       <div className="mt-8 space-y-7">
         {GROUPS.map((group) => (
           <section key={group.name} className="space-y-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-sf-muted">
-              {t(group.name)}
-            </h2>
-            {group.sections.map((kind) => (
-              <SettingRow
-                key={kind}
-                icon={rows[kind].icon}
-                title={rows[kind].title}
-                description={rows[kind].description}
-                onClick={open(kind)}
-              />
-            ))}
+            <div className="space-y-1">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-sf-muted">
+                {t(group.name)}
+              </h2>
+              <p className="text-[13px] text-sf-muted">{t(group.hint)}</p>
+            </div>
+            {group.sections.map((kind) => {
+              const badge = BADGES[kind];
+              return (
+                <div key={kind} className="relative">
+                  <SettingRow
+                    icon={rows[kind].icon}
+                    title={rows[kind].title}
+                    description={rows[kind].description}
+                    onClick={open(kind)}
+                  />
+                  {badge ? (
+                    <span
+                      data-testid={`badge-${kind}`}
+                      className={
+                        badge.cloud
+                          ? 'pointer-events-none absolute right-5 top-5 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                          : 'pointer-events-none absolute right-5 top-5 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                      }
+                    >
+                      {t(badge.key)}
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })}
           </section>
         ))}
       </div>

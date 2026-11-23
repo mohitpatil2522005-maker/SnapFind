@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 
 import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
-import { GearIcon, LayersIcon, MoonIcon, SunIcon } from '@/components/ui/icons';
+import { FaceIcon, GearIcon, LayersIcon, MoonIcon, SunIcon } from '@/components/ui/icons';
 
 export interface HeaderActionsProps {
   /** The theme currently in effect. */
@@ -21,6 +21,8 @@ export interface HeaderActionsProps {
   onOpenSettings: () => void;
   groupsOpen: boolean;
   onToggleGroups: () => void;
+  facesOpen: boolean;
+  onToggleFaces: () => void;
   /** Capture / import buttons, rendered before the divider. */
   children?: ReactNode;
 }
@@ -32,6 +34,8 @@ export function HeaderActions({
   onOpenSettings,
   groupsOpen,
   onToggleGroups,
+  facesOpen,
+  onToggleFaces,
   children,
 }: HeaderActionsProps) {
   const { t } = useI18n();
@@ -50,6 +54,18 @@ export function HeaderActions({
       >
         <LayersIcon className="size-4" />
         <span className="hidden md:inline">{t('header.groups')}</span>
+      </Button>
+
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-pressed={facesOpen}
+        data-testid="toggle-faces"
+        onClick={onToggleFaces}
+        title={t('face.title')}
+      >
+        <FaceIcon className="size-4" />
+        <span className="hidden md:inline">{t('header.faces')}</span>
       </Button>
 
       <span

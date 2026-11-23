@@ -11,6 +11,8 @@
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
+use base64::Engine;
+use image::ImageFormat;
 use serde::Serialize;
 use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -18,7 +20,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::db::DbState;
 use crate::db::faces::{self, FaceBox, FaceMatch, FaceStatus, NewFace, PeopleReport, PersonSummary};
 use crate::db::models::ImageRecord;
-use crate::db::queries::set_setting;
+use crate::db::queries::{get_image as get_image_q, set_setting};
 use crate::error::AppError;
 
 /// Event stream for the model download (one payload per progress step).
@@ -31,6 +33,14 @@ const YUNET_URL: &str = "https://github.com/opencv/opencv_zoo/raw/main/models/fa
 const YUNET_BYTES: u64 = 232_589;
 const SFACE_URL: &str = "https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx";
 const SFACE_BYTES: u64 = 38_696_353;
+
+/// Long edge of the copy handed to the face scanner.
+///
+/// The scanner only needs faces: a 1024 px copy keeps a face far above SFace's
+/// 112 px crop while making the IPC payload ~1 MB instead of the 10–40 MB a
+/// full-resolution screenshot costs once base64-encoded. The webview also spends
+/// much less time decoding, which is what made indexing a 4K library crawl.
+const SCAN_SOURCE_MAX_DIM: u32 = 1024;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -294,6 +304,39 @@ pub fn list_images_for_face_scan(
     faces::pending_images(&conn, limit.unwrap_or(24))
 }
 
+/// Downscaled JPEG of one photo, for the webview face scanner.
+///
+/// `get_image_data_url` returns the untouched file (tens of megabytes for a
+/// phone photo or a 4K screenshot): decoding that in the webview for every photo
+/// dominated the indexing time and could balloon memory. This command decodes
+/// and re-encodes off the main thread at [`SCAN_SOURCE_MAX_DIM`] instead.
+#[tauri::command]
+pub async fn get_face_scan_source(
+    id: String,
+    db: State<'_, DbState>,
+) -> Result<String, AppError> {
+    let path = {
+        let conn = db.lock()?;
+        match get_image_q(&conn, &id)? {
+            Some(image) if !image.is_deleted => image.file_path,
+            _ => return Err(AppError::NotFound(format!("image {id}"))),
+        }
+    };
+
+    tauri::async_runtime::spawn_blocking(move || -> Result<String, AppError> {
+        let source = image::open(Path::new(&path))?;
+        let scaled = source.thumbnail(SCAN_SOURCE_MAX_DIM, SCAN_SOURCE_MAX_DIM);
+        let mut buf: Vec<u8> = Vec::new();
+        scaled.write_to(&mut std::io::Cursor::new(&mut buf), ImageFormat::Jpeg)?;
+        Ok(format!(
+            "data:image/jpeg;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(&buf)
+        ))
+    })
+    .await
+    .map_err(|err| AppError::Io(format!("face scan source failed: {err}")))?
+}
+
 /// Store the faces the webview detected in one image (replaces older results).
 #[tauri::command]
 pub fn save_face_scan(
@@ -416,6 +459,15 @@ mod tests {
         assert_eq!(file_name("yunet").unwrap(), "yunet.onnx");
         assert_eq!(file_name("sface").unwrap(), "sface.onnx");
         assert!(file_name("arcface").is_err());
+    }
+
+    #[test]
+    fn scan_source_stays_small_but_keeps_faces_readable() {
+        // SFace crops 112×112 around each detection: downscaling the photo must
+        // leave a face well above that, while the base64 payload stays ~1 MB
+        // instead of the tens of megabytes a full screenshot costs.
+        assert!(SCAN_SOURCE_MAX_DIM >= 640);
+        assert!(SCAN_SOURCE_MAX_DIM <= 1536);
     }
 
     #[test]

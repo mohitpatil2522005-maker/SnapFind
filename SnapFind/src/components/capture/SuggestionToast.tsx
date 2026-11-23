@@ -17,7 +17,10 @@ export function SuggestionToast() {
   return (
     <div
       aria-live="polite"
-      className="fixed bottom-4 right-4 z-50 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2"
+      // Scrolls instead of growing past the window: a burst of screenshots used
+      // to push the newest card below the taskbar, where it could not be read
+      // or dismissed.
+      className="fixed bottom-4 right-4 z-50 flex max-h-[calc(100vh-2rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto overscroll-contain"
     >
       {error ? (
         <section

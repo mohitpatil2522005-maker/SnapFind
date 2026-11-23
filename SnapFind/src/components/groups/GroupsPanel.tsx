@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useI18n } from '@/lib/i18n';
-import { getThumbnail } from '@/tauri/commands';
+import { loadThumbnail } from '@/lib/thumbnail-cache';
 import type { GroupImage, ImageRecord, VisualGroup } from '@/lib/db/types';
 import { useGroups } from '@/hooks/use-groups';
 import { Button } from '@/components/ui/button';
@@ -43,13 +43,9 @@ function GroupThumb({
 
   useEffect(() => {
     let cancelled = false;
-    void getThumbnail(image.id)
-      .then((url) => {
-        if (!cancelled) setThumbnail(url);
-      })
-      .catch(() => {
-        if (!cancelled) setThumbnail(null);
-      });
+    void loadThumbnail(image.id).then((url) => {
+      if (!cancelled) setThumbnail(url);
+    });
     return () => {
       cancelled = true;
     };
@@ -374,13 +370,9 @@ function GroupCoverImage({ imageId, label }: { imageId: string; label: string })
 
   useEffect(() => {
     let cancelled = false;
-    void getThumbnail(imageId)
-      .then((url) => {
-        if (!cancelled) setThumbnail(url);
-      })
-      .catch(() => {
-        if (!cancelled) setThumbnail(null);
-      });
+    void loadThumbnail(imageId).then((url) => {
+      if (!cancelled) setThumbnail(url);
+    });
     return () => {
       cancelled = true;
     };

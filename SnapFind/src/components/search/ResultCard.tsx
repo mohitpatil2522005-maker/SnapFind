@@ -1,7 +1,7 @@
 //! Result card: thumbnail, highlighted snippet, badges, copy-text action.
 
 import { useEffect, useState } from 'react';
-import { getThumbnail } from '@/tauri/commands';
+import { loadThumbnail } from '@/lib/thumbnail-cache';
 import type { SearchResult } from '@/lib/db/types';
 import { formatConfidence, formatRelativeDate } from '@/lib/utils/format';
 import { stripMarks } from '@/lib/utils/highlight';
@@ -18,13 +18,9 @@ export function ResultCard({ result, onSelect }: ResultCardProps) {
 
   useEffect(() => {
     let cancelled = false;
-    void getThumbnail(result.imageId)
-      .then((dataUrl) => {
-        if (!cancelled) setThumbnail(dataUrl);
-      })
-      .catch(() => {
-        if (!cancelled) setThumbnail(null);
-      });
+    void loadThumbnail(result.imageId).then((dataUrl) => {
+      if (!cancelled) setThumbnail(dataUrl);
+    });
     return () => {
       cancelled = true;
     };

@@ -227,17 +227,26 @@ fn handle_new_file(
     };
 
     let added = insert_image(&conn, &record)?;
+    // `insert_image` does not use the fresh uuid when the hash already belongs
+    // to a soft-deleted row: it resurrects that row under its original id, and
+    // the queue entries must follow it.
+    let stored_id = if added {
+        crate::db::queries::image_id_for_hash(&conn, &record.device_id, &record.file_hash)?
+            .unwrap_or_else(|| id.clone())
+    } else {
+        id.clone()
+    };
     if added {
         // Visual search embeds the file itself (no thumbnail exists yet); the
         // worker skips it while the visual-search toggle is off.
         if let Err(err) = crate::db::semantic::enqueue_embedding(
             &conn,
-            &id,
+            &stored_id,
             crate::db::semantic_models::EmbeddingKind::Image,
         ) {
-            tracing::warn!(image_id = %id, "image embedding not queued: {err}");
+            tracing::warn!(image_id = %stored_id, "image embedding not queued: {err}");
         }
-        enqueue_ocr(&conn, &id, 10)?;
+        enqueue_ocr(&conn, &stored_id, 10)?;
     }
     drop(conn);
 
@@ -254,7 +263,7 @@ fn handle_new_file(
     let created = if created > 0 { created } else { now_ms() };
     let suggestions = generate_suggestions(&record.source, &stem, created, None);
     let request = CaptureRequest {
-        id,
+        id: stored_id,
         origin: "watch".into(),
         image_path: Some(record.file_path.clone()),
         temp_path: None,

@@ -1,6 +1,7 @@
-//! Settings hub behavior: every option row opens its own settings window.
-//! This is the core interaction of the settings design — clicking any option
-//! must route to the matching configuration window (`#/settings/<section>`).
+//! Settings hub behavior: every option row routes the settings window to its
+//! section. This is the core interaction of the settings design — clicking any
+//! option must route to the matching section (`#/settings/<section>`), inside
+//! the one settings window.
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -44,6 +45,7 @@ const OPTION_ROWS: ReadonlyArray<[label: string, section: string]> = [
   ['Folders', 'folders'],
   ['Visual search', 'visual'],
   ['Search by meaning', 'meaning'],
+  ['Face search', 'faces'],
   ['Indexing', 'indexing'],
   ['Language & region', 'language'],
   ['AI ranking', 'ai'],
@@ -70,7 +72,7 @@ describe('settings hub', () => {
     }
   });
 
-  it('opens a separate window for every clicked option', () => {
+  it('routes to a section for every clicked option', () => {
     renderHub();
     for (const [label, section] of OPTION_ROWS) {
       openMock.mockClear();
@@ -92,6 +94,8 @@ describe('settings hub', () => {
     expect(screen.getByTestId('badge-ai')).toHaveTextContent('Cloud');
     expect(screen.getByTestId('badge-visual')).toHaveTextContent('On this PC');
     expect(screen.getByTestId('badge-meaning')).toHaveTextContent('On this PC');
+    // Face templates are biometric data and must never leave the machine.
+    expect(screen.getByTestId('badge-faces')).toHaveTextContent('On this PC');
     expect(screen.queryByTestId('badge-folders')).not.toBeInTheDocument();
   });
 });

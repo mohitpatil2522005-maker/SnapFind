@@ -1,7 +1,7 @@
 //! Settings hub: the landing page. Rows are grouped by category ("Search & AI",
-//! "Library", "App") and each opens its own section window
-//! (`openSettingsWindow`). Rows are whole `<button>`s so they are
-//! keyboard-reachable and entirely clickable.
+//! "Library", "App") and each routes the one settings window to that section
+//! (`openSettingsWindow` navigates in place). Rows are whole `<button>`s so they
+//! are keyboard-reachable and entirely clickable.
 
 import type { ReactNode } from 'react';
 
@@ -12,6 +12,7 @@ import { openSettingsWindow } from '@/tauri/settings-windows';
 import {
   ChipIcon,
   EyeIcon,
+  FaceIcon,
   FolderIcon,
   GlobeIcon,
   KeyboardIcon,
@@ -34,7 +35,7 @@ const GROUPS: ReadonlyArray<{
   {
     name: 'hub.group.search',
     hint: 'hub.group.search.desc',
-    sections: ['visual', 'meaning', 'ai'],
+    sections: ['visual', 'meaning', 'faces', 'ai'],
   },
   { name: 'hub.group.library', hint: 'hub.group.library.desc', sections: ['folders', 'indexing'] },
   { name: 'hub.group.app', hint: 'hub.group.app.desc', sections: ['general', 'language', 'about'] },
@@ -47,6 +48,7 @@ const GROUPS: ReadonlyArray<{
 const BADGES: Partial<Record<HubSection, { key: MessageKey; cloud: boolean }>> = {
   visual: { key: 'hub.badge.local', cloud: false },
   meaning: { key: 'hub.badge.local', cloud: false },
+  faces: { key: 'hub.badge.local', cloud: false },
   ai: { key: 'hub.badge.cloud', cloud: true },
 };
 
@@ -75,6 +77,11 @@ export function HubWindow() {
       title: t('section.meaning'),
       description: t('meaning.toggle.desc'),
     },
+    faces: {
+      icon: <FaceIcon />,
+      title: t('section.faces'),
+      description: t('face.subtitle'),
+    },
     ai: {
       icon: <ChipIcon />,
       title: t('section.ai'),
@@ -102,8 +109,8 @@ export function HubWindow() {
     images: t('folders.imagesIndexed', { count: indexedImages }),
   });
 
-  // No title override: each window must keep its own name ("SnapFind Settings -
-  // AI ranking"), otherwise two open windows look identical in the taskbar.
+  // No title override: the window title follows the section ("SnapFind Settings
+  // - AI ranking") so the taskbar and Alt-Tab always say where you are.
   const open = (section: HubSection) => () => {
     void openSettingsWindow(section, {});
   };

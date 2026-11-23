@@ -33,7 +33,7 @@ export function LanguageWindow({ focusId }: SectionWindowProps) {
     <SettingsWindowShell
       title={t('language.title')}
       subtitle={t('language.desc')}
-      onBack={() => void openSettingsWindow('hub', { title: t('app.title') })}
+      onBack={() => void openSettingsWindow('hub')}
     >
       <div className="mt-8 space-y-6">
         <section>

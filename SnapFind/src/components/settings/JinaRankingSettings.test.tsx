@@ -84,12 +84,36 @@ describe('JinaRankingSettings', () => {
     setSetting.mockResolvedValue(undefined);
     renderPanel();
 
-    const toggle = screen.getByRole('switch', {
+    const toggle = await screen.findByRole('switch', {
       name: 'Search the text in images by what it means',
     });
+    // The cloud switches stay disabled until a key is configured; wait for the
+    // fetched status instead of clicking a disabled control.
+    await waitFor(() => expect(toggle).toBeEnabled());
     fireEvent.click(toggle);
 
     await waitFor(() => expect(setSetting).toHaveBeenCalledWith('meaning_search_enabled', 'true'));
+  });
+
+  it('keeps the shared switch inside the row instead of sliding the track out', async () => {
+    getSemanticStatus.mockResolvedValue({ ...status, meaningEnabled: true });
+    renderPanel();
+
+    const toggle = await screen.findByRole('switch', {
+      name: 'Search the text in images by what it means',
+    });
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+
+    // The regression: the "on" pill used to be the track itself with
+    // `translate-x-full`, which pushed it out of the card and past the window
+    // edge. The track must stay a fixed 44 px and only the knob may move.
+    expect(toggle.className).toContain('w-11');
+    expect(toggle.className).not.toContain('translate-x-full');
+    const knob = toggle.querySelector('[aria-hidden="true"]');
+    expect(knob?.className).toContain('translate-x-5');
+    expect(toggle.closest('[data-testid]')).toBeNull();
+    // Visible state word, never colour-only.
+    expect(screen.getAllByText('On').length).toBeGreaterThan(0);
   });
 
   it('surfaces a rejected key from the connection test', async () => {

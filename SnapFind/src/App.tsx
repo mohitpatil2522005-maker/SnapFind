@@ -12,6 +12,7 @@ import type { UnlistenFn } from '@tauri-apps/api/event';
 import {
   listenIndexProgress,
   listenSearchSummoned,
+  listenSettingsSummoned,
   listenTrayCapture,
   listenTrayReindex,
 } from '@/tauri/events';
@@ -42,13 +43,15 @@ import { CopyPhotosDialog } from '@/components/library/CopyPhotosDialog';
 import { GroupCopyDialog } from '@/components/library/GroupCopyDialog';
 import { ExternalBrowser, OpenExternalBrowserButton } from '@/components/library/ExternalBrowser';
 import { FacesView } from '@/components/faces/FacesView';
-import { faces$, refreshFaceStatus, searchByFaceId } from '@/state/faces';
+import { autoLoadFaceEngine, faces$, refreshFaceStatus, searchByFaceId } from '@/state/faces';
 import { openCopyDialog } from '@/state/copy';
+import { setLibraryError } from '@/state/images';
 import { closeExternalBrowser } from '@/state/external';
 import { openGroupCopy } from '@/state/group-copy';
 import { ImageDetail } from '@/components/image-detail/ImageDetail';
 import { OcrQueuePanel } from '@/components/settings/OcrQueuePanel';
 import { SuggestionToast } from '@/components/capture/SuggestionToast';
+import { ImportStatus } from '@/components/library/ImportStatus';
 import { CaptureModal } from '@/components/capture/CaptureModal';
 
 export default function App() {
@@ -59,6 +62,9 @@ export default function App() {
     hasMore,
     importing,
     error: libraryError,
+    importProgress,
+    lastReport,
+    clearImportReport,
     refresh,
     loadMore,
     importFolder,
@@ -88,9 +94,12 @@ export default function App() {
     void listSearchFolders()
       .then(setFolders)
       .catch(() => setFolders([]));
-    // Face search is opt-in; a cheap status read just tells the UI whether the
-    // "People" view has anything to work with (no model is loaded here).
-    void refreshFaceStatus();
+    // Face search is opt-in; a cheap status read tells the UI whether the
+    // "People" view has anything to work with. If the user already downloaded
+    // the two model files *and* turned the feature on, the ONNX sessions are
+    // loaded here — nothing is downloaded at startup, and nothing is read while
+    // the feature is off.
+    void refreshFaceStatus().then(() => autoLoadFaceEngine());
   }, [refresh]);
 
   // Import progress events from the backend scanner.
@@ -134,7 +143,9 @@ export default function App() {
         searchInputRef.current?.select();
       }),
     );
-    // Settings open in a separate hub window (gear button in the header).
+    // Tray menu "Settings" and the header cog both open (or focus) the one
+    // settings window instead of stacking a new one per click.
+    register(listenSettingsSummoned(() => void openSettingsWindow('hub')));
     return () => {
       cancelled = true;
       unlisteners.forEach((unlisten) => unlisten());
@@ -164,41 +175,54 @@ export default function App() {
   }, [ocr.progress, refreshStats]);
 
   const chooseFolder = useCallback(async () => {
-    const selectedPath = await openDialog({
-      directory: true,
-      multiple: false,
-      title: 'Choose a folder to index',
-    });
-    if (typeof selectedPath === 'string') {
-      try {
-        await importFolder(selectedPath);
-        void getStats()
-          .then(setStats)
-          .catch(() => undefined);
-        void listSearchFolders()
-          .then(setFolders)
-          .catch(() => undefined);
-      } catch (err) {
-        // Error already recorded in the images store.
-        toAppError(err);
-      }
+    let selectedPath: string | string[] | null = null;
+    try {
+      selectedPath = await openDialog({
+        directory: true,
+        multiple: false,
+        title: t('library.import.chooseFolder'),
+      });
+    } catch (err) {
+      // A dialog that cannot open (missing permission, no portal, window not
+      // focused) used to swallow the click silently.
+      setLibraryError(toAppError(err).userMessage);
+      return;
     }
-  }, [importFolder]);
+    if (typeof selectedPath !== 'string') return;
+    try {
+      await importFolder(selectedPath);
+      void getStats()
+        .then(setStats)
+        .catch(() => undefined);
+      void listSearchFolders()
+        .then(setFolders)
+        .catch(() => undefined);
+    } catch (err) {
+      // Error already recorded in the images store.
+      toAppError(err);
+    }
+  }, [importFolder, t]);
 
   // Photo upload: pick files from disk and index them in place (they are never
   // moved or rewritten, so the originals stay untouched).
   const choosePhotos = useCallback(async () => {
-    const picked = await openDialog({
-      multiple: true,
-      directory: false,
-      title: t('library.upload'),
-      filters: [
-        {
-          name: 'Images',
-          extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff'],
-        },
-      ],
-    });
+    let picked: string | string[] | null = null;
+    try {
+      picked = await openDialog({
+        multiple: true,
+        directory: false,
+        title: t('library.upload'),
+        filters: [
+          {
+            name: 'Images',
+            extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff'],
+          },
+        ],
+      });
+    } catch (err) {
+      setLibraryError(toAppError(err).userMessage);
+      return;
+    }
     const paths = Array.isArray(picked) ? picked : typeof picked === 'string' ? [picked] : [];
     if (paths.length === 0) return;
     try {
@@ -347,6 +371,11 @@ export default function App() {
       <main className="mx-auto w-full max-w-7xl flex-1 overflow-auto px-4 py-4">
         {/* Library errors are shown even while a search is active — they are
             not search results. */}
+        <ImportStatus
+          progress={importProgress}
+          report={lastReport}
+          onDismissReport={clearImportReport}
+        />
         {libraryError ? (
           <div
             role="alert"

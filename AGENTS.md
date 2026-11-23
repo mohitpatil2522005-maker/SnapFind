@@ -118,7 +118,8 @@ Migrations: `001_core.sql`, `002_tags.sql`, `003_sync.sql`, `004_semantic.sql`,
 
 Implemented Tauri commands: `face_models_status`, `download_face_models`,
 `read_face_model`, `get_face_status`, `set_face_search_enabled`,
-`list_images_for_face_scan`, `save_face_scan`, `get_image_faces`,
+`list_images_for_face_scan`, `get_face_scan_source`,
+`save_face_scan`, `get_image_faces`,
 `list_face_overview`, `search_by_face`, `search_by_face_id`,
 `rebuild_face_people`, `list_face_people`, `get_face_person_images`,
 `rename_face_person`, `delete_face_person`, `clear_face_index` (local face
@@ -141,11 +142,17 @@ browsing), `import_folder`, `import_files` (upload), `copy_images`
 `search_images` accepts an optional `mode` (`all` default, `text`, `filename`,
 `visual`) that selects the search channels — see `docs/photo-management.md`.
 
+Settings sections (one window, hash-routed): hub, general, folders, visual,
+meaning, **faces**, ai, indexing, language, about — see
+`docs/settings-contract.md`.
+
 Settings-window commands: `set_search_hotkey`, `get_supported_locales`,
 `get_ocr_language_suggestions`, `list_models`, `get_model_status`,
 `save_model_chunk`, `cancel_model_download`, `open_data_folder`, `open_log`,
-`get_app_paths`. The settings UI is a hub window (`settings`) plus one window
-per option (`settings-<section>`) — see `docs/settings-contract.md`.
+`get_app_paths`. The settings UI is a single window (label `settings`) that routes
+the hub and every section by hash (`#/settings/<section>`, in place); the library
+window's cog opens or focuses it and there is never one window per option — see
+`docs/settings-contract.md`.
 
 ## Commands
 

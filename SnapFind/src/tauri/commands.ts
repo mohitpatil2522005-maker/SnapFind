@@ -463,6 +463,17 @@ export function listImagesForFaceScan(limit = 24): Promise<ImageRecord[]> {
   return invoke<ImageRecord[]>('list_images_for_face_scan', { limit });
 }
 
+/**
+ * Downscaled (long edge ≤ 1024 px) JPEG of one photo, as a data URL.
+ *
+ * The scanner deliberately does not use `getImageDataUrl`: a full phone photo
+ * is 10–40 MB once base64-encoded, and decoding it for every photo dominated
+ * indexing time.
+ */
+export function getFaceScanSource(imageId: string): Promise<string> {
+  return invoke<string>('get_face_scan_source', { id: imageId });
+}
+
 /** Store the faces the webview found in one photo (replaces older results). */
 export function saveFaceScan(imageId: string, faces: NewFace[]): Promise<string[]> {
   return invoke<string[]>('save_face_scan', { imageId, faces });

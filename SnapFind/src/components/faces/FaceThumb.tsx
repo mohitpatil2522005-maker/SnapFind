@@ -7,8 +7,8 @@
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 
-import { getImageDataUrl } from '@/tauri/commands';
 import type { FaceBox } from '@/lib/db/types';
+import { loadFaceSource } from '@/lib/thumbnail-cache';
 import { cn } from '@/lib/utils/cn';
 
 export interface FaceThumbProps {
@@ -54,7 +54,9 @@ export function FaceThumb({ imageId, imageUrl, box, className, alt }: FaceThumbP
     }
     let cancelled = false;
     setUrl(null);
-    void getImageDataUrl(imageId)
+    // Downscaled photo (≤1024 px), cached per image: the original is tens of
+    // megabytes per card on a People page.
+    void loadFaceSource(imageId)
       .then((dataUrl) => {
         if (!cancelled) setUrl(dataUrl);
       })

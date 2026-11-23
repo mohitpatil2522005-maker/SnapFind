@@ -5,7 +5,7 @@
 //! "copy photos", and the grid pages through the library with "Load more".
 
 import { useEffect, useRef, useState } from 'react';
-import { getThumbnail } from '@/tauri/commands';
+import { loadThumbnail } from '@/lib/thumbnail-cache';
 import type { ImageRecord } from '@/lib/db/types';
 import { formatRelativeDate } from '@/lib/utils/format';
 import { useI18n } from '@/lib/i18n';
@@ -29,13 +29,9 @@ function Thumbnail({
   useEffect(() => {
     let cancelled = false;
     const load = (): void => {
-      void getThumbnail(image.id)
-        .then((dataUrl) => {
-          if (!cancelled) setThumbnail(dataUrl);
-        })
-        .catch(() => {
-          if (!cancelled) setThumbnail(null);
-        });
+      void loadThumbnail(image.id).then((dataUrl) => {
+        if (!cancelled) setThumbnail(dataUrl);
+      });
     };
     const el = ref.current;
     if (!el || typeof IntersectionObserver === 'undefined') {
@@ -46,7 +42,11 @@ function Thumbnail({
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) load();
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        load();
+        // One request per tile: without this every scroll pass re-triggered the
+        // callback for photos that were already loaded.
+        observer.disconnect();
       },
       { rootMargin: '200px' },
     );

@@ -1,14 +1,31 @@
-//! Multi-window settings infrastructure (see docs/settings-windows-plan.md §3).
-//! One SPA, many windows: `index.html` boots the same bundle everywhere, and the
-//! `SettingsWindowHost` routes on `location.hash` (`#/settings/<section>`), falling
-//! back to the webview label (`settings` -> hub, `settings-<section>` -> section).
-//! Outside Tauri (browser/tests) every window operation degrades to in-page hash
-//! navigation.
+//! Settings window infrastructure (see docs/settings-windows-plan.md §3).
+//!
+//! One SPA, **one** settings window: `index.html` boots the same bundle
+//! everywhere, and `SettingsWindowHost` routes on `location.hash`
+//! (`#/settings/<section>`), falling back to the webview label (`settings` ->
+//! hub, `settings-<section>` -> section).
+//!
+//! Sections used to open a window each (`settings-general`, `settings-ai`, …),
+//! so walking through the hub left a stack of taskbar entries behind. Opening a
+//! section now navigates the existing settings window instead: the hub, every
+//! section and "All settings" share the window labelled `settings`, and the OS
+//! title follows the section. The main library window still opens that one
+//! window (and focuses it when it is already open). Outside Tauri
+//! (browser/tests) every window operation degrades to in-page hash navigation.
 
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 export type SettingsSection =
-  'hub' | 'general' | 'folders' | 'visual' | 'meaning' | 'ai' | 'indexing' | 'language' | 'about';
+  | 'hub'
+  | 'general'
+  | 'folders'
+  | 'visual'
+  | 'meaning'
+  | 'faces'
+  | 'ai'
+  | 'indexing'
+  | 'language'
+  | 'about';
 
 const SECTIONS: readonly SettingsSection[] = [
   'hub',
@@ -16,6 +33,7 @@ const SECTIONS: readonly SettingsSection[] = [
   'folders',
   'visual',
   'meaning',
+  'faces',
   'ai',
   'indexing',
   'language',
@@ -24,14 +42,25 @@ const SECTIONS: readonly SettingsSection[] = [
 
 const HUB_TITLE = 'SnapFind Settings';
 
+/** Label of the single settings webview (hub and every section share it). */
+export const SETTINGS_WINDOW_LABEL = 'settings';
+
 /** Cross-window event: ask an open settings window to scroll to one row. */
 export const SETTINGS_FOCUS_EVENT = 'settings://focus';
+
+/**
+ * Cross-window event: ask the open settings window to show another section
+ * (`{ hash }`). Used when the library window re-opens settings while it is
+ * already open, so a second window is never created.
+ */
+export const SETTINGS_NAVIGATE_EVENT = 'settings://navigate';
 
 const SECTION_TITLES: Record<Exclude<SettingsSection, 'hub'>, string> = {
   general: 'General',
   folders: 'Folders',
   visual: 'Visual search',
   meaning: 'Search by meaning',
+  faces: 'Face search',
   ai: 'AI ranking',
   indexing: 'Indexing',
   language: 'Language & region',
@@ -105,14 +134,69 @@ export function currentSettingsKind(): SettingsSection | null {
   }
 }
 
-function windowLabelForKind(kind: SettingsSection): string {
-  return kind === 'hub' ? 'settings' : `settings-${kind}`;
+function windowLabelForKind(_kind: SettingsSection): string {
+  // Every settings surface lives in the same webview; the hash decides what it
+  // renders. Keeping one label is what stops the taskbar from filling up with
+  // one window per option.
+  return SETTINGS_WINDOW_LABEL;
+}
+
+/** OS window title for a settings route (`SnapFind Settings`, `… - AI ranking`). */
+export function settingsWindowTitle(kind: SettingsSection, override?: string): string {
+  if (override) return override;
+  return kind === 'hub' ? HUB_TITLE : `${HUB_TITLE} - ${SECTION_TITLES[kind]}`;
+}
+
+/** True for the hub label and the legacy `settings-<section>` labels. */
+export function isSettingsWindowLabel(label: string): boolean {
+  return label === SETTINGS_WINDOW_LABEL || label.startsWith(`${SETTINGS_WINDOW_LABEL}-`);
 }
 
 /**
- * Open the settings hub (label `settings`) or a section window (label
- * `settings-<section>`). Re-uses an existing window (focus + unminimize) or
- * creates a new centred `WebviewWindow`. Outside Tauri this navigates in-page.
+ * Keep the settings window's title in step with the section it shows: the OS
+ * window title (taskbar/Alt-Tab) and `document.title` (browser preview).
+ * Best-effort — a missing `set-title` permission only costs the title.
+ */
+export async function setCurrentSettingsTitle(
+  kind: SettingsSection,
+  override?: string,
+): Promise<void> {
+  const title = settingsWindowTitle(kind, override);
+  if (typeof document !== 'undefined') document.title = title;
+  if (!isTauri()) return;
+  try {
+    await getCurrentWindow().setTitle(title);
+  } catch {
+    // Cosmetic only.
+  }
+}
+
+/**
+ * Subscribe the current window to cross-window section requests (sent by the
+ * library window when it re-opens an already-open settings window).
+ * Resolves to a no-op unlisten outside Tauri or when the event API fails.
+ */
+export async function listenSettingsNavigate(handler: (hash: string) => void): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  try {
+    const { listen } = await import('@tauri-apps/api/event');
+    return await listen<{ hash?: string }>(SETTINGS_NAVIGATE_EVENT, (event) => {
+      const hash = event.payload?.hash;
+      if (typeof hash === 'string' && hash.length > 0) handler(hash);
+    });
+  } catch {
+    return () => {};
+  }
+}
+
+/**
+ * Open the settings surface on `kind`. There is exactly one settings window:
+ *
+ * - inside a settings window, the section changes in place (hash + title);
+ * - from the library window, the existing settings window is focused and told
+ *   to navigate, or the window is created when none is open yet.
+ *
+ * Outside Tauri this navigates in-page.
  */
 export async function openSettingsWindow(
   kind: SettingsSection,
@@ -123,20 +207,42 @@ export async function openSettingsWindow(
     window.location.hash = hash;
     return;
   }
+  // Which window are we in? A settings window can route in place; the library
+  // window must never carry a settings hash (a reload would boot it into the
+  // settings SPA and hide the library).
+  let currentLabel: string | null = null;
+  try {
+    currentLabel = getCurrentWindow().label;
+  } catch {
+    currentLabel = null;
+  }
+  const inSettingsWindow = currentLabel !== null && isSettingsWindowLabel(currentLabel);
   try {
     const { WebviewWindow, getAllWebviewWindows } = await import('@tauri-apps/api/webviewWindow');
+    const title = settingsWindowTitle(kind, opts?.title);
+
+    // Already inside the settings window: switch sections here, never open a
+    // second window for the new section.
+    if (inSettingsWindow) {
+      if (window.location.hash !== hash) window.location.hash = hash;
+      await setCurrentSettingsTitle(kind, opts?.title);
+      return;
+    }
+
     const label = windowLabelForKind(kind);
     const windows = await getAllWebviewWindows();
     const existing = windows.find((win) => win.label === label);
     if (existing) {
-      await Promise.allSettled([existing.setFocus(), existing.unminimize()]);
-      if (opts?.focusId) {
-        try {
-          const { emitTo } = await import('@tauri-apps/api/event');
+      await Promise.allSettled([existing.setFocus(), existing.unminimize(), existing.show()]);
+      await Promise.allSettled([existing.setTitle(title)]);
+      try {
+        const { emitTo } = await import('@tauri-apps/api/event');
+        await emitTo(label, SETTINGS_NAVIGATE_EVENT, { hash });
+        if (opts?.focusId) {
           await emitTo(label, SETTINGS_FOCUS_EVENT, { focusId: opts.focusId });
-        } catch {
-          // Focus request is best-effort.
         }
+      } catch {
+        // Navigation/focus requests are best-effort.
       }
       return;
     }
@@ -148,11 +254,13 @@ export async function openSettingsWindow(
       minWidth: 680,
       minHeight: 520,
       center: true,
-      title: opts?.title ?? (hub ? HUB_TITLE : `${HUB_TITLE} - ${SECTION_TITLES[kind]}`),
+      title,
     });
   } catch {
-    // Window API unavailable (e.g. permission missing): degrade to in-page routing.
-    window.location.hash = hash;
+    // Window API unavailable (e.g. permission missing). Only the settings
+    // window can degrade to in-page routing; the library window has no
+    // settings surface to route to.
+    if (inSettingsWindow) window.location.hash = hash;
   }
 }
 

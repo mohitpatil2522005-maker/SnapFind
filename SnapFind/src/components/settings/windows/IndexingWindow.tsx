@@ -7,6 +7,7 @@ import { useSelector } from '@legendapp/state/react';
 import { useI18n } from '@/lib/i18n';
 import { settings as settingsStore, updateSetting } from '@/state/settings';
 import { clearThumbnailCache, rebuildSearchIndex } from '@/tauri/commands';
+import { clearThumbnailMemoryCache } from '@/lib/thumbnail-cache';
 import { openSettingsWindow } from '@/tauri/settings-windows';
 import { ActivityIcon, CloudIcon, ImageIcon, LayersIcon } from '@/components/ui/icons';
 import { useFocusRequests } from '../focus';
@@ -59,7 +60,11 @@ export function IndexingWindow({ focusId }: SectionWindowProps) {
   const clearCache = (): void => {
     setError(null);
     void clearThumbnailCache()
-      .then(refresh)
+      .then(() => {
+        // The in-memory copies would otherwise keep showing the deleted cache.
+        clearThumbnailMemoryCache();
+        refresh();
+      })
       .catch((cause: unknown) =>
         setError(
           t('common.error', {
@@ -72,7 +77,7 @@ export function IndexingWindow({ focusId }: SectionWindowProps) {
   return (
     <SettingsWindowShell
       title={t('section.indexing')}
-      onBack={() => void openSettingsWindow('hub', { title: t('app.title') })}
+      onBack={() => void openSettingsWindow('hub')}
     >
       {error ? (
         <p role="alert" className="mt-4 text-sm text-sf-danger">

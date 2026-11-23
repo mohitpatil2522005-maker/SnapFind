@@ -15,6 +15,7 @@ export const en = {
   'section.folders': 'Folders',
   'section.visual': 'Visual search',
   'section.meaning': 'Search by meaning',
+  'section.faces': 'Face search',
   'section.indexing': 'Indexing',
   'section.language': 'Language & region',
   'section.about': 'About',
@@ -293,6 +294,16 @@ export const en = {
   'library.selection.selectAll': 'Select all',
   'library.loadMore': 'Load more',
   'library.loadingMore': 'Loading…',
+  'library.import.chooseFolder': 'Choose a folder to index',
+  'library.import.scanning': 'Scanning the folder…',
+  'library.import.progress': 'Importing {processed} of {total}',
+  'library.import.summary':
+    'Import finished: {added} added · {duplicates} already in the library · {skipped} skipped',
+  'library.import.empty': 'No supported images were found in that folder.',
+  'library.import.errors': '{count} files could not be read',
+  'library.import.addedHint':
+    'New photos are in “All photos”, newest capture first — use the Folder filter to see just this import.',
+  'library.import.dismiss': 'Hide import summary',
 
   'copy.title': 'Copy photos',
   'copy.desc': {
@@ -403,6 +414,24 @@ export const en = {
   'face.models.download': 'Download models',
   'face.models.downloading': 'Downloading…',
   'face.models.ready': 'Ready ✓',
+  'face.models.installed': 'Installed — load to use',
+  'face.models.loaded': 'Loaded ✓',
+  'face.models.load': 'Load models',
+  'face.models.unload': 'Unload',
+  'face.models.loading': 'Loading…',
+  'face.models.checking': 'Checking…',
+  'face.modelsNeeded': 'Download the face models first — Settings → Face search.',
+  'face.models.file.yunet': 'YuNet — face detector',
+  'face.models.file.sface': 'SFace — face matching',
+  'face.models.file.missing': 'Not downloaded',
+  'face.engine.title': 'Model engine',
+  'face.engine.desc':
+    'Builds the ONNX sessions inside the app. Loading uses about 40 MB of memory; unloading frees it.',
+  'face.engine.autoload':
+    'Models already on this PC load automatically when SnapFind starts; you can load or unload them here.',
+  'face.privacy':
+    'Face templates stay in the local database on this PC. No photo or template is uploaded.',
+  'face.threshold.hint': 'Lower = more matches, higher = stricter matching.',
   'face.models.license':
     'YuNet is MIT-licensed, SFace is Apache-2.0 (OpenCV Zoo). Commercial use is allowed.',
   'face.scan.title': 'Face index',
@@ -430,6 +459,7 @@ export const en = {
   'face.results.title': 'Photos of this person ({count})',
   'face.results.loading': 'Looking for the same face…',
   'face.results.clear': 'Clear',
+  'face.results.empty': 'No other photos of this face yet.',
   'face.results.similarity': 'match {value}',
   'face.threshold.label': 'Same-person strictness',
   'face.threshold.apply': 'Re-group',

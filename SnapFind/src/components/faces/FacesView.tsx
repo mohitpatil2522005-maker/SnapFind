@@ -14,14 +14,17 @@ import { cn } from '@/lib/utils/cn';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { DownloadIcon, FaceIcon, TrashIcon } from '@/components/ui/icons';
-import { getThumbnail, setSetting } from '@/tauri/commands';
+import { setSetting } from '@/tauri/commands';
+import { loadThumbnail } from '@/lib/thumbnail-cache';
 import {
+  autoLoadFaceEngine,
   clearFaceIndex,
   clearFaceResults,
   closePerson,
   deletePerson,
   downloadFaceModels,
   faces$,
+  loadFaceEngine,
   loadPeople,
   openPerson,
   rebuildPeople,
@@ -31,6 +34,7 @@ import {
   setFaceSearchEnabled,
   startFaceScan,
   stopFaceScan,
+  unloadFaceEngine,
 } from '@/state/faces';
 import { FaceThumb } from './FaceThumb';
 
@@ -50,6 +54,7 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
   const status = useSelector(() => faces$.status.get());
   const models = useSelector(() => faces$.models.get());
   const engineLoading = useSelector(() => faces$.engineLoading.get());
+  const engineReady = useSelector(() => faces$.engineReady.get());
   const scanning = useSelector(() => faces$.scanning.get());
   const sessionScanned = useSelector(() => faces$.sessionScanned.get());
   const sessionFaces = useSelector(() => faces$.sessionFaces.get());
@@ -61,6 +66,7 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
   const personLoading = useSelector(() => faces$.personLoading.get());
   const results = useSelector(() => faces$.results.get());
   const resultsLoading = useSelector(() => faces$.resultsLoading.get());
+  const resultsFaceId = useSelector(() => faces$.resultsFaceId.get());
   const error = useSelector(() => faces$.error.get());
   const notice = useSelector(() => faces$.notice.get());
 
@@ -72,8 +78,28 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
 
   useEffect(() => {
     void refreshFaceStatus();
+    // Load the files that are already on disk; nothing is downloaded here.
+    void autoLoadFaceEngine();
     void refreshFaceModels();
   }, []);
+
+  useEffect(() => {
+    // Settings is a second webview with its own state: if the user downloaded or
+    // deleted the models there, this window only learns about it on focus.
+    const onFocus = (): void => {
+      void refreshFaceStatus();
+      void autoLoadFaceEngine();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
+
+  // The "click again to confirm" state must not stick around forever.
+  useEffect(() => {
+    if (!confirmClear) return;
+    const timer = window.setTimeout(() => setConfirmClear(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [confirmClear]);
 
   useEffect(() => {
     if (enabled) void loadPeople();
@@ -86,6 +112,9 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
   const scanned = status?.scannedImages ?? 0;
   const total = status?.totalImages ?? 0;
   const progress = total > 0 ? scanned / total : 0;
+  // 99 % until both files are verified, so the bar never claims a finished
+  // download while SFace is still streaming.
+  const downloadPercent = models.ready ? 100 : Math.min(99, Math.floor(models.progress * 100));
 
   const visiblePeople = people.filter((person) => {
     if (filter.trim().length === 0) return true;
@@ -103,14 +132,12 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('face.subtitle')}</p>
           </div>
-          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-            <Switch
-              checked={enabled}
-              onChange={(checked) => void setFaceSearchEnabled(checked)}
-              aria-label={t('face.enable')}
-            />
-            {t('face.enable')}
-          </label>
+          <Switch
+            checked={enabled}
+            className="text-slate-600 dark:text-slate-300"
+            onChange={(checked) => void setFaceSearchEnabled(checked)}
+            label={t('face.enable')}
+          />
         </div>
 
         {!enabled ? (
@@ -131,10 +158,19 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                    {models.ready
-                      ? t('face.models.ready')
-                      : t('face.models.size', { size: formatMb(models.totalBytes) })}
+                  <span
+                    className="text-xs text-slate-500 dark:text-slate-400"
+                    data-testid="face-engine-status"
+                  >
+                    {engineLoading
+                      ? t('face.models.loading')
+                      : engineReady
+                        ? t('face.models.loaded')
+                        : models.ready
+                          ? t('face.models.installed')
+                          : models.checked
+                            ? t('face.models.size', { size: formatMb(models.totalBytes) })
+                            : t('face.models.checking')}
                   </span>
                   {!models.ready ? (
                     <Button
@@ -148,14 +184,32 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
                         ? t('face.models.downloading')
                         : t('face.models.download')}
                     </Button>
-                  ) : null}
+                  ) : engineReady ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      data-testid="unload-face-models"
+                      onClick={unloadFaceEngine}
+                    >
+                      {t('face.models.unload')}
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      disabled={engineLoading}
+                      data-testid="load-face-models"
+                      onClick={() => void loadFaceEngine()}
+                    >
+                      {t('face.models.load')}
+                    </Button>
+                  )}
                 </div>
               </div>
               {models.downloading || (!models.ready && models.progress > 0) ? (
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                   <div
                     className="h-full rounded-full bg-indigo-600 transition-[width]"
-                    style={{ width: `${Math.round(models.progress * 100)}%` }}
+                    style={{ width: `${downloadPercent}%` }}
                   />
                 </div>
               ) : null}
@@ -189,6 +243,7 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
                     size="sm"
                     variant={scanning ? 'secondary' : 'primary'}
                     data-testid="scan-faces"
+                    disabled={!scanning && !models.ready}
                     onClick={() => (scanning ? stopFaceScan() : void startFaceScan())}
                   >
                     {scanning ? t('face.scan.stop') : t('face.scan.start')}
@@ -211,9 +266,11 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
                 />
               </div>
               <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-                {scanning || engineLoading
-                  ? t('face.scan.running', { scanned: sessionScanned, faces: sessionFaces })
-                  : t('face.scan.idle')}
+                {!models.ready
+                  ? t('face.modelsNeeded')
+                  : scanning || engineLoading
+                    ? t('face.scan.running', { scanned: sessionScanned, faces: sessionFaces })
+                    : t('face.scan.idle')}
               </p>
             </div>
 
@@ -290,7 +347,7 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
       ) : null}
 
       {/* Same-person results ---------------------------------------------- */}
-      {results.length > 0 || resultsLoading ? (
+      {resultsFaceId !== null || resultsLoading ? (
         <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -303,6 +360,12 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
           {resultsLoading ? (
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
               {t('face.results.loading')}
+            </p>
+          ) : results.length === 0 ? (
+            // A search that finds nothing must still say so, otherwise the click
+            // on a face chip looks like it did nothing at all.
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+              {t('face.results.empty')}
             </p>
           ) : (
             <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
@@ -475,13 +538,9 @@ function PhotoTile({ image }: { image: ImageRecord }) {
 
   useEffect(() => {
     let cancelled = false;
-    void getThumbnail(image.id)
-      .then((url) => {
-        if (!cancelled) setThumbnail(url);
-      })
-      .catch(() => {
-        if (!cancelled) setThumbnail(null);
-      });
+    void loadThumbnail(image.id).then((url) => {
+      if (!cancelled) setThumbnail(url);
+    });
     return () => {
       cancelled = true;
     };

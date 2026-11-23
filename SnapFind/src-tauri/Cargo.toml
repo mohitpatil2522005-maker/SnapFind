@@ -45,6 +45,9 @@ tauri-plugin-device-ai-apis = "0.3"
 tauri-plugin-dialog = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-opener = "2"
+# One process per user: a second launch focuses the running window instead of
+# starting another app + watcher (see `focus_existing_window` in lib.rs).
+tauri-plugin-single-instance = "2"
 sysinfo = "0.30"
 thiserror = "1"
 tracing = "0.1"

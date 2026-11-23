@@ -4,14 +4,20 @@
 //! and `docs/semantic-search-jina.md`. The API key is write-only from the UI:
 //! it is sent once to the backend and never read back.
 //!
-//! Two switches here send data to a third party and say so explicitly:
-//! "Search by meaning" uploads the OCR text of indexed images, and "Search by
-//! what images look like" uploads 256 px thumbnails. Both are off by default.
+//! Three switches here send data to a third party and say so explicitly:
+//! "Search by meaning" uploads the OCR text of indexed images, "Search by what
+//! images look like" uploads 256 px thumbnails, and re-ranking sends query +
+//! candidate text. All are off by default.
+//!
+//! Layout note: the panel uses the shared settings anatomy (`SettingRow` +
+//! `ToggleSwitch`) instead of its own slider. The previous local switch styled
+//! the *track* with `translate-x-full`, so the "on" state slid the whole pill
+//! out of the card and past the window edge; the shared switch keeps its 44 px
+//! track fixed and moves only the knob, which is also what every other section
+//! window shows.
 
 import { useCallback, useEffect, useState } from 'react';
-import type { ChangeEvent } from 'react';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
+import type { ChangeEvent, ReactNode } from 'react';
 import { useI18n } from '@/lib/i18n';
 import {
   clearJinaApiKey,
@@ -26,6 +32,11 @@ import {
 } from '@/tauri/commands';
 import { listenEmbeddingProgress } from '@/tauri/events';
 import type { SemanticStatus } from '@/lib/db/types';
+import { cn } from '@/lib/utils/cn';
+import { EyeIcon, LayersIcon, TypeIcon } from '@/components/ui/icons';
+import { SettingRow } from './controls/SettingRow';
+import { SettingsButton } from './controls/SettingsButton';
+import { ToggleSwitch } from './controls/ToggleSwitch';
 
 const TEXT_MODELS = [
   { id: 'jina-embeddings-v5-text-nano', label: 'v5 Text Nano (239M, 768d)' },
@@ -47,50 +58,15 @@ interface JinaRankingSettingsProps {
   initialStatus?: SemanticStatus | null;
 }
 
-/**
- * Local switch.
- *
- * The shared `src/components/ui/switch.tsx` primitive is mid-refactor: the
- * committed Radix version takes `onCheckedChange`, the in-flight native
- * version takes `onChange`. Rather than depend on whichever shape wins, this
- * section renders its own checkbox with the same look, so the panel works
- * either way. Replace with the shared `Switch` once its prop API is stable.
- */
-function AiSwitch({
-  checked,
-  disabled,
-  onCheckedChange,
-  label,
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  onCheckedChange: (checked: boolean) => void;
-  label: string;
-}) {
-  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    onCheckedChange(event.target.checked);
-  };
-
-  return (
-    <label className="inline-flex items-center cursor-pointer rounded-full border-2 border-transparent transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-indigo-500 focus-within:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
-      <input
-        type="checkbox"
-        role="switch"
-        checked={checked}
-        disabled={disabled}
-        onChange={handleChange}
-        className="sr-only peer"
-      />
-      <span
-        className={`inline-block h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 peer-focus-visible:ring-offset-2 ${
-          checked ? 'translate-x-full bg-indigo-600' : 'bg-slate-200 dark:bg-slate-700'
-        }`}
-      >
-        <span className="sr-only">{label}</span>
-      </span>
-    </label>
-  );
+/** Shared card surface for this panel (same look as the other sections). */
+function Card({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn('rounded-2xl bg-sf-card p-4', className)}>{children}</div>;
 }
+
+const FIELD_CLASS =
+  'min-w-0 rounded-lg border border-sf-line bg-sf-field px-3 py-2 text-sm text-sf-text ' +
+  'placeholder:text-sf-disabled-text focus-visible:outline-2 focus-visible:outline-offset-2 ' +
+  'focus-visible:outline-sf-accent';
 
 export function JinaRankingSettings({ initialStatus = null }: JinaRankingSettingsProps) {
   const { t, fmt } = useI18n();
@@ -204,15 +180,18 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
 
   const keyConfigured = status?.keyConfigured ?? false;
   const totalIndexed = (status?.textIndexed ?? 0) + (status?.imageIndexed ?? 0);
+  const onOff = (checked: boolean) => (checked ? t('common.on') : t('common.off'));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* --- API key -------------------------------------------------------- */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
-        <Label className="text-sm font-medium" htmlFor="jina-api-key">
-          {t('ai.jinaKeyLabel')}
-        </Label>
-        <p className="text-xs text-slate-500 mb-3">{t('ai.jinaKeyDesc')}</p>
+      <Card className="space-y-3">
+        <div className="space-y-1">
+          <label htmlFor="jina-api-key" className="block text-sm font-medium text-sf-text">
+            {t('ai.jinaKeyLabel')}
+          </label>
+          <p className="text-xs leading-relaxed text-sf-muted">{t('ai.jinaKeyDesc')}</p>
+        </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <input
             id="jina-api-key"
@@ -221,108 +200,114 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
             spellCheck={false}
             placeholder={keyConfigured ? t('ai.keySaved') : 'jina_...'}
             value={apiKeyInput}
-            onChange={(e) => setApiKeyInput(e.target.value)}
-            className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setApiKeyInput(e.target.value)}
+            className={cn(FIELD_CLASS, 'flex-1 font-mono')}
           />
-          <div className="flex gap-2">
-            <Button size="sm" onClick={saveKey} disabled={busy || !apiKeyInput.trim()}>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <SettingsButton
+              variant="accent"
+              className="px-3 py-1.5 text-sm"
+              onClick={() => void saveKey()}
+              disabled={busy || !apiKeyInput.trim()}
+            >
               {keyConfigured ? t('ai.replaceKey') : t('ai.saveKey')}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={testKey}
+            </SettingsButton>
+            <SettingsButton
+              className="px-3 py-1.5 text-sm"
+              onClick={() => void testKey()}
               disabled={testing || !keyConfigured}
             >
               {testing ? t('ai.testing') : t('ai.testConnection')}
-            </Button>
+            </SettingsButton>
             {keyConfigured && (
-              <Button size="sm" variant="ghost" onClick={removeKey}>
+              <SettingsButton
+                variant="ghost"
+                className="px-3 py-1.5 text-sm"
+                onClick={() => void removeKey()}
+              >
                 {t('ai.remove')}
-              </Button>
+              </SettingsButton>
             )}
           </div>
         </div>
-        {testMessage && (
-          <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{testMessage}</p>
-        )}
-        {status?.lastError && (
-          <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">{status.lastError}</p>
-        )}
-      </div>
+        {testMessage && <p className="text-xs text-sf-muted">{testMessage}</p>}
+        {status?.lastError && <p className="text-xs text-sf-danger">{status.lastError}</p>}
+      </Card>
 
       {/* --- Channels ------------------------------------------------------- */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex items-start gap-3">
-          <div className="flex-1">
-            <Label className="text-sm font-medium">{t('meaning.toggle.title')}</Label>
-            <p className="text-xs text-slate-500">{t('meaning.toggle.desc')}</p>
-            <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
-              {t('ai.meaningUploadWarning')}
-            </p>
-          </div>
-          <AiSwitch
+      <SettingRow
+        as="div"
+        icon={<TypeIcon />}
+        title={t('meaning.toggle.title')}
+        description={t('meaning.toggle.desc')}
+        footer={
+          <span className="text-xs font-medium text-amber-400">{t('ai.meaningUploadWarning')}</span>
+        }
+        trailing={
+          <ToggleSwitch
             checked={status?.meaningEnabled ?? false}
             disabled={!keyConfigured}
             label={t('meaning.toggle.title')}
+            statusLabel={onOff(status?.meaningEnabled ?? false)}
             onCheckedChange={(checked) => void toggle('meaning_search_enabled', checked)}
           />
-        </div>
-      </div>
+        }
+      />
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex items-start gap-3">
-          <div className="flex-1">
-            <Label className="text-sm font-medium">{t('visual.toggle.title')}</Label>
-            <p className="text-xs text-slate-500">{t('visual.toggle.desc')}</p>
-            <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
-              {t('ai.visualUploadWarning')}
-            </p>
-          </div>
-          <AiSwitch
+      <SettingRow
+        as="div"
+        icon={<EyeIcon />}
+        title={t('visual.toggle.title')}
+        description={t('visual.toggle.desc')}
+        footer={
+          <span className="text-xs font-medium text-amber-400">{t('ai.visualUploadWarning')}</span>
+        }
+        trailing={
+          <ToggleSwitch
             checked={status?.visualEnabled ?? false}
             disabled={!keyConfigured}
             label={t('visual.toggle.title')}
+            statusLabel={onOff(status?.visualEnabled ?? false)}
             onCheckedChange={(checked) => void toggle('visual_search_enabled', checked)}
           />
-        </div>
-      </div>
+        }
+      />
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex items-center justify-between">
-          <div>
-            <Label className="text-sm font-medium">{t('ai.rerankTitle')}</Label>
-            <p className="text-xs text-slate-500">{t('ai.rerankDesc')}</p>
-          </div>
-          <AiSwitch
+      <SettingRow
+        as="div"
+        icon={<LayersIcon />}
+        title={t('ai.rerankTitle')}
+        description={t('ai.rerankDesc')}
+        trailing={
+          <ToggleSwitch
             checked={status?.rerankEnabled ?? true}
             disabled={!keyConfigured}
             label={t('ai.rerankTitle')}
+            statusLabel={onOff(status?.rerankEnabled ?? true)}
             onCheckedChange={(checked) => void toggle('jina_rerank_enabled', checked)}
           />
-        </div>
-      </div>
+        }
+      />
 
       {/* --- Models (advanced, collapsed by default) ------------------------ */}
-      <details
-        className="group rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"
-        data-testid="jina-advanced-models"
-      >
-        <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium text-slate-700 dark:text-slate-200">
+      <details className="group rounded-2xl bg-sf-card p-4" data-testid="jina-advanced-models">
+        <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium text-sf-text">
           <span>{t('ai.advancedModels')}</span>
-          <span className="text-xs text-slate-400 group-open:hidden">▾</span>
-          <span className="hidden text-xs text-slate-400 group-open:inline">▴</span>
+          <span aria-hidden="true" className="text-xs text-sf-muted group-open:hidden">
+            ▾
+          </span>
+          <span aria-hidden="true" className="hidden text-xs text-sf-muted group-open:inline">
+            ▴
+          </span>
         </summary>
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          {t('ai.advancedModelsHint')}
-        </p>
+        <p className="mt-2 text-xs leading-relaxed text-sf-muted">{t('ai.advancedModelsHint')}</p>
         <div className="mt-3 space-y-4">
-          <label className="block">
-            <span className="text-sm font-medium">{t('ai.textModelLabel')}</span>
+          <label className="block space-y-1">
+            <span className="text-sm font-medium text-sf-text">{t('ai.textModelLabel')}</span>
             <select
               value={status?.textModel ?? TEXT_MODELS[0].id}
               onChange={(e) => void chooseModel('jina_text_model', e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className={cn(FIELD_CLASS, 'block w-full')}
             >
               {TEXT_MODELS.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -331,12 +316,12 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
               ))}
             </select>
           </label>
-          <label className="block">
-            <span className="text-sm font-medium">{t('ai.imageModelLabel')}</span>
+          <label className="block space-y-1">
+            <span className="text-sm font-medium text-sf-text">{t('ai.imageModelLabel')}</span>
             <select
               value={status?.imageModel ?? IMAGE_MODELS[0].id}
               onChange={(e) => void chooseModel('jina_omni_model', e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className={cn(FIELD_CLASS, 'block w-full')}
             >
               {IMAGE_MODELS.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -345,12 +330,12 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
               ))}
             </select>
           </label>
-          <label className="block">
-            <span className="text-sm font-medium">{t('ai.rerankerModelLabel')}</span>
+          <label className="block space-y-1">
+            <span className="text-sm font-medium text-sf-text">{t('ai.rerankerModelLabel')}</span>
             <select
               value={status?.rerankerModel ?? RERANKER_MODELS[0].id}
               onChange={(e) => void chooseModel('jina_reranker_model', e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className={cn(FIELD_CLASS, 'block w-full')}
             >
               {RERANKER_MODELS.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -363,62 +348,70 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
       </details>
 
       {/* --- Index ---------------------------------------------------------- */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <Label className="text-sm font-medium">{t('ai.indexTitle')}</Label>
-            <p className="text-xs text-slate-500">
-              {status
-                ? t('ai.indexStatus', {
-                    text: fmt.number(status.textIndexed),
-                    image: fmt.number(status.imageIndexed),
-                    pending: fmt.number(status.pending),
-                    failed: fmt.number(status.failed),
-                  })
-                : t('ai.noIndex')}
-            </p>
-          </div>
-          <div className="flex gap-2">
+      <SettingRow
+        as="div"
+        icon={<LayersIcon />}
+        title={t('ai.indexTitle')}
+        description={
+          status
+            ? t('ai.indexStatus', {
+                text: fmt.number(status.textIndexed),
+                image: fmt.number(status.imageIndexed),
+                pending: fmt.number(status.pending),
+                failed: fmt.number(status.failed),
+              })
+            : t('ai.noIndex')
+        }
+        footer={
+          <>
+            {status && totalIndexed > 0 && (
+              <span className="block text-xs text-sf-muted">{t('ai.vectorsLocal')}</span>
+            )}
+            {progress && (
+              <span className="mt-1 block text-xs text-sf-muted">
+                {t('ai.indexProgress', { processed: progress.processed, total: progress.total })}
+              </span>
+            )}
+          </>
+        }
+        trailing={
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {status?.isRunning ? (
-              <Button
-                size="sm"
-                variant="outline"
+              <SettingsButton
+                className="px-3 py-1.5 text-sm"
                 onClick={() => void runIndexCommand(pauseSemanticIndex)}
               >
                 {status.isPaused ? t('ai.resumeIndex') : t('ai.pauseIndex')}
-              </Button>
+              </SettingsButton>
             ) : (
-              <Button
-                size="sm"
+              <SettingsButton
+                variant="accent"
+                className="px-3 py-1.5 text-sm"
                 onClick={() =>
                   void runIndexCommand(status?.isPaused ? resumeSemanticIndex : startSemanticIndex)
                 }
                 disabled={!keyConfigured}
               >
                 {status?.isPaused ? t('ai.resumeIndex') : t('ai.buildIndex')}
-              </Button>
+              </SettingsButton>
             )}
-            <Button
-              size="sm"
+            <SettingsButton
               variant="ghost"
+              className="px-3 py-1.5 text-sm"
               onClick={() => void runIndexCommand(rebuildSemanticIndex)}
               disabled={!keyConfigured}
             >
               {t('ai.rebuildIndex')}
-            </Button>
+            </SettingsButton>
           </div>
-        </div>
-        {status && totalIndexed > 0 && (
-          <p className="mt-2 text-xs text-slate-500">{t('ai.vectorsLocal')}</p>
-        )}
-        {progress && (
-          <p className="mt-2 text-xs text-slate-500">
-            {t('ai.indexProgress', { processed: progress.processed, total: progress.total })}
-          </p>
-        )}
-      </div>
+        }
+      />
 
-      {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-sf-danger">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

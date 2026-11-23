@@ -42,7 +42,7 @@ trusted (cosine search, clustering) in `src-tauri/src/db/faces.rs`.
 ## Pipeline
 
 ```
-photo (data URL from get_image_data_url)
+photo (downscaled JPEG from get_face_scan_source, long edge ≤ 1024 px)
   → resize 640×640 (bilinear, RGB, 0..255)          src/lib/faces/image.ts
   → YuNet  → cls/obj/bbox/kps per stride 8/16/32    src/lib/faces/yunet.ts
   → decode + NMS (score ≥ 0.6, IoU 0.3)             decodeYuNet()
@@ -91,6 +91,7 @@ deletes auto people that lost every member.
 | `get_face_status`           | —                                   | `FaceStatus` (enabled, threshold, totals, pending)       |
 | `set_face_search_enabled`   | `{ enabled }`                       | `FaceStatus`                                             |
 | `list_images_for_face_scan` | `{ limit? }`                        | `ImageRecord[]` (never analysed)                         |
+| `get_face_scan_source`      | `{ id }`                            | data URL of a ≤ 1024 px JPEG (decode runs off-thread)    |
 | `save_face_scan`            | `{ imageId, faces: NewFace[] }`     | `string[]` face ids                                      |
 | `get_image_faces`           | `{ imageId }`                       | `FaceBox[]`                                              |
 | `search_by_face`            | `{ embedding, threshold?, limit? }` | `FaceMatch[]` (best face per photo)                      |
@@ -116,12 +117,41 @@ Typed wrappers: `src/tauri/commands.ts`. Event wrapper:
 | `src/lib/faces/image.ts`             | data URL → RGBA, RGBA → NCHW blobs                             |
 | `src/state/faces.ts`                 | indexer loop, People, search, rename/delete, index wipe        |
 | `src/components/faces/FacesView.tsx` | People & faces page (switch, models, indexer, people, results) |
+| `src/components/settings/windows/FaceSearchWindow.tsx` | Settings → Face search (switch, download / load / unload, index, threshold, delete) |
 | `src/components/faces/FaceChips.tsx` | face strip inside photo detail                                 |
 | `src/components/faces/FaceThumb.tsx` | CSS face crop from the original photo                          |
 
 The indexer walks `list_images_for_face_scan(24)` batches and stops when a batch
-is empty or the user presses Stop. A photo that cannot be decoded is remembered
-for the session, so the loop cannot spin on it.
+is empty, when every photo in a batch failed, or when the user presses Stop. A
+photo that cannot be decoded is remembered for the session, so the loop cannot
+spin on it.
+
+Batch work is pipelined with **two** workers: while YuNet/SFace run on one photo,
+the next photo's downscaled JPEG is already being decoded on the Rust side and
+transferred. Inference itself stays serialised — ONNX Runtime Web runs on one
+thread here, so overlapping inferences would only add memory pressure. Before
+this, the scanner fed `get_image_data_url` (the untouched original) into the
+webview: a 4K screenshot is 20–40 MB once base64-encoded, and decoding it for
+every photo dominated the run.
+
+## Settings surface (`#/settings/faces`)
+
+| Row                | What the user can do                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------- |
+| Search by face     | The opt-in switch (off by default), plus the privacy note. Turning it off unloads the ONNX sessions.  |
+| Model engine       | Download both files (~39 MB, explicit click only), then **Load** / **Unload**; per-file state is shown. |
+| Face index         | Analysed / pending counters, progress, Analyse/Stop, Re-group.                                       |
+| Same-person strictness | 0.20–0.70 slider; applying re-clusters the People list.                                          |
+| Delete face index  | Two-step confirm; wipes templates, scans and names.                                                   |
+
+Loading rules: an installed model is **loaded automatically** at app start and
+whenever the People view opens (`autoLoadFaceEngine`), so a restart needs no trip
+to Settings. Nothing is ever downloaded automatically — the two `.onnx` files
+remain an explicit action because they are the only network call the feature
+makes and the index is biometric data. The settings window shows the same files
+with **Load models / Unload** but does not build a second engine on its own:
+every webview holds its own ONNX sessions (~40 MB), so the library window owns
+the one that stays warm.
 
 ## Wiring notes
 
@@ -137,13 +167,15 @@ for the session, so the loop cannot spin on it.
 
 - Opt-in; off by default; index can be deleted at any time.
 - No network calls beyond the one-time model download from `github.com`.
-- Originals are only read (`get_image_data_url`); no file is written next to
-  them, and no crop images are stored — the UI crops with CSS.
+- Originals are only read (the scanner uses the transient downscaled JPEG from
+  `get_face_scan_source`); no file is written next to them, and no crop images
+  are stored — the UI crops with CSS.
 - Face search never affects copy/import/OCR behaviour.
 
 ## Known limits
 
-- The models are downloaded at first use, so the feature needs internet once.
+- The models need internet once; the download starts only from an explicit
+  button (Settings → Face search or the People view), never in the background.
 - Single-threaded WASM: roughly 0.3–1.5 s per photo depending on resolution and
   CPU; a 10k-photo library takes a while, which is why the scan is resumable.
 - Profiles (side faces), heavy occlusion and very small faces can be missed;

@@ -27,6 +27,8 @@ vi.mock('@/tauri/commands', () => ({
   rebuildFacePeople: (...args: unknown[]) => rebuildFacePeople(...args),
   clearFaceIndex: (...args: unknown[]) => clearFaceIndex(...args),
   getImageDataUrl: (...args: unknown[]) => getImageDataUrl(...args),
+  getFaceScanSource: (...args: unknown[]) => getImageDataUrl(...args),
+  readFaceModel: () => Promise.reject(new Error('no backend')),
   getThumbnail: () => Promise.resolve('data:image/jpeg;base64,AAAA'),
   setSetting: () => Promise.resolve(undefined),
 }));
@@ -135,11 +137,13 @@ describe('people & faces view', () => {
       status: null,
       statusLoading: false,
       models: {
+        checked: false,
         ready: false,
         downloading: false,
         progress: 0,
         downloadedBytes: 0,
         totalBytes: 0,
+        files: null,
         error: null,
       },
       engineLoading: false,
@@ -171,7 +175,7 @@ describe('people & faces view', () => {
   it('turns face search on from the switch', async () => {
     renderView();
     await screen.findByText('People & faces');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Search photos by face' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Search photos by face' }));
 
     await waitFor(() => expect(setFaceSearchEnabled).toHaveBeenCalledWith(true));
     expect(await screen.findByTestId('scan-faces')).toBeInTheDocument();
@@ -249,6 +253,28 @@ describe('people & faces view', () => {
     fireEvent.click(screen.getByTestId('apply-threshold'));
 
     await waitFor(() => expect(rebuildFacePeople).toHaveBeenCalled());
+  });
+
+  it('re-reads the model state when the window regains focus', async () => {
+    getFaceStatus.mockResolvedValue({ ...status, enabled: true });
+    renderView();
+    await screen.findByTestId('scan-faces');
+    const readsBefore = faceModelsStatus.mock.calls.length;
+
+    // The Settings window may have downloaded the models meanwhile.
+    fireEvent.focus(window);
+
+    await waitFor(() => expect(faceModelsStatus.mock.calls.length).toBeGreaterThan(readsBefore));
+  });
+
+  it('says so when a face search finds no other photos', async () => {
+    getFaceStatus.mockResolvedValue({ ...status, enabled: true });
+    faces$.resultsFaceId.set('f1');
+    renderView();
+
+    // An empty result used to hide the whole section, so pressing a face chip
+    // looked like nothing happened.
+    expect(await screen.findByText('No other photos of this face yet.')).toBeInTheDocument();
   });
 
   it('re-groups people from the indexer card', async () => {

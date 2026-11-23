@@ -6,6 +6,11 @@ import type {
   CaptureRequest,
   CaptureSettings,
   CacheStats,
+  CopyGroupsReport,
+  CopyGroupsRequest,
+  CopyReport,
+  CopyRequest,
+  SimilarFoldersPlan,
   FolderInfo,
   ImageRecord,
   ImportReport,
@@ -29,6 +34,39 @@ import type {
 
 export function importFolder(path: string): Promise<ImportReport> {
   return invoke<ImportReport>('import_folder', { path });
+}
+
+/**
+ * Add user-picked files ("upload"). Images are indexed where they already live;
+ * nothing is moved or rewritten.
+ */
+export function importFiles(paths: string[]): Promise<ImportReport> {
+  return invoke<ImportReport>('import_files', { paths });
+}
+
+/**
+ * Copy the originals of the selected photos into `destination`. The backend
+ * reports `requiresConfirmation` for system folders instead of failing, so the
+ * caller shows a confirm dialog and retries with `allowSystemDirs: true`.
+ */
+export function copyImages(request: CopyRequest): Promise<CopyReport> {
+  return invoke<CopyReport>('copy_images', { ...request });
+}
+
+/**
+ * Split the given photos into look-alike folders (dry run, nothing written):
+ * the same clustering that powers SnapFind's virtual photo groups.
+ */
+export function planSimilarFolders(imageIds: string[]): Promise<SimilarFoldersPlan> {
+  return invoke<SimilarFoldersPlan>('plan_similar_folders', { imageIds });
+}
+
+/**
+ * Copy each look-alike group into its own sub-folder of `destination`.
+ * Originals are only read; system destinations return `requiresConfirmation`.
+ */
+export function copyImageGroups(request: CopyGroupsRequest): Promise<CopyGroupsReport> {
+  return invoke<CopyGroupsReport>('copy_image_groups', { ...request });
 }
 
 export function listImages(limit: number, offset: number): Promise<ImageRecord[]> {

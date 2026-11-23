@@ -6,7 +6,17 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: (...args: unknown[]) => invoke(...args),
 }));
 
-import { getQueueStatus, getThumbnail, importFolder, searchImages, setSetting } from './commands';
+import {
+  copyImageGroups,
+  copyImages,
+  getQueueStatus,
+  getThumbnail,
+  importFiles,
+  importFolder,
+  planSimilarFolders,
+  searchImages,
+  setSetting,
+} from './commands';
 
 describe('tauri command wrappers', () => {
   beforeEach(() => {
@@ -50,5 +60,39 @@ describe('tauri command wrappers', () => {
   it('getQueueStatus expects snake_case command name', async () => {
     await getQueueStatus();
     expect(invoke).toHaveBeenCalledWith('get_queue_status');
+  });
+
+  it('importFiles passes the picked paths', async () => {
+    await importFiles(['/photos/a.png', '/photos/b.png']);
+    expect(invoke).toHaveBeenCalledWith('import_files', {
+      paths: ['/photos/a.png', '/photos/b.png'],
+    });
+  });
+
+  it('copyImages forwards ids, destination and the confirmation flags', async () => {
+    const request = {
+      ids: ['img-1'],
+      destination: 'C:\\Photos',
+      overwrite: true,
+      allowSystemDirs: false,
+    };
+    await copyImages(request);
+    expect(invoke).toHaveBeenCalledWith('copy_images', request);
+  });
+
+  it('planSimilarFolders sends the match ids', async () => {
+    await planSimilarFolders(['a', 'b']);
+    expect(invoke).toHaveBeenCalledWith('plan_similar_folders', { imageIds: ['a', 'b'] });
+  });
+
+  it('copyImageGroups forwards groups, destination and flags', async () => {
+    const request = {
+      groups: [{ name: 'Group 1', imageIds: ['a'] }],
+      destination: '/Users/me/Pictures',
+      overwrite: false,
+      allowSystemDirs: false,
+    };
+    await copyImageGroups(request);
+    expect(invoke).toHaveBeenCalledWith('copy_image_groups', request);
   });
 });

@@ -32,6 +32,9 @@ const PLURAL_KEYS = [
   'folders.imagesIndexed',
   'indexing.workers.summary',
   'indexing.index.images',
+  'library.selection.count',
+  'copy.desc',
+  'groupcopy.photoCount',
 ] as const;
 
 const AR_CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'] as const;

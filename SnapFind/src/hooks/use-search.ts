@@ -3,18 +3,27 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useSelector } from '@legendapp/state/react';
 import {
+  clearRecent,
   clearSearch,
   clearVisualSearch,
+  forgetQuery,
   loadMoreResults,
   runSearch,
   search$,
   searchWithImageFile,
   searchWithLibraryImage,
   setFilter,
+  setMode,
   setQuery,
   visualSearch$,
 } from '@/state/search';
-import type { SearchCursor, SearchFilters, SearchResult, VisualMatch } from '@/lib/db/types';
+import type {
+  SearchCursor,
+  SearchFilters,
+  SearchMode,
+  SearchResult,
+  VisualMatch,
+} from '@/lib/db/types';
 
 const DEBOUNCE_MS = 150;
 
@@ -28,10 +37,15 @@ export interface UseSearch {
   searched: boolean;
   filters: SearchFilters;
   setFilter: <K extends keyof SearchFilters>(key: K, value: SearchFilters[K]) => void;
+  /** Channel selection: all / text / filename / visual. */
+  mode: SearchMode;
+  setMode: (mode: SearchMode) => void;
   nextCursor: SearchCursor | null;
   loadMore: () => Promise<void>;
   clear: () => void;
   recent: string[];
+  removeRecent: (query: string) => void;
+  clearRecent: () => void;
   semantic: boolean;
   reranked: boolean;
   /** Image-as-query search state ("show me photos like this one"). */
@@ -59,6 +73,7 @@ export function useSearch(): UseSearch {
   const error = useSelector(() => search$.error.get());
   const searched = useSelector(() => search$.searched.get());
   const filters = useSelector(() => search$.filters.get());
+  const mode = useSelector(() => search$.mode.get());
   const nextCursor = useSelector(() => search$.nextCursor.get());
   const recent = useSelector(() => search$.recent.get());
   const semantic = useSelector(() => search$.semantic.get());
@@ -105,6 +120,17 @@ export function useSearch(): UseSearch {
     [searchNow],
   );
 
+  const setModeDebounced = useCallback((next: SearchMode) => {
+    setMode(next);
+    // A different channel set changes the results, so re-run the query the
+    // user already typed (if there is one).
+    if (search$.query.get().trim().length === 0) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      void runSearch();
+    }, DEBOUNCE_MS);
+  }, []);
+
   return {
     query,
     setQuery: setQueryDebounced,
@@ -115,10 +141,14 @@ export function useSearch(): UseSearch {
     searched,
     filters,
     setFilter: setFilterDebounced,
+    mode,
+    setMode: setModeDebounced,
     nextCursor,
     loadMore: loadMoreResults,
     clear: clearSearch,
     recent,
+    removeRecent: forgetQuery,
+    clearRecent,
     semantic,
     reranked,
     visual,

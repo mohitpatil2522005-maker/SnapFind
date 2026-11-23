@@ -14,12 +14,52 @@ pub struct SearchFilters {
     pub source: Option<String>,
 }
 
+/// Which channels one search may use. `All` is the default hybrid path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SearchMode {
+    /// File name + OCR text + semantic/visual channels.
+    #[default]
+    All,
+    /// OCR text only: FTS5 plus the meaning (text embedding) channel.
+    Text,
+    /// File name / path only — works for photos that contain no text at all.
+    Filename,
+    /// Visual content only: the query text is embedded in the image space.
+    Visual,
+}
+
+impl SearchMode {
+    /// OCR text channels (FTS5 + text embeddings) may run.
+    pub fn uses_text(self) -> bool {
+        matches!(self, SearchMode::All | SearchMode::Text)
+    }
+
+    /// File-name matching may run.
+    pub fn uses_filename(self) -> bool {
+        matches!(self, SearchMode::All | SearchMode::Filename)
+    }
+
+    /// Any embedding channel may run.
+    pub fn uses_semantic(self) -> bool {
+        matches!(self, SearchMode::All | SearchMode::Text | SearchMode::Visual)
+    }
+
+    /// Only the image-space channel may run.
+    pub fn visual_only(self) -> bool {
+        matches!(self, SearchMode::Visual)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchQuery {
     pub text: String,
     #[serde(default)]
     pub filters: SearchFilters,
+    /// Which channels to search; omitted means `all`.
+    #[serde(default)]
+    pub mode: SearchMode,
     #[serde(default = "default_limit")]
     pub limit: i64,
     #[serde(default)]

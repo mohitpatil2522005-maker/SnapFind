@@ -93,4 +93,42 @@ describe('useSearch', () => {
     expect(result.current.query).toBe('');
     expect(result.current.results).toEqual([]);
   });
+
+  it('switching the channel re-runs the current query', async () => {
+    const { result } = renderHook(() => useSearch());
+    act(() => {
+      result.current.setQuery('beach');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(150);
+    });
+    searchImages.mockClear();
+
+    act(() => {
+      result.current.setMode('filename');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(150);
+    });
+
+    expect(searchImages).toHaveBeenCalledTimes(1);
+    expect(searchImages.mock.calls[0][0]).toMatchObject({ text: 'beach', mode: 'filename' });
+  });
+
+  it('switching the channel with an empty query does not search', async () => {
+    const { result } = renderHook(() => useSearch());
+    act(() => {
+      result.current.clear();
+    });
+    searchImages.mockClear();
+
+    act(() => {
+      result.current.setMode('visual');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+
+    expect(searchImages).not.toHaveBeenCalled();
+  });
 });

@@ -46,6 +46,7 @@ tags: [index, documentation, project]
 | `sync.md` | PowerSync buckets, pairing, conflict resolution, failure modes | Backend, Security |
 | `search-subsystem.md` | Search engine contract, integration steps, ranking & pagination | Backend, Frontend |
 | `semantic-search-jina.md` | Opt-in Jina embeddings + reranker hybrid ranking (RRF), data model, IPC, failure modes | Backend, Frontend |
+| `photo-management.md` | Upload, search modes (text/file name/visual), paged gallery, copy-to-folder with confirmation, search history | Backend, Frontend, QA |
 | `visual-groups-and-image-search.md` | Image-as-query search, SnapFind-only photo groups (schema 005, clustering), header theme/Settings split | Backend, Frontend, Design |
 | `contributing.md` | Dev setup, conventions, branching/commits/PR review checklist | All contributors |
 | `onboarding-plan.md` | First-run flow, platform permissions, activation metrics | Product, Frontend, Mobile |

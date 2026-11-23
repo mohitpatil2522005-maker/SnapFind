@@ -1,11 +1,15 @@
-//! Tauri commands for the image library: recursive folder import, listing,
-//! thumbnail/full-image access, library stats, and OCR result retrieval.
+//! Tauri commands for the image library: recursive folder import, file
+//! ("upload") import, listing, thumbnail/full-image access, library stats,
+//! OCR result retrieval and copying originals out to another folder.
 //! See `src/tauri/commands.ts` for the typed frontend wrappers.
 
-use std::path::{Path, PathBuf};
+use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use base64::Engine;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 use uuid::Uuid;
 use walkdir::WalkDir;
@@ -50,8 +54,69 @@ pub fn import_folder(
             Err(err) => tracing::warn!("failed to walk {path}: {err}"),
         }
     }
+    run_import(&app, &db, files)
+}
+
+/// Add user-picked files or folders ("upload"). Images are indexed where they
+/// already live and never moved or rewritten, so the original file is the
+/// source of truth and stays byte-identical.
+#[tauri::command]
+pub fn import_files(
+    paths: Vec<String>,
+    app: AppHandle,
+    db: State<'_, DbState>,
+) -> Result<ImportReport, AppError> {
+    if paths.is_empty() {
+        return Err(AppError::InvalidInput("no files were selected".into()));
+    }
+
+    let mut files: Vec<PathBuf> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut push = |path: &Path, files: &mut Vec<PathBuf>| {
+        let key = path
+            .canonicalize()
+            .unwrap_or_else(|_| path.to_path_buf())
+            .to_string_lossy()
+            .into_owned();
+        if seen.insert(key) {
+            files.push(path.to_path_buf());
+        }
+    };
+
+    for raw in &paths {
+        let path = PathBuf::from(raw);
+        if path.is_file() {
+            if is_supported_image(&path) {
+                push(&path, &mut files);
+            }
+        } else if path.is_dir() {
+            for entry in WalkDir::new(&path).follow_links(false).into_iter().flatten() {
+                if entry.file_type().is_file() && is_supported_image(entry.path()) {
+                    push(entry.path(), &mut files);
+                }
+            }
+        } else {
+            tracing::warn!("skipping unreadable selection: {raw}");
+        }
+    }
+
+    if files.is_empty() {
+        return Err(AppError::InvalidInput(
+            "none of the selected files are supported images".into(),
+        ));
+    }
+    run_import(&app, &db, files)
+}
+
+/// Shared import pipeline: hash/probe/metadata outside the DB lock, then
+/// insert + thumbnail + OCR queue under it.
+fn run_import(
+    app: &AppHandle,
+    db: &State<'_, DbState>,
+    files: Vec<PathBuf>,
+) -> Result<ImportReport, AppError> {
     let total = files.len() as u32;
-    emit_progress(&app, "scanning", 0, total, None);
+    emit_progress(app, "scanning", 0, total, None);
 
     let device_id = {
         let conn = db.lock()?;
@@ -61,7 +126,7 @@ pub fn import_folder(
             crate::capture::platform_name(),
         )?
     };
-    let thumb_dir = thumbnail_dir(&app)?;
+    let thumb_dir = thumbnail_dir(app)?;
 
     let mut report = ImportReport {
         added: 0,
@@ -73,7 +138,7 @@ pub fn import_folder(
     for (idx, file) in files.iter().enumerate() {
         let processed = idx as u32 + 1;
         let current = file.to_string_lossy().into_owned();
-        emit_progress(&app, "hashing", processed, total, Some(current.clone()));
+        emit_progress(app, "hashing", processed, total, Some(current.clone()));
 
         // Hashing/probing run outside the DB lock so a large scan does not
         // block OCR/search writers.
@@ -85,7 +150,7 @@ pub fn import_folder(
         };
         match outcome {
             Ok(true) => {
-                emit_progress(&app, "thumbnail", processed, total, Some(current));
+                emit_progress(app, "thumbnail", processed, total, Some(current));
                 report.added += 1;
             }
             Ok(false) => report.duplicates += 1,
@@ -96,11 +161,11 @@ pub fn import_folder(
         }
     }
 
-    emit_progress(&app, "done", total, total, None);
+    emit_progress(app, "done", total, total, None);
 
     let control = app.state::<Arc<OcrControl>>().inner().clone();
     let capture_state = app.state::<crate::capture::CaptureState>().inner().clone();
-    crate::ocr::orchestrator::start_worker(&app, &db, &control, &capture_state);
+    crate::ocr::orchestrator::start_worker(app, db, &control, &capture_state);
     Ok(report)
 }
 
@@ -167,6 +232,470 @@ fn persist_record(
     )?;
     enqueue_ocr(conn, &record.id, 0)?;
     Ok(true)
+}
+
+/// One file copied out of the library by [`copy_images`].
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopiedFile {
+    pub image_id: String,
+    pub source_path: String,
+    pub destination_path: String,
+    /// `true` when the file was renamed because the name was already taken.
+    pub renamed: bool,
+    /// Safety guard: the original still reports the same size and timestamp.
+    pub source_unchanged: bool,
+}
+
+/// A photo that could not be copied (or was deliberately skipped).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopyIssue {
+    pub image_id: String,
+    pub source_path: String,
+    /// Stable code the UI localizes: `missing_photo`, `missing_source`,
+    /// `already_in_destination`, `copy_failed`, `size_mismatch`, `folder_failed`.
+    pub reason: String,
+    pub detail: Option<String>,
+}
+
+/// Result of a copy request. When `requires_confirmation` is set nothing was
+/// copied: the UI asks the user, then retries with `allow_system_dirs = true`.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopyReport {
+    pub destination_dir: String,
+    pub requires_confirmation: bool,
+    /// `drive_root` or `system_directory` when confirmation is required.
+    pub restricted_reason: Option<String>,
+    pub copied: Vec<CopiedFile>,
+    pub failed: Vec<CopyIssue>,
+    pub skipped: Vec<CopyIssue>,
+}
+
+/// Copy the selected photos (originals, byte for byte) into `destination`.
+///
+/// The source files are only ever read: `image.file_path` stays the original,
+/// the library row is untouched, and every copy is size-verified afterwards.
+#[tauri::command]
+pub fn copy_images(
+    ids: Vec<String>,
+    destination: String,
+    overwrite: bool,
+    allow_system_dirs: bool,
+    db: State<'_, DbState>,
+) -> Result<CopyReport, AppError> {
+    if ids.is_empty() {
+        return Err(AppError::InvalidInput("no photos were selected".into()));
+    }
+    let dir = prepare_destination(&destination)?;
+
+    let mut report = CopyReport {
+        destination_dir: clean_path(&dir),
+        requires_confirmation: false,
+        restricted_reason: None,
+        copied: Vec::new(),
+        failed: Vec::new(),
+        skipped: Vec::new(),
+    };
+
+    if let Some(reason) = restricted_destination(&dir) {
+        if !allow_system_dirs {
+            report.requires_confirmation = true;
+            report.restricted_reason = Some(reason.to_string());
+            return Ok(report);
+        }
+    }
+
+    let rows = read_rows(&db, &ids)?;
+    let outcome = copy_rows_into(&dir, rows, overwrite);
+    report.copied = outcome.copied;
+    report.failed = outcome.failed;
+    report.skipped = outcome.skipped;
+    Ok(report)
+}
+
+/// One folder of copied photos: a single destination folder in [`CopyReport`],
+/// one look-alike cluster in [`CopyGroupsReport`].
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopyOutcome {
+    pub copied: Vec<CopiedFile>,
+    pub failed: Vec<CopyIssue>,
+    pub skipped: Vec<CopyIssue>,
+}
+
+/// A named group of photos to copy into its own sub-folder.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopyGroupInput {
+    pub name: String,
+    pub image_ids: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopiedFolder {
+    pub name: String,
+    pub path: String,
+    pub copied: Vec<CopiedFile>,
+    pub failed: Vec<CopyIssue>,
+    pub skipped: Vec<CopyIssue>,
+}
+
+/// Result of copying look-alike clusters into per-group sub-folders.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopyGroupsReport {
+    pub destination_dir: String,
+    pub requires_confirmation: bool,
+    pub restricted_reason: Option<String>,
+    pub folders: Vec<CopiedFolder>,
+}
+
+/// Copy each look-alike group into its own sub-folder of `destination`.
+///
+/// Same safety rules as [`copy_images`]: originals are only read, names never
+/// clobber silently, system destinations need confirmation, and nothing is
+/// written before that confirmation arrives.
+#[tauri::command]
+pub fn copy_image_groups(
+    groups: Vec<CopyGroupInput>,
+    destination: String,
+    overwrite: bool,
+    allow_system_dirs: bool,
+    db: State<'_, DbState>,
+) -> Result<CopyGroupsReport, AppError> {
+    let total: usize = groups.iter().map(|group| group.image_ids.len()).sum();
+    if total == 0 {
+        return Err(AppError::InvalidInput("no photos were selected".into()));
+    }
+    let dir = prepare_destination(&destination)?;
+
+    let mut report = CopyGroupsReport {
+        destination_dir: clean_path(&dir),
+        requires_confirmation: false,
+        restricted_reason: None,
+        folders: Vec::new(),
+    };
+
+    if let Some(reason) = restricted_destination(&dir) {
+        if !allow_system_dirs {
+            report.requires_confirmation = true;
+            report.restricted_reason = Some(reason.to_string());
+            return Ok(report);
+        }
+    }
+
+    let all_ids: Vec<String> = groups
+        .iter()
+        .flat_map(|group| group.image_ids.iter().cloned())
+        .collect();
+    let rows = read_rows(&db, &all_ids)?;
+    let by_id: HashMap<String, Option<String>> = rows.into_iter().collect();
+    let mut used_names: HashSet<String> = HashSet::new();
+
+    for group in groups {
+        let name = unique_folder_name(&sanitize_folder_name(&group.name), &mut used_names);
+        let folder = dir.join(&name);
+        let created = std::fs::create_dir_all(&folder);
+        let mut outcome = CopyOutcome::default();
+        match created {
+            Ok(()) => {
+                let group_rows: Vec<(String, Option<String>)> = group
+                    .image_ids
+                    .iter()
+                    .map(|id| (id.clone(), by_id.get(id).cloned().flatten()))
+                    .collect();
+                outcome = copy_rows_into(&folder, group_rows, overwrite);
+            }
+            Err(err) => {
+                for id in &group.image_ids {
+                    let source = by_id.get(id).cloned().flatten().unwrap_or_default();
+                    outcome
+                        .failed
+                        .push(issue(id, "folder_failed", &source, Some(err.to_string())));
+                }
+            }
+        }
+        report.folders.push(CopiedFolder {
+            name,
+            path: clean_path(&folder),
+            copied: outcome.copied,
+            failed: outcome.failed,
+            skipped: outcome.skipped,
+        });
+    }
+
+    Ok(report)
+}
+
+/// Validate the destination folder and return its canonical path.
+fn prepare_destination(destination: &str) -> Result<PathBuf, AppError> {
+    let requested = PathBuf::from(destination.trim());
+    if requested.as_os_str().is_empty() {
+        return Err(AppError::InvalidInput("choose a destination folder".into()));
+    }
+    if !requested.is_dir() {
+        return Err(AppError::InvalidInput(format!(
+            "{} is not a folder",
+            requested.display()
+        )));
+    }
+    requested.canonicalize().map_err(|err| {
+        AppError::Io(format!("cannot open {}: {err}", requested.display()))
+    })
+}
+
+/// Look up the original path for every id, under one short DB lock.
+fn read_rows(
+    db: &State<'_, DbState>,
+    ids: &[String],
+) -> Result<Vec<(String, Option<String>)>, AppError> {
+    let conn = db.lock()?;
+    ids.iter()
+        .map(|id| {
+            let record = get_image_q(&conn, id)?;
+            Ok((id.clone(), record.map(|image| image.file_path)))
+        })
+        .collect::<Result<Vec<_>, AppError>>()
+}
+
+/// Copy every row into `dir`, verifying each copy and never touching the source.
+fn copy_rows_into(
+    dir: &Path,
+    rows: Vec<(String, Option<String>)>,
+    overwrite: bool,
+) -> CopyOutcome {
+    let mut outcome = CopyOutcome::default();
+
+    for (image_id, file_path) in rows {
+        let Some(file_path) = file_path else {
+            outcome.failed.push(CopyIssue {
+                image_id,
+                source_path: String::new(),
+                reason: "missing_photo".into(),
+                detail: None,
+            });
+            continue;
+        };
+
+        let source = PathBuf::from(&file_path);
+        let Some(file_name) = source.file_name().map(OsStr::to_os_string) else {
+            outcome.failed.push(issue(
+                &image_id,
+                "missing_source",
+                &file_path,
+                Some("the path has no file name".into()),
+            ));
+            continue;
+        };
+        let Ok(source_path) = source.canonicalize() else {
+            outcome.failed.push(issue(
+                &image_id,
+                "missing_source",
+                &file_path,
+                Some("the original file is no longer there".into()),
+            ));
+            continue;
+        };
+        if !source_path.is_file() {
+            outcome.failed.push(issue(
+                &image_id,
+                "missing_source",
+                &file_path,
+                Some("the original file is no longer there".into()),
+            ));
+            continue;
+        }
+        if source_path.parent() == Some(dir) {
+            outcome
+                .skipped
+                .push(issue(&image_id, "already_in_destination", &file_path, None));
+            continue;
+        }
+
+        let before = match std::fs::metadata(&source_path) {
+            Ok(meta) => meta,
+            Err(err) => {
+                outcome.failed.push(issue(
+                    &image_id,
+                    "missing_source",
+                    &file_path,
+                    Some(err.to_string()),
+                ));
+                continue;
+            }
+        };
+
+        let target = unique_destination_path(dir, &file_name, overwrite);
+        let renamed = target.file_name() != Some(file_name.as_os_str());
+
+        match std::fs::copy(&source_path, &target) {
+            Ok(bytes) => {
+                if bytes != before.len() {
+                    let _ = std::fs::remove_file(&target);
+                    outcome.failed.push(issue(
+                        &image_id,
+                        "size_mismatch",
+                        &file_path,
+                        Some(format!("copied {bytes} of {} bytes", before.len())),
+                    ));
+                    continue;
+                }
+                let after = std::fs::metadata(&source_path).ok();
+                let source_unchanged = after.as_ref().is_some_and(|meta| {
+                    meta.len() == before.len() && meta.modified().ok() == before.modified().ok()
+                });
+                outcome.copied.push(CopiedFile {
+                    image_id,
+                    source_path: file_path,
+                    destination_path: clean_path(&target),
+                    renamed,
+                    source_unchanged,
+                });
+            }
+            Err(err) => outcome.failed.push(issue(
+                &image_id,
+                "copy_failed",
+                &file_path,
+                Some(err.to_string()),
+            )),
+        }
+    }
+
+    outcome
+}
+
+/// Make a user-facing group name safe to use as one folder name.
+fn sanitize_folder_name(raw: &str) -> String {
+    let mut cleaned = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        let blocked = matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+            || ch.is_control();
+        cleaned.push(if blocked { ' ' } else { ch });
+    }
+    let cleaned = cleaned.trim().trim_matches('.').trim();
+    let mut cleaned: String = cleaned.chars().take(60).collect();
+    if cleaned.is_empty() {
+        cleaned = "Photos".to_string();
+    }
+    // Windows reserves these names for devices.
+    const RESERVED: &[&str] = &[
+        "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7",
+        "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+    ];
+    if RESERVED.contains(&cleaned.to_ascii_lowercase().as_str()) {
+        cleaned.push('_');
+    }
+    cleaned
+}
+
+/// Keep folder names unique inside one copy run: `Group 1`, `Group 1 (2)`, …
+fn unique_folder_name(name: &str, used: &mut HashSet<String>) -> String {
+    if used.insert(name.to_ascii_lowercase()) {
+        return name.to_string();
+    }
+    for index in 2..=999 {
+        let candidate = format!("{name} ({index})");
+        if used.insert(candidate.to_ascii_lowercase()) {
+            return candidate;
+        }
+    }
+    let fallback = format!("{name} ({})", now_ms());
+    used.insert(fallback.to_ascii_lowercase());
+    fallback
+}
+
+fn issue(image_id: &str, reason: &str, source_path: &str, detail: Option<String>) -> CopyIssue {
+    CopyIssue {
+        image_id: image_id.to_string(),
+        source_path: source_path.to_string(),
+        reason: reason.to_string(),
+        detail,
+    }
+}
+
+/// Destinations that need an explicit confirmation: filesystem roots (drive
+/// roots such as `C:` and `/`) and the top-level system folders of the host OS.
+fn restricted_destination(dir: &Path) -> Option<&'static str> {
+    if dir.parent().is_none() {
+        return Some("drive_root");
+    }
+
+    const WINDOWS: &[&str] = &[
+        "windows",
+        "program files",
+        "program files (x86)",
+        "programdata",
+        "$recycle.bin",
+        "system volume information",
+        "recovery",
+        "perflogs",
+    ];
+    const UNIX: &[&str] = &[
+        "bin", "boot", "dev", "etc", "lib", "proc", "sbin", "sys", "usr", "var", "private",
+    ];
+
+    for component in dir.components() {
+        let Component::Normal(name) = component else {
+            continue;
+        };
+        let name = name.to_string_lossy().to_ascii_lowercase();
+        let blocked = if cfg!(windows) {
+            WINDOWS.contains(&name.as_str())
+        } else {
+            UNIX.contains(&name.as_str())
+        };
+        return if blocked {
+            Some("system_directory")
+        } else {
+            None
+        };
+    }
+    None
+}
+
+/// Never clobber silently: keep the name, add ` (n)` before the extension.
+fn unique_destination_path(dir: &Path, file_name: &OsStr, overwrite: bool) -> PathBuf {
+    let first = dir.join(file_name);
+    if overwrite || !first.exists() {
+        return first;
+    }
+
+    let name = Path::new(file_name);
+    let stem = name
+        .file_stem()
+        .map(|part| part.to_string_lossy().into_owned())
+        .filter(|part| !part.is_empty())
+        .unwrap_or_else(|| "photo".to_string());
+    let extension = name
+        .extension()
+        .map(|part| part.to_string_lossy().into_owned())
+        .filter(|part| !part.is_empty());
+
+    for index in 1..=999 {
+        let candidate = match &extension {
+            Some(extension) => dir.join(format!("{stem} ({index}).{extension}")),
+            None => dir.join(format!("{stem} ({index})")),
+        };
+        if !candidate.exists() {
+            return candidate;
+        }
+    }
+
+    match &extension {
+        Some(extension) => dir.join(format!("{stem} ({}).{extension}", now_ms())),
+        None => dir.join(format!("{stem} ({})", now_ms())),
+    }
+}
+
+/// Strip the Windows verbatim prefix (`\\?\C:\...`) from reported paths.
+fn clean_path(path: &Path) -> String {
+    let text = path.to_string_lossy().into_owned();
+    text.strip_prefix(r"\\?\")
+        .map(str::to_string)
+        .unwrap_or(text)
 }
 
 #[tauri::command]
@@ -368,5 +897,75 @@ mod tests {
         assert_eq!(stats.files, 0);
         assert_eq!(stats.bytes, 0);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn copy_renames_instead_of_clobbering() {
+        let dir = std::env::current_dir()
+            .unwrap()
+            .join(format!(".snapfind-copy-test-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("photo.jpg"), b"one").unwrap();
+
+        // Without overwrite the existing file is never replaced.
+        let target = unique_destination_path(&dir, OsStr::new("photo.jpg"), false);
+        assert_eq!(target, dir.join("photo (1).jpg"));
+        assert!(dir.join("photo.jpg").exists());
+        assert!(!target.exists());
+
+        // With overwrite the caller explicitly accepts replacing it.
+        assert_eq!(
+            unique_destination_path(&dir, OsStr::new("photo.jpg"), true),
+            dir.join("photo.jpg")
+        );
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn group_folder_names_are_safe_and_unique() {
+        assert_eq!(sanitize_folder_name("Group 1"), "Group 1");
+        assert_eq!(sanitize_folder_name("Trip/Day: 2025"), "Trip Day  2025");
+        assert_eq!(sanitize_folder_name(".."), "Photos");
+        assert_eq!(sanitize_folder_name("CON"), "CON_");
+
+        let mut used = HashSet::new();
+        assert_eq!(unique_folder_name("Group 1", &mut used), "Group 1");
+        assert_eq!(unique_folder_name("group 1", &mut used), "group 1 (2)");
+        assert_eq!(unique_folder_name("Group 2", &mut used), "Group 2");
+    }
+
+    #[test]
+    fn system_destinations_need_confirmation() {
+        let root = if cfg!(windows) {
+            Path::new("C:\\")
+        } else {
+            Path::new("/")
+        };
+        assert_eq!(restricted_destination(root), Some("drive_root"));
+
+        let system = if cfg!(windows) {
+            Path::new("C:\\Windows\\System32")
+        } else {
+            Path::new("/etc/snapfind")
+        };
+        assert_eq!(restricted_destination(system), Some("system_directory"));
+
+        let user = if cfg!(windows) {
+            Path::new("C:\\Users\\me\\Pictures")
+        } else {
+            Path::new("/home/me/Pictures")
+        };
+        assert_eq!(restricted_destination(user), None);
+    }
+
+    #[test]
+    fn windows_verbatim_paths_are_cleaned_for_display() {
+        let verbatim = r"\\?\C:\Users\me\photo.jpg";
+        assert_eq!(clean_path(Path::new(verbatim)), r"C:\Users\me\photo.jpg");
+        assert_eq!(
+            clean_path(Path::new("/home/me/photo.jpg")),
+            "/home/me/photo.jpg"
+        );
     }
 }

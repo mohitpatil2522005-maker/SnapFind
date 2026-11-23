@@ -13,7 +13,7 @@
 //! clear message instead of failing silently, and grouping explains that the
 //! visual index is empty.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -187,6 +187,93 @@ fn rank_library(
     }
 
     Ok((matches, total_indexed))
+}
+
+/// One folder the user can copy into: a look-alike cluster (or the leftovers).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhotoFolderPlan {
+    pub name: String,
+    pub image_ids: Vec<String>,
+}
+
+/// How the current matches would be split into per-group folders on disk.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimilarFoldersPlan {
+    pub folders: Vec<PhotoFolderPlan>,
+    pub threshold: f32,
+    /// Matches with no visual embedding (e.g. byte-identical duplicates that
+    /// were never indexed); they land in the "Other photos" folder.
+    pub ungrouped: u32,
+}
+
+/// Cluster the photos currently on screen into folders of look-alikes.
+///
+/// Uses the same greedy seed/centroid clustering and threshold as the virtual
+/// photo groups (`db::groups`), so what the user sees here matches what
+/// "Group look-alike photos" produces. Nothing is written to disk.
+#[tauri::command]
+pub fn plan_similar_folders(
+    image_ids: Vec<String>,
+    db: State<'_, DbState>,
+    cache: State<'_, Arc<EmbeddingCache>>,
+) -> Result<SimilarFoldersPlan, AppError> {
+    if image_ids.is_empty() {
+        return Err(AppError::InvalidInput("no photos to group".into()));
+    }
+    let conn = db.lock()?;
+    cache
+        .ensure_loaded(&conn, EmbeddingKind::Image)
+        .map_err(AppError::Internal)?;
+    let threshold = groups::threshold(&conn);
+
+    let mut vectors: Vec<(String, Vec<f32>)> = Vec::new();
+    for id in &image_ids {
+        if let Some(vector) = cache.get_vector(EmbeddingKind::Image, id) {
+            if !vector.is_empty() {
+                vectors.push((id.clone(), (*vector).clone()));
+            }
+        }
+    }
+
+    let clusters = groups::cluster(&vectors, threshold);
+    let mut grouped: HashSet<String> = HashSet::new();
+    let mut folders: Vec<PhotoFolderPlan> = Vec::new();
+    for (index, cluster) in clusters.iter().enumerate() {
+        let ids: Vec<String> = cluster.members.iter().map(|(id, _)| id.clone()).collect();
+        for id in &ids {
+            grouped.insert(id.clone());
+        }
+        folders.push(PhotoFolderPlan {
+            name: format!("Group {}", index + 1),
+            image_ids: ids,
+        });
+    }
+
+    // Clustering drops singletons, and a photo may have no vector at all. Those
+    // must still be copyable, so they get one shared folder instead of being
+    // silently left out.
+    let mut rest: Vec<String> = Vec::new();
+    for id in &image_ids {
+        if grouped.contains(id) || rest.contains(id) {
+            continue;
+        }
+        rest.push(id.clone());
+    }
+    let ungrouped = rest.len() as u32;
+    if !rest.is_empty() {
+        folders.push(PhotoFolderPlan {
+            name: "Other photos".to_string(),
+            image_ids: rest,
+        });
+    }
+
+    Ok(SimilarFoldersPlan {
+        folders,
+        threshold,
+        ungrouped,
+    })
 }
 
 #[tauri::command]

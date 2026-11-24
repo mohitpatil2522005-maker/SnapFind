@@ -13,11 +13,15 @@ what makes a repository unpleasant to work with.
 | File | What it is |
 | --- | --- |
 | `snapfind.exe` | The release build. Frontend assets and icons are embedded, so it runs from any folder with no installation step. |
-| `snapfind_*.msi` / `*-setup.exe` | The installer for a normal installation. |
+| `portable.exe` | The same build under the name you drop into a USB stick. Identical to `snapfind.exe` — Tauri v2 has no separate portable target, and the installer patches only the bundle-type metadata into the binary. |
+| `setup.exe` | The NSIS installer. Run it to install SnapFind. |
+| `snapfind_0.1.0_x64-setup.exe` | The same installer under its versioned name. |
+| `snapfind_0.1.0_x64_en-US.msi` | The MSI installer (Windows Installer package). |
 | `archive/` | Older builds kept for reference. Not the current one. |
 | `debug/` | Debug builds and Cargo test binaries. For troubleshooting only. |
 
-The current build is the newest `snapfind.exe` at the top level.
+The current build is the newest `snapfind.exe` at the top level. Every file
+here comes from the same compile — compare the SHA-256 values to confirm it.
 
 ## How the files get here
 

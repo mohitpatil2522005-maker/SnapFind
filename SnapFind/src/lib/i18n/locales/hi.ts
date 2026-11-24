@@ -279,7 +279,8 @@ export const hi: TypedCatalog = {
   'library.import.chooseFolder': 'इंडेक्स करने के लिए फ़ोल्डर चुनें',
   'library.import.confirmTitle': 'फ़ोल्डर आयात की पुष्टि करें',
   'library.import.confirmAction': 'आयात करें',
-  'library.import.confirmText': '"{folder}" आयात करें? इससे सभी समर्थित छवियाँ आपकी लाइब्रेरी में जोड़ दी जाएँगी और खोजने योग्य होंगी।',
+  'library.import.confirmText':
+    '"{folder}" आयात करें? इससे सभी समर्थित छवियाँ आपकी लाइब्रेरी में जोड़ दी जाएँगी और खोजने योग्य होंगी।',
   'library.import.scanning': 'फ़ोल्डर स्कैन हो रहा है…',
   'library.import.progress': '{total} में से {processed} आयात हो रहे हैं',
   'library.import.summary':
@@ -386,10 +387,10 @@ export const hi: TypedCatalog = {
   'settings.sharedToggle': 'यह चालू/बंद स्विच AI ranking में है — वही सेटिंग है।',
   'settings.openAiRanking': 'AI ranking खोलें',
 
-  // Face search (local YuNet + SFace) -------------------------------------------
+  // Face search (local InsightFace buffalo_l) ---------------------------------
   'face.title': 'लोग और चेहरे',
   'face.subtitle':
-    'किसी व्यक्ति की सारी फ़ोटो खोजें। चेहरे इसी PC पर YuNet से पहचाने और SFace से एनकोड होते हैं — कुछ भी अपलोड नहीं होता।',
+    'किसी व्यक्ति की सारी फ़ोटो खोजें। InsightFace buffalo_l के SCRFD-10G और ArcFace इसी PC पर चलते हैं — कुछ भी अपलोड नहीं होता।',
   'face.enable': 'चेहरे से फ़ोटो खोजें',
   'face.disabledHint':
     'चेहरा खोज बंद है। फ़ोटो के चेहरों को इंडेक्स करने के लिए इसे चालू करें; चेहरा इंडेक्स आप कभी भी मिटा सकते हैं।',
@@ -406,8 +407,8 @@ export const hi: TypedCatalog = {
   'face.models.loading': 'लोड हो रहा है…',
   'face.models.checking': 'जाँच हो रही है…',
   'face.modelsNeeded': 'पहले चेहरा मॉडल डाउनलोड करें — सेटिंग्स → चेहरा खोज।',
-  'face.models.file.yunet': 'YuNet — चेहरा डिटेक्टर',
-  'face.models.file.sface': 'SFace — चेहरा मिलान',
+  'face.models.file.detector': 'SCRFD-10G — चेहरा डिटेक्टर',
+  'face.models.file.recognizer': 'ArcFace R50 — चेहरा मिलान',
   'face.models.file.missing': 'डाउनलोड नहीं है',
   'face.engine.title': 'मॉडल इंजन',
   'face.engine.desc':
@@ -417,7 +418,7 @@ export const hi: TypedCatalog = {
   'face.privacy': 'चेहरे के टेम्पलेट इसी PC के लोकल डेटाबेस में रहते हैं। कोई फ़ोटो या टेम्पलेट अपलोड नहीं होता।',
   'face.threshold.hint': 'कम मान = ज़्यादा मिलान, ज़्यादा मान = सख़्त मिलान।',
   'face.models.license':
-    'YuNet MIT लाइसेंस पर, SFace Apache-2.0 (OpenCV Zoo) पर। व्यावसायिक उपयोग की अनुमति है।',
+    'InsightFace buffalo_l में SCRFD-10G और ArcFace R50 हैं। व्यावसायिक उपयोग से पहले upstream मॉडल और डेटा शर्तें देखें।',
   'face.scan.title': 'चेहरा इंडेक्स',
   'face.scan.progress': '{total} में से {scanned} फ़ोटो जाँची गईं',
   'face.scan.faces': '{count} चेहरे मिले',

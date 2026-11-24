@@ -298,7 +298,8 @@ export const en = {
   'library.import.chooseFolder': 'Choose a folder to index',
   'library.import.confirmTitle': 'Confirm Folder Import',
   'library.import.confirmAction': 'Import',
-  'library.import.confirmText': 'Import folder "{folder}"? This will add all supported images to your library and make them searchable.',
+  'library.import.confirmText':
+    'Import folder "{folder}"? This will add all supported images to your library and make them searchable.',
   'library.import.scanning': 'Scanning the folder…',
   'library.import.progress': 'Importing {processed} of {total}',
   'library.import.summary':
@@ -405,10 +406,10 @@ export const en = {
   'settings.sharedToggle': 'This on/off switch lives in AI ranking — it is the same setting.',
   'settings.openAiRanking': 'Open AI ranking',
 
-  // Face search (local YuNet + SFace) -------------------------------------------
+  // Face search (local InsightFace buffalo_l) -----------------------------------
   'face.title': 'People & faces',
   'face.subtitle':
-    'Find every photo of a person. Faces are detected on this PC with YuNet and encoded with SFace — nothing is uploaded.',
+    'Find every photo of a person. SCRFD-10G and ArcFace from InsightFace buffalo_l run locally — nothing is uploaded.',
   'face.enable': 'Search photos by face',
   'face.disabledHint':
     'Face search is off. Turn it on to index the faces in your photos; you can delete the face index at any time.',
@@ -425,8 +426,8 @@ export const en = {
   'face.models.loading': 'Loading…',
   'face.models.checking': 'Checking…',
   'face.modelsNeeded': 'Download the face models first — Settings → Face search.',
-  'face.models.file.yunet': 'YuNet — face detector',
-  'face.models.file.sface': 'SFace — face matching',
+  'face.models.file.detector': 'SCRFD-10G — face detector',
+  'face.models.file.recognizer': 'ArcFace R50 — face matching',
   'face.models.file.missing': 'Not downloaded',
   'face.engine.title': 'Model engine',
   'face.engine.desc':
@@ -437,7 +438,7 @@ export const en = {
     'Face templates stay in the local database on this PC. No photo or template is uploaded.',
   'face.threshold.hint': 'Lower = more matches, higher = stricter matching.',
   'face.models.license':
-    'YuNet is MIT-licensed, SFace is Apache-2.0 (OpenCV Zoo). Commercial use is allowed.',
+    'InsightFace buffalo_l uses SCRFD-10G and ArcFace R50. Review upstream model and dataset terms before commercial use.',
   'face.scan.title': 'Face index',
   'face.scan.progress': '{scanned} of {total} photos analysed',
   'face.scan.faces': '{count} faces found',

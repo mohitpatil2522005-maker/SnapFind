@@ -1,6 +1,6 @@
 //! Cosine similarity of two face descriptors.
 //!
-//! SFace descriptor vectors are L2-normalised, so the dot product *is* the
+//! ArcFace descriptor vectors are L2-normalised, so the dot product *is* the
 //! cosine. Same-person pairs sit around 0.4–0.9; unrelated pairs below ~0.3.
 //! Kept in its own module so it can be tested without loading ONNX Runtime.
 

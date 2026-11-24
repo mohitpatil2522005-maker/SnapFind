@@ -19,7 +19,7 @@ describe('ONNX input blobs', () => {
     expect(Array.from(blob)).toEqual([10, 40, 20, 50, 30, 60]);
   });
 
-  it('applies SFace normalisation: (x - 127.5) / 128', () => {
+  it('applies ArcFace normalisation: (x - 127.5) / 128', () => {
     const blob = rgbToNchw(new Float32Array([127.5, 255, 0]), 1, 1, {
       mean: 127.5,
       scale: 1 / 128,
@@ -29,7 +29,7 @@ describe('ONNX input blobs', () => {
     expect(blob[2]).toBeCloseTo(-127.5 / 128, 6);
   });
 
-  it('leaves YuNet pixels at 0..255', () => {
+  it('leaves raw pixel values at 0..255', () => {
     const blob = resizeToNchw(twoPixels(), 2, 1);
     // Planes of two pixels each: R, G, B.
     expect(Array.from(blob)).toEqual([255, 0, 0, 0, 0, 255]);

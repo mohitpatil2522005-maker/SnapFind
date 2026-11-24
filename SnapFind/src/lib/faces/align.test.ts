@@ -17,7 +17,7 @@ function apply(m: Affine, x: number, y: number): [number, number] {
 
 const template = SFACE_TEMPLATE.map(([x, y]) => [x, y] as const);
 
-describe('similarity transform (SFace alignment)', () => {
+describe('similarity transform (ArcFace alignment)', () => {
   it('is the identity when the points already match', () => {
     const m = similarityTransform(template, template);
     expect(m[0]).toBeCloseTo(1, 6);

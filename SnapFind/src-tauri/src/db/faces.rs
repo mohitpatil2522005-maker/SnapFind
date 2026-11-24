@@ -1,7 +1,7 @@
 //! Face storage, similarity search and "People" clustering (migration 006).
 //!
-//! The app never computes embeddings in Rust: the webview runs YuNet (detection)
-//! plus SFace (128-d recognition) through ONNX Runtime Web and posts the results
+//! The app never computes embeddings in Rust: the webview runs InsightFace
+//! buffalo_l detection plus ArcFace 512-d recognition through ONNX Runtime Web.
 //! to `commands::faces::save_face_scan`. This module is the storage and maths
 //! layer: vectors, cosine similarity, nearest-neighbour lookup and the greedy
 //! seed/centroid clustering that turns faces into named people.
@@ -21,14 +21,15 @@ use crate::error::AppError;
 
 /// Setting that turns the feature on (opt-in, like the other AI features).
 pub const SETTING_ENABLED: &str = "face_search_enabled";
-/// Cosine threshold for "same person". SFace documents 0.363 for 1:1 checks;
+/// Cosine threshold for "same person". ArcFace uses configurable cosine similarity;
 /// clustering uses it as a floor and the setting can raise it.
 pub const SETTING_THRESHOLD: &str = "face_person_threshold";
 pub const DEFAULT_THRESHOLD: f32 = 0.36;
 /// A person needs at least two faces before we show them in the People list.
 pub const MIN_PERSON_FACES: usize = 2;
-/// Embedding length written by SFace.
-pub const EMBEDDING_DIMS: usize = 128;
+/// Embedding length written by ArcFace buffalo_l.
+pub const EMBEDDING_DIMS: usize = 512;
+pub const FACE_MODEL_NAME: &str = "insightface-buffalo-l";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,7 +51,7 @@ pub struct NewFace {
     pub w: f32,
     pub h: f32,
     pub det_score: f32,
-    /// L2-normalized SFace descriptor (128 values).
+    /// L2-normalized ArcFace descriptor (512 values).
     pub embedding: Vec<f32>,
 }
 
@@ -191,12 +192,17 @@ pub fn pending_images(conn: &Connection, limit: u32) -> Result<Vec<ImageRecord>,
     let mut stmt = conn.prepare(
         "SELECT id FROM images AS i
           WHERE i.is_deleted = 0
-            AND NOT EXISTS (SELECT 1 FROM face_scans s WHERE s.image_id = i.id)
+            AND NOT EXISTS (
+                SELECT 1 FROM face_scans s
+                WHERE s.image_id = i.id AND s.model = ?2
+            )
           ORDER BY i.created_at DESC
           LIMIT ?1",
     )?;
     let ids: Vec<String> = stmt
-        .query_map(params![limit], |row| row.get::<_, String>(0))?
+        .query_map(params![limit, FACE_MODEL_NAME], |row| {
+            row.get::<_, String>(0)
+        })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(get_images(conn, &ids)?)
 }
@@ -825,7 +831,7 @@ mod tests {
             ..face(1.0, 0.0)
         });
 
-        let ids = save_scan(&conn, "img1", "sface", &faces).unwrap();
+        let ids = save_scan(&conn, "img1", FACE_MODEL_NAME, &faces).unwrap();
         assert_eq!(ids.len(), 2);
         assert_eq!(faces_for_image(&conn, "img1").unwrap().len(), 2);
 
@@ -835,15 +841,15 @@ mod tests {
         assert_eq!(pending_images(&conn, 10).unwrap().len(), 1);
 
         // Re-scanning replaces, never duplicates.
-        save_scan(&conn, "img1", "sface", &[face(1.0, 0.0)]).unwrap();
+        save_scan(&conn, "img1", FACE_MODEL_NAME, &[face(1.0, 0.0)]).unwrap();
         assert_eq!(faces_for_image(&conn, "img1").unwrap().len(), 1);
     }
 
     #[test]
     fn similar_faces_are_found_and_dissimilar_ones_are_not() {
         let conn = db();
-        save_scan(&conn, "img1", "sface", &[face(1.0, 0.0)]).unwrap();
-        save_scan(&conn, "img2", "sface", &[face(9.0, 0.0)]).unwrap();
+        save_scan(&conn, "img1", FACE_MODEL_NAME, &[face(1.0, 0.0)]).unwrap();
+        save_scan(&conn, "img2", FACE_MODEL_NAME, &[face(9.0, 0.0)]).unwrap();
 
         let probe = near(&unit(1.0, EMBEDDING_DIMS), 0.5);
         let matches = search_similar(&conn, &probe, Some(0.36), 10).unwrap();
@@ -862,7 +868,7 @@ mod tests {
         save_scan(
             &conn,
             "img1",
-            "sface",
+            FACE_MODEL_NAME,
             // Two photos of the same person + one unrelated face.
             &[NewFace {
                 embedding: base.clone(),
@@ -873,7 +879,7 @@ mod tests {
         save_scan(
             &conn,
             "img2",
-            "sface",
+            FACE_MODEL_NAME,
             &[
                 NewFace {
                     embedding: near(&base, 0.1),
@@ -910,7 +916,7 @@ mod tests {
     #[test]
     fn clearing_the_index_keeps_the_library() {
         let conn = db();
-        save_scan(&conn, "img1", "sface", &[face(1.0, 0.0)]).unwrap();
+        save_scan(&conn, "img1", FACE_MODEL_NAME, &[face(1.0, 0.0)]).unwrap();
         rebuild_people(&conn).unwrap();
 
         clear_index(&conn).unwrap();

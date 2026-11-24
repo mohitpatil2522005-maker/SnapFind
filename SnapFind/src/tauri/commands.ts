@@ -432,7 +432,7 @@ export function removeImageFromGroup(groupId: string, imageId: string): Promise<
 }
 
 // ---------------------------------------------------------------------------
-// Face search (local YuNet + SFace)
+// Face search (local InsightFace buffalo_l)
 // ---------------------------------------------------------------------------
 
 /** Are the ONNX model files already on disk? */
@@ -440,13 +440,13 @@ export function faceModelsStatus(): Promise<FaceModelsStatus> {
   return invoke<FaceModelsStatus>('face_models_status');
 }
 
-/** Download YuNet + SFace (≈39 MB) into the app data folder. */
+/** Download the InsightFace buffalo_l detector and recognizer. */
 export function downloadFaceModels(): Promise<FaceModelsStatus> {
   return invoke<FaceModelsStatus>('download_face_models');
 }
 
 /** Raw ONNX bytes for ONNX Runtime Web. */
-export function readFaceModel(kind: 'yunet' | 'sface'): Promise<ArrayBuffer> {
+export function readFaceModel(kind: 'detector' | 'recognizer'): Promise<ArrayBuffer> {
   return invoke<ArrayBuffer>('read_face_model', { kind });
 }
 

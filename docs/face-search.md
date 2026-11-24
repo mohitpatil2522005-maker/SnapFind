@@ -1,9 +1,9 @@
 ---
-title: "Face search (local YuNet + SFace)"
+title: "Face search (local InsightFace buffalo_l)"
 description: "How SnapFind finds every photo of a person: local detection, 128-d descriptors, People clustering, IPC and privacy model"
 status: implemented
 last_updated: 2026-11-23
-tags: [face-search, onnx, yunet, sface, people, privacy, sqlite]
+tags: [face-search, onnx, insightface, buffalo-l, scrfd, arcface, people, privacy, sqlite]
 ---
 
 # Face search — "show me every photo of this person"
@@ -22,17 +22,18 @@ Face templates are biometric data, so the whole pipeline is local: models are
 downloaded once to the app data folder, inference runs in the webview, and
 descriptors are stored in the local SQLite file. Nothing is uploaded, ever.
 
-## Models (both commercial-safe)
+## Models
 
 | Model | File                                                 | Licence    | Role                                         |
 | ----- | ---------------------------------------------------- | ---------- | -------------------------------------------- |
-| YuNet | `face_detection_yunet_2023mar.onnx` (232,589 B)      | MIT        | Box + 5 landmarks, 640×640 input             |
-| SFace | `face_recognition_sface_2021dec.onnx` (38,696,353 B) | Apache-2.0 | 128-d descriptor from a 112×112 aligned crop |
+| SCRFD-10G | `scrfd_10g.onnx` (16,923,827 B) | InsightFace MIT | Box + 5 landmarks, 640×640 input |
+| ArcFace R50 | `arcface_w600k_r50.onnx` (174,383,860 B) | InsightFace MIT | 512-d descriptor from a 112×112 aligned crop |
 
-Source: [OpenCV Zoo](https://github.com/opencv/opencv_zoo). `download_face_models`
-fetches both files into `<app data>/models/face/` and verifies the byte count.
-They are deliberately **not** in `MODEL_REGISTRY` (that downloader streams files
-for Rust consumers; the webview needs the bytes instead).
+`download_face_models` fetches both buffalo_l files into
+`<app data>/models/face/` and verifies the byte count. The files are deliberately
+not in `MODEL_REGISTRY` because the webview needs their bytes for ONNX Runtime.
+The upstream pretrained weights have dataset terms that must be reviewed for
+commercial use.
 
 Why the webview and not Rust: ONNX Runtime for Rust adds a native dependency the
 app cannot build on every target, while `onnxruntime-web` runs on WebView2/WebKit
@@ -43,11 +44,11 @@ trusted (cosine search, clustering) in `src-tauri/src/db/faces.rs`.
 
 ```
 photo (downscaled JPEG from get_face_scan_source, long edge ≤ 1024 px)
-  → resize 640×640 (bilinear, RGB, 0..255)          src/lib/faces/image.ts
-  → YuNet  → cls/obj/bbox/kps per stride 8/16/32    src/lib/faces/yunet.ts
-  → decode + NMS (score ≥ 0.6, IoU 0.3)             decodeYuNet()
+  → resize 640×640 (bilinear)                       src/lib/faces/image.ts
+  → SCRFD-10G detector per stride 8/16/32           src/lib/faces/scrfd.ts
+  → decode + NMS (score ≥ 0.5, IoU 0.4)             decodeScrfd()
   → 5 landmarks → similarity transform → 112×112    src/lib/faces/align.ts
-  → SFace → 128 floats → L2 normalise               src/lib/faces/engine.ts
+  → ArcFace R50 → 512 floats → L2 normalise         src/lib/faces/engine.ts
   → save_face_scan (one row per face, normalised box)
 ```
 
@@ -87,7 +88,7 @@ deletes auto people that lost every member.
 | --------------------------- | ----------------------------------- | -------------------------------------------------------- |
 | `face_models_status`        | —                                   | `FaceModelsStatus` (per-file bytes, licence, ready flag) |
 | `download_face_models`      | —                                   | `FaceModelsStatus` (emits `face-model-progress`)         |
-| `read_face_model`           | `{ kind: 'yunet' \| 'sface' }`      | raw ONNX bytes (`ArrayBuffer`)                           |
+| `read_face_model`           | `{ kind: 'detector' \| 'recognizer' }` | raw ONNX bytes (`ArrayBuffer`)                       |
 | `get_face_status`           | —                                   | `FaceStatus` (enabled, threshold, totals, pending)       |
 | `set_face_search_enabled`   | `{ enabled }`                       | `FaceStatus`                                             |
 | `list_images_for_face_scan` | `{ limit? }`                        | `ImageRecord[]` (never analysed)                         |
@@ -112,7 +113,7 @@ Typed wrappers: `src/tauri/commands.ts`. Event wrapper:
 | File                                 | Role                                                           |
 | ------------------------------------ | -------------------------------------------------------------- |
 | `src/lib/faces/engine.ts`            | ONNX Runtime Web sessions, WASM asset wiring, detect + embed   |
-| `src/lib/faces/yunet.ts`             | tensor → face boxes (anchors, sigmoid, NMS)                    |
+| `src/lib/faces/scrfd.ts`             | SCRFD tensor → face boxes (anchors, sigmoid, NMS)             |
 | `src/lib/faces/align.ts`             | similarity transform, affine inverse, bilinear warp            |
 | `src/lib/faces/image.ts`             | data URL → RGBA, RGBA → NCHW blobs                             |
 | `src/state/faces.ts`                 | indexer loop, People, search, rename/delete, index wipe        |
@@ -126,7 +127,7 @@ is empty, when every photo in a batch failed, or when the user presses Stop. A
 photo that cannot be decoded is remembered for the session, so the loop cannot
 spin on it.
 
-Batch work is pipelined with **two** workers: while YuNet/SFace run on one photo,
+Batch work is pipelined with **two** workers: while SCRFD/ArcFace run on one photo,
 the next photo's downscaled JPEG is already being decoded on the Rust side and
 transferred. Inference itself stays serialised — ONNX Runtime Web runs on one
 thread here, so overlapping inferences would only add memory pressure. Before
@@ -179,8 +180,8 @@ the one that stays warm.
 - Single-threaded WASM: roughly 0.3–1.5 s per photo depending on resolution and
   CPU; a 10k-photo library takes a while, which is why the scan is resumable.
 - Profiles (side faces), heavy occlusion and very small faces can be missed;
-  YuNet's own confidence threshold of 0.6 is used unchanged.
-- Threshold 0.36 is the SFace/OpenCV default; lower it for stricter "different
+  SCRFD-10G's threshold is 0.5.
+- Threshold 0.36 is the default ArcFace grouping threshold; lower it for stricter "different
   people" separation, raise it to group more photos into one person.
 
 ## Verification

@@ -159,15 +159,15 @@ export function FaceSearchWindow({ focusId }: SectionWindowProps) {
               {models.files ? (
                 <span className="block text-xs text-sf-muted" data-testid="face-model-files">
                   {fileLine(
-                    t('face.models.file.yunet'),
-                    models.files.yunet.installed,
-                    models.files.yunet.bytes,
+                    t('face.models.file.detector'),
+                    models.files.detector.installed,
+                    models.files.detector.bytes,
                   )}
                   {' · '}
                   {fileLine(
-                    t('face.models.file.sface'),
-                    models.files.sface.installed,
-                    models.files.sface.bytes,
+                    t('face.models.file.recognizer'),
+                    models.files.recognizer.installed,
+                    models.files.recognizer.bytes,
                   )}
                 </span>
               ) : null}

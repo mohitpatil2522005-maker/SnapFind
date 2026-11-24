@@ -442,7 +442,7 @@ export interface EmbeddingProgress {
 }
 
 // ---------------------------------------------------------------------------
-// Face search (local YuNet + SFace, see docs/face-search.md)
+// Face search (local InsightFace buffalo_l, see docs/face-search.md)
 // ---------------------------------------------------------------------------
 
 /** One detected face, box and landmarks normalised to 0..1 of the image. */
@@ -515,8 +515,8 @@ export interface FaceModelInfo {
 }
 
 export interface FaceModelsStatus {
-  yunet: FaceModelInfo;
-  sface: FaceModelInfo;
+  detector: FaceModelInfo;
+  recognizer: FaceModelInfo;
   ready: boolean;
 }
 

@@ -2,7 +2,7 @@
 //!
 //! Two halves that meet in the middle:
 //!  · the *indexer* walks photos the Rust side says are not analysed yet, runs
-//!    YuNet + SFace in the webview and stores the descriptors (`save_face_scan`),
+//!    InsightFace buffalo_l in the webview and stores the descriptors (`save_face_scan`),
 //!  · the *browser* lists People, opens one, renames it, searches by a face.
 //!
 //! Face templates are biometric data, so the whole feature is opt-in
@@ -39,7 +39,7 @@ export interface FaceModelsState {
   downloadedBytes: number;
   totalBytes: number;
   /** Per-file state, so Settings can show what is installed. */
-  files: { yunet: FaceModelFileState; sface: FaceModelFileState } | null;
+  files: { detector: FaceModelFileState; recognizer: FaceModelFileState } | null;
   error: string | null;
 }
 
@@ -143,23 +143,23 @@ function applyModelsStatus(status: FaceModelsStatus): void {
   faces$.models.checked.set(true);
   faces$.models.ready.set(status.ready);
   faces$.models.error.set(null);
-  faces$.models.totalBytes.set(status.yunet.expectedBytes + status.sface.expectedBytes);
+  faces$.models.totalBytes.set(status.detector.expectedBytes + status.recognizer.expectedBytes);
   faces$.models.files.set({
-    yunet: {
-      installed: status.yunet.installed,
-      bytes: status.yunet.bytes,
-      expectedBytes: status.yunet.expectedBytes,
-      license: status.yunet.license,
+    detector: {
+      installed: status.detector.installed,
+      bytes: status.detector.bytes,
+      expectedBytes: status.detector.expectedBytes,
+      license: status.detector.license,
     },
-    sface: {
-      installed: status.sface.installed,
-      bytes: status.sface.bytes,
-      expectedBytes: status.sface.expectedBytes,
-      license: status.sface.license,
+    recognizer: {
+      installed: status.recognizer.installed,
+      bytes: status.recognizer.bytes,
+      expectedBytes: status.recognizer.expectedBytes,
+      license: status.recognizer.license,
     },
   });
-  const total = status.yunet.expectedBytes + status.sface.expectedBytes;
-  const downloaded = status.yunet.bytes + status.sface.bytes;
+  const total = status.detector.expectedBytes + status.recognizer.expectedBytes;
+  const downloaded = status.detector.bytes + status.recognizer.bytes;
   faces$.models.downloadedBytes.set(downloaded);
   // A partial/corrupt file counts as "not installed", so never show 100 % unless
   // both files match their expected size.
@@ -188,16 +188,16 @@ function applyModelProgress(kind: string, downloaded: number, reportedTotal: num
   }
   // Both halves: what this session already streamed, plus what the last status
   // snapshot says is on disk (the file that finished before this download).
-  const bytesFor = (name: 'yunet' | 'sface'): number =>
+  const bytesFor = (name: 'detector' | 'recognizer'): number =>
     Math.max(downloadFileBytes[name] ?? 0, files?.[name].bytes ?? 0);
-  const bytes = Math.min(total, bytesFor('yunet') + bytesFor('sface'));
+  const bytes = Math.min(total, bytesFor('detector') + bytesFor('recognizer'));
   // Monotonic: a fresh event for the second file must not shrink the bar.
   const next = Math.max(faces$.models.downloadedBytes.get(), bytes);
   faces$.models.downloadedBytes.set(next);
   faces$.models.progress.set(Math.min(0.999, next / total));
 }
 
-/** Download YuNet + SFace (≈39 MB), streaming progress from Rust events. */
+/** Download the InsightFace buffalo_l models, streaming progress from Rust events. */
 export async function downloadFaceModels(): Promise<boolean> {
   if (faces$.models.downloading.get()) return false;
   faces$.models.downloading.set(true);
@@ -229,12 +229,12 @@ export async function ensureFaceEngine(): Promise<FaceEngine> {
   faces$.engineLoading.set(true);
   faces$.error.set(null);
   const pending = (async () => {
-    const [yunet, sface] = await Promise.all([
-      commands.readFaceModel('yunet'),
-      commands.readFaceModel('sface'),
+    const [detector, recognizer] = await Promise.all([
+      commands.readFaceModel('detector'),
+      commands.readFaceModel('recognizer'),
     ]);
     const { createFaceEngine } = await import('@/lib/faces/engine');
-    return createFaceEngine({ yunet, sface });
+    return createFaceEngine({ detector, recognizer });
   })();
   enginePromise = pending;
   try {

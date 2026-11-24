@@ -60,28 +60,28 @@ const status = {
 };
 
 const ready = {
-  yunet: {
-    kind: 'yunet',
+  detector: {
+    kind: 'detector',
     installed: true,
-    bytes: 232_589,
-    expectedBytes: 232_589,
-    license: 'MIT',
-    sourceUrl: 'https://example.test/yunet.onnx',
+    bytes: 16_923_827,
+    expectedBytes: 16_923_827,
+    license: 'InsightFace MIT',
+    sourceUrl: 'https://example.test/scrfd_10g.onnx',
   },
-  sface: {
-    kind: 'sface',
+  recognizer: {
+    kind: 'recognizer',
     installed: true,
-    bytes: 38_696_353,
-    expectedBytes: 38_696_353,
-    license: 'Apache-2.0',
-    sourceUrl: 'https://example.test/sface.onnx',
+    bytes: 174_383_860,
+    expectedBytes: 174_383_860,
+    license: 'InsightFace MIT',
+    sourceUrl: 'https://example.test/arcface_w600k_r50.onnx',
   },
   ready: true,
 };
 
 const missing = {
-  yunet: { ...ready.yunet, installed: false, bytes: 0 },
-  sface: { ...ready.sface, installed: false, bytes: 0 },
+  detector: { ...ready.detector, installed: false, bytes: 0 },
+  recognizer: { ...ready.recognizer, installed: false, bytes: 0 },
   ready: false,
 };
 

@@ -76,7 +76,7 @@ export function listenFaceLoadEngine(handler: () => void): Promise<UnlistenFn> {
   return listen(FACE_LOAD_ENGINE_EVENT, () => handler());
 }
 
-/** Download progress of the local face models (YuNet + SFace). */
+/** Download progress of the InsightFace buffalo_l model files. */
 export function listenFaceModelProgress(
   handler: (payload: FaceModelProgress) => void,
 ): Promise<UnlistenFn> {

@@ -1,6 +1,6 @@
 //! Face search IPC: model files, scan results, similarity search and People.
 //!
-//! The heavy numerics (YuNet detection + SFace descriptors) run in the webview
+//! The heavy numerics (SCRFD detection + ArcFace descriptors) run in the webview
 //! through ONNX Runtime Web, so the app ships no native inference runtime. Rust
 //! owns the model download/caching, the SQLite storage and the clustering — see
 //! `db/faces.rs` and `docs/face-search.md`.
@@ -28,17 +28,18 @@ use crate::error::AppError;
 /// Event stream for the model download (one payload per progress step).
 pub const FACE_MODEL_EVENT: &str = "face-model-progress";
 /// Model version stored with every descriptor; a mismatch means "re-scan".
-pub const FACE_MODEL_NAME: &str = "sface-2021dec";
+pub const FACE_MODEL_NAME: &str = "insightface-buffalo-l";
 
 /// Where the two ONNX files come from. Sizes are the upstream Git-LFS blobs.
-const YUNET_URL: &str = "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx";
-const YUNET_BYTES: u64 = 232_589;
-const SFACE_URL: &str = "https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx";
-const SFACE_BYTES: u64 = 38_696_353;
+const SCRFD_URL: &str =
+    "https://huggingface.co/globalnebula/insightface-buffalo-l-onnx/resolve/main/scrfd_10g.onnx";
+const SCRFD_BYTES: u64 = 16_923_827;
+const ARCFACE_URL: &str = "https://huggingface.co/globalnebula/insightface-buffalo-l-onnx/resolve/main/arcface_w600k_r50.onnx";
+const ARCFACE_BYTES: u64 = 174_383_860;
 
 /// Long edge of the copy handed to the face scanner.
 ///
-/// The scanner only needs faces: a 1024 px copy keeps a face far above SFace's
+/// The scanner only needs faces: a 1024 px copy keeps faces readable by ArcFace
 /// 112 px crop while making the IPC payload ~1 MB instead of the 10–40 MB a
 /// full-resolution screenshot costs once base64-encoded. The webview also spends
 /// much less time decoding, which is what made indexing a 4K library crawl.
@@ -58,8 +59,8 @@ pub struct FaceModelStatus {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FaceModelsStatus {
-    pub yunet: FaceModelStatus,
-    pub sface: FaceModelStatus,
+    pub detector: FaceModelStatus,
+    pub recognizer: FaceModelStatus,
     /// Both files are present: the webview may create its inference sessions.
     pub ready: bool,
 }
@@ -87,8 +88,8 @@ fn models_dir(app: &AppHandle) -> Result<PathBuf, AppError> {
 
 fn file_name(kind: &str) -> Result<&'static str, AppError> {
     match kind {
-        "yunet" => Ok("yunet.onnx"),
-        "sface" => Ok("sface.onnx"),
+        "detector" => Ok("scrfd_10g.onnx"),
+        "recognizer" => Ok("arcface_w600k_r50.onnx"),
         other => Err(AppError::InvalidInput(format!(
             "unknown face model {other}"
         ))),
@@ -124,21 +125,21 @@ fn model_status(
     }
 }
 
-/// Are the YuNet + SFace files on disk?
+/// Are the InsightFace buffalo_l model files on disk?
 #[tauri::command]
 pub fn face_models_status(app: AppHandle) -> FaceModelsStatus {
-    let yunet = model_status(&app, "yunet", YUNET_BYTES, "MIT (OpenCV Zoo)", YUNET_URL);
-    let sface = model_status(
+    let detector = model_status(&app, "detector", SCRFD_BYTES, "InsightFace MIT", SCRFD_URL);
+    let recognizer = model_status(
         &app,
-        "sface",
-        SFACE_BYTES,
-        "Apache-2.0 (OpenCV Zoo)",
-        SFACE_URL,
+        "recognizer",
+        ARCFACE_BYTES,
+        "InsightFace MIT",
+        ARCFACE_URL,
     );
-    let ready = yunet.installed && sface.installed;
+    let ready = detector.installed && recognizer.installed;
     FaceModelsStatus {
-        yunet,
-        sface,
+        detector,
+        recognizer,
         ready,
     }
 }
@@ -160,8 +161,8 @@ fn download_all(app: &AppHandle) -> Result<FaceModelsStatus, AppError> {
         .map_err(|err| AppError::Io(format!("cannot create download client: {err}")))?;
 
     for (kind, url, expected) in [
-        ("yunet", YUNET_URL, YUNET_BYTES),
-        ("sface", SFACE_URL, SFACE_BYTES),
+        ("detector", SCRFD_URL, SCRFD_BYTES),
+        ("recognizer", ARCFACE_URL, ARCFACE_BYTES),
     ] {
         let target = dir.join(file_name(kind)?);
         if let Ok(meta) = std::fs::metadata(&target) {
@@ -273,7 +274,7 @@ fn download_one(
     Ok(())
 }
 
-/// Raw ONNX bytes for the webview (YuNet is 232 KB, SFace ≈39 MB).
+/// Raw ONNX bytes for the InsightFace buffalo_l webview engine.
 #[tauri::command]
 pub fn read_face_model(kind: String, app: AppHandle) -> Result<Response, AppError> {
     let path = model_path(&app, &kind)?;
@@ -469,14 +470,15 @@ mod tests {
 
     #[test]
     fn model_file_names_are_validated() {
-        assert_eq!(file_name("yunet").unwrap(), "yunet.onnx");
-        assert_eq!(file_name("sface").unwrap(), "sface.onnx");
-        assert!(file_name("arcface").is_err());
+        assert_eq!(file_name("detector").unwrap(), "scrfd_10g.onnx");
+        assert_eq!(file_name("recognizer").unwrap(), "arcface_w600k_r50.onnx");
+        assert!(file_name("yunet").is_err());
+        assert!(file_name("sface").is_err());
     }
 
     #[test]
     fn scan_source_stays_small_but_keeps_faces_readable() {
-        // SFace crops 112×112 around each detection: downscaling the photo must
+        // ArcFace crops 112×112 around each detection: downscaling the photo must
         // leave a face well above that, while the base64 payload stays ~1 MB
         // instead of the tens of megabytes a full screenshot costs.
         assert!(SCAN_SOURCE_MAX_DIM >= 640);
@@ -485,7 +487,7 @@ mod tests {
 
     #[test]
     fn expected_sizes_match_the_upstream_blobs() {
-        assert_eq!(YUNET_BYTES, 232_589);
-        assert_eq!(SFACE_BYTES, 38_696_353);
+        assert_eq!(SCRFD_BYTES, 16_923_827);
+        assert_eq!(ARCFACE_BYTES, 174_383_860);
     }
 }

@@ -1,13 +1,13 @@
-//! Local face pipeline: YuNet detection + SFace descriptors via ONNX Runtime Web.
+//! Local face pipeline: InsightFace buffalo_l SCRFD detection + ArcFace descriptors.
 //!
 //! Why the webview and not Rust: ONNX Runtime for Rust would add a native
 //! dependency the app cannot build everywhere, while the WebAssembly build runs
 //! on the WebView2/WebKit engine that already ships with Tauri. Rust only stores
-//! and compares the resulting 128-number descriptors (`src-tauri/src/db/faces.rs`).
+//! and compares the resulting 512-number descriptors (`src-tauri/src/db/faces.rs`).
 //!
-//! Models (both commercial-safe, fetched once by `download_face_models`):
-//!   · YuNet  — face_detection_yunet_2023mar.onnx — MIT
-//!   · SFace  — face_recognition_sface_2021dec.onnx — Apache-2.0
+//! Models (fetched once by `download_face_models`):
+//!   · SCRFD-10G — scrfd_10g.onnx
+//!   · ArcFace R50 — arcface_w600k_r50.onnx
 //!
 //! Nothing here talks to the network: the bytes come from the Rust side, and the
 //! WASM runtime is bundled with the app.
@@ -19,16 +19,13 @@ import ortLoaderUrl from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url';
 
 import { alignFace, normalizeInPlace } from './align';
 import { loadImageData, resizeToNchw, rgbToNchw } from './image';
-import { decodeYuNet, type RawTensor } from './yunet';
+import { decodeScrfd, type RawScrfdTensor } from './scrfd';
 
-/** YuNet is exported for a 640×640 input (multiple of the 32 stride). */
-export const YUNET_INPUT_SIZE = 640;
-export const SFACE_INPUT_SIZE = 112;
-/** Descriptor length of `face_recognition_sface_2021dec.onnx`. */
-export const SFACE_DIMS = 128;
-/** Below this score a detection is noise; OpenCV's own default is 0.6. */
-const SCORE_THRESHOLD = 0.6;
-const NMS_THRESHOLD = 0.3;
+export const SCRFD_INPUT_SIZE = 640;
+export const ARCFACE_INPUT_SIZE = 112;
+export const ARCFACE_DIMS = 512;
+const SCORE_THRESHOLD = 0.5;
+const NMS_THRESHOLD = 0.4;
 /** A photo rarely holds more useful faces than this. */
 const MAX_FACES = 12;
 
@@ -40,7 +37,7 @@ export interface DetectedFace {
   w: number;
   h: number;
   detScore: number;
-  /** L2-normalised 128-float SFace descriptor. */
+  /** L2-normalised 512-float ArcFace descriptor. */
   embedding: number[];
 }
 
@@ -51,8 +48,8 @@ export interface FaceEngine {
 }
 
 export interface FaceModelBytes {
-  yunet: ArrayBuffer;
-  sface: ArrayBuffer;
+  detector: ArrayBuffer;
+  recognizer: ArrayBuffer;
 }
 
 let ortConfigured = false;
@@ -71,7 +68,7 @@ export function configureOrt(): void {
   ortConfigured = true;
 }
 
-function toRawTensors(outputs: Readonly<Record<string, ort.Tensor>>): RawTensor[] {
+function toRawTensors(outputs: Readonly<Record<string, ort.Tensor>>): RawScrfdTensor[] {
   return Object.entries(outputs).map(([name, tensor]) => ({
     name,
     dims: tensor.dims,
@@ -91,11 +88,11 @@ function landmarksInPixels(
 export async function createFaceEngine(models: FaceModelBytes): Promise<FaceEngine> {
   configureOrt();
 
-  const yunet = await ort.InferenceSession.create(new Uint8Array(models.yunet), {
+  const detector = await ort.InferenceSession.create(new Uint8Array(models.detector), {
     executionProviders: ['wasm'],
     graphOptimizationLevel: 'all',
   });
-  const sface = await ort.InferenceSession.create(new Uint8Array(models.sface), {
+  const recognizer = await ort.InferenceSession.create(new Uint8Array(models.recognizer), {
     executionProviders: ['wasm'],
     graphOptimizationLevel: 'all',
   });
@@ -103,22 +100,26 @@ export async function createFaceEngine(models: FaceModelBytes): Promise<FaceEngi
   return {
     async analyze(dataUrl: string): Promise<DetectedFace[]> {
       const image = await loadImageData(dataUrl);
-      const input = resizeToNchw(image, YUNET_INPUT_SIZE, YUNET_INPUT_SIZE);
-      const detection = await yunet.run({
-        [yunet.inputNames[0]]: new ort.Tensor('float32', input, [
+      const input = resizeToNchw(image, SCRFD_INPUT_SIZE, SCRFD_INPUT_SIZE, {
+        mean: 127.5,
+        scale: 1 / 128,
+      });
+      const detection = await detector.run({
+        [detector.inputNames[0]]: new ort.Tensor('float32', input, [
           1,
           3,
-          YUNET_INPUT_SIZE,
-          YUNET_INPUT_SIZE,
+          SCRFD_INPUT_SIZE,
+          SCRFD_INPUT_SIZE,
         ]),
       });
 
-      const faces = decodeYuNet(toRawTensors(detection), {
-        inputWidth: YUNET_INPUT_SIZE,
-        inputHeight: YUNET_INPUT_SIZE,
-        scoreThreshold: SCORE_THRESHOLD,
-        nmsThreshold: NMS_THRESHOLD,
-      })
+      const faces = decodeScrfd(
+        toRawTensors(detection),
+        SCRFD_INPUT_SIZE,
+        SCRFD_INPUT_SIZE,
+        SCORE_THRESHOLD,
+        NMS_THRESHOLD,
+      )
         .sort((a, b) => b.w * b.h - a.w * a.h)
         .slice(0, MAX_FACES);
 
@@ -128,24 +129,24 @@ export async function createFaceEngine(models: FaceModelBytes): Promise<FaceEngi
         const aligned = alignFace(
           image,
           landmarksInPixels(face, image.width, image.height),
-          SFACE_INPUT_SIZE,
+          ARCFACE_INPUT_SIZE,
         );
-        const blob = rgbToNchw(aligned, SFACE_INPUT_SIZE, SFACE_INPUT_SIZE, {
+        const blob = rgbToNchw(aligned, ARCFACE_INPUT_SIZE, ARCFACE_INPUT_SIZE, {
           mean: 127.5,
           scale: 1 / 128,
         });
-        const result = await sface.run({
-          [sface.inputNames[0]]: new ort.Tensor('float32', blob, [
+        const result = await recognizer.run({
+          [recognizer.inputNames[0]]: new ort.Tensor('float32', blob, [
             1,
             3,
-            SFACE_INPUT_SIZE,
-            SFACE_INPUT_SIZE,
+            ARCFACE_INPUT_SIZE,
+            ARCFACE_INPUT_SIZE,
           ]),
         });
         const descriptor = new Float32Array(Object.values(result)[0].data as Float32Array);
-        if (descriptor.length !== SFACE_DIMS) {
+        if (descriptor.length !== ARCFACE_DIMS) {
           throw new Error(
-            `SFace returned ${descriptor.length} values, expected ${SFACE_DIMS} — wrong model file?`,
+            `ArcFace returned ${descriptor.length} values, expected ${ARCFACE_DIMS} — wrong model file?`,
           );
         }
         if (!normalizeInPlace(descriptor)) continue;
@@ -162,8 +163,8 @@ export async function createFaceEngine(models: FaceModelBytes): Promise<FaceEngi
     },
 
     dispose(): void {
-      void yunet.release();
-      void sface.release();
+      void detector.release();
+      void recognizer.release();
     },
   };
 }

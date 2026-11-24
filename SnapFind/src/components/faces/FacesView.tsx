@@ -1,7 +1,7 @@
 //! People & faces view: turn face search on, index the library, browse the
 //! people SnapFind found, name them, and see every photo of one face.
 //!
-//! All inference happens on this PC (YuNet + SFace through ONNX Runtime Web);
+//! All inference happens on this PC (InsightFace buffalo_l through ONNX Runtime Web);
 //! the Rust side only stores descriptors. The feature stays opt-in because face
 //! templates are biometric data — hence the switch and "Delete face index".
 
@@ -73,7 +73,7 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
 
   const [filter, setFilter] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
-  // Similarity threshold for "same person" (0.20–0.70, 0.36 is SFace's default).
+  // Similarity threshold for "same person" (0.20–0.70).
   const [draftThreshold, setDraftThreshold] = useState(0.36);
   const [savingThreshold, setSavingThreshold] = useState(false);
 
@@ -133,7 +133,7 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
   const total = status?.totalImages ?? 0;
   const progress = total > 0 ? scanned / total : 0;
   // 99 % until both files are verified, so the bar never claims a finished
-  // download while SFace is still streaming.
+  // download while the recognizer is still streaming.
   const downloadPercent = models.ready ? 100 : Math.min(99, Math.floor(models.progress * 100));
 
   const visiblePeople = people.filter((person) => {

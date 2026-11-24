@@ -1,12 +1,12 @@
-//! Face alignment for SFace (pure maths, no canvas, no ONNX).
+//! Face alignment for ArcFace (pure maths, no canvas, no ONNX).
 //!
-//! SFace expects a 112×112 crop whose eyes, nose and mouth corners sit at fixed
+//! ArcFace expects a 112×112 crop whose eyes, nose and mouth corners sit at fixed
 //! positions. `cv2.FaceRecognizerSF.alignCrop` estimates a *similarity* transform
 //! (rotation + uniform scale + translation, no shear) between the five detected
 //! landmarks and the ArcFace reference points, then warps. `similarityTransform`
 //! below is the Umeyama estimator cv2 uses for that.
 
-/** ArcFace/SFace reference landmarks for a 112×112 aligned crop. */
+/** ArcFace reference landmarks for a 112×112 aligned crop. */
 export const SFACE_TEMPLATE: ReadonlyArray<readonly [number, number]> = [
   [38.2946, 51.6963],
   [73.5318, 51.5014],
@@ -106,7 +106,7 @@ export interface RgbaImage {
  * Warp an RGBA image into a `size × size` square using an affine matrix that
  * maps *output* pixels to *source* pixels (bilinear, edge-clamped).
  *
- * Output is interleaved RGB floats — the exact shape SFace's `[1,3,H,W]` input
+ * Output is interleaved RGB floats — the exact shape ArcFace's `[1,3,H,W]` input
  * needs after the caller applies `(x - mean) / 128`.
  */
 export function warpAffineRgb(image: RgbaImage, inverse: Affine, size: number): Float32Array {

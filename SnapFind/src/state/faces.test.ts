@@ -103,28 +103,28 @@ const baseStatus: FaceStatus = {
 };
 
 const modelsReady = {
-  yunet: {
-    kind: 'yunet',
+  detector: {
+    kind: 'detector',
     installed: true,
-    bytes: 232_589,
-    expectedBytes: 232_589,
-    license: 'MIT',
-    sourceUrl: 'https://example.test/yunet.onnx',
+    bytes: 16_923_827,
+    expectedBytes: 16_923_827,
+    license: 'InsightFace MIT',
+    sourceUrl: 'https://example.test/scrfd_10g.onnx',
   },
-  sface: {
-    kind: 'sface',
+  recognizer: {
+    kind: 'recognizer',
     installed: true,
-    bytes: 1_000,
-    expectedBytes: 1_000,
-    license: 'Apache-2.0',
-    sourceUrl: 'https://example.test/sface.onnx',
+    bytes: 174_383_860,
+    expectedBytes: 174_383_860,
+    license: 'InsightFace MIT',
+    sourceUrl: 'https://example.test/arcface_w600k_r50.onnx',
   },
   ready: true,
 };
 
 const modelsMissing = {
-  yunet: { ...modelsReady.yunet, installed: false, bytes: 0 },
-  sface: { ...modelsReady.sface, installed: false, bytes: 0 },
+  detector: { ...modelsReady.detector, installed: false, bytes: 0 },
+  recognizer: { ...modelsReady.recognizer, installed: false, bytes: 0 },
   ready: false,
 };
 
@@ -194,14 +194,14 @@ describe('face search state', () => {
     cmdFaceModelsStatus.mockResolvedValue(modelsMissing);
     await refreshFaceModels();
     expect(faces$.models.ready.get()).toBe(false);
-    expect(faces$.models.totalBytes.get()).toBe(232_589 + 1_000);
+    expect(faces$.models.totalBytes.get()).toBe(16_923_827 + 174_383_860);
     expect(faces$.models.progress.get()).toBe(0);
   });
 
   it('downloads the models and reports progress from the Rust event', async () => {
     cmdDownloadFaceModels.mockImplementation(async () => {
-      progressHandler({ kind: 'sface', downloaded: 500, total: 1000, done: false, error: null });
-      progressHandler({ kind: 'sface', downloaded: 1000, total: 1000, done: true, error: null });
+      progressHandler({ kind: 'recognizer', downloaded: 500, total: 1000, done: false, error: null });
+      progressHandler({ kind: 'recognizer', downloaded: 1000, total: 1000, done: true, error: null });
       return modelsReady;
     });
 
@@ -291,21 +291,22 @@ describe('face search state', () => {
     let halfwayProgress = 0;
     cmdDownloadFaceModels.mockImplementation(async () => {
       progressHandler({
-        kind: 'yunet',
-        downloaded: 232_589,
-        total: 232_589,
+        kind: 'detector',
+        downloaded: 16_923_827,
+        total: 16_923_827,
         done: true,
         error: null,
       });
-      progressHandler({ kind: 'sface', downloaded: 500, total: 1_000, done: false, error: null });
+      progressHandler({ kind: 'recognizer', downloaded: 500, total: 1_000, done: false, error: null });
       halfwayProgress = faces$.models.progress.get();
       return modelsReady;
     });
 
     await downloadFaceModels();
-    // SFace half way carries the finished YuNet file, so the bar does not jump
+    // ArcFace half way carries the finished SCRFD file, so the bar does not jump
     // back to ~0 % for the second file.
-    const halfway = (232_589 + 500) / (232_589 + 1_000);
+    const halfway =
+      (16_923_827 + 500) / (16_923_827 + 174_383_860);
     expect(halfwayProgress).toBeCloseTo(halfway, 3);
     expect(faces$.models.progress.get()).toBe(1);
   });

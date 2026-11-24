@@ -26,9 +26,9 @@ export async function loadImageData(url: string): Promise<RgbaImage> {
 }
 
 export interface BlobOptions {
-  /** Value subtracted before scaling (SFace uses 127.5). */
+  /** Value subtracted before scaling (ArcFace uses 127.5). */
   mean?: number;
-  /** Multiplier after the mean (SFace uses 1/128, YuNet 1). */
+  /** Multiplier after the mean (ArcFace uses 1/128). */
   scale?: number;
 }
 

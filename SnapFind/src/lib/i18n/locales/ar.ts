@@ -314,7 +314,8 @@ export const ar: TypedCatalog = {
   'library.import.chooseFolder': 'اختر مجلدًا للفهرسة',
   'library.import.confirmTitle': 'التأكيد على استيراد المجلد',
   'library.import.confirmAction': 'استيراد',
-  'library.import.confirmText': 'استيراد "{folder}"؟ سيتم إضافة جميع الصور المدعومة إلى مكتبتك وجعلها قابلة للبحث.',
+  'library.import.confirmText':
+    'استيراد "{folder}"؟ سيتم إضافة جميع الصور المدعومة إلى مكتبتك وجعلها قابلة للبحث.',
   'library.import.scanning': 'جارٍ فحص المجلد…',
   'library.import.progress': 'جارٍ استيراد {processed} من {total}',
   'library.import.summary':
@@ -433,10 +434,10 @@ export const ar: TypedCatalog = {
   'settings.sharedToggle': 'مفتاح التشغيل هذا موجود في ترتيب AI — إنه الإعداد نفسه.',
   'settings.openAiRanking': 'فتح ترتيب AI',
 
-  // Face search (local YuNet + SFace) -------------------------------------------
+  // Face search (local InsightFace buffalo_l) ---------------------------------
   'face.title': 'الأشخاص والوجوه',
   'face.subtitle':
-    'اعثر على كل صور شخص ما. تُكتشف الوجوه على هذا الحاسوب باستخدام YuNet وتُرمَّز بـ SFace — لا يُرسل شيء إلى الإنترنت.',
+    'اعثر على كل صور شخص ما. يعمل SCRFD-10G وArcFace من InsightFace buffalo_l على هذا الحاسوب — لا يُرسل شيء إلى الإنترنت.',
   'face.enable': 'البحث عن الصور بالوجه',
   'face.disabledHint':
     'البحث بالوجه متوقف. شغّله لفهرسة الوجوه في صورك؛ ويمكنك حذف فهرس الوجوه في أي وقت.',
@@ -453,8 +454,8 @@ export const ar: TypedCatalog = {
   'face.models.loading': 'جارٍ التحميل…',
   'face.models.checking': 'جارٍ التحقق…',
   'face.modelsNeeded': 'نزِّل نماذج الوجوه أولًا — الإعدادات ← البحث بالوجوه.',
-  'face.models.file.yunet': 'YuNet — كاشف الوجوه',
-  'face.models.file.sface': 'SFace — مطابقة الوجوه',
+  'face.models.file.detector': 'SCRFD-10G — كاشف الوجوه',
+  'face.models.file.recognizer': 'ArcFace R50 — مطابقة الوجوه',
   'face.models.file.missing': 'غير منزَّل',
   'face.engine.title': 'محرّك النماذج',
   'face.engine.desc':
@@ -465,7 +466,7 @@ export const ar: TypedCatalog = {
     'قوالب الوجوه تبقى في قاعدة البيانات المحلية على هذا الجهاز. لا تُرفع أي صورة أو قالب.',
   'face.threshold.hint': 'قيمة أقل = تطابقات أكثر، وقيمة أعلى = تطابق أدق.',
   'face.models.license':
-    'YuNet برخصة MIT وSFace برخصة Apache-2.0 (OpenCV Zoo). الاستخدام التجاري مسموح.',
+    'تستخدم InsightFace buffalo_l نماذج SCRFD-10G وArcFace R50. راجع شروط النماذج والبيانات قبل الاستخدام التجاري.',
   'face.scan.title': 'فهرس الوجوه',
   'face.scan.progress': 'تم تحليل {scanned} من {total} صورة',
   'face.scan.faces': '{count} وجهاً',

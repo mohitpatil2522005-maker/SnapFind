@@ -86,7 +86,7 @@ SnapFind/                        # repo root
 ├── MASTER_PROMPT.md             # degraded copy — see Role, Scope & Precedence
 ├── plan.md                      # desktop-first implementation plan (scope authority)
 ├── docs/                        # ~25 design/implementation plans
-├── web-ui/                      # Next.js 15 + React 19 prototype (mock data — not the shipped app)
+├── Release/                     # built executables (.exe) — git-ignored, see Release/README.md
 └── SnapFind/                    # the Tauri app
     ├── src/                     # Frontend (React 19 + TS, Vite)
     │   ├── components/          # UI components (colocated *.test.tsx)
@@ -110,7 +110,16 @@ SnapFind/                        # repo root
     └── package.json
 ```
 
+The `web-ui/` Next.js prototype (mock data, not the shipped app) is **no longer
+tracked**: it stays on disk for reference but is git-ignored, because the
+shipped app is `SnapFind/`.
+
 **All npm commands run from `SnapFind/`** (the app directory). There is no root `package.json`.
+
+Built executables always land in `Release/` at the repository root
+(`npm run build:release` / `npm run build:portable` copy them there). That
+folder is git-ignored apart from its README, so binaries never enter the
+repository.
 
 Migrations: `001_core.sql`, `002_tags.sql`, `003_sync.sql`, `004_semantic.sql`,
 `005_visual_groups.sql`, `006_faces.sql`; `CURRENT_VERSION = 6`

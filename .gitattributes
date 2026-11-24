@@ -1,0 +1,19 @@
+# Normalize line endings: the repository stores LF and checks out LF.
+#
+# Without this file Git's `core.autocrlf` rewrites every text file to CRLF on
+# checkout, which then contradicts Prettier (which enforces LF) and makes
+# `npm run format:check` report every file in the repository as unformatted.
+* text=auto eol=lf
+
+# Binary files must never be line-ending converted.
+*.png binary
+*.ico binary
+*.icns binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.exe binary
+*.msi binary
+*.zip binary
+*.pdf binary

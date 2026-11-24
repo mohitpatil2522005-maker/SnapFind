@@ -55,9 +55,14 @@ serde default `all`), so old clients keep working.
 | `filename`      | `file_path` token match only                                                    | works before OCR has run; never reranked                   |
 | `visual`        | image-space embedding of the query text                                         | universe is `images`, so photos without OCR are searchable |
 
-- `filename_channel` requires **every** query token to appear somewhere in
-  `file_path` (case-insensitive `instr`), applies the same filter predicates as the
-  other channels, and returns the newest `CHANNEL_WINDOW` (200) rows.
+- `filename_channel` requires **every** query token to appear at the start of a
+  word in `file_path` (case-insensitive; path separators and `_`, `-`, `.`, `,`,
+  `(` are treated as word boundaries). The token may be a prefix of that word
+  ("pass" matches "password.png"), but it must not match inside a word — the
+  plain substring test it replaced matched "or" inside "password.png", so a
+  literal search for an FTS5 keyword returned files it never mentioned. It
+  applies the same filter predicates as the other channels and returns the
+  newest `CHANNEL_WINDOW` (200) rows.
 - Fuse weights: lexical 1.0, text 1.0, visual 0.8, filename 1.2 — an exact file-name
   hit beats a text-only match.
 - Results are fetched with `LEFT JOIN ocr_results`, so a photo with no OCR row still

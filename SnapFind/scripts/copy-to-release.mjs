@@ -30,11 +30,49 @@ const buildDir = join(targetDir, 'release');
 const SOURCES = [
   join(buildDir, 'bundle', 'nsis'),
   join(buildDir, 'bundle', 'portable'),
+  join(buildDir, 'bundle', 'msi'),
   buildDir,
 ];
 
+/**
+ * Cargo writes the compiled binary to `target/release/build/<crate>/<hash>/out/`
+ * and hard-links it to `target/release/<crate>.exe`. The hard link is missing
+ * when the build was interrupted or the target directory was pruned, so the
+ * per-crate output directory is scanned as well.
+ */
+const CRATE_NAME = 'snapfind';
+const CRATE_OUT_DIR = join(buildDir, 'build', CRATE_NAME);
+
 /** Only these are copied; the rest of a build directory is not an app. */
-const isExecutable = (name) => name.toLowerCase().endsWith('.exe');
+const isExecutable = (name) => /\.(exe|msi)$/i.test(name);
+
+/** Every executable directly inside `dir` (non-recursive). */
+function executablesIn(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => isExecutable(name))
+    .map((name) => join(dir, name))
+    .filter((path) => statSync(path).isFile());
+}
+
+/**
+ * The compiled app binary from `target/release/build/<crate>/<hash>/out/`.
+ *
+ * That directory also holds cargo's own machinery (`build_script_build.exe`)
+ * and the test harnesses (`<crate>-<hash>.exe`), which are not the app. Only
+ * the binary named exactly after the crate is copied.
+ */
+function appBinaryFromCrateOut() {
+  if (!existsSync(CRATE_OUT_DIR)) return [];
+  const found = [];
+  for (const hash of readdirSync(CRATE_OUT_DIR)) {
+    const candidate = join(CRATE_OUT_DIR, hash, 'out', `${CRATE_NAME}.exe`);
+    if (existsSync(candidate) && statSync(candidate).isFile()) {
+      found.push(candidate);
+    }
+  }
+  return found;
+}
 
 if (!existsSync(releaseDir)) {
   mkdirSync(releaseDir, { recursive: true });
@@ -50,37 +88,38 @@ if (!existsSync(buildDir)) {
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
 let copied = 0;
-for (const dir of SOURCES) {
-  if (!existsSync(dir)) continue;
-  for (const name of readdirSync(dir)) {
-    if (!isExecutable(name)) continue;
-    const src = join(dir, name);
-    // `target/release` also holds build intermediates (`*.exe` for the
-    // bundler). Only a real file is worth copying.
-    if (!statSync(src).isFile()) continue;
-    // The NSIS installer is already named `*-setup.exe`; keep every name as
-    // it is so the user can tell the installer from the app.
-    const dest = join(releaseDir, name);
-    if (existsSync(dest) && statSync(dest).size === statSync(src).size) {
-      console.log(`Unchanged: ${name}`);
-      continue;
-    }
-    try {
-      copyFileSync(src, dest);
-      const stats = statSync(dest);
-      console.log(
-        `Copied: ${name} (${(stats.size / 1024 / 1024).toFixed(2)} MB)\n  sha256: ${sha256(dest)}`,
-      );
-      copied += 1;
-    } catch (err) {
-      console.error(`Failed to copy ${name}: ${err.message}`);
-    }
+const candidates = [
+  ...SOURCES.flatMap((dir) => executablesIn(dir)),
+  ...appBinaryFromCrateOut(),
+];
+
+for (const src of candidates) {
+  const name = src.split(/[\\/]/).pop();
+  // `target/release` also holds build intermediates (`*.exe` for the
+  // bundler). Only a real file is worth copying.
+  if (!statSync(src).isFile()) continue;
+  // The NSIS installer is already named `*-setup.exe`; keep every name as
+  // it is so the user can tell the installer from the app.
+  const dest = join(releaseDir, name);
+  if (existsSync(dest) && statSync(dest).size === statSync(src).size) {
+    console.log(`Unchanged: ${name}`);
+    continue;
+  }
+  try {
+    copyFileSync(src, dest);
+    const stats = statSync(dest);
+    console.log(
+      `Copied: ${name} (${(stats.size / 1024 / 1024).toFixed(2)} MB)\n  sha256: ${sha256(dest)}`,
+    );
+    copied += 1;
+  } catch (err) {
+    console.error(`Failed to copy ${name}: ${err.message}`);
   }
 }
 
 if (copied === 0) {
-  console.error('No .exe files found to copy.');
-  console.error('Run `npm run build:nsis` first.');
+  console.error('No .exe or .msi files found to copy.');
+  console.error('Run `npm run build:nsis` (or `npm run build:release`) first.');
   process.exit(1);
 }
 

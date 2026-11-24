@@ -225,6 +225,24 @@ scripts that print "not set up yet" and exit 1. Do not report them as verificati
 - **Serialization**: `serde` + `serde_json` for Tauri IPC.
 - **Logging**: `tracing` + `tracing-subscriber`; `info!` for user-visible events, `debug!` for
   diagnostics.
+- **Image codecs**: the `image` crate's enabled features in `src-tauri/Cargo.toml` **must** match
+  `SUPPORTED_EXTENSIONS` in `src-tauri/src/utils/mod.rs`. The crate gates every decoder behind a
+  cargo feature, so a format listed but not compiled in fails with `ImageError::Unsupported` and
+  aborts a folder import. `every_supported_extension_is_decodable` in `src-tauri/src/utils/image.rs`
+  fails the build if they drift apart.
+
+### Imports
+
+- **One bad file must never abort an import.** `run_import` skips an unreadable image, counts it in
+  `ImportReport.skipped` and records the reason in `ImportReport.errors`; it does not propagate the
+  error. Propagating it used to throw away every image indexed before the bad file and showed
+  "This image could not be processed." for the whole folder.
+- **Never block the main thread on the database.** A `#[tauri::command]` that is not `async` runs on
+  the main thread (the thread that paints the window), so a command that waits on the shared
+  `Mutex<Connection>` freezes the UI. Make such commands `async` and use
+  `tauri::async_runtime::spawn_blocking` for the blocking work.
+- **Throttle progress events.** `index-progress` and `ocr-progress` are sent at most every 100 ms;
+  every event wakes the webview and can trigger a further IPC round trip.
 
 ### Database
 

@@ -15,12 +15,19 @@ use std::time::{Duration, SystemTime};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
+
+#[cfg(not(target_os = "android"))]
+use tauri::Manager;
 use tauri_plugin_device_ai_apis::{DeviceAiApisExt, ImageSource, OcrOptions};
+
+#[cfg(not(target_os = "android"))]
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
+#[cfg(not(target_os = "android"))]
 #[cfg(target_os = "macos")]
 const CMD_MOD: Modifiers = Modifiers::SUPER;
+#[cfg(not(target_os = "android"))]
 #[cfg(not(target_os = "macos"))]
 const CMD_MOD: Modifiers = Modifiers::CONTROL;
 use uuid::Uuid;
@@ -50,6 +57,7 @@ pub const ORPHAN_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 /// `filename-suggestions` event with the same `id` (see [`spawn_analysis`]).
 /// The file is only written to its final location once the user picks a name
 /// via `save_captured_screenshot`.
+#[cfg(not(target_os = "android"))]
 pub fn capture_now(
     app: &AppHandle,
     _db: &DbState,
@@ -253,6 +261,7 @@ pub fn cleanup_temp_captures() {
 /// Register the configured global hotkey (default `CmdOrCtrl+Shift+S`).
 /// On press, runs `capture_now` and emits `filename-suggestions` (or
 /// `capture-error` when the capture itself fails).
+#[cfg(not(target_os = "android"))]
 pub fn register_hotkey(app: &AppHandle, state: CaptureState, db: DbState) {
     let settings = state.settings();
     let Some(shortcut) = parse_shortcut(&settings.hotkey) else {
@@ -309,6 +318,7 @@ pub const DEFAULT_SEARCH_HOTKEY: &str = "CmdOrCtrl+Shift+F";
 ///
 /// Tracked so the settings window can replace the binding at runtime instead
 /// of requiring a restart.
+#[cfg(not(target_os = "android"))]
 static SEARCH_HOTKEY: std::sync::Mutex<Option<Shortcut>> = std::sync::Mutex::new(None);
 
 /// Register (or replace) the global shortcut that summons SnapFind.
@@ -316,6 +326,7 @@ static SEARCH_HOTKEY: std::sync::Mutex<Option<Shortcut>> = std::sync::Mutex::new
 /// `shortcut` uses the accelerator syntax accepted by [`parse_shortcut`],
 /// e.g. `"Ctrl+Alt+Shift+S"`. The previous binding is unregistered first, so
 /// the user can change the shortcut in Settings and use it immediately.
+#[cfg(not(target_os = "android"))]
 pub fn register_search_hotkey(app: &AppHandle, shortcut: &str) -> Result<(), String> {
     let parsed = parse_shortcut(shortcut)
         .ok_or_else(|| format!("could not parse the shortcut {shortcut:?}"))?;
@@ -366,6 +377,7 @@ pub fn register_search_hotkey(app: &AppHandle, shortcut: &str) -> Result<(), Str
 ///
 /// Used by the settings command so an invalid shortcut is rejected before it
 /// is persisted.
+#[cfg(not(target_os = "android"))]
 pub fn validate_shortcut(shortcut: &str) -> Result<(), String> {
     parse_shortcut(shortcut)
         .map(|_| ())
@@ -373,6 +385,7 @@ pub fn validate_shortcut(shortcut: &str) -> Result<(), String> {
 }
 
 /// Parse `"CmdOrCtrl+Shift+S"`-style accelerators into a `Shortcut`.
+#[cfg(not(target_os = "android"))]
 pub fn parse_shortcut(s: &str) -> Option<Shortcut> {
     let mut mods = Modifiers::empty();
     let mut code = None;
@@ -392,11 +405,11 @@ pub fn parse_shortcut(s: &str) -> Option<Shortcut> {
     Some(Shortcut::new(Some(mods), code?))
 }
 
+#[cfg(not(target_os = "android"))]
 fn code_from_key(k: &str) -> Option<Code> {
     use Code::*;
     Some(match k {
         "a" => KeyA,
-        "b" => KeyB,
         "c" => KeyC,
         "d" => KeyD,
         "e" => KeyE,
@@ -450,7 +463,7 @@ fn code_from_key(k: &str) -> Option<Code> {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "android")))]
 mod tests {
     use super::*;
 

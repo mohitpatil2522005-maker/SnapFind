@@ -36,24 +36,17 @@ exif = { version = "0.6", package = "kamadak-exif" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "tiff"] }
 notify = "8"
 # Jina AI cloud ranking (semantic text + multimodal image embeddings and
-# reranking). Only the API endpoints are called; images are never uploaded by
-# default (docs/semantic-search-jina.md). `native-tls` uses OS TLS (Schannel on
-# Windows, Security framework on macOS) so no vendored TLS C/asm toolchain is
-# needed for the desktop build.
-reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "native-tls"] }
+# reranking). `rustls-tls` uses pure-Rust TLS so cross-compilation for Android
+# works without external C OpenSSL libraries.
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls"] }
 rusqlite = { version = "0.31", features = ["bundled"] }
-screenshots = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = [] }
 tauri-plugin-device-ai-apis = "0.3"
 tauri-plugin-dialog = "2"
-tauri-plugin-global-shortcut = "2"
 tauri-plugin-opener = "2"
-# One process per user: a second launch focuses the running window instead of
-# starting another app + watcher (see `focus_existing_window` in lib.rs).
-tauri-plugin-single-instance = "2"
 sysinfo = "0.30"
 thiserror = "1"
 tracing = "0.1"
@@ -61,6 +54,14 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v4"] }
 walkdir = "2"
 
+[target.'cfg(not(target_os = "android"))'.dependencies]
+# Desktop-only: screenshots (X11/Win32/Cocoa capture), tray icon, single-instance
+# enforcement, and global keyboard shortcuts do not compile or make sense on
+# Android. Gated so the Android target builds without them.
+screenshots = "0.8"
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

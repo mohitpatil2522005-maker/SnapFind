@@ -154,6 +154,7 @@ pub fn remove_watched_folder(
 }
 
 #[tauri::command]
+#[cfg(not(target_os = "android"))]
 pub fn capture_screen_now(
     app: AppHandle,
     db: State<'_, DbState>,

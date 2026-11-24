@@ -15,9 +15,12 @@ mod utils;
 
 use std::sync::Arc;
 
-use tauri::menu::MenuBuilder;
-use tauri::tray::TrayIconBuilder;
 use tauri::{Emitter, Manager};
+
+#[cfg(not(target_os = "android"))]
+use tauri::menu::MenuBuilder;
+#[cfg(not(target_os = "android"))]
+use tauri::tray::TrayIconBuilder;
 
 use crate::db::{DbState, open};
 use crate::jina::indexer::EmbeddingControl;
@@ -30,10 +33,7 @@ fn greet(name: &str) -> String {
 }
 
 /// Bring the running app forward when a second launch is refused.
-///
-/// Prefers a visible settings window (that is where the user just was) and
-/// falls back to the library window. Every call is best-effort: a window that
-/// cannot be focused must not make the launch fail.
+#[cfg(not(target_os = "android"))]
 fn focus_existing_window(app: &tauri::AppHandle) {
     let settings = app
         .get_webview_window("settings")
@@ -51,6 +51,7 @@ fn focus_existing_window(app: &tauri::AppHandle) {
 /// Windows can drop Shell_NotifyIcon submissions at logon before Explorer's
 /// notification area is ready. This function tries to create the tray with
 /// a retry mechanism to ensure it appears reliably.
+#[cfg(not(target_os = "android"))]
 fn try_create_tray_icon(
     app: tauri::AppHandle,
     menu: Arc<tauri::menu::Menu<tauri::Wry>>,
@@ -94,19 +95,26 @@ fn try_create_tray_icon(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        // Single instance: launching SnapFind again (Start menu, tray shortcut,
-        // portable exe, double click) must focus the window that is already
-        // running instead of starting a second process with its own watcher,
-        // OCR queue, tray icon and "Screenshot detected" toasts. The plugin
-        // has to be registered before every other plugin.
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            focus_existing_window(app);
-        }))
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .plugin(tauri_plugin_device_ai_apis::init())
+        .plugin(tauri_plugin_device_ai_apis::init());
+
+    #[cfg(not(target_os = "android"))]
+    {
+        builder = builder
+            // Single instance: launching SnapFind again (Start menu, tray shortcut,
+            // portable exe, double click) must focus the window that is already
+            // running instead of starting a second process with its own watcher,
+            // OCR queue, tray icon and "Screenshot detected" toasts. The plugin
+            // has to be registered before every other plugin.
+            .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+                focus_existing_window(app);
+            }))
+            .plugin(tauri_plugin_global_shortcut::Builder::new().build());
+    }
+
+    builder
         .setup(|app| {
             let data_dir = app.path().app_data_dir().expect("no app data dir");
             std::fs::create_dir_all(&data_dir)?;
@@ -144,49 +152,53 @@ pub fn run() {
             capture::smart::cleanup_temp_captures();
             ocr::orchestrator::start_worker(app.handle(), &db, &ocr_control, &capture_state);
             jina::indexer::start_worker(app.handle(), &db, &embedding_cache, &embedding_control);
+            #[cfg(not(target_os = "android"))]
             capture::smart::register_hotkey(app.handle(), capture_state.clone(), db.clone());
             capture::watcher::start_watcher(app.handle().clone(), db, capture_state);
 
-            let menu = MenuBuilder::new(app)
-                .text("search", "Search SnapFind")
-                .text("capture", "Smart capture")
-                .text("settings", "Settings")
-                .text("reindex", "Re-index")
-                .separator()
-                .text("quit", "Quit")
-                .build()?;
-            // Surface the app icon in the tray — without an icon the glyph is
-            // blank on Windows.
-            let menu = std::sync::Arc::new(menu.clone());
-            let app_clone = app.handle().clone();
-            std::thread::spawn(move || {
-                let start = std::time::Instant::now();
-                let delay = if cfg!(windows) {
-                    // Windows needs more time for system tray initialization
-                    std::time::Duration::from_millis(1000)
-                } else {
-                    std::time::Duration::from_millis(800)
-                };
-                while start.elapsed() < delay {
-                    std::thread::sleep(std::time::Duration::from_millis(50));
-                    if let Some(window) = app_clone.get_webview_window("main") {
-                        // Check if the app is still running
-                        if window.is_visible().unwrap_or(false) {
-                            break;
+            #[cfg(not(target_os = "android"))]
+            {
+                let menu = MenuBuilder::new(app)
+                    .text("search", "Search SnapFind")
+                    .text("capture", "Smart capture")
+                    .text("settings", "Settings")
+                    .text("reindex", "Re-index")
+                    .separator()
+                    .text("quit", "Quit")
+                    .build()?;
+                // Surface the app icon in the tray — without an icon the glyph is
+                // blank on Windows.
+                let menu = std::sync::Arc::new(menu.clone());
+                let app_clone = app.handle().clone();
+                std::thread::spawn(move || {
+                    let start = std::time::Instant::now();
+                    let delay = if cfg!(windows) {
+                        // Windows needs more time for system tray initialization
+                        std::time::Duration::from_millis(1000)
+                    } else {
+                        std::time::Duration::from_millis(800)
+                    };
+                    while start.elapsed() < delay {
+                        std::thread::sleep(std::time::Duration::from_millis(50));
+                        if let Some(window) = app_clone.get_webview_window("main") {
+                            // Check if the app is still running
+                            if window.is_visible().unwrap_or(false) {
+                                break;
+                            }
                         }
                     }
-                }
-                // Try to create the tray icon with retry
-                let mut attempts = 0;
-                let max_attempts = 3;
-                while attempts < max_attempts {
-                    if try_create_tray_icon(app_clone.clone(), menu.clone()).is_ok() {
-                        return;
+                    // Try to create the tray icon with retry
+                    let mut attempts = 0;
+                    let max_attempts = 3;
+                    while attempts < max_attempts {
+                        if try_create_tray_icon(app_clone.clone(), menu.clone()).is_ok() {
+                            return;
+                        }
+                        attempts += 1;
+                        std::thread::sleep(std::time::Duration::from_millis(100));
                     }
-                    attempts += 1;
-                    std::thread::sleep(std::time::Duration::from_millis(100));
-                }
-            });
+                });
+            }
 
             Ok(())
         })
@@ -197,6 +209,7 @@ pub fn run() {
             commands::capture::list_watched_folders,
             commands::capture::add_watched_folder,
             commands::capture::remove_watched_folder,
+            #[cfg(not(target_os = "android"))]
             commands::capture::capture_screen_now,
             commands::capture::save_captured_screenshot,
             commands::capture::discard_captured,
@@ -227,6 +240,7 @@ pub fn run() {
             commands::ocr::retry_failed_ocr,
             commands::settings::get_settings,
             commands::settings::set_setting,
+            #[cfg(not(target_os = "android"))]
             commands::settings::set_search_hotkey,
             commands::settings::get_supported_locales,
             commands::settings::get_ocr_language_suggestions,

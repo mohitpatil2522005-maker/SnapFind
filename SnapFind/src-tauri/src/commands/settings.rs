@@ -41,6 +41,7 @@ pub const SEARCH_HOTKEY_SETTING: &str = "search_hotkey";
 /// `search_hotkey` (so `get_settings` already returns it) and finally
 /// re-registered, so the new shortcut works without restarting the app.
 #[tauri::command]
+#[cfg(not(target_os = "android"))]
 pub fn set_search_hotkey(
     shortcut: String,
     app: AppHandle,

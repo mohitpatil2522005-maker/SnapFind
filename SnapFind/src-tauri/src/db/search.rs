@@ -456,6 +456,15 @@ fn lexical_channel(
     Ok(out)
 }
 
+/// The image path with every word separator turned into a space.
+///
+/// The file-name channel matches a token at a *word start* in the path, the
+/// same way the text channel matches a term at the start of a word. The path
+/// is normalised first so "Beach_Sunset.jpg" and "C:\photos\Beach Sunset"
+/// both expose their words.
+const NORMALIZED_PATH_SQL: &str = "replace(replace(replace(replace(replace(replace(replace(\
+     i.file_path, '\\', ' '), '/', ' '), '_', ' '), '-', ' '), '.', ' '), ',', ' '), '(', ' ')";
+
 /// File-name / path channel: every query token must appear somewhere in the
 /// image path (case-insensitive), newest first. Needs no OCR row, so photos and
 /// screenshots that were never analysed are still findable by name.
@@ -472,8 +481,15 @@ fn filename_channel(
     let mut values: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
 
     for token in tokens {
+        // The token has to start a word in the path. A plain substring test
+        // matched it anywhere, so searching for "or" (a literal word, since
+        // SnapFind's search language has no OR operator) returned
+        // "wifi-password.png" — the "or" inside "password". Prefixes are
+        // still fine ("pass" matches "password.png"), which keeps this
+        // channel consistent with the prefix matching of the text channel.
         conditions.push(format!(
-            "instr(lower(i.file_path), lower(?{})) > 0",
+            "instr(lower(' ' || {}), ' ' || lower(?{})) > 0",
+            NORMALIZED_PATH_SQL,
             values.len() + 1
         ));
         values.push(Box::new(token.clone()));

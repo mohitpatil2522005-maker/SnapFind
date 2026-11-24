@@ -9,7 +9,15 @@ use std::path::Path;
 
 /// Extensions we can decode (`image` crate). HEIC/HEIF needs a platform
 /// binding and is a follow-up (docs/implementation-plan.md Week 1).
-const SUPPORTED_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff"];
+///
+/// The crate's codec features in `Cargo.toml` must match this list. They
+/// drifted once: the list advertised gif/bmp/tif/tiff while the crate was
+/// compiled with png/jpeg/webp only, and the first GIF or TIFF in an
+/// imported folder aborted the whole import with "This image could not be
+/// processed." `every_supported_extension_is_decodable` in `utils/image.rs`
+/// fails the build if they ever drift apart again.
+pub const SUPPORTED_EXTENSIONS: &[&str] =
+    &["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff"];
 
 pub fn is_supported_image(path: &Path) -> bool {
     path.extension()

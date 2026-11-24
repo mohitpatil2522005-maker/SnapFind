@@ -10,7 +10,7 @@
 
 import { observable } from '@legendapp/state';
 import * as commands from '@/tauri/commands';
-import { listenFaceModelProgress } from '@/tauri/events';
+import { FACE_LOAD_ENGINE_EVENT, listenFaceModelProgress } from '@/tauri/events';
 import { toAppError } from '@/lib/errors';
 import type {
   FaceMatch,
@@ -282,11 +282,32 @@ export function unloadFaceEngine(): void {
  */
 export async function autoLoadFaceEngine(): Promise<boolean> {
   if (faces$.engineReady.get()) return true;
+  // Read the switch first: it lives in the database and the user may have
+  // turned face search on in the Settings window, which is a different
+  // webview with its own state. Reading a stale `enabled` value left the
+  // engine unloaded, so the People view could not search by face.
+  await refreshFaceStatus();
   const models = await refreshFaceModels();
   if (!models?.ready) return false;
-  if (faces$.status.get() === null) await refreshFaceStatus();
   if (!faces$.enabled.get()) return false;
   return loadFaceEngine();
+}
+
+/**
+ * Ask the library window to build its face engine.
+ *
+ * The ONNX sessions live inside a webview, so the Settings window cannot
+ * hand its own engine to the library window — each one builds its own. This
+ * event is what makes "Load models" in Settings actually enable face search
+ * in the People view.
+ */
+export async function requestFaceEngineLoad(): Promise<void> {
+  try {
+    const { emit } = await import('@tauri-apps/api/event');
+    await emit(FACE_LOAD_ENGINE_EVENT);
+  } catch {
+    // Best-effort: outside Tauri there is no library window to talk to.
+  }
 }
 
 export async function refreshFaceStatus(): Promise<void> {

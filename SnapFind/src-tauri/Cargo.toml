@@ -27,7 +27,13 @@ encrypted = []
 anyhow = "1"
 base64 = "0.22"
 exif = { version = "0.6", package = "kamadak-exif" }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+# The enabled codec features MUST stay in sync with `SUPPORTED_EXTENSIONS`
+# in `src/utils/mod.rs`. They used to drift: the list advertised gif/bmp/tiff
+# while the crate was compiled with png/jpeg/webp only, so the first GIF or
+# TIFF in an imported folder failed `probe()` with `ImageError::Unsupported`
+# and aborted the entire import ("This image could not be processed").
+# `every_supported_extension_is_decodable` in `src/utils/image.rs` guards this.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "tiff"] }
 notify = "8"
 # Jina AI cloud ranking (semantic text + multimodal image embeddings and
 # reranking). Only the API endpoints are called; images are never uploaded by

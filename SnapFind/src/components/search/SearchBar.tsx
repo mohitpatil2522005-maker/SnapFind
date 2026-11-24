@@ -152,40 +152,51 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
               'dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
             )}
           />
-          {value ? (
-            <button
-              type="button"
-              aria-label={t('search.clear')}
-              onClick={onClear}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-            >
-              ✕
-            </button>
-          ) : recent.length > 0 && onClearRecent ? (
-            <button
-              type="button"
-              aria-label={t('search.clearHistory')}
-              onClick={() => {
-                onClearRecent?.();
-                setShowRecent(false);
-              }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-              title={t('search.clearHistory')}
-            >
-              <TrashIcon className="size-4" />
-            </button>
-          ) : (
-            <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-400 sm:block dark:border-slate-700">
-              Ctrl K
-            </kbd>
-          )}
-          {loading ? (
-            <span
-              role="status"
-              aria-label={t('search.searching')}
-              className="absolute right-12 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent"
-            />
-          ) : null}
+          {/* Right-hand controls live in one flex row so they can never sit on
+              top of each other: the cross clears the query, the bin clears the
+              whole search history, and both stay reachable while a query is
+              typed (the bin used to disappear as soon as there was text). */}
+          <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
+            {loading ? (
+              <span
+                role="status"
+                aria-label={t('search.searching')}
+                className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent"
+              />
+            ) : null}
+            {recent.length > 0 && onClearRecent ? (
+              <button
+                type="button"
+                aria-label={t('search.clearHistory')}
+                title={t('search.clearHistory')}
+                data-testid="search-clear-history"
+                onClick={() => {
+                  onClearRecent?.();
+                  setShowRecent(false);
+                }}
+                className="rounded p-0.5 text-slate-400 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:hover:text-rose-400"
+              >
+                <TrashIcon className="size-4" />
+              </button>
+            ) : null}
+            {value ? (
+              <button
+                type="button"
+                aria-label={t('search.clear')}
+                title={t('search.clear')}
+                data-testid="search-clear"
+                onClick={onClear}
+                className="rounded p-0.5 text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:hover:text-slate-200"
+              >
+                ✕
+              </button>
+            ) : null}
+            {!value && recent.length === 0 && !loading ? (
+              <kbd className="hidden rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-400 sm:block dark:border-slate-700">
+                Ctrl K
+              </kbd>
+            ) : null}
+          </div>
         </div>
 
         {showRecent && recent.length > 0 && !value ? (

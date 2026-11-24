@@ -57,11 +57,11 @@ describe('HeaderActions', () => {
 
     expect(settingsIcon).not.toBeNull();
     expect(themeIcon).not.toBeNull();
-    // The old settings glyph was a circle with eight spokes — the same sun
-    // shape as the theme toggle. A cog is a toothed outline around a centre.
+    // The old settings glyph was a malformed path that rendered as a padlock.
+    // A cog is a toothed ring: an outer ring, a centre bore and eight teeth.
     expect(settingsIcon?.innerHTML).not.toBe(themeIcon?.innerHTML);
-    expect(settingsIcon?.querySelector('circle')).not.toBeNull();
-    expect(settingsIcon?.querySelectorAll('path')).toHaveLength(1);
+    expect(settingsIcon?.querySelectorAll('circle')).toHaveLength(2);
+    expect(settingsIcon?.querySelectorAll('rect')).toHaveLength(8);
   });
 
   it('the Settings button only opens Settings', () => {

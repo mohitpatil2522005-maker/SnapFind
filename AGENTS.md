@@ -86,7 +86,7 @@ SnapFind/                        # repo root
 ├── MASTER_PROMPT.md             # degraded copy — see Role, Scope & Precedence
 ├── plan.md                      # desktop-first implementation plan (scope authority)
 ├── docs/                        # ~25 design/implementation plans
-├── web-ui/                      # Next.js 15 + React 19 prototype (mock data — not the shipped app)
+├── Release/                     # built executables (.exe) — git-ignored, see Release/README.md
 └── SnapFind/                    # the Tauri app
     ├── src/                     # Frontend (React 19 + TS, Vite)
     │   ├── components/          # UI components (colocated *.test.tsx)
@@ -110,7 +110,16 @@ SnapFind/                        # repo root
     └── package.json
 ```
 
+The `web-ui/` Next.js prototype (mock data, not the shipped app) is **no longer
+tracked**: it stays on disk for reference but is git-ignored, because the
+shipped app is `SnapFind/`.
+
 **All npm commands run from `SnapFind/`** (the app directory). There is no root `package.json`.
+
+Built executables always land in `Release/` at the repository root
+(`npm run build:release` / `npm run build:portable` copy them there). That
+folder is git-ignored apart from its README, so binaries never enter the
+repository.
 
 Migrations: `001_core.sql`, `002_tags.sql`, `003_sync.sql`, `004_semantic.sql`,
 `005_visual_groups.sql`, `006_faces.sql`; `CURRENT_VERSION = 6`
@@ -216,6 +225,24 @@ scripts that print "not set up yet" and exit 1. Do not report them as verificati
 - **Serialization**: `serde` + `serde_json` for Tauri IPC.
 - **Logging**: `tracing` + `tracing-subscriber`; `info!` for user-visible events, `debug!` for
   diagnostics.
+- **Image codecs**: the `image` crate's enabled features in `src-tauri/Cargo.toml` **must** match
+  `SUPPORTED_EXTENSIONS` in `src-tauri/src/utils/mod.rs`. The crate gates every decoder behind a
+  cargo feature, so a format listed but not compiled in fails with `ImageError::Unsupported` and
+  aborts a folder import. `every_supported_extension_is_decodable` in `src-tauri/src/utils/image.rs`
+  fails the build if they drift apart.
+
+### Imports
+
+- **One bad file must never abort an import.** `run_import` skips an unreadable image, counts it in
+  `ImportReport.skipped` and records the reason in `ImportReport.errors`; it does not propagate the
+  error. Propagating it used to throw away every image indexed before the bad file and showed
+  "This image could not be processed." for the whole folder.
+- **Never block the main thread on the database.** A `#[tauri::command]` that is not `async` runs on
+  the main thread (the thread that paints the window), so a command that waits on the shared
+  `Mutex<Connection>` freezes the UI. Make such commands `async` and use
+  `tauri::async_runtime::spawn_blocking` for the blocking work.
+- **Throttle progress events.** `index-progress` and `ocr-progress` are sent at most every 100 ms;
+  every event wakes the webview and can trigger a further IPC round trip.
 
 ### Database
 

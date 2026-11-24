@@ -98,6 +98,10 @@ export async function importFromFolder(path: string): Promise<ImportReport> {
     await loadImages();
     return report;
   } catch (err) {
+    // A failed import can still have indexed hundreds of images before it
+    // stopped. Reload so the library shows what actually landed instead of an
+    // empty grid next to the error banner.
+    await loadImages();
     images$.error.set(toAppError(err).userMessage);
     throw err;
   } finally {
@@ -123,6 +127,7 @@ export async function importFromFiles(paths: string[]): Promise<ImportReport> {
     await loadImages();
     return report;
   } catch (err) {
+    await loadImages();
     images$.error.set(toAppError(err).userMessage);
     throw err;
   } finally {

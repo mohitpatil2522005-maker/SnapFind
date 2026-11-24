@@ -43,7 +43,7 @@ import { CopyPhotosDialog } from '@/components/library/CopyPhotosDialog';
 import { GroupCopyDialog } from '@/components/library/GroupCopyDialog';
 import { ExternalBrowser, OpenExternalBrowserButton } from '@/components/library/ExternalBrowser';
 import { FacesView } from '@/components/faces/FacesView';
-import { autoLoadFaceEngine, faces$, refreshFaceStatus, searchByFaceId } from '@/state/faces';
+import { autoLoadFaceEngine, faces$, searchByFaceId } from '@/state/faces';
 import { openCopyDialog } from '@/state/copy';
 import { images$, setLibraryError, loadImages } from '@/state/images';
 import { closeExternalBrowser } from '@/state/external';
@@ -99,7 +99,7 @@ export default function App() {
     // the two model files *and* turned the feature on, the ONNX sessions are
     // loaded here — nothing is downloaded at startup, and nothing is read while
     // the feature is off.
-    void refreshFaceStatus().then(() => autoLoadFaceEngine());
+    void autoLoadFaceEngine();
   }, [refresh]);
 
   // Import progress events from the backend scanner.
@@ -195,7 +195,7 @@ export default function App() {
     }
     if (!selectedPath) {
       console.log('[Import Folder] User cancelled folder selection');
-      return;  // User cancelled
+      return; // User cancelled
     }
     console.log('[Import Folder] Selected folder:', selectedPath);
 
@@ -218,7 +218,7 @@ export default function App() {
       );
       if (!confirmed) {
         console.log('[Import Folder] User cancelled at confirmation');
-        return;  // User cancelled
+        return; // User cancelled
       }
     } catch (dialogErr) {
       // If the confirmation dialog fails (e.g. the confirm permission is
@@ -298,6 +298,12 @@ export default function App() {
   }, []);
 
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+
+  // Stable callbacks for the grid: an inline arrow here would be a new
+  // function on every render, which defeats the grid's `React.memo` and
+  // re-renders every thumbnail in a large library on every state change.
+  const openImage = useCallback((image: ImageRecord) => setSelected(image), []);
+  const loadMoreImages = useCallback(() => void loadMore(), [loadMore]);
 
   const selectAll = useCallback(() => {
     setSelectedIds(new Set(items.map((image) => image.id)));
@@ -458,7 +464,7 @@ export default function App() {
             semantic={search.semantic}
             reranked={search.reranked}
             onLoadMore={() => void search.loadMore()}
-            onSelect={(result) => void openSearchResult(result)}
+            onSelect={openSearchResult}
           />
         ) : showFaces ? (
           <FacesView
@@ -492,12 +498,12 @@ export default function App() {
             <ImageGrid
               images={items}
               loading={loading}
-              onOpen={(image) => setSelected(image)}
+              onOpen={openImage}
               selectedIds={selectedIds}
               onToggleSelect={toggleSelect}
               hasMore={hasMore}
               loadingMore={loadingMore}
-              onLoadMore={() => void loadMore()}
+              onLoadMore={loadMoreImages}
             />
           </div>
         )}

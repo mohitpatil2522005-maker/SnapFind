@@ -33,7 +33,8 @@ export interface ImportReport {
 }
 
 export interface IndexProgress {
-  phase: 'scanning' | 'hashing' | 'thumbnail' | 'done';
+  /** `skipped` means the file could not be read and was passed over. */
+  phase: 'scanning' | 'hashing' | 'thumbnail' | 'skipped' | 'done';
   processed: number;
   total: number;
   currentFile: string | null;

@@ -7,6 +7,15 @@
 test-env/
 .test-env/
 
+# AI-agent working artifacts (kept on disk, never committed)
+.goals/
+.kilo/
+
+# The Next.js design prototype. It is mock data and not the shipped app (that
+# lives in SnapFind/), so it stays on disk for reference but out of the
+# repository.
+web-ui/
+
 # IDE and OS files
 .vscode/*
 !.vscode/extensions.json
@@ -28,6 +37,12 @@ gen/schemas/
 .next/
 *.tsbuildinfo
 next-env.d.ts
+
+# Staging folder for built binaries (.exe / .msi) — outputs, not source.
+# The folder itself is tracked (see Release/README.md) so a fresh clone knows
+# where the executables go; the binaries inside it never are.
+Release/*
+!Release/README.md
 
 # Environment files
 .env*

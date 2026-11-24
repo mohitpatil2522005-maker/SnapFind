@@ -7,8 +7,8 @@
 //! consumed by `src/hooks/use-ocr.ts`.
 //!
 //! To avoid memory leaks in platform OCR engines (Windows OCR, Apple Vision,
-//! ML Kit) when processing many images, the engine is recreated every
-//! `ENGINE_RECYCLE_INTERVAL` jobs.
+//! ML Kit) when processing many images, the worker pauses briefly every
+//! `ENGINE_RECYCLE_INTERVAL` jobs so the engine can release native resources.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -28,9 +28,46 @@ use crate::jina::vector::EmbeddingCache;
 use crate::ocr::on_device::{normalize_result, platform_engine};
 use crate::ocr::{OcrControl, build_record};
 
-/// Recreate the OCR engine every N jobs to avoid platform engine memory leaks.
-/// Windows OCR, Apple Vision, and ML Kit can accumulate native resources.
+/// Give the platform OCR engine a breather every N jobs.
+///
+/// Windows OCR, Apple Vision, and ML Kit can accumulate native resources
+/// while decoding hundreds of images back to back.
 const ENGINE_RECYCLE_INTERVAL: u32 = 100;
+
+/// Minimum gap between two `ocr-progress` events.
+///
+/// The worker emitted one event per job. The frontend refreshes the queue
+/// status on every event, so a 900-image library produced ~900 status reads
+/// (each one scanning the growing `ocr_queue` table) while the worker was
+/// still trying to claim the next job — the main thread spent all its time
+/// waiting on the database mutex and the window stopped responding.
+const PROGRESS_MIN_INTERVAL: Duration = Duration::from_millis(100);
+
+/// Rate-limits progress events so a large queue cannot flood the webview.
+struct ProgressThrottle {
+    last: Option<std::time::Instant>,
+    interval: Duration,
+}
+
+impl ProgressThrottle {
+    fn new(interval: Duration) -> Self {
+        Self {
+            last: None,
+            interval,
+        }
+    }
+
+    /// `true` when an event should be sent now. The first call always sends.
+    fn ready(&mut self) -> bool {
+        match self.last {
+            Some(last) if last.elapsed() < self.interval => false,
+            _ => {
+                self.last = Some(std::time::Instant::now());
+                true
+            }
+        }
+    }
+}
 
 pub const OCR_PROGRESS_EVENT: &str = "ocr-progress";
 
@@ -62,6 +99,7 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
     let mut processed = 0u32;
     let mut emitted_pause = false;
     let mut jobs_since_recycle = 0u32;
+    let mut throttle = ProgressThrottle::new(PROGRESS_MIN_INTERVAL);
 
     let total = {
         let Ok(conn) = db.lock() else {
@@ -124,16 +162,21 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
         };
         let Some(job) = job else { break }; // queue drained
 
-        emit(
-            &app,
-            OcrProgress {
-                status: "processing".into(),
-                processed,
-                total,
-                failed: failed_count(&db),
-                current_file: Some(job.file_path.clone()),
-            },
-        );
+        // Throttle the per-job event. Every event made the frontend read the
+        // queue status again, and that read blocked the main thread on the
+        // very mutex this worker needs to claim the next job.
+        if throttle.ready() {
+            emit(
+                &app,
+                OcrProgress {
+                    status: "processing".into(),
+                    processed,
+                    total,
+                    failed: failed_count(&db),
+                    current_file: Some(job.file_path.clone()),
+                },
+            );
+        }
 
         tracing::info!(image_id = %job.image_id, "processing OCR");
         let started = std::time::Instant::now();

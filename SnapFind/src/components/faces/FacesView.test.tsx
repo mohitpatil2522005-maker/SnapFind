@@ -35,6 +35,7 @@ vi.mock('@/tauri/commands', () => ({
 
 vi.mock('@/tauri/events', () => ({
   listenFaceModelProgress: () => Promise.resolve(() => undefined),
+  listenFaceLoadEngine: () => Promise.resolve(() => undefined),
 }));
 
 import { I18nProvider } from '@/lib/i18n';

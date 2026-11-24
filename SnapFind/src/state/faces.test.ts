@@ -38,6 +38,7 @@ vi.mock('@/tauri/commands', () => ({
 
 const progressHandler = vi.fn();
 vi.mock('@/tauri/events', () => ({
+  FACE_LOAD_ENGINE_EVENT: 'face://load-engine',
   listenFaceModelProgress: (handler: (payload: unknown) => void) => {
     progressHandler.mockImplementation(handler);
     return Promise.resolve(() => undefined);

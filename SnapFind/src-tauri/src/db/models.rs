@@ -45,7 +45,7 @@ pub struct ImportReport {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexProgress {
-    /// 'scanning' | 'hashing' | 'thumbnail' | 'done'
+    /// 'scanning' | 'hashing' | 'thumbnail' | 'skipped' | 'done'
     pub phase: String,
     pub processed: u32,
     pub total: u32,

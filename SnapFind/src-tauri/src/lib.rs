@@ -93,6 +93,46 @@ fn try_create_tray_icon(
     Ok(())
 }
 
+#[cfg(not(target_os = "android"))]
+fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let menu = MenuBuilder::new(app)
+        .text("search", "Search SnapFind")
+        .text("capture", "Smart capture")
+        .text("settings", "Settings")
+        .text("reindex", "Re-index")
+        .separator()
+        .text("quit", "Quit")
+        .build()?;
+    let menu = std::sync::Arc::new(menu);
+    let app_clone = app.handle().clone();
+    std::thread::spawn(move || {
+        let start = std::time::Instant::now();
+        let delay = if cfg!(windows) {
+            std::time::Duration::from_millis(1000)
+        } else {
+            std::time::Duration::from_millis(800)
+        };
+        while start.elapsed() < delay {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            if let Some(window) = app_clone.get_webview_window("main") {
+                if window.is_visible().unwrap_or(false) {
+                    break;
+                }
+            }
+        }
+        let mut attempts = 0;
+        let max_attempts = 3;
+        while attempts < max_attempts {
+            if try_create_tray_icon(app_clone.clone(), menu.clone()).is_ok() {
+                return;
+            }
+            attempts += 1;
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    });
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut builder = tauri::Builder::default()
@@ -157,48 +197,7 @@ pub fn run() {
             capture::watcher::start_watcher(app.handle().clone(), db, capture_state);
 
             #[cfg(not(target_os = "android"))]
-            {
-                let menu = MenuBuilder::new(app)
-                    .text("search", "Search SnapFind")
-                    .text("capture", "Smart capture")
-                    .text("settings", "Settings")
-                    .text("reindex", "Re-index")
-                    .separator()
-                    .text("quit", "Quit")
-                    .build()?;
-                // Surface the app icon in the tray — without an icon the glyph is
-                // blank on Windows.
-                let menu = std::sync::Arc::new(menu.clone());
-                let app_clone = app.handle().clone();
-                std::thread::spawn(move || {
-                    let start = std::time::Instant::now();
-                    let delay = if cfg!(windows) {
-                        // Windows needs more time for system tray initialization
-                        std::time::Duration::from_millis(1000)
-                    } else {
-                        std::time::Duration::from_millis(800)
-                    };
-                    while start.elapsed() < delay {
-                        std::thread::sleep(std::time::Duration::from_millis(50));
-                        if let Some(window) = app_clone.get_webview_window("main") {
-                            // Check if the app is still running
-                            if window.is_visible().unwrap_or(false) {
-                                break;
-                            }
-                        }
-                    }
-                    // Try to create the tray icon with retry
-                    let mut attempts = 0;
-                    let max_attempts = 3;
-                    while attempts < max_attempts {
-                        if try_create_tray_icon(app_clone.clone(), menu.clone()).is_ok() {
-                            return;
-                        }
-                        attempts += 1;
-                        std::thread::sleep(std::time::Duration::from_millis(100));
-                    }
-                });
-            }
+            let _ = setup_tray(app);
 
             Ok(())
         })

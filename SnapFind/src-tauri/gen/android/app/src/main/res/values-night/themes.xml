@@ -3,4 +3,5 @@
     <style name="Theme.snapfind" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Customize your theme here. -->
     </style>
+    <style name="Theme.SnapFind" parent="Theme.snapfind" />
 </resources>

@@ -167,10 +167,21 @@ fn rank_library(
         }
     }
 
-    // Exact byte copies first, then by similarity.
+    // Byte-identical copies first, then by similarity.
+    //
+    // The `exact` flag cannot drive this order: it also covers "visually
+    // identical" hits (similarity above the threshold), so a look-alike with a
+    // marginally higher similarity used to outrank the very file the user
+    // searched with. Rank the SHA match on its own, then fall back to
+    // similarity.
+    let is_same_file = |m: &VisualMatch| -> bool {
+        query_hash
+            .map(|hash| hash == m.image.file_hash)
+            .unwrap_or(false)
+    };
     matches.sort_by(|a, b| {
-        b.exact
-            .cmp(&a.exact)
+        is_same_file(b)
+            .cmp(&is_same_file(a))
             .then_with(|| {
                 b.similarity
                     .partial_cmp(&a.similarity)

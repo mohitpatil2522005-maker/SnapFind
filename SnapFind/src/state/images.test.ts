@@ -145,6 +145,19 @@ describe('import feedback', () => {
     expect(images$.lastReport.get()).toBeNull();
   });
 
+  it('reloads the library after a failed import so indexed photos show up', async () => {
+    // A folder import can index hundreds of images and then fail. The library
+    // must not stay empty next to the error banner.
+    importFolder.mockRejectedValue(new Error('This image could not be processed.'));
+    listImages.mockResolvedValue(page(4, 'kept'));
+
+    await expect(importFromFolder('/photos')).rejects.toThrow();
+
+    expect(listImages).toHaveBeenCalled();
+    expect(images$.items.get()).toHaveLength(4);
+    expect(images$.error.get()).toBeTruthy();
+  });
+
   it('clears the summary when dismissed', async () => {
     importFolder.mockResolvedValue({ added: 1, duplicates: 0, skipped: 0, errors: [] });
     await importFromFolder('/photos');

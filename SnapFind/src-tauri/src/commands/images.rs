@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use base64::Engine;
 use serde::{Deserialize, Serialize};
@@ -164,6 +165,40 @@ fn import_files_blocking(
     run_import(app, db, files)
 }
 
+/// Minimum gap between two progress events.
+///
+/// The import used to emit two events per file. A folder with 900 images
+/// produced ~1800 IPC messages, each waking the webview and re-rendering the
+/// progress strip — the window stopped repainting long before the scan was
+/// over. Throttling keeps the strip live without flooding it.
+const PROGRESS_MIN_INTERVAL: Duration = Duration::from_millis(100);
+
+/// Rate-limits progress events so a large import cannot flood the webview.
+struct ProgressThrottle {
+    last: Option<Instant>,
+    interval: Duration,
+}
+
+impl ProgressThrottle {
+    fn new(interval: Duration) -> Self {
+        Self {
+            last: None,
+            interval,
+        }
+    }
+
+    /// `true` when an event should be sent now. The first call always sends.
+    fn ready(&mut self) -> bool {
+        match self.last {
+            Some(last) if last.elapsed() < self.interval => false,
+            _ => {
+                self.last = Some(Instant::now());
+                true
+            }
+        }
+    }
+}
+
 /// Shared import pipeline: hash/probe/metadata outside the DB lock, then
 /// insert + thumbnail + OCR queue under it.
 fn run_import(
@@ -190,15 +225,35 @@ fn run_import(
         skipped: 0,
         errors: Vec::new(),
     };
+    let mut throttle = ProgressThrottle::new(PROGRESS_MIN_INTERVAL);
 
     for (idx, file) in files.iter().enumerate() {
         let processed = idx as u32 + 1;
         let current = file.to_string_lossy().into_owned();
-        emit_progress(app, "hashing", processed, total, Some(current.clone()));
+        if throttle.ready() {
+            emit_progress(app, "hashing", processed, total, Some(current.clone()));
+        }
 
         // Hashing/probing run outside the DB lock so a large scan does not
         // block OCR/search writers.
-        let record = prepare_record(file, &device_id)?;
+        //
+        // A file that cannot be read must NOT abort the whole import. This
+        // used to be `?`, which turned one bad file (a GIF the codec could not
+        // decode, a truncated download, a mislabelled image) into "This image
+        // could not be processed." and discarded every image indexed before
+        // it. The file is skipped and the reason is reported instead.
+        let record = match prepare_record(file, &device_id) {
+            Ok(record) => record,
+            Err(err) => {
+                tracing::warn!("skipping unreadable image {}: {err}", file.display());
+                report.skipped += 1;
+                report.errors.push(format!("{}: {err}", file.display()));
+                if throttle.ready() {
+                    emit_progress(app, "skipped", processed, total, Some(current));
+                }
+                continue;
+            }
+        };
 
         // Generate the thumbnail outside the DB lock: decoding a full image
         // into memory while holding the single write mutex blocks the OCR
@@ -215,11 +270,16 @@ fn run_import(
         };
         match outcome {
             Ok(true) => {
-                emit_progress(app, "thumbnail", processed, total, Some(current));
+                if throttle.ready() {
+                    emit_progress(app, "thumbnail", processed, total, Some(current));
+                }
                 report.added += 1;
             }
             Ok(false) => report.duplicates += 1,
             Err(err) => {
+                // The row was not written, so the pre-generated thumbnail is
+                // dead weight on disk.
+                let _ = std::fs::remove_file(&temp_dest);
                 report.skipped += 1;
                 report.errors.push(format!("{}: {err}", file.display()));
             }

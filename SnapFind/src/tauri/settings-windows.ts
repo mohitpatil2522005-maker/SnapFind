@@ -58,7 +58,7 @@ async function acquireSettingsMutex(): Promise<() => void> {
       // Ignore errors from previous attempts
     }
   }
-  
+
   // Create a new mutex holder
   let release: () => void;
   openingSettings = new Promise((resolve) => {
@@ -67,7 +67,7 @@ async function acquireSettingsMutex(): Promise<() => void> {
       resolve();
     };
   });
-  
+
   return release!;
 }
 
@@ -318,7 +318,13 @@ async function openSettingsWindowUnlocked(
 
 /** Focus (and re-title) the one settings window; optionally re-route it. */
 async function focusSettingsWindow(
-  win: { label: string; setFocus: () => Promise<void>; unminimize: () => Promise<void>; show: () => Promise<void>; setTitle: (t: string) => Promise<void> },
+  win: {
+    label: string;
+    setFocus: () => Promise<void>;
+    unminimize: () => Promise<void>;
+    show: () => Promise<void>;
+    setTitle: (t: string) => Promise<void>;
+  },
   hash: string,
   title: string,
   focusId: string | undefined,

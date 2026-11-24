@@ -21,6 +21,8 @@ export const TRAY_CAPTURE_EVENT = 'tray-capture';
 export const TRAY_REINDEX_EVENT = 'tray-reindex';
 export const SEARCH_SUMMONED_EVENT = 'search-summoned';
 export const SETTINGS_SUMMONED_EVENT = 'settings-summoned';
+/** Settings asks the library window to build its face engine. */
+export const FACE_LOAD_ENGINE_EVENT = 'face://load-engine';
 
 export function listenIndexProgress(
   handler: (payload: IndexProgress) => void,
@@ -63,6 +65,15 @@ export function listenSearchSummoned(handler: () => void): Promise<UnlistenFn> {
 
 export function listenSettingsSummoned(handler: () => void): Promise<UnlistenFn> {
   return listen(SETTINGS_SUMMONED_EVENT, () => handler());
+}
+
+/**
+ * The Settings window asked for the face models to be loaded. Only the library
+ * window (where the People view lives) answers it, because the ONNX sessions
+ * belong to a webview.
+ */
+export function listenFaceLoadEngine(handler: () => void): Promise<UnlistenFn> {
+  return listen(FACE_LOAD_ENGINE_EVENT, () => handler());
 }
 
 /** Download progress of the local face models (YuNet + SFace). */

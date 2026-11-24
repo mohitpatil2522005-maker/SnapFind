@@ -26,6 +26,7 @@ import {
   refreshFaceModels,
   rebuildPeople,
   refreshFaceStatus,
+  requestFaceEngineLoad,
   setFaceSearchEnabled,
   startFaceScan,
   stopFaceScan,
@@ -214,7 +215,13 @@ export function FaceSearchWindow({ focusId }: SectionWindowProps) {
                   variant="accent"
                   disabled={engineLoading}
                   data-testid="face-load-models"
-                  onClick={() => void loadFaceEngine()}
+                  onClick={() => {
+                    void loadFaceEngine();
+                    // The People view runs in the library window, which has its
+                    // own ONNX sessions. Ask it to build them too, otherwise
+                    // "Load models" here would not make face search work.
+                    void requestFaceEngineLoad();
+                  }}
                 >
                   {engineLoading ? t('face.models.loading') : t('face.models.load')}
                 </SettingsButton>

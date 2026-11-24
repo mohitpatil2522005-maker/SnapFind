@@ -16,6 +16,7 @@ import { Switch } from '@/components/ui/switch';
 import { DownloadIcon, FaceIcon, TrashIcon } from '@/components/ui/icons';
 import { setSetting } from '@/tauri/commands';
 import { loadThumbnail } from '@/lib/thumbnail-cache';
+import { listenFaceLoadEngine } from '@/tauri/events';
 import {
   autoLoadFaceEngine,
   clearFaceIndex,
@@ -87,11 +88,30 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
     // Settings is a second webview with its own state: if the user downloaded or
     // deleted the models there, this window only learns about it on focus.
     const onFocus = (): void => {
-      void refreshFaceStatus();
-      void autoLoadFaceEngine();
+      // Read the switch *before* deciding to load: `refreshFaceStatus` is
+      // asynchronous, so asking for the engine at the same time used the old
+      // value and left the engine unloaded.
+      void refreshFaceStatus().then(() => autoLoadFaceEngine());
     };
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
+  }, []);
+
+  // "Load models" in the Settings window asks the library window to build its
+  // own engine — that is the window the People view runs in.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+    void listenFaceLoadEngine(() => {
+      void refreshFaceModels().then(() => loadFaceEngine());
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
   }, []);
 
   // The "click again to confirm" state must not stick around forever.
@@ -436,7 +456,7 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
               <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                 {visiblePeople.map((person) => (
                   <li key={person.id}>
-                    <PersonCardMemo person={person} onOpen={() => void openPerson(person)} />
+                    <PersonCardMemo person={person} onOpen={openPerson} />
                   </li>
                 ))}
               </ul>
@@ -448,12 +468,19 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
   );
 }
 
-function PersonCard({ person, onOpen }: { person: FacePerson; onOpen: () => void }) {
+function PersonCard({
+  person,
+  onOpen,
+}: {
+  person: FacePerson;
+  /** Takes the person, so the card list can pass one stable callback. */
+  onOpen: (person: FacePerson) => void;
+}) {
   const { t } = useI18n();
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={() => onOpen(person)}
       data-testid="person-card"
       className="group flex w-full flex-col gap-1 text-left"
     >

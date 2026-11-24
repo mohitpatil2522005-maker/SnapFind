@@ -35,6 +35,7 @@ vi.mock('@/tauri/commands', () => ({
 }));
 
 vi.mock('@/tauri/events', () => ({
+  FACE_LOAD_ENGINE_EVENT: 'face://load-engine',
   listenFaceModelProgress: () => Promise.resolve(() => undefined),
 }));
 

@@ -25,12 +25,26 @@ fn status(db: &DbState, control: &Arc<OcrControl>) -> Result<QueueStatus, AppErr
     Ok(status)
 }
 
+/// Read the queue status.
+///
+/// Async on purpose. A sync Tauri command runs on the main thread — the
+/// thread that paints the window — and this one blocks on the shared
+/// `Mutex<Connection>`, the same mutex the OCR worker needs to claim and
+/// persist jobs. The frontend refreshes the status on every `ocr-progress`
+/// event, so a 900-image import turned into ~900 blocking main-thread round
+/// trips against a mutex the worker was fighting for: the window stopped
+/// repainting and the app looked frozen. Running the read on the blocking
+/// pool keeps the main thread free.
 #[tauri::command]
-pub fn get_queue_status(
+pub async fn get_queue_status(
     db: State<'_, DbState>,
     control: State<'_, Arc<OcrControl>>,
 ) -> Result<QueueStatus, AppError> {
-    status(&db, &control)
+    let db = db.inner().clone();
+    let control = control.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || status(&db, &control))
+        .await
+        .map_err(|err| AppError::Internal(format!("queue status task failed: {err}")))?
 }
 
 #[tauri::command]

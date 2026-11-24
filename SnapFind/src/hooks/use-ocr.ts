@@ -1,7 +1,7 @@
 //! `useOcrQueue` — subscribes to `ocr-progress` events and exposes queue
 //! controls (start / pause / resume / retry).
 
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useSelector } from '@legendapp/state/react';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { listenOcrProgress } from '@/tauri/events';
@@ -15,6 +15,9 @@ import {
   startOcrQueue,
 } from '@/state/ocr';
 import type { OcrProgress, QueueStatus } from '@/lib/db/types';
+
+/** How long to wait for the progress events to settle before reading the queue. */
+const QUEUE_REFRESH_DEBOUNCE_MS = 250;
 
 export interface UseOcrQueue {
   progress: OcrProgress | null;
@@ -32,12 +35,26 @@ export function useOcrQueue(): UseOcrQueue {
   const queue = useSelector(() => ocr$.queue.get());
   const error = useSelector(() => ocr$.error.get());
 
+  // The backend emits an `ocr-progress` event per processed image. Reading
+  // the queue status on every one of them produced hundreds of round trips
+  // for a single import, and each read blocked the main thread on the same
+  // database mutex the OCR worker needs — the window stopped responding once
+  // the library grew. Coalesce a burst of events into one refresh.
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleQueueRefresh = useCallback(() => {
+    if (refreshTimer.current !== null) clearTimeout(refreshTimer.current);
+    refreshTimer.current = setTimeout(() => {
+      refreshTimer.current = null;
+      void refreshQueue();
+    }, QUEUE_REFRESH_DEBOUNCE_MS);
+  }, []);
+
   useEffect(() => {
     let unlisten: UnlistenFn | undefined;
     let cancelled = false;
     void listenOcrProgress((payload) => {
       setOcrProgress(payload);
-      void refreshQueue();
+      scheduleQueueRefresh();
     }).then((fn) => {
       if (cancelled) fn();
       else unlisten = fn;
@@ -46,8 +63,12 @@ export function useOcrQueue(): UseOcrQueue {
     return () => {
       cancelled = true;
       unlisten?.();
+      if (refreshTimer.current !== null) {
+        clearTimeout(refreshTimer.current);
+        refreshTimer.current = null;
+      }
     };
-  }, []);
+  }, [scheduleQueueRefresh]);
 
   return {
     progress,

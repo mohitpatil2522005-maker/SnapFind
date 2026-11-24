@@ -8,7 +8,13 @@ const webviewWindowMock = vi.hoisted(() => ({
   WebviewWindow: vi.fn(),
   getAllWebviewWindows: vi.fn(),
   /** Mirrors the real window registry so a created window becomes visible. */
-  registry: [] as { label: string }[],
+  registry: [] as {
+    label: string;
+    setFocus: ReturnType<typeof vi.fn>;
+    unminimize: ReturnType<typeof vi.fn>;
+    show: ReturnType<typeof vi.fn>;
+    setTitle: ReturnType<typeof vi.fn>;
+  }[],
 }));
 
 vi.mock('@tauri-apps/api/window', () => windowApiMock);

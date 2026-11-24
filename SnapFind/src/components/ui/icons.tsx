@@ -19,19 +19,21 @@ function base(props: IconProps): IconProps {
   };
 }
 
-export function AppLogo({ className, ...props }: IconProps) {
+export function AppLogo({
+  className,
+  alt = 'SnapFind',
+  ...props
+}: {
+  className?: string;
+  alt?: string;
+} & React.ImgHTMLAttributes<HTMLImageElement>) {
   return (
-    <svg viewBox="0 0 32 32" aria-hidden className={className ?? 'size-8'} {...props}>
-      <rect width="32" height="32" rx="8" fill="#4db8ff" />
-      <path
-        d="M10 13.5a6 6 0 0 1 12 0M22 18.5a6 6 0 0 1-12 0"
-        stroke="#10161c"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        fill="none"
-      />
-      <circle cx="16" cy="16" r="2.2" fill="#10161c" />
-    </svg>
+    <img
+      src="/icon.png"
+      alt={alt}
+      className={className ?? 'size-8 rounded-lg object-contain'}
+      {...props}
+    />
   );
 }
 

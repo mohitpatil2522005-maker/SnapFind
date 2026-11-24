@@ -27,7 +27,7 @@ import { useOcrQueue } from '@/hooks/use-ocr';
 import { useCapture } from '@/hooks/use-capture';
 
 import { Button } from '@/components/ui/button';
-import { FolderPlusIcon } from '@/components/ui/icons';
+import { AppLogo, FolderPlusIcon } from '@/components/ui/icons';
 import { HeaderActions } from '@/components/app/HeaderActions';
 import { useTheme } from '@/lib/use-theme';
 import { useI18n } from '@/lib/i18n';
@@ -347,7 +347,7 @@ export default function App() {
       <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-3 px-4 py-3">
           <h1 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100">
-            <span aria-hidden="true">🔍</span>
+            <AppLogo className="size-6 rounded-md object-contain" aria-hidden="true" alt="" />
             PhotoText Search
           </h1>
           {stats ? (

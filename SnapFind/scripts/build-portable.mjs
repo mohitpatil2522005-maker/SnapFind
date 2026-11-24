@@ -9,7 +9,7 @@
 //
 // Usage: node scripts/build-portable.mjs
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,18 +43,30 @@ console.log(`  size:   ${sizeMb(outExe)} MiB`);
 console.log(`  sha256: ${sha256(outExe)}`);
 console.log(`  source: ${sourceExe} (${sizeMb(sourceExe)} MiB)`);
 
-// Also find the NSIS setup executable and copy it to setup.exe
+// Also find the NSIS setup executable and copy it to setup.exe.
+// The name carries the version and the target architecture
+// ("snapfind_0.1.0_x64-setup.exe"), so it is looked up instead of hardcoded —
+// a version bump used to silently skip this step.
 const nsisDir = join(releaseDir, 'bundle', 'nsis');
-const nsisSetup = join(nsisDir, 'snapfind_0.1.0_x64-setup.exe');
 const outSetup = join(releaseDir, 'bundle', 'setup.exe');
 const portableSetup = join(outDir, 'setup.exe');
 
-if (existsSync(nsisSetup)) {
+const nsisSetup = existsSync(nsisDir)
+  ? readdirSync(nsisDir)
+      .filter((name) => name.toLowerCase().endsWith('-setup.exe'))
+      .map((name) => join(nsisDir, name))
+      .find((path) => statSync(path).isFile())
+  : undefined;
+
+if (nsisSetup) {
   copyFileSync(nsisSetup, outSetup);
   copyFileSync(nsisSetup, portableSetup);
   console.log(`setup.exe written:    ${outSetup}`);
+  console.log(`  source:  ${nsisSetup}`);
   console.log(`  size:   ${sizeMb(outSetup)} MiB`);
   console.log(`  sha256: ${sha256(outSetup)}`);
+} else {
+  console.warn('  note:   no *-setup.exe in the NSIS bundle — run the NSIS build first.');
 }
 
 console.log(

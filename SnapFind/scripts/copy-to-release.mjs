@@ -93,11 +93,18 @@ const candidates = [
   ...appBinaryFromCrateOut(),
 ];
 
+// The same binary can be found twice (once as the hard link in
+// `target/release`, once in the crate output directory); handle each
+// destination name once.
+const handled = new Set();
+
 for (const src of candidates) {
   const name = src.split(/[\\/]/).pop();
   // `target/release` also holds build intermediates (`*.exe` for the
   // bundler). Only a real file is worth copying.
   if (!statSync(src).isFile()) continue;
+  if (handled.has(name)) continue;
+  handled.add(name);
   // The NSIS installer is already named `*-setup.exe`; keep every name as
   // it is so the user can tell the installer from the app.
   const dest = join(releaseDir, name);
@@ -118,6 +125,11 @@ for (const src of candidates) {
 }
 
 if (copied === 0) {
+  if (handled.size > 0) {
+    // Everything was already in place — that is a success, not a failure.
+    console.log(`\nDone. ${handled.size} executable(s) already up to date in ${releaseDir}`);
+    process.exit(0);
+  }
   console.error('No .exe or .msi files found to copy.');
   console.error('Run `npm run build:nsis` (or `npm run build:release`) first.');
   process.exit(1);

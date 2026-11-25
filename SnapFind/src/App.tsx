@@ -43,6 +43,7 @@ import { CopyPhotosDialog } from '@/components/library/CopyPhotosDialog';
 import { GroupCopyDialog } from '@/components/library/GroupCopyDialog';
 import { ExternalBrowser, OpenExternalBrowserButton } from '@/components/library/ExternalBrowser';
 import { FacesView } from '@/components/faces/FacesView';
+import { SharePage } from '@/components/share/SharePage';
 import { autoLoadFaceEngine, faces$, searchByFaceId } from '@/state/faces';
 import { openCopyDialog } from '@/state/copy';
 import { images$, setLibraryError, loadImages } from '@/state/images';
@@ -81,6 +82,7 @@ export default function App() {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [showGroups, setShowGroups] = useState(false);
   const [showFaces, setShowFaces] = useState(false);
+  const [showShare, setShowShare] = useState(false);
   const faceSearchEnabled = useSelector(() => faces$.enabled.get());
   const [folders, setFolders] = useState<FolderInfo[]>([]);
   const [stats, setStats] = useState<LibraryStats | null>(null);
@@ -366,12 +368,14 @@ export default function App() {
               // Photo groups are their own view; leave any search first.
               search.clearVisual();
               setShowFaces(false);
+              setShowShare(false);
               setShowGroups((value) => !value);
             }}
             facesOpen={showFaces}
             onToggleFaces={() => {
               search.clearVisual();
               setShowGroups(false);
+              setShowShare(false);
               setShowFaces((value) => !value);
             }}
           >
@@ -397,6 +401,21 @@ export default function App() {
             <OpenExternalBrowserButton />
             <Button size="sm" onClick={() => void chooseFolder()} disabled={importing}>
               {importing ? 'Importing…' : 'Import folder'}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-pressed={showShare}
+              data-testid="toggle-share"
+              onClick={() => {
+                search.clearVisual();
+                setShowGroups(false);
+                setShowFaces(false);
+                setShowShare((value) => !value);
+              }}
+              title="Share"
+            >
+              Share
             </Button>
           </HeaderActions>
         </div>
@@ -466,6 +485,8 @@ export default function App() {
             onLoadMore={() => void search.loadMore()}
             onSelect={openSearchResult}
           />
+        ) : showShare ? (
+          <SharePage />
         ) : showFaces ? (
           <FacesView
             refreshToken={stats?.totalImages ?? 0}

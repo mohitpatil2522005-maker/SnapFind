@@ -1,0 +1,15 @@
+# Supabase configuration for SnapFind Edge Functions.
+# https://supabase.com/docs/guides/cli/config
+
+# The three photo-sharing functions are intentionally public: the gallery
+# page is rendered for anonymous visitors (sharing links), and the visitor
+# tracking/selection calls carry no JWT. verify_jwt = false disables JWT
+# verification for these routes.
+[functions.track-visit]
+verify_jwt = false
+
+[functions.gallery]
+verify_jwt = false
+
+[functions.select-photo]
+verify_jwt = false

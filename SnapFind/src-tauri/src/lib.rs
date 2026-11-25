@@ -263,6 +263,8 @@ pub fn run() {
             commands::semantic::clear_jina_api_key,
             commands::semantic::test_jina_connection,
             commands::semantic::jina_key_configured,
+            commands::share::get_supabase_config,
+            commands::share::upload_gallery_photos,
             commands::visual::plan_similar_folders,
             commands::visual::search_by_image,
             commands::visual::search_similar_images,

@@ -2,7 +2,7 @@
 title: "PhotoText Search — Documentation Index"
 description: "Index hub for the PhotoText Search (SnapFind) project documentation"
 status: reference
-last_updated: 2026-11-21
+last_updated: 2026-11-27
 tags: [index, documentation, project]
 ---
 
@@ -10,16 +10,18 @@ tags: [index, documentation, project]
 
 ## Overview
 
-**Product**: PhotoText Search (aka SnapFind)  
-**Tagline**: Find any image by what's written in it.  
-**Core Value**: Private, cross-device search for text inside your images — screenshots, receipts, notes, photos.
+**Product**: PhotoText Search (aka SnapFind)
+
+**Tagline**: Find text inside your local image library.
+
+**Current scope**: Desktop-first local indexing and OCR. Optional Jina AI ranking and Supabase photo-gallery sharing are network features; neither is device sync. See [`plan.md`](./plan.md) for source-backed status and current scope.
 
 ## Table of contents
 
 - [Documentation Structure](#documentation-structure)
 - [Quick Reference](#quick-reference)
-- [Development Phases](#development-phases)
-- [Key Differentiators](#key-differentiators)
+- [Current implementation order](#current-implementation-order)
+- [Intended Differentiators](#intended-differentiators-not-a-complete-shipped-feature-claim)
 - [Validation Gates](#validation-gates)
 - [Risks & Mitigations](#risks-mitigations)
 - [Team Roles (Suggested)](#team-roles-suggested)
@@ -34,8 +36,8 @@ tags: [index, documentation, project]
 | File                                | Purpose                                                                                                           | Audience                         |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | `design-plan.md`                    | Product definition, architecture, data model, search logic, business model, validation gates, risks               | Product, Engineering, Leadership |
-| `implementation-plan.md`            | Week-by-week breakdown (12 weeks), tasks, acceptance criteria, parallel tracks                                    | Engineering, Project Management  |
-| `database-plan.md`                  | SQLite schema, migrations, queries, PowerSync config, Supabase schema, performance tuning                         | Backend, Database Engineers      |
+| `implementation-plan.md`            | Historical 12-week roadmap; not current execution authority                                                       | Engineering, Project Management  |
+| `database-plan.md`                  | Historical v3 schema/design baseline and deferred PowerSync proposals                                             | Backend, Database Engineers      |
 | `testing-plan.md`                   | Unit/integration/E2E/performance/a11y/visual strategy, CI/CD gates, test data                                     | QA, Engineering                  |
 | `deployment-plan.md`                | Build pipelines, distribution channels, code signing, versioning, launch checklists                               | DevOps, Release Engineering      |
 | `security-plan.md`                  | Threat model, encryption, auth, privacy controls, compliance, incident response                                   | Security, Legal, Engineering     |
@@ -66,21 +68,22 @@ tags: [index, documentation, project]
 
 ### Tech Stack
 
-| Layer            | Choice                                                                       |
-| ---------------- | ---------------------------------------------------------------------------- |
-| Framework        | Tauri 2.0 (React 19 + TypeScript + Rust)                                     |
-| UI               | Tailwind CSS + Radix UI                                                      |
-| State            | Legend-State (local-first; PowerSync + Supabase sync planned)                |
-| Local DB         | SQLite + SQLCipher + FTS5                                                    |
-| Sync             | PowerSync + Supabase (PostgreSQL)                                            |
-| Auth             | Supabase Auth (Email, Google, Apple)                                         |
-| On-Device OCR    | `tauri-plugin-device-ai-apis` (Windows OCR, Apple Vision, ML Kit, Tesseract) |
-| Cloud OCR        | Azure AI Vision (Read API, $1.50/1K pages)                                   |
-| Image Processing | Rust `image` crate                                                           |
-| Crash Reporting  | Sentry                                                                       |
-| Analytics        | Plausible (opt-in, privacy-friendly)                                         |
+| Layer          | Current implementation / status                                              |
+| -------------- | ---------------------------------------------------------------------------- |
+| Framework      | Tauri 2 (React 19 + TypeScript + Rust 2024)                                  |
+| UI / state     | Tailwind CSS v4, Radix UI, Legend-State                                      |
+| Local DB       | Bundled SQLite + FTS5; **not encrypted with SQLCipher**                      |
+| Text/visual AI | Optional Jina cloud embeddings and reranking; requires user configuration    |
+| Photo sharing  | Supabase-backed gallery/share flow; separate from library/device sync        |
+| Device sync    | Approved roadmap work; no PowerSync client/protocol is implemented           |
+| On-device OCR  | `tauri-plugin-device-ai-apis`; platform support must be validated per target |
+| Cloud OCR      | Azure path is a stub, not an available feature                               |
+| Telemetry      | No Sentry/Plausible SDK or telemetry pipeline is wired                       |
+| Release        | `.github/workflows/ci.yml` gates tests; no release signing/updater pipeline  |
 
-### Platforms & Distribution
+### Platforms & Distribution (proposal; not configured/released)
+
+The following formats/channels are historical targets, not current release availability. There is no configured updater or release-signing pipeline.
 
 | Platform | Format               | Channel                            | Update                  |
 | -------- | -------------------- | ---------------------------------- | ----------------------- |
@@ -90,7 +93,9 @@ tags: [index, documentation, project]
 | iOS      | .ipa                 | TestFlight → App Store             | App Store               |
 | Android  | .aab                 | Play Console Internal → Play Store | Play Store              |
 
-### Pricing (INR)
+### Pricing (INR, proposal only)
+
+No billing or entitlement implementation is present.
 
 | Tier          | Monthly | Yearly | Key Limits                                    |
 | ------------- | ------- | ------ | --------------------------------------------- |
@@ -111,56 +116,24 @@ tags: [index, documentation, project]
 
 ---
 
-## Development Phases
+## Current implementation order
 
-### Phase 0: Foundation (Week 0)
+The historical week-based roadmap in [`implementation-plan.md`](./implementation-plan.md) has been superseded. Use [`plan.md`](./plan.md) for the source-backed feature inventory, actual verification status and current desktop-first priorities. Mobile, device sync, billing and Azure cloud OCR are deferred; optional Jina ranking and Supabase gallery sharing are separate implemented network features.
 
-- [x] Tauri 2.0 desktop app foundation
-- [x] OCR plugin prototype (on-device OCR)
-- [x] SQLite + FTS5 benchmark
-- [ ] CI/CD setup (workflows not yet present)
+## Intended Differentiators (not a complete shipped-feature claim)
 
-### Phase 1: Desktop Core (Weeks 1–4)
+These are product-positioning ideas. Cross-device sync and full-offline/zero-upload guarantees are not true of every enabled mode; see the privacy boundary in [`plan.md`](./plan.md).
 
-- [x] Folder import + deduplication + thumbnails
-- [x] On-device OCR pipeline (desktop platforms)
-- [x] Search with FTS5 + highlighted snippets
-- [x] Image detail view + settings + platform polish
-
-### Phase 2: Mobile MVP (Weeks 5–6) — deferred
-
-- [ ] Android: MediaStore picker, WorkManager indexing, ML Kit OCR
-- [ ] iOS: PHPicker, BGProcessingTask, Vision Framework
-- [ ] Shared search UI (responsive)
-
-### Phase 3: Sync & Beta (Weeks 7–10) — deferred
-
-- [ ] PowerSync + Supabase setup
-- [ ] Encrypted index sync (device pairing via QR)
-- [ ] Load testing (10K–100K images)
-- [ ] Closed beta (20 users, 7-day retention ≥40%)
-
-### Phase 4: Launch (Weeks 11–12) — deferred
-
-- [ ] Stripe billing (Personal Plus, Professional)
-- [ ] Landing page, docs, support channels
-- [ ] App Store / Play Store submission
-- [ ] Public launch + monitoring
-
----
-
-## Key Differentiators
-
-| Feature                                | Google Photos | Apple Live Text | TextSniper   | **PhotoText Search** |
-| -------------------------------------- | ------------- | --------------- | ------------ | -------------------- |
-| Local folder indexing                  | ❌            | ❌              | ❌           | ✅                   |
-| Cross-device (Win+Android, Mac+iPhone) | ✅*           | ❌              | ❌           | ✅                   |
-| 100% offline                           | ❌            | ✅              | ✅           | ✅                   |
-| Zero image uploads                     | ❌            | ❌              | ✅           | ✅                   |
-| Highlighted text in results            | ❌            | ❌              | ❌           | ✅                   |
-| Date + folder filters                  | Limited       | ❌              | ❌           | ✅                   |
-| Duplicate detection                    | ❌            | ❌              | ❌           | ✅                   |
-| Screenshot-heavy workflows             | Weak          | Weak            | Capture only | ✅ Native            |
+| Feature                                | Google Photos | Apple Live Text | TextSniper   | **PhotoText Search**               |
+| -------------------------------------- | ------------- | --------------- | ------------ | ---------------------------------- |
+| Local folder indexing                  | ❌            | ❌              | ❌           | ✅                                 |
+| Cross-device (Win+Android, Mac+iPhone) | ✅*           | ❌              | ❌           | Deferred                           |
+| 100% offline                           | ❌            | ✅              | ✅           | Local OCR; optional cloud features |
+| Zero image uploads                     | ❌            | ❌              | ✅           | Only when remote features are off  |
+| Highlighted text in results            | ❌            | ❌              | ❌           | ✅                                 |
+| Date + folder filters                  | Limited       | ❌              | ❌           | ✅                                 |
+| Duplicate detection                    | ❌            | ❌              | ❌           | ✅                                 |
+| Screenshot-heavy workflows             | Weak          | Weak            | Capture only | ✅ Native                          |
 
 *Requires cloud backup enabled
 

@@ -17,9 +17,7 @@ export function LoginScreen() {
   return (
     <div className="flex flex-col gap-3 p-6">
       <h1 className="text-xl font-semibold">Sign in to share</h1>
-      <p className="text-sm text-gray-500">
-        A 3-day trial starts on signup.
-      </p>
+      <p className="text-sm text-gray-500">A 3-day trial starts on signup.</p>
       <button
         className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
         disabled={busy}

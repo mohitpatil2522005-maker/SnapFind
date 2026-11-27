@@ -189,6 +189,21 @@ pub fn run() {
                 commands::capture::load_settings(&capture_state, &conn);
             }
 
+            // A `processing` row is necessarily orphaned now: single-instance
+            // setup runs before this point and no OCR worker survives process
+            // startup. Requeue immediately rather than waiting for the normal
+            // 15-minute stale-claim sweep to elapse.
+            let recovered_ocr_jobs = {
+                let conn = db.lock()?;
+                db::queries::recover_interrupted_ocr_jobs(&conn)?
+            };
+            if recovered_ocr_jobs > 0 {
+                tracing::warn!(
+                    recovered_ocr_jobs,
+                    "requeued OCR jobs interrupted by prior shutdown"
+                );
+            }
+
             capture::smart::cleanup_temp_captures();
             ocr::orchestrator::start_worker(app.handle(), &db, &ocr_control, &capture_state);
             jina::indexer::start_worker(app.handle(), &db, &embedding_cache, &embedding_control);

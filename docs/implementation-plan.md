@@ -1,12 +1,14 @@
 ---
 title: Technical Implementation Plan — Week-by-Week
 description: 12-week delivery roadmap for PhotoText Search / SnapFind, tracking implemented vs deferred work.
-status: partial
-last_updated: 2026-11-21
+status: historical-reference
+last_updated: 2026-11-27
 tags: [roadmap, implementation, tauri, rust, react]
 ---
 
 # Technical Implementation Plan — Week-by-Week
+
+> **Historical roadmap, not current task authority.** This week-based plan predates the desktop features now present in source and includes deferred mobile, sync and billing tracks. For current source-backed status, scope and implementation order, use [`plan.md`](./plan.md); do not interpret unchecked historical boxes as current missing-feature claims.
 
 ## Table of contents
 
@@ -56,7 +58,7 @@ tags: [roadmap, implementation, tauri, rust, react]
 
 ### Day 5: PowerSync Prototype (Optional — can defer to Week 7)
 
-- [ ] `npm i @powersync/web @powersync/sqlite3` — DEFERRED (no `supabase/` dir, no sync commands)
+- [ ] `npm i @powersync/web @powersync/sqlite3` — DEFERRED (no PowerSync sync client; Supabase gallery sharing is separate)
 - [ ] Configure schema from generated types — DEFERRED
 - [ ] Test local-only sync (no backend) — DEFERRED
 
@@ -72,24 +74,24 @@ tags: [roadmap, implementation, tauri, rust, react]
 
 ### Backend (Rust)
 
-| Task | File | Details |
-|------|------|---------|
-| Folder picker command | [`src-tauri/src/commands/images.rs`](../SnapFind/src-tauri/src/commands/images.rs) | `dialog::open` with directory mode, recursive walk |
-| File walker | [`src-tauri/src/db/queries.rs`](../SnapFind/src-tauri/src/db/queries.rs) | `walkdir` crate, filter by mime (image/*, application/pdf) |
-| SHA256 hash | [`src-tauri/src/utils/hash.rs`](../SnapFind/src-tauri/src/utils/hash.rs) | `sha2::Sha256`, streaming read (1MB chunks) |
-| Thumbnail generator | [`src-tauri/src/utils/image.rs`](../SnapFind/src-tauri/src/utils/image.rs) | `image` crate, resize to 256px max, save as WebP |
-| EXIF extractor | [`src-tauri/src/utils/exif.rs`](../SnapFind/src-tauri/src/utils/exif.rs) | `exif` crate, parse GPS, datetime, orientation (auto-rotate before OCR not implemented) |
-| DB insert (dedup) | [`src-tauri/src/db/queries.rs`](../SnapFind/src-tauri/src/db/queries.rs) | upsert on `(device_id, file_hash)`; duplicates skipped, soft-deleted rows restored under their original id |
-| Incremental indexer | [`src-tauri/src/ocr/orchestrator.rs`](../SnapFind/src-tauri/src/ocr/orchestrator.rs) | Queue unprocessed images; priority queue (screenshots=10); batch-of-10 processing not implemented |
+| Task                  | File                                                                                 | Details                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Folder picker command | [`src-tauri/src/commands/images.rs`](../SnapFind/src-tauri/src/commands/images.rs)   | `dialog::open` with directory mode, recursive walk                                                         |
+| File walker           | [`src-tauri/src/db/queries.rs`](../SnapFind/src-tauri/src/db/queries.rs)             | `walkdir` crate, filter by mime (image/*, application/pdf)                                                 |
+| SHA256 hash           | [`src-tauri/src/utils/hash.rs`](../SnapFind/src-tauri/src/utils/hash.rs)             | `sha2::Sha256`, streaming read (1MB chunks)                                                                |
+| Thumbnail generator   | [`src-tauri/src/utils/image.rs`](../SnapFind/src-tauri/src/utils/image.rs)           | `image` crate, resize to 256px max, save as WebP                                                           |
+| EXIF extractor        | [`src-tauri/src/utils/exif.rs`](../SnapFind/src-tauri/src/utils/exif.rs)             | `exif` crate, parse GPS, datetime, orientation (auto-rotate before OCR not implemented)                    |
+| DB insert (dedup)     | [`src-tauri/src/db/queries.rs`](../SnapFind/src-tauri/src/db/queries.rs)             | upsert on `(device_id, file_hash)`; duplicates skipped, soft-deleted rows restored under their original id |
+| Incremental indexer   | [`src-tauri/src/ocr/orchestrator.rs`](../SnapFind/src-tauri/src/ocr/orchestrator.rs) | Queue unprocessed images; priority queue (screenshots=10); batch-of-10 processing not implemented          |
 
 ### Frontend (React)
 
-| Task | File | Details |
-|------|------|---------|
-| Folder select UI | [`src/components/ImportFolder.tsx`](../SnapFind/src/components/ImportFolder.tsx) | Drag-drop zone + "Choose Folder" button |
-| Progress overlay | `src/components/IndexProgress.tsx` | Shows: scanning, hashing, thumbnailing, OCR queue (`index-progress` events) |
-| Image grid | `src/components/ImageGrid.tsx` | Virtualized, lazy thumbnails |
-| Empty state | `src/components/EmptyLibrary.tsx` | Illustration + "Import your first folder" |
+| Task             | File                                                                             | Details                                                                     |
+| ---------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Folder select UI | [`src/components/ImportFolder.tsx`](../SnapFind/src/components/ImportFolder.tsx) | Drag-drop zone + "Choose Folder" button                                     |
+| Progress overlay | `src/components/IndexProgress.tsx`                                               | Shows: scanning, hashing, thumbnailing, OCR queue (`index-progress` events) |
+| Image grid       | `src/components/ImageGrid.tsx`                                                   | Virtualized, lazy thumbnails                                                |
+| Empty state      | `src/components/EmptyLibrary.tsx`                                                | Illustration + "Import your first folder"                                   |
 
 ### Acceptance Criteria
 
@@ -129,13 +131,13 @@ pub async fn process_image(
 
 ### Platform-Specific Config
 
-| Platform | Engine | Plugin Feature | Languages (Default) | Status |
-|----------|--------|----------------|---------------------|--------|
-| Windows | Windows OCR | `windows-ocr` | en, hi, 20+ | Implemented |
-| macOS | Apple Vision | `apple-vision` | en, hi, 30+ | Implemented |
-| iOS | Apple Vision | `apple-vision` | en, hi, 30+ | Not implemented (mobile deferred) |
-| Android | ML Kit | `ml-kit` | en, hi, 15+ (script-specific deps) | Not implemented (mobile deferred) |
-| Linux | Tesseract | `tesseract` | en, hi (tessdata required) | Not implemented |
+| Platform | Engine       | Plugin Feature | Languages (Default)                | Status                            |
+| -------- | ------------ | -------------- | ---------------------------------- | --------------------------------- |
+| Windows  | Windows OCR  | `windows-ocr`  | en, hi, 20+                        | Implemented                       |
+| macOS    | Apple Vision | `apple-vision` | en, hi, 30+                        | Implemented                       |
+| iOS      | Apple Vision | `apple-vision` | en, hi, 30+                        | Not implemented (mobile deferred) |
+| Android  | ML Kit       | `ml-kit`       | en, hi, 15+ (script-specific deps) | Not implemented (mobile deferred) |
+| Linux    | Tesseract    | `tesseract`    | en, hi (tessdata required)         | Not implemented                   |
 
 ### Android ML Kit Script Dependencies
 
@@ -172,31 +174,31 @@ dependencies {
 
 ### Search Backend
 
-| Component | Implementation | Status |
-|-----------|----------------|--------|
-| FTS5 query builder | [`src-tauri/src/db/search.rs`](../SnapFind/src-tauri/src/db/search.rs) — tokenize, boost, rank | Implemented |
-| Snippet highlighter | Rust: `fts5` `highlight()` function or custom token match | Implemented (`<mark>` snippets) |
-| Filters | SQL WHERE clauses: date range, folder, confidence, source | Implemented |
-| Pagination | `LIMIT page+1` with cursor-based next page | Implemented |
+| Component           | Implementation                                                                                 | Status                          |
+| ------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------- |
+| FTS5 query builder  | [`src-tauri/src/db/search.rs`](../SnapFind/src-tauri/src/db/search.rs) — tokenize, boost, rank | Implemented                     |
+| Snippet highlighter | Rust: `fts5` `highlight()` function or custom token match                                      | Implemented (`<mark>` snippets) |
+| Filters             | SQL WHERE clauses: date range, folder, confidence, source                                      | Implemented                     |
+| Pagination          | `LIMIT page+1` with cursor-based next page                                                     | Implemented                     |
 
 ### Search Frontend
 
-| Component | File | Details | Status |
-|-----------|------|---------|--------|
-| Search bar | `src/components/SearchBar.tsx` | Debounced 150ms, Cmd/Ctrl+K focus, recent searches dropdown | Implemented |
-| Results grid | `src/components/SearchResults.tsx` | Virtualized, thumbnail + snippet + badges | Implemented |
-| Result card | `src/components/ResultCard.tsx` | Click → detail view; hover → copy text button | Implemented |
-| Highlight | `src/components/HighlightText.tsx` | `<mark>` wrapping matched tokens in snippet | Implemented |
-| Filters panel | `src/components/SearchFilters.tsx` | Date picker, folder multi-select, confidence slider | Implemented |
+| Component     | File                               | Details                                                     | Status      |
+| ------------- | ---------------------------------- | ----------------------------------------------------------- | ----------- |
+| Search bar    | `src/components/SearchBar.tsx`     | Debounced 150ms, Cmd/Ctrl+K focus, recent searches dropdown | Implemented |
+| Results grid  | `src/components/SearchResults.tsx` | Virtualized, thumbnail + snippet + badges                   | Implemented |
+| Result card   | `src/components/ResultCard.tsx`    | Click → detail view; hover → copy text button               | Implemented |
+| Highlight     | `src/components/HighlightText.tsx` | `<mark>` wrapping matched tokens in snippet                 | Implemented |
+| Filters panel | `src/components/SearchFilters.tsx` | Date picker, folder multi-select, confidence slider         | Implemented |
 
 ### Keyboard Shortcuts
 
-| Shortcut | Action |
-|----------|--------|
-| Cmd/Ctrl + K | Focus search |
-| Enter | Open selected result |
-| Escape | Clear search |
-| ←/→ | Navigate results |
+| Shortcut     | Action                |
+| ------------ | --------------------- |
+| Cmd/Ctrl + K | Focus search          |
+| Enter        | Open selected result  |
+| Escape       | Clear search          |
+| ←/→          | Navigate results      |
 | Cmd/Ctrl + C | Copy highlighted text |
 
 ### Acceptance Criteria
@@ -214,31 +216,31 @@ dependencies {
 
 ### Detail View
 
-| Feature | Implementation | Status |
-|---------|----------------|--------|
-| Full-screen viewer | `react-medium-image-zoom` or custom pan/zoom | Implemented (image detail view) |
-| OCR text panel | Collapsible sidebar, full text with block highlights | Implemented |
-| Metadata panel | EXIF, file info, OCR engine, confidence, processing time | Implemented |
-| Actions | Copy full text, open in external editor, show in folder, delete | Implemented |
-| Navigation | Prev/Next within search results | Implemented |
+| Feature            | Implementation                                                  | Status                          |
+| ------------------ | --------------------------------------------------------------- | ------------------------------- |
+| Full-screen viewer | `react-medium-image-zoom` or custom pan/zoom                    | Implemented (image detail view) |
+| OCR text panel     | Collapsible sidebar, full text with block highlights            | Implemented                     |
+| Metadata panel     | EXIF, file info, OCR engine, confidence, processing time        | Implemented                     |
+| Actions            | Copy full text, open in external editor, show in folder, delete | Implemented                     |
+| Navigation         | Prev/Next within search results                                 | Implemented                     |
 
 ### Settings & Preferences
 
-| Section | Controls | Status |
-|---------|----------|--------|
-| General | Theme (light/dark/system), language, startup behavior | Not built (settings UI deferred) |
-| OCR | Auto-process on import, default languages, confidence threshold | `get_settings`/`set_setting` commands implemented; UI not built |
-| Indexing | Watched folders, exclude patterns, screenshot folder auto-detect | Captured via capture module; UI not built |
-| Privacy | Telemetry opt-out, crash reporting, local-only mode | Not built |
-| Advanced | Database location, log level, reset index | Not built |
+| Section  | Controls                                                         | Status                                                          |
+| -------- | ---------------------------------------------------------------- | --------------------------------------------------------------- |
+| General  | Theme (light/dark/system), language, startup behavior            | Not built (settings UI deferred)                                |
+| OCR      | Auto-process on import, default languages, confidence threshold  | `get_settings`/`set_setting` commands implemented; UI not built |
+| Indexing | Watched folders, exclude patterns, screenshot folder auto-detect | Captured via capture module; UI not built                       |
+| Privacy  | Telemetry opt-out, crash reporting, local-only mode              | Not built                                                       |
+| Advanced | Database location, log level, reset index                        | Not built                                                       |
 
 ### Platform Polish
 
-| Platform | Tasks | Status |
-|----------|-------|--------|
-| Windows | MSIX installer, file associations (.jpg/.png), Start menu, auto-updater | Builds produce bundles; signing/notarization not configured |
-| macOS | DMG + notarization, Sparkle updates, menu bar mode (optional), Quick Look plugin | Not implemented |
-| Linux | AppImage, .deb, .rpm, desktop entry, Wayland fixes | Builds produce AppImage; rest not implemented |
+| Platform | Tasks                                                                            | Status                                                      |
+| -------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Windows  | MSIX installer, file associations (.jpg/.png), Start menu, auto-updater          | Builds produce bundles; signing/notarization not configured |
+| macOS    | DMG + notarization, Sparkle updates, menu bar mode (optional), Quick Look plugin | Not implemented                                             |
+| Linux    | AppImage, .deb, .rpm, desktop entry, Wayland fixes                               | Builds produce AppImage; rest not implemented               |
 
 ### Acceptance Criteria
 
@@ -254,14 +256,14 @@ dependencies {
 
 ### Android-Specific
 
-| Task | File | Details | Status |
-|------|------|---------|--------|
-| Permissions | `AndroidManifest.xml` | `READ_MEDIA_IMAGES`, `READ_EXTERNAL_STORAGE` (API 33+) | Not implemented |
-| Media picker | `src/components/AndroidImport.tsx` | `MediaStore` query, album selection, screenshots album priority | Not implemented |
-| Background indexing | `WorkManager` | `CoroutineWorker`, 15-min periodic, battery-aware | Not implemented |
-| ML Kit integration | [`src-tauri/src/ocr/on_device.rs`](../SnapFind/src-tauri/src/ocr/on_device.rs) | Plugin handles; verify Devanagari model loads | Not implemented |
-| Search UI | Reuse desktop components | Responsive: single-column, touch-friendly | Not implemented |
-| Share target | `AndroidManifest.xml` | Receive `ACTION_SEND` images from other apps | Not implemented |
+| Task                | File                                                                           | Details                                                         | Status          |
+| ------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------- | --------------- |
+| Permissions         | `AndroidManifest.xml`                                                          | `READ_MEDIA_IMAGES`, `READ_EXTERNAL_STORAGE` (API 33+)          | Not implemented |
+| Media picker        | `src/components/AndroidImport.tsx`                                             | `MediaStore` query, album selection, screenshots album priority | Not implemented |
+| Background indexing | `WorkManager`                                                                  | `CoroutineWorker`, 15-min periodic, battery-aware               | Not implemented |
+| ML Kit integration  | [`src-tauri/src/ocr/on_device.rs`](../SnapFind/src-tauri/src/ocr/on_device.rs) | Plugin handles; verify Devanagari model loads                   | Not implemented |
+| Search UI           | Reuse desktop components                                                       | Responsive: single-column, touch-friendly                       | Not implemented |
+| Share target        | `AndroidManifest.xml`                                                          | Receive `ACTION_SEND` images from other apps                    | Not implemented |
 
 ### Testing
 
@@ -276,13 +278,13 @@ dependencies {
 
 ### iOS-Specific
 
-| Task | File | Details | Status |
-|------|------|---------|--------|
-| Permissions | `Info.plist` | `NSPhotoLibraryUsageDescription`, `NSPhotoLibraryAddUsageDescription` | Not implemented |
-| Photo picker | `PHPickerViewController` | Multi-select, album filter, screenshots smart album | Not implemented |
-| Background indexing | `BGProcessingTask` | Requires `BGProcessing` capability, 30-min budget | Not implemented |
-| Vision Framework | Plugin handles | Verify `VNRecognizeTextRequest` revision 3 (iOS 16+) | Not implemented |
-| TestFlight | `tauri ios build --release` | Upload via Transporter, internal testing | Not implemented |
+| Task                | File                        | Details                                                               | Status          |
+| ------------------- | --------------------------- | --------------------------------------------------------------------- | --------------- |
+| Permissions         | `Info.plist`                | `NSPhotoLibraryUsageDescription`, `NSPhotoLibraryAddUsageDescription` | Not implemented |
+| Photo picker        | `PHPickerViewController`    | Multi-select, album filter, screenshots smart album                   | Not implemented |
+| Background indexing | `BGProcessingTask`          | Requires `BGProcessing` capability, 30-min budget                     | Not implemented |
+| Vision Framework    | Plugin handles              | Verify `VNRecognizeTextRequest` revision 3 (iOS 16+)                  | Not implemented |
+| TestFlight          | `tauri ios build --release` | Upload via Transporter, internal testing                              | Not implemented |
 
 ### Testing
 
@@ -297,24 +299,24 @@ dependencies {
 
 ### PowerSync + Supabase Setup
 
-| Task | Details | Status |
-|------|---------|--------|
-| Supabase project | Create, enable Auth (email + Google + Apple) | DEFERRED (boundary) |
-| Database schema | Run migrations from Database Plan | DEFERRED |
-| RLS policies | `user_id = auth.uid()` on all tables | DEFERRED |
-| Storage bucket | `user-thumbnails` (private, 256KB max per file) | DEFERRED |
-| Edge Functions | `sync-status`, `pair-device` (QR code generation) | DEFERRED |
-| PowerSync config | `powersync.yml` with buckets per user_id | DEFERRED |
+| Task             | Details                                           | Status              |
+| ---------------- | ------------------------------------------------- | ------------------- |
+| Supabase project | Create, enable Auth (email + Google + Apple)      | DEFERRED (boundary) |
+| Database schema  | Run migrations from Database Plan                 | DEFERRED            |
+| RLS policies     | `user_id = auth.uid()` on all tables              | DEFERRED            |
+| Storage bucket   | `user-thumbnails` (private, 256KB max per file)   | DEFERRED            |
+| Edge Functions   | `sync-status`, `pair-device` (QR code generation) | DEFERRED            |
+| PowerSync config | `powersync.yml` with buckets per user_id          | DEFERRED            |
 
 ### Sync Client
 
-| Component | Implementation | Status |
-|-----------|----------------|--------|
-| Auth connector | Supabase JWT → PowerSync token | DEFERRED |
+| Component           | Implementation                                 | Status   |
+| ------------------- | ---------------------------------------------- | -------- |
+| Auth connector      | Supabase JWT → PowerSync token                 | DEFERRED |
 | Bucket subscription | `user_images`, `user_ocr_results`, `user_tags` | DEFERRED |
-| Conflict resolution | Last-write-wins on `updated_at`; tags = union | DEFERRED |
-| Offline queue | PowerSync handles; UI shows pending count | DEFERRED |
-| Manual sync button | `powerSync.flush()` + pull | DEFERRED |
+| Conflict resolution | Last-write-wins on `updated_at`; tags = union  | DEFERRED |
+| Offline queue       | PowerSync handles; UI shows pending count      | DEFERRED |
+| Manual sync button  | `powerSync.flush()` + pull                     | DEFERRED |
 
 ### Device Pairing
 
@@ -322,7 +324,7 @@ dependencies {
 2. Mobile: Settings → Sync → "Scan QR" → pairs via Edge Function — DEFERRED
 3. Both: Subscribe to same buckets, initial pull — DEFERRED
 
-> Sync (PowerSync + Supabase) is **deferred** per AGENTS.md boundary: no `supabase/` dir, no `user_id` column, no sync commands.
+> Device sync (PowerSync) is **deferred** per AGENTS.md boundary: no local-library `user_id` column or sync commands. Supabase gallery sharing is a separate implemented feature.
 
 ---
 
@@ -330,13 +332,13 @@ dependencies {
 
 ### Load Tests
 
-| Scenario | Target | Status |
-|----------|--------|--------|
-| 10K images cold index | <2 hours desktop, <4 hours mobile | Not measured |
-| 10K images search p95 | <100ms | Not measured |
-| 50K images memory | <500MB RSS | Not measured |
-| Concurrent search (10 users) | <200ms p95 | Not applicable (sync deferred) |
-| Sync 1K changes | <5 seconds | DEFERRED |
+| Scenario                     | Target                            | Status                         |
+| ---------------------------- | --------------------------------- | ------------------------------ |
+| 10K images cold index        | <2 hours desktop, <4 hours mobile | Not measured                   |
+| 10K images search p95        | <100ms                            | Not measured                   |
+| 50K images memory            | <500MB RSS                        | Not measured                   |
+| Concurrent search (10 users) | <200ms p95                        | Not applicable (sync deferred) |
+| Sync 1K changes              | <5 seconds                        | DEFERRED                       |
 
 ### Beta Infrastructure
 
@@ -358,14 +360,14 @@ dependencies {
 
 ### Metrics to Collect
 
-| Metric | Tool | Target |
-|--------|------|--------|
-| 7-day retention | PowerSync `last_sync_at` | ≥40% (sync deferred) |
-| Searches/day/user | Custom event | ≥3 |
-| Successful search rate | Click result / search | ≥80% |
-| Index completion | `images.count / total_files` | ≥90% |
-| Crash-free sessions | Sentry | >99.5% |
-| NPS | In-app survey (day 7) | ≥40 |
+| Metric                 | Tool                         | Target               |
+| ---------------------- | ---------------------------- | -------------------- |
+| 7-day retention        | PowerSync `last_sync_at`     | ≥40% (sync deferred) |
+| Searches/day/user      | Custom event                 | ≥3                   |
+| Successful search rate | Click result / search        | ≥80%                 |
+| Index completion       | `images.count / total_files` | ≥90%                 |
+| Crash-free sessions    | Sentry                       | >99.5%               |
+| NPS                    | In-app survey (day 7)        | ≥40                  |
 
 ### Feedback Loop
 
@@ -379,14 +381,14 @@ dependencies {
 
 ### Stripe Integration
 
-| Component | Implementation | Status |
-|-----------|----------------|--------|
-| Products | `personal_plus_monthly`, `personal_plus_yearly`, `professional_monthly` | DEFERRED |
-| Prices | ₹299, ₹2499, ₹899 (INR) | DEFERRED |
-| Checkout | Stripe Checkout Session (client-only) | DEFERRED |
-| Webhook | `customer.subscription.updated` → update `profiles.tier` | DEFERRED |
-| Credits | `cloud_ocr_credits` decrement on use | DEFERRED |
-| Portal | Stripe Billing Portal for self-service | DEFERRED |
+| Component | Implementation                                                          | Status   |
+| --------- | ----------------------------------------------------------------------- | -------- |
+| Products  | `personal_plus_monthly`, `personal_plus_yearly`, `professional_monthly` | DEFERRED |
+| Prices    | ₹299, ₹2499, ₹899 (INR)                                                 | DEFERRED |
+| Checkout  | Stripe Checkout Session (client-only)                                   | DEFERRED |
+| Webhook   | `customer.subscription.updated` → update `profiles.tier`                | DEFERRED |
+| Credits   | `cloud_ocr_credits` decrement on use                                    | DEFERRED |
+| Portal    | Stripe Billing Portal for self-service                                  | DEFERRED |
 
 ### Upgrade UI
 
@@ -403,17 +405,17 @@ dependencies {
 
 ### Launch Checklist
 
-| Item | Status |
-|------|--------|
-| Privacy Policy & ToS | [ ] |
-| App Store metadata (screenshots, desc, keywords) | [ ] |
-| Play Store metadata | [ ] |
-| Landing page (Vercel + Astro) | [ ] |
-| Documentation (getting started, FAQ, API) | [ ] |
-| Support email + Discord | [ ] |
-| Press kit (logos, screenshots, founder bio) | [ ] |
-| Beta → stable promotion | [ ] |
-| Waitlist email sequence | [ ] |
+| Item                                             | Status |
+| ------------------------------------------------ | ------ |
+| Privacy Policy & ToS                             | [ ]    |
+| App Store metadata (screenshots, desc, keywords) | [ ]    |
+| Play Store metadata                              | [ ]    |
+| Landing page (Vercel + Astro)                    | [ ]    |
+| Documentation (getting started, FAQ, API)        | [ ]    |
+| Support email + Discord                          | [ ]    |
+| Press kit (logos, screenshots, founder bio)      | [ ]    |
+| Beta → stable promotion                          | [ ]    |
+| Waitlist email sequence                          | [ ]    |
 
 ### Release Process
 
@@ -463,16 +465,16 @@ dependencies {
 
 ## Definition of Done (Per Task)
 
-| Criterion | Required | Status |
-|-----------|----------|--------|
-| Code compiles (cargo check + tsc --noEmit) | ✅ | [x] |
-| Unit tests pass (cargo test + vitest run) | ✅ | [x] |
-| Integration test passes (Playwright) | ✅ | [ ] |
-| No new Sentry errors in staging | ✅ | [ ] |
-| Bundle size within budget | ✅ | [ ] |
-| Accessibility audit passes | ✅ | [ ] |
-| Documentation updated | ✅ | [x] |
-| Changelog entry written | ✅ | [ ] |
+| Criterion                                  | Required | Status |
+| ------------------------------------------ | -------- | ------ |
+| Code compiles (cargo check + tsc --noEmit) | ✅       | [x]    |
+| Unit tests pass (cargo test + vitest run)  | ✅       | [x]    |
+| Integration test passes (Playwright)       | ✅       | [ ]    |
+| No new Sentry errors in staging            | ✅       | [ ]    |
+| Bundle size within budget                  | ✅       | [ ]    |
+| Accessibility audit passes                 | ✅       | [ ]    |
+| Documentation updated                      | ✅       | [x]    |
+| Changelog entry written                    | ✅       | [ ]    |
 
 > `cargo check` passes and 50/50 Rust tests pass after the recent fix. Playwright e2e and Sentry/bundle-size gates are not yet wired up.
 
@@ -480,14 +482,14 @@ dependencies {
 
 ## Related Documents
 
-| Topic | File |
-|-------|------|
-| Product definition & scope | [`./design-plan.md`](./design-plan.md) |
-| Database schema & migrations | [`./database-plan.md`](./database-plan.md) |
-| Database implementation reference | [`./database.md`](./database.md) |
-| OCR engines & benchmarks | [`./ocr.md`](./ocr.md) |
-| Search subsystem contract | [`./search-subsystem.md`](./search-subsystem.md) |
-| System context & IPC contract | [`./architecture.md`](./architecture.md) |
-| Testing strategy | [`./testing-plan.md`](./testing-plan.md) |
-| Security & threat model | [`./security-plan.md`](./security-plan.md) |
-| Build & release | [`./deployment-plan.md`](./deployment-plan.md) |
+| Topic                             | File                                             |
+| --------------------------------- | ------------------------------------------------ |
+| Product definition & scope        | [`./design-plan.md`](./design-plan.md)           |
+| Database schema & migrations      | [`./database-plan.md`](./database-plan.md)       |
+| Database implementation reference | [`./database.md`](./database.md)                 |
+| OCR engines & benchmarks          | [`./ocr.md`](./ocr.md)                           |
+| Search subsystem contract         | [`./search-subsystem.md`](./search-subsystem.md) |
+| System context & IPC contract     | [`./architecture.md`](./architecture.md)         |
+| Testing strategy                  | [`./testing-plan.md`](./testing-plan.md)         |
+| Security & threat model           | [`./security-plan.md`](./security-plan.md)       |
+| Build & release                   | [`./deployment-plan.md`](./deployment-plan.md)   |

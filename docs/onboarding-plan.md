@@ -69,18 +69,17 @@ Changing either from Settings → General → "Replay setup" restarts the flow.
 
 ## 3. Screen specification
 
-| # | Screen | Primary copy | Action | Secondary |
-|---|--------|--------------|--------|-----------|
-| 1 | Welcome | "Find any screenshot by the words inside it." | Get started | Skip setup |
-| 2 | Privacy | "Your images never leave this device. Text is read on-device; sync and cloud OCR are off by default." | Sounds good | Learn more → `security-plan.md` |
-| 3a | Folders (desktop) | "Which folders should we index? Screenshots and Downloads are good starting points." | Add folder / Use suggestions | Choose later |
-| 3b | Photos (mobile) | "Allow access to photos so we can read the text inside them. Nothing is uploaded." | Allow photos | Limited access / Not now |
-| 4 | Import progress | "Reading text in {n} images…" with OCR progress bar and cancel | Wait / Pause | Index in background |
-| 5 | First search | "Try a word you remember — like a password, receipt total, or booking ID." Prefilled example chip | Search | Skip |
-| 6 | Done | "You're ready. Search works offline, even with no network." | Open library | Optional: pair a device |
+| #   | Screen            | Primary copy                                                                                                                                                       | Action                       | Secondary                       |
+| --- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- | ------------------------------- |
+| 1   | Welcome           | "Find any screenshot by the words inside it."                                                                                                                      | Get started                  | Skip setup                      |
+| 2   | Privacy           | "Your library is indexed on this device. Optional AI search or gallery sharing sends only the data you choose; device sync and Azure cloud OCR are not available." | Sounds good                  | Learn more → `security-plan.md` |
+| 3a  | Folders (desktop) | "Which folders should we index? Screenshots and Downloads are good starting points."                                                                               | Add folder / Use suggestions | Choose later                    |
+| 3b  | Photos (mobile)   | "Allow access to photos so we can read the text inside them. Nothing is uploaded."                                                                                 | Allow photos                 | Limited access / Not now        |
+| 4   | Import progress   | "Reading text in {n} images…" with OCR progress bar and cancel                                                                                                     | Wait / Pause                 | Index in background             |
+| 5   | First search      | "Try a word you remember — like a password, receipt total, or booking ID." Prefilled example chip                                                                  | Search                       | Skip                            |
+| 6   | Done              | "You're ready. Search works offline, even with no network."                                                                                                        | Open library                 | Optional: pair a device         |
 
-Visual language follows `web-ui/`: same Button/Card/Badge primitives, generous
-spacing, one primary action, no inline styles, focus ring always visible.
+Visual language should follow the shipped Tauri app primitives in `SnapFind/src/components/ui/` and its Tailwind styles, with generous spacing, one primary action and visible keyboard focus. The old `web-ui/` prototype is not part of the current checkout.
 
 > **Status:** Onboarding flow not implemented; desktop folder suggestion logic in progress.
 
@@ -119,13 +118,13 @@ spacing, one primary action, no inline styles, focus ring always visible.
 
 ## 5. Telemetry (opt-in only)
 
-| Event | Properties | PII rule |
-|-------|------------|----------|
-| `onboarding_started` | platform, version | no paths |
-| `onboarding_step_completed` | step, duration_ms | no query text |
-| `folders_added` | count only | no folder names |
-| `first_search_success` | ms_to_result, result_count | **no query text** |
-| `onboarding_skipped` | step | no PII |
+| Event                       | Properties                 | PII rule          |
+| --------------------------- | -------------------------- | ----------------- |
+| `onboarding_started`        | platform, version          | no paths          |
+| `onboarding_step_completed` | step, duration_ms          | no query text     |
+| `folders_added`             | count only                 | no folder names   |
+| `first_search_success`      | ms_to_result, result_count | **no query text** |
+| `onboarding_skipped`        | step                       | no PII            |
 
 Telemetry is disabled unless the user opts in (Privacy settings). See
 `security-plan.md` §Data Minimization.
@@ -136,13 +135,13 @@ Telemetry is disabled unless the user opts in (Privacy settings). See
 
 ## 6. Success metrics & validation gates
 
-| Metric | Target |
-|--------|--------|
-| Activation (import ≥5 images) | 40% of signups |
-| Median time to first search | <120 s |
-| Completion rate (screen 6 reached) | ≥60% |
-| Skip rate at privacy screen | <15% (privacy message is trusted) |
-| First-search success (click a result) | ≥80% |
+| Metric                                | Target                            |
+| ------------------------------------- | --------------------------------- |
+| Activation (import ≥5 images)         | 40% of signups                    |
+| Median time to first search           | <120 s                            |
+| Completion rate (screen 6 reached)    | ≥60%                              |
+| Skip rate at privacy screen           | <15% (privacy message is trusted) |
+| First-search success (click a result) | ≥80%                              |
 
 These feed the Week 2 / Week 4 validation gates in `design-plan.md`.
 
@@ -164,13 +163,13 @@ These feed the Week 2 / Week 4 validation gates in `design-plan.md`.
 
 ## 8. Implementation status (snapshot)
 
-| Item | State | Notes |
-|------|-------|-------|
-| `src/components/onboarding/` | ⬜ | directory planned in `design-plan.md` |
-| `onboarding_completed` / `onboarding_step` settings | ⬜ | settings table exists; keys not yet written |
-| Desktop folder suggestion logic | ⬜ | import command in progress |
-| Android/iOS permission copy | 📐 defined here | platform config not generated |
-| Telemetry events | ⬜ | opt-in gate exists by design |
+| Item                                                | State           | Notes                                       |
+| --------------------------------------------------- | --------------- | ------------------------------------------- |
+| `src/components/onboarding/`                        | ⬜              | directory planned in `design-plan.md`       |
+| `onboarding_completed` / `onboarding_step` settings | ⬜              | settings table exists; keys not yet written |
+| Desktop folder suggestion logic                     | ⬜              | import command in progress                  |
+| Android/iOS permission copy                         | 📐 defined here | platform config not generated               |
+| Telemetry events                                    | ⬜              | opt-in gate exists by design                |
 
 Legend: ✅ implemented · 🟡 partial · 📐 designed only · ⬜ not started.
 
@@ -178,11 +177,11 @@ Legend: ✅ implemented · 🟡 partial · 📐 designed only · ⬜ not started
 
 ## 9. Related documents
 
-| Topic | File |
-|-------|------|
-| Product scope & activation targets | `docs/design-plan.md` |
-| Week 4 delivery | `docs/implementation-plan.md` |
-| Privacy wording & data limits | `docs/security-plan.md` |
-| Accessibility of the flow | `docs/accessibility-plan.md` |
-| Localization of copy | `docs/i18n-plan.md` |
-| UI prototype patterns | `web-ui/README.md` |
+| Topic                              | File                                                  |
+| ---------------------------------- | ----------------------------------------------------- |
+| Product scope & activation targets | `docs/design-plan.md`                                 |
+| Week 4 delivery                    | `docs/implementation-plan.md`                         |
+| Privacy wording & data limits      | `docs/security-plan.md`                               |
+| Accessibility of the flow          | `docs/accessibility-plan.md`                          |
+| Localization of copy               | `docs/i18n-plan.md`                                   |
+| Current app UI patterns            | `SnapFind/src/components/ui/`, `SnapFind/src/styles/` |

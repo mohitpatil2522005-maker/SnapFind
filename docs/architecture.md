@@ -2,15 +2,15 @@
 title: Architecture — System Context, Boundaries & Data Flow
 description: System architecture, process model, module ownership, data flows, and IPC contract for PhotoText Search / SnapFind.
 status: partial
-last_updated: 2026-11-21
+last_updated: 2026-11-27
 tags: [architecture, tauri, rust, react, ipc, data-flow, adr]
 ---
 
 # Architecture — System Context, Boundaries & Data Flow
 
-> **Purpose**: the single reference for *how the pieces fit together*. Product
+> **Purpose**: the single reference for _how the pieces fit together_. Product
 > intent lives in `design-plan.md`, schemas in `database-plan.md`, week-by-week
-> delivery in `implementation-plan.md`. This document answers "which process
+> delivery in `plan.md` (the week-based `implementation-plan.md` is historical). This document answers "which process
 > owns what, and how does data move between them?"
 
 ## Table of contents
@@ -31,7 +31,7 @@ tags: [architecture, tauri, rust, react, ipc, data-flow, adr]
 ```mermaid
 flowchart LR
   User([User])
-  subgraph Device["User device (Windows / macOS / Linux / iOS / Android)"]
+  subgraph Device["User device (desktop-first; mobile deferred)"]
     UI["React 19 webview<br/>SnapFind/src/"]
     IPC["Tauri IPC<br/>invoke() + events"]
     Core["Rust core<br/>SnapFind/src-tauri/"]
@@ -39,10 +39,13 @@ flowchart LR
     FS[("Local image files<br/>& thumbnails")]
     OCR["On-device OCR<br/>plugin / native engine"]
   end
-  subgraph Cloud["Optional cloud (opt-in)"]
-    SB["Supabase<br/>Postgres + Auth + Storage"]
-    PS["PowerSync<br/>sync service"]
-    AZ["Azure AI Vision<br/>paid OCR fallback"]
+  subgraph Remote["Optional remote features"]
+    J["Jina<br/>embeddings + reranking (implemented)"]
+    SB["Supabase<br/>gallery sharing (implemented)"]
+  end
+  subgraph Deferred["Deferred services"]
+    PS["PowerSync<br/>device sync"]
+    AZ["Azure AI Vision<br/>cloud OCR"]
   end
 
   User --> UI
@@ -52,28 +55,24 @@ flowchart LR
   Core <--> FS
   Core --> OCR
   OCR --> Core
-  Core -. "sync (Plus, deferred)" .-> PS
-  PS <--> SB
-  Core -. "cloud OCR (paid, deferred)" .-> AZ
+  Core -. "opt-in text/image ranking" .-> J
+  UI -. "user-selected gallery sharing" .-> SB
+  Core -. "deferred device sync" .-> PS
+  Core -. "deferred cloud OCR" .-> AZ
 ```
 
-**Trust boundary**: everything inside *Device* is trusted and works offline.
-Everything inside *Cloud* is untrusted and only reachable after an explicit
-user opt-in. Original image bytes never cross that boundary automatically.
-
-> Mobile (iOS/Android) and all cloud features (sync, cloud OCR, billing) are
-> **deferred**; the shipping build is desktop-only (Windows/macOS/Linux).
+**Trust boundary**: local library indexing and OCR are the default. Jina ranking and Supabase sharing are live network features and must be described separately; Jina can receive text/image previews, and Supabase receives the photos the user selects to share. Device sync, Azure cloud OCR, billing and mobile product flows are deferred. Desktop runtime behavior still needs target-OS verification.
 
 ---
 
 ## 2. Process & threading model
 
-| Context | Responsibility | Constraint |
-|---------|----------------|------------|
-| **Webview (JS)** | Rendering, Legend-State stores, debounced UI, typed IPC wrappers | Never touches SQLite or the filesystem directly |
-| **Tauri command worker** | Short-lived `#[tauri::command]` calls (CRUD, search, settings) | Holds the connection mutex only for the duration of the call |
-| **OCR worker thread** | `spawn_blocking` queue consumer (`ocr/orchestrator.rs`) | Long-running, pause/resume via atomics, never blocks the UI |
-| **Rust core** | Image walking, hashing, thumbnailing, EXIF, FTS5, sync adapter | Single writer connection; WAL enables concurrent readers |
+| Context                  | Responsibility                                                             | Constraint                                                   |
+| ------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| **Webview (JS)**         | Rendering, Legend-State stores, debounced UI, typed IPC wrappers           | Never touches SQLite or the filesystem directly              |
+| **Tauri command worker** | Short-lived `#[tauri::command]` calls (CRUD, search, settings)             | Holds the connection mutex only for the duration of the call |
+| **OCR worker thread**    | `spawn_blocking` queue consumer (`ocr/orchestrator.rs`)                    | Long-running, pause/resume via atomics, never blocks the UI  |
+| **Rust core**            | Image walking, hashing, thumbnailing, EXIF, FTS5, Jina/share HTTP commands | Single writer connection; WAL enables concurrent readers     |
 
 `AppState` (connection behind `std::sync::Mutex`) and `OcrControl`
 (`AtomicBool` pause/running flags) are registered with `app.manage()` at
@@ -99,12 +98,12 @@ SnapFind/src-tauri/src/
 │                              (sync.rs planned — NOT implemented; deferred)
 ├── db/
 │   ├── mod.rs               # configure(), open(), module roots
-│   ├── migrations.rs        # forward-only 001→002→003 (CURRENT_VERSION = 3)
-│   ├── migrations/*.sql     # schema, FTS5 triggers, indexes
+│   ├── migrations.rs        # forward-only 001–006 (CURRENT_VERSION = 6)
+│   ├── migrations/*.sql     # schema versions 1–6, FTS5, groups, faces
 │   ├── models.rs            # persisted row types (ImageRecord, OcrRecord…)
 │   ├── queries.rs           # all non-search SQL (CRUD, queue, settings)
 │   ├── search_models.rs     # search-only request/response contracts
-│   └── search.rs            # query builder, ranking, snippets, pagination
+│   └── search.rs            # lexical retrieval; hybrid.rs does channel fusion/ranking
 ├── ocr/
 │   ├── mod.rs               # OcrControl, compute_stats(), build_record()
 │   ├── on_device.rs         # platform engine selection + result normalization
@@ -120,7 +119,7 @@ SnapFind/src/
 ├── tauri/events.ts          # typed listen() wrappers
 ├── lib/db/types.ts          # TS mirror of Rust serde contracts
 ├── state/                   # Legend-State observable stores
-├── hooks/                   # use-images, use-ocr, use-search, use-sync
+├── hooks/                   # use-images, use-ocr, use-search, use-groups
 └── components/              # ui/, image-grid/, image-detail/, search/, …
 ```
 
@@ -220,26 +219,25 @@ sequenceDiagram
   Note over A,B: Original image bytes are never synced; only index + thumbnails
 ```
 
-> Sync is **deferred**: no `supabase/` directory, no `user_id` column, no sync
-> commands. The diagram is the design, not shipped behavior.
+> Device sync is **deferred**: `003_sync.sql` is metadata only; there is no PowerSync client or local-library sync protocol. A `supabase/` directory exists for the separate photo-gallery sharing feature. The diagram above remains a sync design, not shipped behavior.
 
 ---
 
 ## 5. IPC surface (contract)
 
-| Command | Direction | Payload → Result | Status |
-|---------|-----------|------------------|--------|
-| `import_folder` | UI→Rust | `{ path }` → `ImportReport` | Implemented |
-| `list_images` / `get_image` / `delete_image` | UI→Rust | ids/limit/offset → `ImageRecord[]` / `ImageRecord` | Implemented |
-| `get_thumbnail` / `get_image_data_url` | UI→Rust | `{ id }` → base64 data URL | Implemented |
-| `get_ocr_result` | UI→Rust | `{ image_id }` → `OcrRecord` | Implemented |
-| `search_images` | UI→Rust | `SearchQuery` → `SearchPage` | Implemented |
-| `list_search_folders` / `rebuild_search_index` | UI→Rust | — → `FolderInfo[]` / `void` | Implemented |
-| `get_queue_status` | UI→Rust | — → `QueueStatus` | Implemented |
-| `start_ocr_queue` / `pause_ocr_queue` / `resume_ocr_queue` / `retry_failed_ocr` | UI→Rust | — → `QueueStatus` | Implemented |
-| `get_settings` / `set_setting` | UI→Rust | key/value → map / `void` | Implemented |
-| `get_stats` | UI→Rust | — → `LibraryStats` | Implemented |
-| `pair_device` / `sync_now` / `sync_status` | UI→Rust | QR/JWT → pairing + status | **Not implemented (deferred)** |
+| Command                                                                         | Direction | Payload → Result                                   | Status                         |
+| ------------------------------------------------------------------------------- | --------- | -------------------------------------------------- | ------------------------------ |
+| `import_folder`                                                                 | UI→Rust   | `{ path }` → `ImportReport`                        | Implemented                    |
+| `list_images` / `get_image` / `delete_image`                                    | UI→Rust   | ids/limit/offset → `ImageRecord[]` / `ImageRecord` | Implemented                    |
+| `get_thumbnail` / `get_image_data_url`                                          | UI→Rust   | `{ id }` → base64 data URL                         | Implemented                    |
+| `get_ocr_result`                                                                | UI→Rust   | `{ image_id }` → `OcrRecord`                       | Implemented                    |
+| `search_images`                                                                 | UI→Rust   | `SearchQuery` → `SearchPage`                       | Implemented                    |
+| `list_search_folders` / `rebuild_search_index`                                  | UI→Rust   | — → `FolderInfo[]` / `void`                        | Implemented                    |
+| `get_queue_status`                                                              | UI→Rust   | — → `QueueStatus`                                  | Implemented                    |
+| `start_ocr_queue` / `pause_ocr_queue` / `resume_ocr_queue` / `retry_failed_ocr` | UI→Rust   | — → `QueueStatus`                                  | Implemented                    |
+| `get_settings` / `set_setting`                                                  | UI→Rust   | key/value → map / `void`                           | Implemented                    |
+| `get_stats`                                                                     | UI→Rust   | — → `LibraryStats`                                 | Implemented                    |
+| `pair_device` / `sync_now` / `sync_status`                                      | UI→Rust   | QR/JWT → pairing + status                          | **Not implemented (deferred)** |
 
 **Events (Rust→UI)**: `ocr-progress`, `import-progress`. All payloads are
 typed in [`SnapFind/src/tauri/events.ts`](../SnapFind/src/tauri/events.ts);
@@ -259,16 +257,16 @@ All commands are registered in
 
 ## 6. Cross-cutting decisions
 
-| # | Decision | Why | Alternative rejected |
-|---|----------|-----|----------------------|
-| ADR-01 | Tauri 2 over Electron | Small bundle, system WebView, one codebase for 5 platforms | Electron bundle size, separate mobile stack |
-| ADR-02 | SQLite + FTS5 external-content index | Offline, transactional, no external service | Tantivy (extra native dep), cloud search (privacy) |
-| ADR-03 | Rust owns all filesystem/DB access | Single security boundary, easier auditing | FS capability granted to webview |
-| ADR-04 | On-device OCR first, cloud opt-in | Core privacy promise | Cloud-only OCR (uploads by default) |
-| ADR-05 | Sync index + thumbnails only | Keeps originals private, reduces bandwidth | Syncing original images |
-| ADR-06 | Cursor pagination over OFFSET | Stable results while indexing continues | `LIMIT/OFFSET` (drift on inserts) |
-| ADR-07 | SQLCipher for local DB | AES-256 at rest (Plus tier requires passphrase) | Plain SQLite |
-| ADR-08 | Copy-in UI components (shadcn pattern) | Full control of code and styling | Published component package |
+| #      | Decision                               | Why                                                        | Alternative rejected                               |
+| ------ | -------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------- |
+| ADR-01 | Tauri 2 over Electron                  | Small bundle, system WebView, one codebase for 5 platforms | Electron bundle size, separate mobile stack        |
+| ADR-02 | SQLite + FTS5 external-content index   | Offline, transactional, no external service                | Tantivy (extra native dep), cloud search (privacy) |
+| ADR-03 | Rust owns all filesystem/DB access     | Single security boundary, easier auditing                  | FS capability granted to webview                   |
+| ADR-04 | On-device OCR first, cloud opt-in      | Core privacy promise                                       | Cloud-only OCR (uploads by default)                |
+| ADR-05 | Sync index + thumbnails only           | Keeps originals private, reduces bandwidth                 | Syncing original images                            |
+| ADR-06 | Cursor pagination over OFFSET          | Stable results while indexing continues                    | `LIMIT/OFFSET` (drift on inserts)                  |
+| ADR-07 | SQLCipher for local DB                 | AES-256 at rest (Plus tier requires passphrase)            | Plain SQLite                                       |
+| ADR-08 | Copy-in UI components (shadcn pattern) | Full control of code and styling                           | Published component package                        |
 
 > ADR-07 status: the `encrypted` feature is a stub; the local DB is
 > **plaintext today**. SQLCipher enablement is planned for the Plus tier and
@@ -278,21 +276,20 @@ All commands are registered in
 
 ## 7. Implementation status (snapshot)
 
-> Updated when docs are reconciled with the repository. Treat unchecked items
-> in `implementation-plan.md` as the source of truth for *not yet done*.
+> Historical status snapshot. Use `../plan.md` as the current source-backed inventory; the week-based `implementation-plan.md` is historical.
 
-| Area | State | Notes |
-|------|-------|-------|
-| Tauri scaffold + React/Vite | ✅ | `SnapFind/`; desktop builds pass |
-| DB migrations 001–003, CRUD, queue | ✅ | `CURRENT_VERSION = 3`; all commands registered in `lib.rs` |
-| FTS5 search engine | ✅ | `db/search.rs` implemented; see `search-subsystem.md` |
-| OCR orchestrator + plugin adapter | ✅ | Worker started in `lib.rs`; `ocr-progress` events emitted |
-| Frontend state/hooks/components | ✅ | Library grid, import, search, filters, image detail, OCR queue, capture UI |
-| Optional sync | ⬜ | Designed here + `sync.md`; not implemented (boundary) |
-| Standalone UI prototype | ✅ | `web-ui/` (Next.js, mock data) |
-| Cloud OCR (Azure) | ⬜ | `ocr/cloud.rs` stub; deferred behind billing |
-| SQLCipher encryption | ⬜ | Stubbed; plaintext DB today |
-| Mobile (iOS/Android) | ⬜ | Not implemented |
+| Area                               | State                        | Notes                                                                              |
+| ---------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------- |
+| Tauri scaffold + React/Vite        | ✅                           | `SnapFind/`; frontend build verified, desktop runtime not verified in this session |
+| DB migrations 001–006, CRUD, queue | ✅                           | `CURRENT_VERSION = 6`; commands registered in `lib.rs`                             |
+| FTS5 + Jina hybrid ranking         | ✅                           | lexical retrieval + optional remote Jina channels; see `semantic-search-jina.md`   |
+| OCR orchestrator + plugin adapter  | ✅                           | Worker started in `lib.rs`; `ocr-progress` events emitted                          |
+| Frontend state/hooks/components    | ✅                           | Library grid, import, search, filters, image detail, OCR queue, capture UI         |
+| Optional device sync               | ⬜                           | Deferred; no PowerSync client/protocol. Supabase gallery sharing is separate       |
+| Standalone UI prototype            | Reference-only / not tracked | `web-ui/` is not part of the current checkout                                      |
+| Cloud OCR (Azure)                  | ⬜                           | `ocr/cloud.rs` stub; deferred behind billing                                       |
+| SQLCipher encryption               | ⬜                           | Stubbed; plaintext DB today                                                        |
+| Mobile (iOS/Android)               | ⬜                           | Not implemented                                                                    |
 
 Legend: ✅ implemented · 🟡 partial/in progress · ⬜ planned/deferred.
 
@@ -300,15 +297,15 @@ Legend: ✅ implemented · 🟡 partial/in progress · ⬜ planned/deferred.
 
 ## 8. Related documents
 
-| Topic | File |
-|-------|------|
-| Product definition & scope | [`./design-plan.md`](./design-plan.md) |
-| Week-by-week implementation | [`./implementation-plan.md`](./implementation-plan.md) |
-| Schema, migrations, queries | [`./database-plan.md`](./database-plan.md) |
-| Database implementation reference | [`./database.md`](./database.md) |
-| OCR engines & benchmarks | [`./ocr.md`](./ocr.md) |
-| Sync design | [`./sync.md`](./sync.md) |
-| Search subsystem contract | [`./search-subsystem.md`](./search-subsystem.md) |
-| Testing strategy | [`./testing-plan.md`](./testing-plan.md) |
-| Security & threat model | [`./security-plan.md`](./security-plan.md) |
-| Build & release | [`./deployment-plan.md`](./deployment-plan.md) |
+| Topic                             | File                                                   |
+| --------------------------------- | ------------------------------------------------------ |
+| Product definition & scope        | [`./design-plan.md`](./design-plan.md)                 |
+| Week-by-week implementation       | [`./implementation-plan.md`](./implementation-plan.md) |
+| Schema, migrations, queries       | [`./database-plan.md`](./database-plan.md)             |
+| Database implementation reference | [`./database.md`](./database.md)                       |
+| OCR engines & benchmarks          | [`./ocr.md`](./ocr.md)                                 |
+| Sync design                       | [`./sync.md`](./sync.md)                               |
+| Search subsystem contract         | [`./search-subsystem.md`](./search-subsystem.md)       |
+| Testing strategy                  | [`./testing-plan.md`](./testing-plan.md)               |
+| Security & threat model           | [`./security-plan.md`](./security-plan.md)             |
+| Build & release                   | [`./deployment-plan.md`](./deployment-plan.md)         |

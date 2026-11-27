@@ -14,9 +14,7 @@ export function getSupabaseConfig(): Promise<SupabaseConfig> {
 
 export function getSupabase(): Promise<SupabaseClient> {
   if (!cached) {
-    cached = getSupabaseConfig().then((cfg) =>
-      createClient(cfg.url, cfg.anonKey),
-    );
+    cached = getSupabaseConfig().then((cfg) => createClient(cfg.url, cfg.anonKey));
   }
   return cached;
 }

@@ -357,6 +357,21 @@ pub fn enqueue_ocr(conn: &Connection, image_id: &str, priority: i64) -> Result<(
     Ok(())
 }
 
+/// Re-queue OCR jobs left in `processing` by a prior app process.
+///
+/// Call once after opening the database and before starting the queue worker.
+/// The app enforces a single instance, so any `processing` row at this point
+/// belongs to a worker that no longer exists. This immediate startup recovery
+/// avoids leaving a fresh-looking row stuck until the 15-minute claim timeout.
+pub fn recover_interrupted_ocr_jobs(conn: &Connection) -> Result<u32, AppError> {
+    let recovered = conn.execute(
+        "UPDATE ocr_queue SET status = 'pending', started_at = NULL \
+         WHERE status = 'processing'",
+        [],
+    )?;
+    Ok(recovered as u32)
+}
+
 /// A claimed OCR job: queue row + the image file to process.
 #[derive(Debug, Clone)]
 pub struct OcrJob {
@@ -841,6 +856,69 @@ mod tests {
             .unwrap()
             .expect("stale row should be reclaimed");
         assert_eq!(recovered.image_id, "stale-1");
+    }
+
+    #[test]
+    fn startup_recovery_requeues_recent_interrupted_jobs_only() {
+        let conn = setup();
+        let device = ensure_device(&conn, "Test Device", "linux").unwrap();
+        for (id, hash) in [
+            ("interrupted", "hash-interrupted"),
+            ("pending", "hash-pending"),
+            ("done", "hash-done"),
+            ("failed", "hash-failed"),
+        ] {
+            let mut img = test_image(id, hash, &format!("/p/{id}.png"));
+            img.device_id = device.clone();
+            insert_image(&conn, &img).unwrap();
+            enqueue_ocr(&conn, id, 0).unwrap();
+        }
+
+        // Simulate a process crash very recently. Startup recovery must not
+        // depend on the stale-claim timeout elapsed by the next invocation.
+        conn.execute(
+            "UPDATE ocr_queue SET status = 'processing', started_at = ?1 WHERE image_id = 'interrupted'",
+            params![now_ms()],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE ocr_queue SET status = 'done' WHERE image_id = 'done'",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE ocr_queue SET status = 'failed' WHERE image_id = 'failed'",
+            [],
+        )
+        .unwrap();
+
+        assert_eq!(recover_interrupted_ocr_jobs(&conn).unwrap(), 1);
+        assert_eq!(recover_interrupted_ocr_jobs(&conn).unwrap(), 0);
+
+        let (recovered_status, started_at): (String, Option<i64>) = conn
+            .query_row(
+                "SELECT status, started_at FROM ocr_queue WHERE image_id = 'interrupted'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(recovered_status, "pending");
+        assert_eq!(started_at, None);
+
+        for (image_id, expected_status) in [
+            ("pending", "pending"),
+            ("done", "done"),
+            ("failed", "failed"),
+        ] {
+            let status: String = conn
+                .query_row(
+                    "SELECT status FROM ocr_queue WHERE image_id = ?1",
+                    params![image_id],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(status, expected_status);
+        }
     }
 
     #[test]

@@ -2,11 +2,13 @@
 title: "PhotoText Search — Ad Copy"
 description: "Marketing copy, headlines, pricing, objection handling, and launch announcement for PhotoText Search / SnapFind."
 status: reference
-last_updated: 2026-11-21
+last_updated: 2026-11-27
 tags: [marketing, ad-copy, pricing]
 ---
 
 # PhotoText Search — Ad Copy
+
+> **Draft only; do not publish without product/privacy review.** Some original copy overstates offline operation, zero uploads and cross-device sync; the listed testimonials and metrics are unverified placeholders, not actual endorsements. The current desktop app has opt-in Jina ranking and Supabase gallery sharing. Device sync, mobile and billing are approved roadmap work but are not implemented. Use only claims that match active behavior in [`plan.md`](./plan.md).
 
 ## Table of contents
 
@@ -27,12 +29,14 @@ tags: [marketing, ad-copy, pricing]
 ## Headlines
 
 ### Primary (Hero)
+
 **Find any image by what's written in it.**
 
 ### Variants
+
 - Your screenshots, receipts, notes — searchable by text.
 - Remember the text. Find the image. Instantly.
-- 50,000 photos. One search box. Zero cloud uploads.
+- Your local image library. One search box. Optional remote features are clearly opt-in.
 - Google Photos searches the cloud. We search your computer.
 
 ---
@@ -42,7 +46,7 @@ tags: [marketing, ad-copy, pricing]
 - Type "wifi password" → see the screenshot from 3 months ago.
 - Type "₹1499 January" → find that receipt instantly.
 - Type "meeting agenda" → jump to the whiteboard photo.
-- Works offline. Stays private. Syncs when you want.
+- Search the local index offline. Optional AI/gallery sharing use the network; device sync is not available.
 
 ---
 
@@ -50,7 +54,7 @@ tags: [marketing, ad-copy, pricing]
 
 You took a screenshot of an error message. Or photographed a receipt. Or saved a WiFi password from a café.
 
-Now it's buried in 47,000 images across your laptop and phone.
+Now it is buried among thousands of images across folders on your computer.
 
 You remember **what it says**. You don't remember **when** or **where**.
 
@@ -62,16 +66,18 @@ You waste minutes scrolling. Or give up and re-screenshot.
 
 ## Solution (Product)
 
-**PhotoText Search** builds a private, local index of every image on your devices — then lets you search by the text inside them.
+**PhotoText Search** builds a local index of selected desktop folders, then lets you search by text inside those images. Jina AI ranking and gallery sharing are separate optional network features.
 
 ### How it works
+
 1. **Point at a folder** (or your whole Pictures/Screenshots directory)
-2. **Index runs locally** — on-device OCR, no uploads, no cloud
+2. **Index runs locally** — local OCR and indexing do not upload files; optional Jina and gallery-sharing actions are separate
 3. **Search** — type any word, number, phrase
 4. **See results** — thumbnail + highlighted text snippet + date + folder
 5. **Open original** — one click opens the actual image file
 
 ### Example searches that just work
+
 ```text
 "password wifi"           → café photo from March
 "₹1499"                   → Amazon receipt, January
@@ -85,16 +91,16 @@ You waste minutes scrolling. Or give up and re-screenshot.
 
 ## Key Differentiators
 
-| What you want | Google Photos | Apple Live Text | TextSniper | **PhotoText Search** |
-|---------------|--------------|----------------|------------|---------------------|
-| Search local folders (not just camera roll) | ❌ | ❌ | ❌ | ✅ |
-| Cross-device (Windows + Android, Mac + iPhone) | ✅* | ❌ | ❌ | ✅ |
-| Works 100% offline | ❌ | ✅ | ✅ | ✅ |
-| Zero image uploads | ❌ | ❌ | ✅ | ✅ |
-| Highlighted text in results | ❌ | ❌ | ❌ | ✅ |
-| Date + folder filters | Limited | ❌ | ❌ | ✅ |
-| Duplicate detection | ❌ | ❌ | ❌ | ✅ |
-| Screenshot-heavy workflows | Weak | Weak | Capture only | ✅ Native |
+| What you want                                  | Google Photos | Apple Live Text | TextSniper   | **PhotoText Search**                |
+| ---------------------------------------------- | ------------- | --------------- | ------------ | ----------------------------------- |
+| Search local folders (not just camera roll)    | ❌            | ❌              | ❌           | ✅                                  |
+| Cross-device (Windows + Android, Mac + iPhone) | ✅*           | ❌              | ❌           | Deferred                            |
+| Works 100% offline                             | ❌            | ✅              | ✅           | Local core; optional cloud features |
+| Zero image uploads                             | ❌            | ❌              | ✅           | Only when remote features are off   |
+| Highlighted text in results                    | ❌            | ❌              | ❌           | ✅                                  |
+| Date + folder filters                          | Limited       | ❌              | ❌           | ✅                                  |
+| Duplicate detection                            | ❌            | ❌              | ❌           | ✅                                  |
+| Screenshot-heavy workflows                     | Weak          | Weak            | Capture only | ✅ Native                           |
 
 *Requires cloud backup enabled
 
@@ -102,7 +108,8 @@ You waste minutes scrolling. Or give up and re-screenshot.
 
 ## Pricing
 
-### Free Forever
+### Free tier (proposed; no billing/limits are implemented)
+
 - 1,000 images indexed
 - 1 device
 - English OCR
@@ -110,7 +117,8 @@ You waste minutes scrolling. Or give up and re-screenshot.
 - Highlighted results
 - Copy text, open original
 
-### Personal Plus — ₹299/month or ₹2,499/year
+### Personal Plus — proposed ₹299/month or ₹2,499/year (not implemented)
+
 - Unlimited images
 - Mobile + desktop sync (encrypted index only)
 - Hindi + English + 5 more languages
@@ -118,7 +126,8 @@ You waste minutes scrolling. Or give up and re-screenshot.
 - Full date ranges, smart collections
 - Auto index backup
 
-### Professional — ₹899/month
+### Professional — proposed ₹899/month (not implemented)
+
 - Team search, shared folders
 - Invoice/receipt data extraction
 - Audit log, export, API
@@ -129,51 +138,52 @@ You waste minutes scrolling. Or give up and re-screenshot.
 
 ## Social Proof (Beta)
 
-> "Indexed 12,000 screenshots in 40 minutes. Found a bug report from 6 months ago in 2 seconds. This replaced my folder-naming system."  
-> — **Priya, Frontend Developer, Bangalore**
-
-> "Finally, my receipts are searchable without uploading them to Google. The Hindi OCR actually works on my handwritten grocery lists."  
-> — **Rohit, Freelance Designer, Pune**
-
-> "I have 40K photos across Mac and Windows. PhotoText Search is the only thing that lets me search both from either machine."  
-> — **Marcus, Security Researcher, Berlin**
+No verified testimonials are recorded in this repository. Do not publish fabricated quotes; add user statements only with explicit permission and source/consent records.
 
 ---
 
 ## Objection Handling
 
 **"Google Photos already does this."**
+
 > Google Photos only searches images backed up to their cloud. It doesn't index your Downloads folder, your project screenshots, your local docs. And it uploads everything.
 
 **"Apple Live Text works great."**
+
 > Only on Apple devices. If you have a Windows laptop and an iPhone, your indexes don't talk to each other. PhotoText Search bridges that.
 
 **"I don't have that many images."**
+
 > The average knowledge worker has 5,000+ screenshots alone. Most users hit 1,000 images in their first week.
 
 **"Is my data safe?"**
-> Images never leave your device. Only the search index (text + thumbnails) syncs — encrypted, with your key. You control sync entirely.
+
+> Local indexing stays on-device. If you enable Jina ranking, selected OCR text and/or image previews are sent to Jina; if you share a gallery, selected photos are uploaded to Supabase. Device sync and SQLCipher encryption are not available.
 
 ---
 
 ## CTA Variations
 
 ### Website Hero
-**[ Download for Windows ]  [ Download for Mac ]  [ Get TestFlight iOS ]  [ Join Android Beta ]**
+
+**[ Download for Windows ] [ Download for Mac ] [ Get TestFlight iOS ] [ Join Android Beta ]**
 
 ### Email/Waitlist
+
 **Ready to stop scrolling?**  
 Join 2,000+ beta users. Free tier is generous.  
 [ Get Early Access ]
 
 ### Social (Twitter/LinkedIn)
+
 Type "wifi password" → find the screenshot from March.  
-Local-first. Cross-device. Free for 1,000 images.  
+Desktop-first. Local indexing, with separately disclosed optional network features.
 phototext.search → [Link]
 
 ### App Store / Play Store (Short)
+
 **Search your images by text.**  
-Find screenshots, receipts, notes instantly. Works offline. Stays private.  
+Find text in local screenshots, receipts and notes. Optional remote features are disclosed.
 [ Install ]
 
 ---
@@ -191,13 +201,13 @@ Find screenshots, receipts, notes instantly. Works offline. Stays private.
 ## FAQ (Landing Page)
 
 **Q: Does it upload my photos?**  
-A: Never. OCR runs 100% on your device. Only the text index syncs if you enable it.
+A: Local OCR/indexing stays on your device. Optional Jina ranking can send text or image previews, and gallery sharing uploads the photos you choose. Device sync is not available.
 
 **Q: What formats?**  
 A: JPG, PNG, HEIC, WEBP, PDF (first page). Videos and RAW coming later.
 
 **Q: How accurate is OCR?**  
-A: 95%+ on printed English, 98%+ on screenshots, 90%+ on Hindi. Handwriting in Plus tier.
+A: Accuracy has not yet been measured against a published representative benchmark; see `ocr.md`.
 
 **Q: Can I search without indexing everything?**  
 A: Yes — pick specific folders. Screenshots folder is one click.
@@ -206,10 +216,10 @@ A: Yes — pick specific folders. Screenshots folder is one click.
 A: Search keeps working. New images won't index until you upgrade or delete old ones.
 
 **Q: Is there a Linux version?**  
-A: Yes — AppImage, .deb, .rpm. Tesseract OCR engine.
+A: Linux release packaging and OCR support are not verified; do not promise these formats/engines yet.
 
 **Q: How does sync work?**  
-A: Encrypted index + thumbnails only. Original images stay on each device. You pair devices once via QR code.
+A: Device sync is deferred and not available.
 
 ---
 
@@ -222,15 +232,14 @@ I built this because I had 30,000 screenshots across two laptops and a phone, an
 
 PhotoText Search is a local-first app that OCRs your images on-device and makes them searchable by text, date, and folder.
 
-**Highlights**:
-- Windows / macOS / Linux / iOS / Android (single codebase, Tauri 2.0)
-- On-device OCR: Windows OCR, Apple Vision, ML Kit, Tesseract
-- SQLite + FTS5 → sub-100ms search on 10K+ images
-- Highlighted snippets, duplicate detection, incremental indexing
-- Free: 1,000 images, 1 device, English
-- Plus: ₹299/mo, unlimited, cross-device sync, Hindi + handwriting
+**Current implementation notes (not launch claims):**
 
-No cloud uploads. No accounts required. Works offline.
+- Desktop-first Tauri app; target OS/release packaging requires per-platform validation.
+- Local OCR and SQLite/FTS5 indexing are implemented; accuracy/performance benchmarks are not yet published.
+- Optional Jina ranking and Supabase gallery sharing are network features.
+- Mobile, device sync, billing and Azure cloud OCR are deferred.
+
+Use this section only after product, security and release review.
 
 **Download**: phototext.search
 

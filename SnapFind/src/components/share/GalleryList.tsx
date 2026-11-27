@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getSupabase } from '@/lib/supabase';
 
 interface Gallery {
@@ -11,18 +11,15 @@ export function GalleryList({ userId }: { userId: string }) {
   const [galleries, setGalleries] = useState<Gallery[]>([]);
   const [title, setTitle] = useState('');
 
-  const load = async () => {
+  const load = useCallback(async () => {
     const sb = await getSupabase();
-    const { data } = await sb
-      .from('galleries')
-      .select('id,title,slug')
-      .eq('owner_id', userId);
+    const { data } = await sb.from('galleries').select('id,title,slug').eq('owner_id', userId);
     setGalleries((data as Gallery[]) ?? []);
-  };
+  }, [userId]);
 
   useEffect(() => {
     void load();
-  }, [userId]);
+  }, [load]);
 
   const create = async () => {
     if (!title.trim()) return;

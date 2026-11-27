@@ -13,11 +13,7 @@ export function SharePage() {
     if (!user) return;
     (async () => {
       const sb = await getSupabase();
-      const { data } = await sb
-        .from('profiles')
-        .select('trial_ends_at')
-        .eq('id', user.id)
-        .single();
+      const { data } = await sb.from('profiles').select('trial_ends_at').eq('id', user.id).single();
       if (data?.trial_ends_at) {
         const ends = new Date(data.trial_ends_at).getTime();
         const days = Math.ceil((ends - Date.now()) / (1000 * 60 * 60 * 24));

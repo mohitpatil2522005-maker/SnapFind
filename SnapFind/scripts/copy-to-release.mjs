@@ -88,10 +88,7 @@ if (!existsSync(buildDir)) {
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
 let copied = 0;
-const candidates = [
-  ...SOURCES.flatMap((dir) => executablesIn(dir)),
-  ...appBinaryFromCrateOut(),
-];
+const candidates = [...SOURCES.flatMap((dir) => executablesIn(dir)), ...appBinaryFromCrateOut()];
 
 // The same binary can be found twice (once as the hard link in
 // `target/release`, once in the crate output directory); handle each

@@ -111,7 +111,7 @@ function Thumbnail({
       </button>
     </div>
   );
-};
+}
 
 const ThumbnailMemo = React.memo(Thumbnail);
 

@@ -1,16 +1,19 @@
 # SnapFind Implementation-Ready Plan
 
 **Repository:** `mohitpatil2522005-maker/SnapFind`  
-**Plan scope:** Desktop implementation first; sync, mobile, billing, and cloud OCR are explicitly separated as deferred work.  
-**Evidence date:** 2026-11-21
+**Plan scope:** Full roadmap, including desktop reliability, accessibility/localization, advanced search, offline AI, device sync, billing, mobile flows, Azure cloud OCR, and release engineering. Work is sequenced into milestones rather than treated as a single release.
+
+**Scope decision:** The user explicitly expanded scope to include items previously deferred. Provider/account configuration and secrets remain deployment prerequisites and must never be committed.
+
+**Evidence date:** 2026-11-27 (source and verification re-audit)
 
 ## 1. Executive Summary
 
 SnapFind is a Tauri 2 desktop application that imports local images, computes SHA-256 hashes, generates thumbnails, runs on-device OCR, stores OCR text in SQLite with FTS5, and displays highlighted search results. The implemented frontend is React 19 and TypeScript; the backend is Rust 2024; the app shell and typed Tauri IPC are in `SnapFind/src/` and `SnapFind/src-tauri/src/`.
 
-The repository already contains a usable desktop core: recursive folder import, thumbnail and EXIF handling, file deduplication, an OCR queue with pause/resume/retry, FTS5 prefix and phrase search, cursor pagination, image detail, settings storage commands, smart capture, watched folders, and filename suggestions. It does not yet implement the advanced Glimpse-like experience suggested by the screenshots or comparative feature documents. Visual search, EmbeddingGemma semantic search, DirectML, reciprocal rank fusion, the requested search syntax, a system tray, OneDrive placeholder handling, SQLCipher encryption, sync, billing, and mobile clients are missing or deferred.
+The repository contains substantially more than the original desktop core: the current source includes the settings window flow, tray menu, smart capture, watched folders, photo groups, local face search, opt-in Jina text/image embeddings and reranking, image-as-query search, a Supabase-backed sharing/gallery flow, thumbnail-cache controls, and FTS5 rebuild controls. Earlier plan revisions predating these implementations contained incorrect “missing” labels; this re-audit corrects those labels and the implementation order.
 
-This plan first establishes correctness and measurement for the existing desktop core, then adds search and UX extensions as isolated subsystems. It does not describe implementation work as complete merely because a design document mentions it. Status is based on source files, registrations, dependencies, migrations, tests, and git history.
+This is the active scope authority: desktop-first. Build on the shipped local library without conflating opt-in remote Jina ranking or Supabase photo sharing with offline AI, encrypted device sync, or cloud OCR. Current source evidence and fresh verification in this session are summarized in the revised inventory and phase checklist. Features stay **Partial** until their failure paths and platform support are covered, and a plan or screenshot alone never counts as implementation.
 
 ---
 
@@ -57,83 +60,70 @@ Use source-backed status labels below. Any screenshot-only item remains **Missin
 
 ---
 
-## 3. Feature Inventory
+## 3. Feature Inventory (re-audited 2026-11-27)
 
-Legend: **Implemented**, **Partial**, **Missing**, **Deferred**, **Reference-only**.
+Legend: **Implemented** means executable source is wired into the app; **Partial** means a usable path exists but important platform/failure/coverage work remains; **Missing** means no working implementation was found; **Deferred** is intentionally outside the current desktop scope; **Reference-only** is design/research material.
 
-| Observed behavior or proposed feature | Status | Existing evidence | Remaining work |
-|---|---|---|---|
-| Tauri desktop window and React UI shell | Implemented | `SnapFind/src/App.tsx`, `SnapFind/src-tauri/src/lib.rs`, `SnapFind/src-tauri/tauri.conf.json` | Add tray/close behavior and complete settings shell |
-| Folder selection and recursive import | Implemented | `SnapFind/src-tauri/src/commands/images.rs`, `SnapFind/src/App.tsx` | Drag/drop parity, incremental watch import, excludes, import ledger |
-| Watched folders | Partial | `SnapFind/src-tauri/src/capture/watcher.rs`, `.../commands/capture.rs`, capture settings | Real-time retry, startup recovery, folder remove/watch lifecycle, UI |
-| SHA-256 deduplication | Implemented | `SnapFind/src-tauri/src/utils/hash.rs`, `SnapFind/src-tauri/src/db/queries.rs`, `SnapFind/src-tauri/src/commands/images.rs` | Benchmark, collision handling, changed-file policy, duplicate UX |
-| Thumbnail cache | Partial | `SnapFind/src-tauri/src/utils/image.rs`, `thumbnail_path` schema | Cache invalidation/versioning, background backfill, cache size cleanup |
-| EXIF metadata | Partial | `SnapFind/src-tauri/src/utils/exif.rs` | EXIF orientation correction before OCR, PDF support, 50 MP guard |
-| On-device OCR and queue | Implemented/partial | `SnapFind/src-tauri/src/ocr/`, `ocr_queue` migration | Linux Tesseract, stuck-job reclaim, throughput workers, accuracy benchmarks |
-| Pause/resume/retry OCR | Implemented | `SnapFind/src-tauri/src/commands/ocr.rs`, `SnapFind/src-tauri/src/ocr/orchestrator.rs` | Persist pause state and recover processing rows |
-| OCR settings | Partial | `SnapFind/src-tauri/src/commands/settings.rs`, `SnapFind/src-tauri/src/db/migrations/002_tags.sql` | Settings UI and active language/confidence controls |
-| Exact/phrase search | Implemented | `SnapFind/src-tauri/src/db/search.rs` | Improve exact-match ranking tests and syntax parser |
-| Prefix/partial text search | Partial | FTS5 prefix in `db/search.rs` | Trigram fault-tolerant search and near-match folding |
-| Search filters | Implemented | `SearchFilters`, `search.rs` | Date presets, source/folder UI hardening, multi-folder |
-| Highlighted snippets | Implemented | FTS5 `snippet()`, `SnapFind/src/components/search/HighlightText.tsx` | BBox-based highlights and drag-box copy |
-| Copy text | Implemented | `SnapFind/src/components/search/ResultCard.tsx` | Copy full OCR text/selected region and feedback state |
-| Drag copy from image | Implemented | `SnapFind/src/lib/utils/selection.ts`, `SnapFind/src/components/image-detail/ImageDetail.tsx` | Overlay handles resized images; rotated-image verification pending |
-| Global shortcut for search/capture | Partial | capture hotkey in `SnapFind/src-tauri/src/capture/smart.rs` | Register search summon, configurable hotkey, conflict handling |
-| System tray | Missing | No tray plugin or TrayIcon setup in `lib.rs` | Add tray/menu and preserve app state |
-| Smart capture modal | Implemented | `SnapFind/src-tauri/src/capture/smart.rs`, `SnapFind/src/components/capture/CaptureModal.tsx` | Region capture, Wayland, permissions, capture cancellation |
-| Watcher rename toast | Implemented | `SnapFind/src-tauri/src/capture/watcher.rs`, `SuggestionToast.tsx` | Collision/directory edge cases and learning |
-| EmbeddingGemma semantic search | Missing | No model/runtime dependency or embedding table | Implement optional model pipeline and embedding migration |
-| CLIP visual search | Missing | No ONNX/DirectML dependency or vector table | Implement model download, image embeddings, CPU fallback |
-| GPU device settings | Missing | No backend query or settings UI | Implement DirectML/CPU/CUDA/MPS capability reporting |
-| Reciprocal Rank Fusion | Missing | Search currently has one ranking formula | Implement independent lexical/semantic/visual result channels |
-| `~` visual-only syntax | Missing | Raw text parser only | Add parser and visual branch |
-| `like:` more-like-this | Missing | No visual similarity index | Add image vector lookup |
-| `in:` folder/source syntax | Missing | UI filter and exact folder WHERE only | Parse source/folder aliases |
-| `after:` / `before:` syntax | Missing | Date range UI filters only | Parse ISO dates/durations |
-| Quoted phrases | Implemented | `db/search.rs` `Token::Phrase` | Include in unified advanced parser |
-| Trigram/fuzzy near-match | Missing | Porter Unicode FTS5; no trigram index | Add FTS5 trigram migration and verified near-match pass |
-| Re-index button | Partial | `rebuild_search_index` command | Full re-OCR, changed-file detection, cache purge modes |
-| Cache clear/sizes | Missing | Thumbnail path exists; no cache UI/API | Add cache metrics and clear commands |
-| OneDrive placeholders | Missing | No OneDrive API or placeholder detection | Implement Windows placeholder metadata only; no hydration |
-| Worker settings | Missing | One queue worker controlled by atomics | Add configurable OCR/thumbnail/vector worker counts |
-| SQLCipher encryption | Missing | Feature flag exists but no SQLCipher crate/key flow | Implement passphrase/keychain migration |
-| Sync | Deferred | only `powersync_metadata` migration exists | Add Supabase/PowerSync client and device protocol |
-| Billing | Deferred | docs only | Add entitlements, checkout, webhooks, SQLCipher/Plus boundaries |
-| Mobile | Deferred | Tauri config lacks initialized mobile projects | Create platform projects, permissions, background jobs |
-| CI/CD and releases | Missing | no `.github/workflows` | Add test/build/sign/update pipelines |
+| Feature                                                           | Status                               | Source evidence                                                                                                  | Remaining work / boundary                                                                                                                                                                                           |
+| ----------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tauri desktop shell, library, settings hub/sections               | Implemented                          | `SnapFind/src/App.tsx`, `src/main.tsx`, `src/components/settings/`, `src/tauri/settings-windows.ts`              | Desktop integration/smoke coverage; settings are one routed window, not a window per option                                                                                                                         |
+| Tray menu and single-instance handling                            | Implemented                          | `SnapFind/src-tauri/src/lib.rs` (`setup_tray`, `TrayIconBuilder`, `tauri-plugin-single-instance`)                | Verify lifecycle and menu behavior on each supported desktop OS; do not re-add tray as a missing feature                                                                                                            |
+| Folder/file import, thumbnailing, SHA-256 dedupe                  | Implemented                          | `src-tauri/src/commands/images.rs`, `utils/{hash,image}.rs`, `src/hooks/use-images.ts`                           | Import recovery, changed-file policy, scale/performance benchmarks                                                                                                                                                  |
+| Watched folders and screenshot naming suggestions                 | Partial                              | `src-tauri/src/capture/{watcher,suggest}.rs`, `commands/capture.rs`, `src/components/capture/`                   | Startup and overflow/error reconciliation now scans direct watched-folder files; OS-specific overflow delivery, recursive behavior and lifecycle still need runtime tests                                           |
+| OCR queue, pause/resume/retry and queue UI                        | Partial                              | `src-tauri/src/ocr/`, `commands/ocr.rs`, `src/components/settings/OcrQueuePanel.tsx`, `db/queries.rs`            | Startup recovery now requeues orphaned `processing` rows without a schema change; Rust test/compile is pending toolchain availability. Single worker, Linux engine/platform coverage and accuracy benchmarks remain |
+| EXIF/image handling                                               | Partial                              | `src-tauri/src/utils/{exif,image}.rs`                                                                            | Orientation before OCR, oversized-image guard and platform corpus coverage require verification                                                                                                                     |
+| FTS5 text search, quoted phrases, filters, cursor paging          | Implemented                          | `src-tauri/src/db/search.rs`, `src/components/search/`, `src/hooks/use-search.ts`                                | Advanced query operators and typo-tolerant matching are not implemented                                                                                                                                             |
+| Jina text/image embedding, hybrid RRF and optional reranking      | Implemented (opt-in remote service)  | `src-tauri/src/jina/`, `db/{hybrid,semantic}.rs`, migration `004_semantic.sql`, `docs/semantic-search-jina.md`   | Clearly disclose remote text/thumbnail processing; graceful offline/quota behavior and quality benchmarks                                                                                                           |
+| Search by image and find-similar                                  | Implemented (opt-in remote service)  | `commands/visual.rs`, `src/state/search.ts`, `src/components/search/VisualResults.tsx`                           | Requires Jina key/connectivity; this is not an offline CLIP model                                                                                                                                                   |
+| Photo groups                                                      | Implemented                          | `src-tauri/src/db/groups.rs`, migration `005_visual_groups.sql`, `src/components/groups/`                        | User data/edge-case tests and clustering quality limits                                                                                                                                                             |
+| Local face search and People groups                               | Implemented (opt-in; model-backed)   | `src-tauri/src/commands/faces.rs`, `src-tauri/src/db/faces.rs`, `src/lib/faces/`, migration `006_faces.sql`      | Model/platform compatibility, privacy review and larger-library performance tests                                                                                                                                   |
+| Search-result text highlight, copy and image-region selection     | Implemented                          | `src/components/search/`, `src/components/image-detail/ImageDetail.tsx`, `src/lib/utils/selection.ts`            | Verify rotated/resized image coordinate edge cases                                                                                                                                                                  |
+| Thumbnail cache statistics and clear action                       | Implemented                          | `commands/images.rs`, `src/lib/thumbnail-cache.ts`, `src/components/settings/windows/IndexingWindow.tsx`         | Cache eviction/versioning policy and destructive-action tests                                                                                                                                                       |
+| Search-index rebuild                                              | Implemented (narrow)                 | `commands/search.rs::rebuild_search_index`, settings indexing window                                             | Rebuilds the search index; it is not a full re-scan/re-OCR/recovery mode                                                                                                                                            |
+| Shortcut editing and capture/search summoning                     | Partial                              | `src-tauri/src/capture/smart.rs`, `commands/settings.rs`, `src/tauri/events.ts`                                  | Conflict handling and OS-specific hotkey/lifecycle verification                                                                                                                                                     |
+| Supabase photo gallery sharing/upload                             | Implemented (separate cloud feature) | `src/components/share/`, `src/lib/supabase.ts`, `src-tauri/src/commands/share.rs`, `supabase/migrations/`        | Verify consent, auth/RLS, upload limits and deletion semantics; this is not device sync                                                                                                                             |
+| i18n                                                              | Partial                              | `src/lib/i18n/` (`en`, `hi`, `ar`)                                                                               | Main library still has untranslated copy; more locales and end-to-end locale audit                                                                                                                                  |
+| Accessibility                                                     | Partial / unverified                 | Semantic controls and component tests exist; `docs/accessibility-plan.md` is the checklist                       | No axe setup or manual screen-reader/keyboard release pass is evidenced                                                                                                                                             |
+| Advanced search syntax (`in:`, `after:`, `before:`, `~`, `like:`) | Missing                              | No unified parser implementing these operators                                                                   | Plan parser separately from UI filter controls; do not claim operators from equivalent UI controls                                                                                                                  |
+| Trigram/fuzzy near-match                                          | Missing                              | No trigram index or verified fuzzy channel in `db/search.rs`                                                     | Requires compatibility/performance tests before a migration                                                                                                                                                         |
+| Local/offline semantic or CLIP visual models, GPU selection       | Missing                              | No native ONNX/CLIP/EmbeddingGemma inference pipeline or DirectML/CUDA/MPS selection                             | Separate model/license/platform evaluation; Jina remote search does not satisfy this feature                                                                                                                        |
+| OneDrive placeholder handling                                     | Missing                              | No placeholder-specific implementation; settings intent alone is not hydration                                   | Keep no-hydration promise; only implement after Windows-specific validation                                                                                                                                         |
+| SQLCipher local DB encryption                                     | Missing                              | `Cargo.toml` has an unused `encrypted` feature; DB uses bundled SQLite                                           | Key management, migration, backup and recovery design needed before implementation                                                                                                                                  |
+| Device sync / PowerSync                                           | Missing (roadmap approved)           | `003_sync.sql` contains metadata only; no sync client/protocol                                                   | Design conflict, encryption, privacy, consent, deletion and recovery semantics before implementation; distinct from Supabase gallery sharing                                                                        |
+| Billing / entitlements                                            | Missing (roadmap approved)           | No Stripe or tier enforcement implementation                                                                     | Define tiers, trusted entitlement enforcement, billing lifecycle, tax/refunds and legal requirements before provider integration                                                                                    |
+| Azure cloud OCR                                                   | Missing (roadmap approved)           | `src-tauri/src/ocr/cloud.rs` documents the unimplemented path                                                    | Privacy consent, residency, retention, deletion, quota and Azure tenant/region configuration required; never upload without explicit opt-in                                                                         |
+| Mobile clients                                                    | Missing (roadmap approved)           | Some Tauri platform scaffolding exists, but no supported mobile product flow is verified                         | Define supported import, storage, background OCR, permissions and accessibility flows per Android/iOS before product implementation                                                                                 |
+| CI/CD and release signing                                         | Partial                              | `.github/workflows/ci.yml` runs frontend checks and Linux Rust format/check/test; no release workflow or signing | Run the workflow on GitHub; add cross-platform builds, signing and updater only as separate release milestones                                                                                                      |
+| Automated e2e / accessibility suite                               | Missing                              | `test:e2e` and `test:mobile` exit with “not set up yet”; no axe gate                                             | Current Vitest suite is unit/component coverage, not end-to-end evidence                                                                                                                                            |
 
----
+### Verification snapshot
+
+Run on 2026-11-27 from `SnapFind/`: `npm ci` succeeded and `npm audit --audit-level=moderate` reported 0 vulnerabilities after upgrading to Vitest 4.1.12. `npm test` passed 339 tests across 44 files; lint, format check, typecheck and production build passed. The changed repository Markdown files and `.github/workflows/ci.yml` pass direct Prettier checks. The production build still reports non-failing Vite warnings for `__dirname`, chunk size and ineffective dynamic imports. Rust verification remains unrun locally because `rustc` and `cargo` are unavailable. `.github/workflows/ci.yml` now defines Rust formatting/check/test gates, but those gates have not yet run on GitHub. No runtime OCR, cross-platform desktop, provider integration or mobile behavior is claimed verified.
 
 ## 4. Technology Stack with Manifest Evidence
 
-### Implemented desktop application
+| Layer           | Source evidence                                                                    | Current boundary                                                                                                         |
+| --------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Desktop runtime | `SnapFind/src-tauri/Cargo.toml`: Tauri 2, Rust edition 2024                        | Desktop-first; platform-specific builds still require native verification                                                |
+| Frontend        | `SnapFind/package.json`: React 19, TypeScript, Vite 8                              | Vitest/Testing Library suite; no working e2e runner                                                                      |
+| UI/state        | Tailwind CSS v4, Radix, Legend-State                                               | Main-library localization/accessibility is incomplete                                                                    |
+| Local DB        | `rusqlite` 0.31 `bundled`; FTS5; migrations 001–006                                | Plain SQLite; no SQLCipher encryption                                                                                    |
+| OCR             | Rust `tauri-plugin-device-ai-apis` + frontend plugin                               | Do not infer all platform engines work from the plugin's supported-platform list; Linux support is unverified/incomplete |
+| Remote search   | Rust `reqwest` Jina client; Jina embeddings/reranker                               | Opt-in network feature; sends text and/or image previews as described in `docs/semantic-search-jina.md`                  |
+| Photo sharing   | `@supabase/supabase-js`, `supabase/` SQL migrations, Rust storage upload command   | User-selected gallery uploads; separate from local indexing and device sync                                              |
+| Tray/capture    | Tauri tray icon, global shortcut, single-instance plugins, `screenshots`, `notify` | Implemented desktop paths; behavior needs OS-specific QA                                                                 |
+| Face search     | `onnxruntime-web`, frontend face pipeline, model download/status IPC               | Local opt-in feature, distinct from the absent native CLIP/EmbeddingGemma pipelines                                      |
+| Image handling  | Rust `image`, `exif`, `sha2`, `walkdir`                                            | Decoder features must stay aligned with `SUPPORTED_EXTENSIONS`                                                           |
+| Test/release    | Vitest + Rust unit tests; npm placeholders for e2e/mobile                          | `.github/workflows/ci.yml` gates frontend and Linux Rust checks; e2e, release signing and updater remain unimplemented   |
 
-| Layer | Evidence | Notes |
-|---|---|---|
-| Desktop runtime | `SnapFind/src-tauri/Cargo.toml`: Tauri `2`; Rust edition `2024` | Desktop is the only implementation target |
-| Frontend | `SnapFind/package.json`: React `^19.1.0`, React DOM, Vite `^8.0.16`, TypeScript `~6.0.3` | Strict typecheck in scripts |
-| Styling/state | Tailwind `^4`, `@tailwindcss/vite`, Radix Dialog/Slider, Legend-State `^2.1.15` | State files are under `SnapFind/src/state/` |
-| Database | `rusqlite` `0.31` bundled; SQLite FTS5 external-content index | Plain SQLite today; SQLCipher feature is declared but inactive |
-| OCR | `tauri-plugin-device-ai-apis` `0.3` and `@hypothesi/tauri-plugin-device-ai-apis` `^0.3.0` | Platform adapter exists; Linux/mobile not complete |
-| Import/watch/capture | `notify`, `screenshots`, `walkdir`, `sha2`, `image`, `exif`, `tauri-plugin-global-shortcut` | `notify` watcher is currently non-recursive |
-| IPC | Tauri commands and typed wrappers | All frontend invoke calls should stay behind `SnapFind/src/tauri/commands.ts` |
-| Testing | Vitest `^3`, Testing Library; Rust `#[test]` | No Playwright/Appium setup and no `.github/workflows` |
+### Planned, not implemented
 
-### Demonstrated but not installed
+- Local/offline EmbeddingGemma or CLIP inference and native DirectML/CUDA/CoreML/MPS selection.
+- SQLCipher/keychain integration and PowerSync device sync.
+- Stripe billing/entitlements, Azure cloud OCR, and complete mobile product flows.
+- Playwright/Appium e2e, cross-platform release builds, signing, and updater.
 
-The following appear in documentation or screenshots but are absent from manifests:
-
-- ONNX Runtime, DirectML, CUDA, CoreML/MPS
-- EmbeddingGemma
-- CLIP
-- Tantivy or a second search index
-- SQLCipher linked as an actual dependency/build
-- PowerSync or Supabase packages
-- Stripe
-- Tray/plugin dependency
-- OneDrive SDK or Graph integration
-
-Do not add these dependencies simultaneously. Add a benchmarkable feature behind a migration and a capability flag.
+These workstreams are now in the approved full roadmap, but remain unimplemented until their own design, security review, tests, provider configuration and platform acceptance criteria are complete. Do not commit credentials. Supabase and Jina remain distinct existing network features; do not repurpose gallery sharing as device sync.
 
 ---
 
@@ -155,10 +145,10 @@ SnapFind/src-tauri/src/
   main.rs                         # native entry
   lib.rs                          # plugin setup, state, command registration
   commands/                       # thin IPC wrappers
-  db/migrations/                  # schema versions 1-3
+  db/migrations/                  # schema versions 1-6
   db/models.rs                    # persisted IPC models
   db/queries.rs                   # CRUD/settings/queue SQL
-  db/search.rs                    # FTS5 query/ranking
+  db/search.rs                    # FTS5 retrieval; db/hybrid.rs fuses channels
   ocr/                            # queue, platform OCR, stats
   capture/                        # capture, watcher, filename suggestions
   utils/                          # SHA-256, EXIF, thumbnails
@@ -203,18 +193,14 @@ Watch flow: OS writes a file -> `notify` event -> 300 ms debounce -> classify im
 ### Search flow
 
 ```text
-Frontend 150 ms debounce
-  -> SearchQuery { text, filters, limit, cursor }
-  -> tokenize quoted phrases/bare terms
-  -> escaped FTS5 MATCH expression
-  -> JOIN ocr_results/images
-  -> score formula
-  -> filters and soft-delete check
-  -> cursor pagination
-  -> snippet with <mark> tags
+Frontend debounced SearchQuery { text, filters, limit, cursor }
+  -> lexical FTS5 candidate retrieval and filename channel
+  -> optional Jina semantic-text/image channels when enabled/configured
+  -> reciprocal-rank fusion; optional Jina reranking
+  -> filters, soft-delete check, cursor paging and snippets
 ```
 
-Current formula: exact phrase +50, multiple terms +30, recent 7 days +10, screenshot folder +15, confidence ×5, minus BM25 ×5. Source: `SnapFind/src-tauri/src/db/search.rs`.
+The current query pipeline is hybrid: FTS5 lexical results are combined with optional Jina embedding channels and filename matches through RRF in `SnapFind/src-tauri/src/db/hybrid.rs`; optional Jina reranking is implemented. Do not treat the pre-hybrid single-formula description from earlier plan revisions as current.
 
 ### Current trust and persistence boundaries
 
@@ -222,7 +208,7 @@ Current formula: exact phrase +50, multiple terms +30, recent 7 days +10, screen
 - Webview calls no filesystem APIs directly.
 - Database file is at Tauri app data as `snapfind.db`.
 - WAL, foreign keys, mmap and cache are configured in `SnapFind/src-tauri/src/db/mod.rs`.
-- Schema migrations are forward-only, versions 1-3.
+- Schema migrations are forward-only, versions 1-6 (`CURRENT_VERSION = 6`).
 - Sync metadata exists but no sync backend exists.
 - SQLCipher is currently a no-op unless a future encrypted build supplies a real SQLCipher implementation.
 
@@ -230,11 +216,13 @@ Current formula: exact phrase +50, multiple terms +30, recent 7 days +10, screen
 
 ## 6. Implementation-Ready Workstreams
 
+> **Status precedence:** The re-audited inventory in §3 and priority checklist in §8 supersede any conflicting older status or “exact file changes” note in the original workstream drafts below. Re-check the named source before starting a task; several draft recipes describe work that is already present.
+
 ## Workstream A: Global shortcut, tray, and window lifecycle
 
 **Objective:** Make search and capture summon reliable and keep the app warm in the tray.
 
-**Status:** Capture hotkey implemented; tray/window toggle missing.
+**Status (re-audited):** Tray menu and single-instance handling are implemented in `src-tauri/src/lib.rs`; capture/search summoning and settings routing exist. Remaining work is desktop OS lifecycle/shortcut conflict testing, not initial tray implementation.
 
 ### Exact file changes
 
@@ -294,7 +282,7 @@ Keep shortcuts in settings and register from one `shortcut_registry.rs` module. 
 
 **Objective:** Make import incremental and deterministic.
 
-**Status:** Recursive import and basic `notify` watcher are implemented.
+**Status (re-audited):** Recursive folder/file import and a non-recursive `notify` watcher are implemented. The watcher now reconciles direct watched-folder files at startup and after backend errors/overflow signals. Incremental-root management, automatic watcher recreation after folder removal, recursive watching and exclusion controls remain incomplete; runtime-test backend overflow semantics before extending recovery.
 
 ### Exact file changes
 
@@ -370,12 +358,12 @@ CREATE TABLE excluded_paths (
 
 ### Re-index modes
 
-| Mode | Behavior | Expected use |
-|---|---|---|
-| `metadata` | Scans changed paths and fixes thumbnails only | New folder or missing thumbnail |
-| `search-index` | Rebuilds FTS5 and embeddings tables | Corrupt search index |
-| `ocr` | Re-runs OCR for stale/missing engine results | Engine upgrade |
-| `full` | Re-scans, re-hashes, re-OCR, rebuilds derived caches | Reset/recovery |
+| Mode           | Behavior                                             | Expected use                    |
+| -------------- | ---------------------------------------------------- | ------------------------------- |
+| `metadata`     | Scans changed paths and fixes thumbnails only        | New folder or missing thumbnail |
+| `search-index` | Rebuilds FTS5 and embeddings tables                  | Corrupt search index            |
+| `ocr`          | Re-runs OCR for stale/missing engine results         | Engine upgrade                  |
+| `full`         | Re-scans, re-hashes, re-OCR, rebuilds derived caches | Reset/recovery                  |
 
 ### Acceptance tests
 
@@ -397,40 +385,33 @@ CREATE TABLE excluded_paths (
 
 **Objective:** Make OCR durable, observable, throughput-oriented, and platform-accurate.
 
-**Status:** Basic queue is implemented; Linux/mobile, stuck-job reclaim, preprocessing and benchmarking are missing.
+**Status (re-audited):** OCR queue controls and a single worker are implemented. Existing claim-timeout recovery is supplemented by immediate startup recovery in `db/queries.rs` + `lib.rs`; a recent-row/idempotence regression test was added. Rust compile/test could not be run in this environment. Verified EXIF preprocessing, Linux support and representative accuracy/throughput benchmarks remain incomplete or unverified.
 
 ### Exact file changes
 
 1. `SnapFind/src-tauri/src/db/queries.rs`
-   - Add `reclaim_stuck_jobs(now_ms, timeout)`.
-   - Add engine/model version fields.
-   - Add batch claim in a single transaction if worker count >1.
-2. `SnapFind/src-tauri/src/ocr/orchestrator.rs`
-   - Configure worker count from settings (default 1; use 1 for simple/low-memory).
-   - Reclaim stale `processing` jobs at startup.
-   - Use bounded channel/semaphore and avoid mutating queue while paused.
+   - **Implemented in this change:** `recover_interrupted_ocr_jobs` resets orphaned `processing` rows to `pending` and clears `started_at`; no schema change is needed.
+   - Added a regression test for recent rows, unaffected states and idempotence (must still pass in Rust CI).
+   - Engine/model version fields and multi-worker batch claiming remain future work.
+2. `SnapFind/src-tauri/src/lib.rs`
+   - **Implemented in this change:** call recovery after opening/managing the DB and before starting the OCR worker; log the recovered count.
+3. `SnapFind/src-tauri/src/ocr/orchestrator.rs`
+   - Configurable worker count, bounded channels and throughput/resource controls remain future work; default stays one worker.
    - Apply EXIF orientation before recognition.
    - Reject >50 MP unless explicit deep mode.
-3. `SnapFind/src-tauri/src/ocr/on_device.rs`
+4. `SnapFind/src-tauri/src/ocr/on_device.rs`
    - Normalize all engines to `OcrBlock`.
    - Implement Linux Tesseract adapter or clearly mark unsupported.
-4. `SnapFind/src-tauri/src/utils/image.rs`
+5. `SnapFind/src-tauri/src/utils/image.rs`
    - Add orientation-aware decode and PDF page support only after a raster dependency decision.
-5. `SnapFind/src-tauri/src/commands/settings.rs`
+6. `SnapFind/src-tauri/src/commands/settings.rs`
    - Validate `ocr_worker_count`, `ocr_languages`, `ocr_confidence_threshold`, `ocr_mode`.
-6. `SnapFind/src/components/settings/OcrQueuePanel.tsx`
+7. `SnapFind/src/components/settings/OcrQueuePanel.tsx`
    - Add workers and throughput setting only after backend exists.
 
-### Queue claim sketch
+### Recovery behavior
 
-```rust
-// Pseudocode to guide db/queries.rs implementation.
-pub fn reclaim_stuck_jobs(conn: &Connection, cutoff_ms: i64) -> Result<u32, AppError> {
-    // UPDATE ocr_queue
-    // SET status='pending', started_at=NULL
-    // WHERE status='processing' AND started_at < cutoff
-}
-```
+`claim_next_job` retains a 15-minute stale-row sweep as a fallback. The startup path now calls `recover_interrupted_ocr_jobs` before spawning the worker, so normal restarts do not wait for that timeout. Both paths reset only `processing` rows to `pending` and clear `started_at`; pending, done and failed jobs are left unchanged.
 
 ### Acceptance tests
 
@@ -453,7 +434,7 @@ pub fn reclaim_stuck_jobs(conn: &Connection, cutoff_ms: i64) -> Result<u32, AppE
 
 **Objective:** Add substrings and typo-resistant OCR matches without replacing FTS5 ranking.
 
-**Status:** Exact phrase, prefix, filters and cursor paging exist; trigram and near-match are missing.
+**Status (re-audited):** FTS5 phrase/prefix search, filters, cursor paging and hybrid ranking exist. Trigram/near-match and advanced textual query operators remain missing.
 
 ### Exact file changes
 
@@ -510,7 +491,7 @@ for each candidate:
 
 **Objective:** Add meaning retrieval for Plus or opt-in mode.
 
-**Status:** Missing. No model, ONNX runtime, embedding column/table, or UI exists.
+**Status:** A local/offline EmbeddingGemma pipeline is missing. The separate opt-in Jina remote text-embedding path is implemented; do not implement a second model pipeline without separate dependency/model approval.
 
 ### Exact file changes
 
@@ -573,7 +554,7 @@ CREATE TABLE image_text_embeddings (
 
 **Objective:** Add visual-only and combined visual similarity.
 
-**Status:** Missing. No model, embedding, GPU, or vector implementation exists.
+**Status:** A local/offline CLIP/GPU pipeline is missing. The separate opt-in Jina remote image-embedding and image-query paths are implemented.
 
 ### Exact file changes
 
@@ -636,32 +617,25 @@ CREATE TABLE image_visual_embeddings (
 
 **Objective:** Combine exact, fuzzy, semantic, and visual ranking into one stable result.
 
-**Status:** Missing. Current search is one FTS5 formula.
+**Status (re-audited):** RRF is implemented for lexical, semantic-text, visual and filename result channels in `src-tauri/src/db/hybrid.rs`; Jina reranking can reorder its candidate window. The unified `in:`, `after:`, `before:`, `~`, and `like:` query syntax is still missing.
 
-### Exact file changes
+### Remaining work
 
-1. `SnapFind/src-tauri/src/db/search.rs`
-   - Introduce `SearchChannel` and channel result `{ image_id, rank }`.
-   - Add RRF: `score(image) = Σ weight/channel/(K + rank)`.
-   - Use K=60 unless measured.
-2. `SnapFind/src-tauri/src/db/search_models.rs`
-   - Add optional channel breakdown for debug/build only.
-3. `SnapFind/src-tauri/src/db/search.rs`
-   - Unified parser for quoted phrases and operators.
-4. `SnapFind/src/lib/db/types.ts`, `SnapFind/src-tauri/src/db/search_models.rs`
-   - Preserve public `SearchQuery` compatibility.
+1. Keep `db/hybrid.rs` and the existing four-channel RRF implementation as the baseline; add rank/quality tests before changing weights.
+2. Implement the unified textual parser for the missing operators listed in the parser contract; keep it independent from SQL/FTS syntax.
+3. Preserve `SearchQuery` compatibility and distinguish stable syntax errors from a valid query that has no configured remote channel.
 
 ### Parser contract
 
-| Input | Interpretation |
-|---|---|
-| `moca network` | combined lexical terms and visual/semantic channels |
-| `"network map"` | exact phrase channel; exact phrase boost |
-| `~network diagram` | visual-only channel |
-| `like:1234` | compare visual embedding for image ID 1234 |
-| `in:notes` | source/folder prefix filter |
-| `after:2026-05` | created or modified on/after (document exact field in UI) |
-| `before:2026-06-15` | created or modified before |
+| Input               | Interpretation                                            |
+| ------------------- | --------------------------------------------------------- |
+| `moca network`      | combined lexical terms and visual/semantic channels       |
+| `"network map"`     | exact phrase channel; exact phrase boost                  |
+| `~network diagram`  | visual-only channel                                       |
+| `like:1234`         | compare visual embedding for image ID 1234                |
+| `in:notes`          | source/folder prefix filter                               |
+| `after:2026-05`     | created or modified on/after (document exact field in UI) |
+| `before:2026-06-15` | created or modified before                                |
 
 Operator rules:
 
@@ -705,21 +679,13 @@ fn rrf(weights: &[(&str, f64)], rankings: &[(&str, Vec<String>)]) -> Vec<(String
 
 **Objective:** Complete the screenshot-result interaction.
 
-**Status:** Highlighted OCR snippets and copy full/snippet text are implemented; drag-region copy is missing.
+**Status (re-audited):** Highlighted snippets, copy actions and drag-region selection/copy are implemented. Remaining work is rotated/resized-image edge-case verification.
 
-### Exact file changes
+### Remaining work
 
-1. `SnapFind/src/components/search/ResultCard.tsx`
-   - Add keyboard copy and copy status.
-   - Pass full text if no snippet.
-2. `SnapFind/src/components/image-detail/ImageDetail.tsx`
-   - Implement pointer selection overlay using OCR normalized bboxes.
-   - Use normalized `[x,y,w,h]` and translate to displayed image dimensions.
-3. `SnapFind/src-tauri/src/utils/ocr.rs` — new helper module if needed
-   - Intersect selection rectangle with OCR blocks.
-   - Return lines and preserve reading order.
-4. `SnapFind/src/tauri/events.ts`
-   - No backend IPC needed for selection; clipboard remains browser/Tauri permission boundary.
+1. Add regression tests for selection coordinates on resized and rotated image presentations.
+2. Verify OCR bounding-box availability and reading order across supported OCR engines.
+3. Keep copy behavior local and provide a clear fallback when OCR boxes are unavailable.
 
 ### Selection algorithm
 
@@ -752,33 +718,29 @@ normalized point from image bounds
 
 **Objective:** Replace backend-only settings with a comprehensive desktop settings UI.
 
-**Status:** Settings DB table and get/set IPC exist; settings UI is missing.
+**Status (re-audited):** Settings UI is implemented as one routed settings window with General, Folders, Visual, Meaning, Faces, AI, Indexing, Language and About sections. Remaining work is finishing platform-specific behaviors and verifying settings that currently persist intent only.
 
-### Exact file changes
+### Remaining work
 
-1. `SnapFind/src/components/settings/SettingsModal.tsx` — new.
-2. `SnapFind/src/components/settings/SettingsSection.tsx` — new.
-3. `SnapFind/src/App.tsx`
-   - Add settings entry point and state.
-4. `SnapFind/src-tauri/src/commands/settings.rs`
-   - Keep typed key allowlist.
-   - Add validation and reset-to-default.
-5. `SnapFind/src-tauri/src/db/migrations/006_settings_contract.sql`
-   - Optional; no new settings table needed unless typed schema is required.
+1. Use the existing `SettingsWindowHost`, `settings-windows.ts` and section components; do not add another settings modal or one window per setting.
+2. Audit controls whose backend behavior is not implemented (for example, platform autostart or placeholder handling) and label them honestly instead of persisting intent as if the behavior were active.
+3. Validate settings persistence, defaults and errors; add tests for controls that call real backend operations.
 
 ### Required settings groups
 
-| Group | Controls |
-|---|---|
-| General | Theme, language, startup, close-to-tray |
-| Folders | Add/remove roots, exclude paths, watch enabled |
-| OCR | Languages, auto-process, confidence threshold, workers |
-| Search | Visual/semantic enabled, visual-only default, date semantics |
-| Capture | Hotkey, watched folders, smart capture, screen recording permission |
-| GPU | Auto/CPU/DirectML/CUDA/MPS, model status |
-| Cache | Thumbnail size, cache location, clear/rebuild |
-| Privacy | Telemetry/crash opt-in, cloud/sync boundaries |
-| Advanced | DB location, log level, reset index |
+This table is a desired-control checklist, not proof that every control has an active backend effect. Verify the row against source before exposing it.
+
+| Group    | Controls                                                            |
+| -------- | ------------------------------------------------------------------- |
+| General  | Theme, language, startup, close-to-tray                             |
+| Folders  | Add/remove roots, exclude paths, watch enabled                      |
+| OCR      | Languages, auto-process, confidence threshold, workers              |
+| Search   | Visual/semantic enabled, visual-only default, date semantics        |
+| Capture  | Hotkey, watched folders, smart capture, screen recording permission |
+| GPU      | Auto/CPU/DirectML/CUDA/MPS, model status                            |
+| Cache    | Thumbnail size, cache location, clear/rebuild                       |
+| Privacy  | Telemetry/crash opt-in, cloud/sync boundaries                       |
+| Advanced | DB location, log level, reset index                                 |
 
 Do not expose cloud credentials or raw database file encryption passphrases in UI text/log files.
 
@@ -802,7 +764,7 @@ Do not expose cloud credentials or raw database file encryption passphrases in U
 
 **Objective:** Add index/name-only handling for OneDrive placeholder files.
 
-**Status:** Missing. The Kensaku/OneDrive behavior appears only in `docs/features.md` reference content.
+**Status:** OneDrive placeholder handling is missing. A settings preference does not prove placeholder detection or hydration; do not hydrate remote-only files.
 
 ### Exact file changes
 
@@ -838,7 +800,7 @@ Do not expose cloud credentials or raw database file encryption passphrases in U
 
 **Objective:** Separate OCR, thumbnail, embedding, and visual workers with resource limits.
 
-**Status:** OCR has one worker; no worker settings, cache metrics, or vector workers exist.
+**Status (re-audited):** OCR uses one worker; thumbnail-cache statistics and clear controls exist. Configurable OCR/vector worker pools and cache eviction/backfill policy remain missing.
 
 ### Exact file changes
 
@@ -884,7 +846,7 @@ Do not expose cloud credentials or raw database file encryption passphrases in U
 
 **Objective:** Encrypt the local database for Plus or explicit opt-in.
 
-**Status:** Missing. `encrypted` feature and passphrase apply function exist, but no SQLCipher crate/key implementation is active.
+**Status:** Local DB encryption is missing. `encrypted` is an unused Cargo feature; local storage is plain bundled SQLite and no passphrase apply function is active.
 
 ### Exact file changes
 
@@ -935,7 +897,7 @@ Never log or include the passphrase in error strings or IPC events.
 
 **Objective:** Keep future cloud work isolated behind the local-first MVP.
 
-**Status:** Deferred. `powersync_metadata` exists only as migration metadata.
+**Status (re-audited):** Device sync, billing and mobile are in the expanded roadmap but remain unimplemented; migration `003_sync.sql` is metadata, not a sync client. Supabase-backed photo gallery sharing/upload exists separately and must not be called device sync.
 
 ### Sync
 
@@ -982,7 +944,7 @@ Mobile requires separate:
 
 **Objective:** Establish reproducible verification and release evidence.
 
-**Status:** Unit tests exist; Playwright/Appium scripts are placeholders; no workflows or signing/updater configuration.
+**Status (re-audited):** Vitest unit/component tests exist; `test:e2e` and `test:mobile` are placeholders; no workflow or release-signing/updater configuration exists. Latest local TS baseline is recorded in §3; Rust checks could not run because the toolchain is absent.
 
 ### Exact file changes
 
@@ -1054,20 +1016,20 @@ console.log(report.added, report.duplicates, report.failed);
 
 - `mohit/hack` is split by the current bare-term tokenizer. It will need to be verified against actual OCR text and filename behavior.
 - Current FTS5 search treats `mohit/hack` as a term fragment and does not implement slash semantics.
-- Implemented behavior: return exact/partial text matches with `<mark>` snippets and filters.
-- Future desired behavior can include filename/source/visual channels only after an explicit parser and RRF implementation.
+- Implemented behavior: exact/partial text search, filename matching, optional Jina semantic/visual channels, RRF ranking, snippets and UI filters.
+- Future work: define an explicit parser for folder/date/visual-only/more-like-this syntax; the channels themselves already exist.
 
 ### Query examples
 
-| Query | Current behavior | Future channel |
-|---|---|---|
-| `mohit` | Prefix term match | Exact/near/semantic |
-| `"mohit hack"` | Exact phrase boost | Exact lexical |
-| `wifi password` | AND terms | Exact + semantic |
-| `~network diagram` | Not implemented | Visual-only |
-| `like:1234` | Not implemented | More-like-this visual |
-| `in:screen` | Not implemented as syntax | Folder/source prefix |
-| `after:2026-05` | Not implemented as syntax | Created/modified date filter |
+| Query               | Current behavior          | Future channel               |
+| ------------------- | ------------------------- | ---------------------------- |
+| `mohit`             | Prefix term match         | Exact/near/semantic          |
+| `"mohit hack"`      | Exact phrase boost        | Exact lexical                |
+| `wifi password`     | AND terms                 | Exact + semantic             |
+| `~network diagram`  | Not implemented           | Visual-only                  |
+| `like:1234`         | Not implemented           | More-like-this visual        |
+| `in:screen`         | Not implemented as syntax | Folder/source prefix         |
+| `after:2026-05`     | Not implemented as syntax | Created/modified date filter |
 | `before:2026-06-15` | Not implemented as syntax | Created/modified date filter |
 
 ### Smart capture
@@ -1086,60 +1048,71 @@ The watch path is intentionally not advertised as pre-save capture.
 
 ---
 
-## 8. Phase Plan and Task Checklist
+## 8. Phase Plan and Task Checklist (source-ordered, not calendar estimates)
 
-## Phase 0: Verify and measure (1-2 weeks)
+The old week-based roadmap is superseded. These items are ordered by correctness and risk for the desktop product. Do not start a lower phase while a higher-priority data-integrity or build-verification blocker remains.
 
-- [ ] Run all existing TS/Rust tests.
-- [ ] Build desktop app on Windows.
-- [ ] Add 10K-image fixture and benchmark.
-- [ ] Reclaim stuck OCR jobs.
-- [ ] Fix corrupt/unsupported image handling.
-- [ ] Record search latency and OCR accuracy.
-- [ ] Document actual Windows/macOS/Linux plugin behavior.
+### Phase 0 — Reproducible verification and release gates
 
-## Phase 1: Correct desktop UX (2-3 weeks)
+- [x] Install JS dependencies from the lockfile; run typecheck, Vitest and frontend build.
+- [ ] Run Rust formatting, `cargo check` and `cargo test` locally/on CI and resolve any failures; local toolchain is unavailable in this environment.
+- [x] Add `.github/workflows/ci.yml` for dependency audit, frontend checks and Linux Rust formatting/check/tests; verify its first GitHub run before relying on it.
+- [x] Remove the obsolete skipped `DesktopSettingsAvailability` placeholder; real settings-routing coverage exists in `src/tauri/settings-windows.test.ts`.
+- [x] Resolve the GalleryList hook warning and frontend formatting failures; direct format checks for changed Markdown pass.
+- [ ] Add representative fixtures and measured baseline for import/OCR/search; label all measurements with hardware and dataset.
 
-- [ ] Complete settings UI.
-- [ ] Add tray/search/capture window lifecycle.
-- [ ] Add incremental roots/excludes.
-- [ ] Add cache clear metrics.
-- [ ] Add drag-box copy and full-text copy.
-- [ ] Add re-index modes.
-- [ ] Add close-to-tray and start settings.
+### Phase 1 — Desktop data integrity and recovery
 
-## Phase 2: Search depth (3-5 weeks)
+- [ ] Run the new startup-recovery regression test and full Rust suite in a Rust-enabled environment; no migration was needed because `ocr_queue.started_at` already exists.
+- [ ] Verify bad/corrupt/unsupported files are isolated and do not abort a bulk import; include supported decoder extension regression tests.
+- [ ] Run the new direct-folder reconciliation unit test; exercise watcher startup, actual overflow/error retry, folder removal, rename and shutdown on supported desktop OSes. Startup scan and error/overflow-triggered reconciliation are implemented, but Rust CI/runtime verification is pending.
+- [ ] Verify EXIF orientation and oversized-image behavior before OCR; add regression fixtures.
+- [ ] Clarify index rebuild semantics in UI: current search-index rebuild is not full re-scan/re-OCR.
 
-- [ ] Add trigram and near-match.
-- [ ] Implement unified parser.
-- [ ] Add `in:`, `after:`, `before:` and quoted phrases.
-- [ ] Add candidate ranking and RRF framework.
-- [ ] Benchmark 10K and 50K images.
+### Phase 2 — Desktop UX quality and accessibility
 
-## Phase 3: AI extensions (4-8 weeks)
+- [ ] Test settings, tray, single-instance, global shortcuts and window focus/lifecycle on Windows/macOS/Linux; document OS limitations.
+- [ ] Complete keyboard and screen-reader audit; add automated accessibility checks only after tool/dependency approval.
+- [ ] Finish translation coverage for the main library and verify RTL; do not claim full localization based on the settings UI alone.
+- [ ] Add tests for thumbnail cache clear/statistics and image-region selection on resized/rotated sources.
+- [ ] Add import/watch status, recovery/error affordances where users cannot currently tell work has stalled.
 
-- [ ] Download/pin EmbeddingGemma.
-- [ ] Build text embedding table and semantic channel.
-- [ ] Download/pin CLIP.
-- [ ] Build visual embedding table and visual channel.
-- [ ] Implement CPU fallback and GPU capability display.
-- [ ] Add `~` and `like:` syntax.
+### Phase 3 — Search quality (incremental, preserving current channels)
 
-## Phase 4: Platform hardening (varies)
+- [ ] Add benchmark corpus and relevance tests for current FTS5 + Jina hybrid ranking before changing weights.
+- [ ] Specify and implement one safe query parser for quoted phrases and chosen operators (`in:`, `after:`, `before:`); do not duplicate UI filters silently.
+- [ ] Evaluate SQLite trigram support on bundled/runtime builds before adding any migration; provide a tested fallback.
+- [ ] Implement typo/near-match only with candidate verification and measured false-positive rates.
+- [ ] Preserve the existing Jina opt-in disclosure and graceful behavior when key/network/quota is unavailable.
 
-- [ ] Real SQLCipher/keychain.
-- [ ] Linux Tesseract packaging.
-- [ ] macOS/Linux capture permissions and Wayland.
-- [ ] CI for Windows/macOS/Linux.
-- [ ] Signing/notarization/updater.
+### Phase 4 — Optional local AI research (not a desktop correctness prerequisite)
 
-## Phase 5: Deferred
+- [ ] Evaluate local text/image models, license, size, CPU/runtime compatibility and update/checksum policy independently.
+- [ ] Prototype on a separate branch/feature flag only after approval of new native dependencies and any schema migration.
+- [ ] Do not describe Jina cloud ranking as offline/local inference, and do not download a model without explicit opt-in.
 
-- [ ] OneDrive placeholder policy.
-- [ ] Supabase/PowerSync sync.
-- [ ] Stripe/billing.
-- [ ] iOS/Android.
-- [ ] MCP and agent APIs.
+### Phase 5 — Privacy, encryption and cross-device sync
+
+- [ ] Threat-model local key storage, recovery, migration, backup and loss scenarios before enabling SQLCipher; document rollback and recovery behavior.
+- [ ] Select and prototype PowerSync-compatible replication only after schema ownership, conflict policy, deletion semantics, tenant isolation and data-retention decisions are reviewed.
+- [ ] Implement opt-in sync with explicit account/device consent, progress, retry/offline behavior and end-to-end tests; keep Supabase gallery sharing separate.
+- [ ] Harden gallery sharing consent, auth, RLS, data deletion and account teardown independently of device sync.
+
+### Phase 6 — Cloud OCR and paid entitlements
+
+- [ ] Define cloud OCR privacy consent, residency, retention, deletion, timeout/quota and data-processing disclosures before connecting Azure; never upload unless user explicitly opts in.
+- [ ] Add a provider-neutral OCR adapter and mocked contract tests; integrate Azure only after tenant/region/credential configuration is supplied through deployment secrets.
+- [ ] Define product tiers, billing lifecycle, tax/refund/cancellation and offline grace behavior before Stripe integration; enforce entitlements in trusted backend paths, not only frontend UI.
+- [ ] Keep tests credential-free and never commit provider keys or customer data.
+
+### Phase 7 — Mobile product flows and release engineering
+
+- [ ] Audit Tauri Android/iOS capabilities and permissions; define import, background OCR, storage, sharing and accessibility flows separately per platform.
+- [ ] Add device/emulator integration tests and platform-specific CI only after native toolchains, entitlements and signing constraints are configured.
+- [ ] Add desktop release build, signing/notarization, updater metadata, rollback and artifact provenance as a separate protected workflow.
+- [ ] Ship no mobile or signed public release until store/legal/privacy review and platform acceptance checks pass.
+
+Supabase gallery sharing is an existing separate feature; it is not sync. SQLCipher, OneDrive placeholder hydration and public signed releases have explicit security/platform prerequisites and must not be represented as complete based on a stub or UI toggle.
 
 ## Definition of Done
 
@@ -1211,41 +1184,41 @@ The SQLite CLI may not exist on every machine; use the app DB or a test connecti
 
 ### Repository-relative source paths
 
-| Area | Evidence |
-|---|---|
-| Agent and repository rules | `AGENTS.md` |
-| Project documentation index | `docs/README.md` |
-| Architecture | `docs/architecture.md` |
-| Implementation roadmap | `docs/implementation-plan.md` |
-| Product/design scope | `docs/design-plan.md` |
-| Search contract | `docs/search-subsystem.md` |
-| Database design | `docs/database-plan.md`, `docs/database.md` |
-| OCR | `docs/ocr.md` |
-| Capture/smart screenshot | `docs/feature-screenshot-suggestions.md` |
-| Reference competitor comparison | `docs/features.md` |
-| Sync boundary | `docs/sync.md` |
-| Testing | `docs/testing-plan.md` |
-| Deployment | `docs/deployment-plan.md` |
-| Security | `docs/security-plan.md` |
-| NPM manifest | `SnapFind/package.json` |
-| Rust manifest | `SnapFind/src-tauri/Cargo.toml` |
-| Tauri setup/IPC registration | `SnapFind/src-tauri/src/lib.rs` |
-| App shell | `SnapFind/src/App.tsx` |
-| Typed commands | `SnapFind/src/tauri/commands.ts` |
-| Search implementation | `SnapFind/src-tauri/src/db/search.rs` |
-| Search types | `SnapFind/src-tauri/src/db/search_models.rs` |
-| Folder import | `SnapFind/src-tauri/src/commands/images.rs` |
-| DB queries | `SnapFind/src-tauri/src/db/queries.rs` |
-| OCR queue | `SnapFind/src-tauri/src/ocr/orchestrator.rs` |
-| OCR platform adapter | `SnapFind/src-tauri/src/ocr/on_device.rs` |
-| Smart capture | `SnapFind/src-tauri/src/capture/smart.rs` |
-| Watcher | `SnapFind/src-tauri/src/capture/watcher.rs` |
-| Capture UI | `SnapFind/src/components/capture/CaptureModal.tsx`, `SuggestionToast.tsx` |
-| Search UI | `SnapFind/src/components/search/SearchBar.tsx`, `SearchResults.tsx`, `ResultCard.tsx`, `HighlightText.tsx` |
-| Image detail | `SnapFind/src/components/image-detail/ImageDetail.tsx` |
-| SQL migrations | `SnapFind/src-tauri/src/db/migrations/001_core.sql`, `002_tags.sql`, `003_sync.sql` |
-| Tauri config | `SnapFind/src-tauri/tauri.conf.json` |
-| Tauri capabilities | `SnapFind/src-tauri/capabilities/default.json` |
+| Area                            | Evidence                                                                                                   |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Agent and repository rules      | `AGENTS.md`                                                                                                |
+| Project documentation index     | `docs/README.md`                                                                                           |
+| Architecture                    | `docs/architecture.md`                                                                                     |
+| Implementation roadmap          | `docs/implementation-plan.md`                                                                              |
+| Product/design scope            | `docs/design-plan.md`                                                                                      |
+| Search contract                 | `docs/search-subsystem.md`                                                                                 |
+| Database design                 | `docs/database-plan.md`, `docs/database.md`                                                                |
+| OCR                             | `docs/ocr.md`                                                                                              |
+| Capture/smart screenshot        | `docs/feature-screenshot-suggestions.md`                                                                   |
+| Reference competitor comparison | `docs/features.md`                                                                                         |
+| Sync boundary                   | `docs/sync.md`                                                                                             |
+| Testing                         | `docs/testing-plan.md`                                                                                     |
+| Deployment                      | `docs/deployment-plan.md`                                                                                  |
+| Security                        | `docs/security-plan.md`                                                                                    |
+| NPM manifest                    | `SnapFind/package.json`                                                                                    |
+| Rust manifest                   | `SnapFind/src-tauri/Cargo.toml`                                                                            |
+| Tauri setup/IPC registration    | `SnapFind/src-tauri/src/lib.rs`                                                                            |
+| App shell                       | `SnapFind/src/App.tsx`                                                                                     |
+| Typed commands                  | `SnapFind/src/tauri/commands.ts`                                                                           |
+| Search implementation           | `SnapFind/src-tauri/src/db/search.rs`                                                                      |
+| Search types                    | `SnapFind/src-tauri/src/db/search_models.rs`                                                               |
+| Folder import                   | `SnapFind/src-tauri/src/commands/images.rs`                                                                |
+| DB queries                      | `SnapFind/src-tauri/src/db/queries.rs`                                                                     |
+| OCR queue                       | `SnapFind/src-tauri/src/ocr/orchestrator.rs`                                                               |
+| OCR platform adapter            | `SnapFind/src-tauri/src/ocr/on_device.rs`                                                                  |
+| Smart capture                   | `SnapFind/src-tauri/src/capture/smart.rs`                                                                  |
+| Watcher                         | `SnapFind/src-tauri/src/capture/watcher.rs`                                                                |
+| Capture UI                      | `SnapFind/src/components/capture/CaptureModal.tsx`, `SuggestionToast.tsx`                                  |
+| Search UI                       | `SnapFind/src/components/search/SearchBar.tsx`, `SearchResults.tsx`, `ResultCard.tsx`, `HighlightText.tsx` |
+| Image detail                    | `SnapFind/src/components/image-detail/ImageDetail.tsx`                                                     |
+| SQL migrations                  | `SnapFind/src-tauri/src/db/migrations/001_core.sql`, `002_tags.sql`, `003_sync.sql`                        |
+| Tauri config                    | `SnapFind/src-tauri/tauri.conf.json`                                                                       |
+| Tauri capabilities              | `SnapFind/src-tauri/capabilities/default.json`                                                             |
 
 ### Reference-only external repository evidence
 
@@ -1262,13 +1235,13 @@ The following are cited only because `docs/features.md` mentions them; no source
 
 ### Git evidence
 
-| Commit | Evidence |
-|---|---|
-| `224e2549dd9e7b62e8d72eed481c8f6a1528253d` | UI component foundation commit |
-| `e874af5a339a45a2a3da598161d6812fdd5c50b3` | UI components commit |
+| Commit                                     | Evidence                                      |
+| ------------------------------------------ | --------------------------------------------- |
+| `224e2549dd9e7b62e8d72eed481c8f6a1528253d` | UI component foundation commit                |
+| `e874af5a339a45a2a3da598161d6812fdd5c50b3` | UI components commit                          |
 | `22f9d73f985d7136ffa9ccdf61d42a5e023055c3` | Screenshot filename-suggestion implementation |
-| `5636a6c68baa63347ea07d1e86bdb5382f0754ea` | Capture modal/suggestion refactor |
-| `ebbe54856722dabdcd9d0aace44c88430a5521e6` | Folder import/listing/OCR integration |
-| `32cff775a30c7a500b6db0ef2656d25ba56071ce` | Support/sync/testing documentation |
+| `5636a6c68baa63347ea07d1e86bdb5382f0754ea` | Capture modal/suggestion refactor             |
+| `ebbe54856722dabdcd9d0aace44c88430a5521e6` | Folder import/listing/OCR integration         |
+| `32cff775a30c7a500b6db0ef2656d25ba56071ce` | Support/sync/testing documentation            |
 
 No source evidence in the repository confirms third-party UI/code copying. The external projects named in `docs/features.md` remain reference-only until source imports or licensing evidence are added to SnapFind itself.

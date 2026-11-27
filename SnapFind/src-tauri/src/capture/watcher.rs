@@ -97,7 +97,10 @@ fn run_watcher(app: AppHandle, db: DbState, state: CaptureState, folders: Vec<Pa
         "filesystem watcher started"
     );
 
-    debounce_loop(rx, &app, &db, &state);
+    // Register watches before the initial scan so files created during startup
+    // are observed by either the scan or the queued native events.
+    rescan_watched_folders(&app, &db, &state, &folders);
+    debounce_loop(rx, &app, &db, &state, &folders);
 }
 
 fn debounce_loop(
@@ -105,6 +108,7 @@ fn debounce_loop(
     app: &AppHandle,
     db: &DbState,
     state: &CaptureState,
+    folders: &[PathBuf],
 ) {
     loop {
         // Block for the first event, then drain any that queued up behind it.
@@ -116,25 +120,85 @@ fn debounce_loop(
             }
         };
         let mut pending: Vec<PathBuf> = Vec::new();
-        let push = |res: notify::Result<Event>, pending: &mut Vec<PathBuf>| match res {
-            Ok(event) => collect_paths(&event, pending),
-            Err(err) => tracing::debug!("watcher event error: {err}"),
-        };
-        push(first, &mut pending);
+        let mut rescan_required = false;
+        collect_event_result(first, &mut pending, &mut rescan_required);
+        if pending.len() >= MAX_PENDING_EVENTS {
+            rescan_required = true;
+        }
         while let Ok(res) = rx.try_recv() {
-            push(res, &mut pending);
+            collect_event_result(res, &mut pending, &mut rescan_required);
             if pending.len() >= MAX_PENDING_EVENTS {
+                // A bounded batch may not include every path in a native event;
+                // reconcile the watched roots after processing it.
+                rescan_required = true;
                 break;
             }
         }
-        if pending.is_empty() {
-            continue;
+        if !pending.is_empty() {
+            // Debounce: let the file finish writing before touching it.
+            std::thread::sleep(Duration::from_millis(DEBOUNCE_MS));
+            handle_batch(app, db, state, pending);
         }
-
-        // Debounce: let the file finish writing before touching it.
-        std::thread::sleep(Duration::from_millis(DEBOUNCE_MS));
-        handle_batch(app, db, state, std::mem::take(&mut pending));
+        if rescan_required {
+            rescan_watched_folders(app, db, state, folders);
+        }
     }
+}
+
+fn collect_event_result(
+    result: notify::Result<Event>,
+    pending: &mut Vec<PathBuf>,
+    rescan_required: &mut bool,
+) {
+    match result {
+        Ok(event) => {
+            // Backends use `Other` for events that cannot be represented as a
+            // specific create/modify operation, including rescan/overflow
+            // notifications. Reconcile the roots rather than silently losing
+            // changes from a full native event queue.
+            if matches!(&event.kind, EventKind::Other) {
+                *rescan_required = true;
+            }
+            collect_paths(&event, pending);
+        }
+        Err(err) => {
+            tracing::warn!("filesystem watcher reported an error; reconciling roots: {err}");
+            *rescan_required = true;
+        }
+    }
+}
+
+/// Reconcile directly watched folders after startup or a backend overflow.
+/// The watcher itself is non-recursive, so this intentionally scans one level;
+/// `handle_new_file` performs the same path/hash deduplication as native events.
+fn rescan_watched_folders(
+    app: &AppHandle,
+    db: &DbState,
+    state: &CaptureState,
+    folders: &[PathBuf],
+) {
+    handle_batch(app, db, state, direct_files_in(folders));
+}
+
+fn direct_files_in(folders: &[PathBuf]) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    for folder in folders {
+        let entries = match std::fs::read_dir(folder) {
+            Ok(entries) => entries,
+            Err(err) => {
+                tracing::warn!("cannot reconcile watched folder {}: {err}", folder.display());
+                continue;
+            }
+        };
+        for entry in entries {
+            match entry {
+                Ok(entry) if entry.path().is_file() => paths.push(entry.path()),
+                Ok(_) => {}
+                Err(err) => tracing::warn!("cannot read an entry in {}: {err}", folder.display()),
+            }
+        }
+    }
+    paths
 }
 
 fn collect_paths(event: &Event, out: &mut Vec<PathBuf>) {
@@ -280,4 +344,32 @@ fn handle_new_file(
     state.track(request.clone());
     emit_if_active(app, state, &request);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::direct_files_in;
+
+    #[test]
+    fn reconciliation_scans_only_direct_files_in_watched_roots() {
+        let root = std::env::temp_dir().join(format!(
+            "snapfind-watch-reconcile-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let nested = root.join("nested");
+        std::fs::create_dir_all(&nested).unwrap();
+        let direct_file = root.join("direct.png");
+        let nested_file = nested.join("nested.png");
+        std::fs::write(&direct_file, b"image").unwrap();
+        std::fs::write(&nested_file, b"image").unwrap();
+
+        let files = direct_files_in(std::slice::from_ref(&root));
+        assert_eq!(files, vec![direct_file]);
+
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

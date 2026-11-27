@@ -200,8 +200,20 @@ describe('face search state', () => {
 
   it('downloads the models and reports progress from the Rust event', async () => {
     cmdDownloadFaceModels.mockImplementation(async () => {
-      progressHandler({ kind: 'recognizer', downloaded: 500, total: 1000, done: false, error: null });
-      progressHandler({ kind: 'recognizer', downloaded: 1000, total: 1000, done: true, error: null });
+      progressHandler({
+        kind: 'recognizer',
+        downloaded: 500,
+        total: 1000,
+        done: false,
+        error: null,
+      });
+      progressHandler({
+        kind: 'recognizer',
+        downloaded: 1000,
+        total: 1000,
+        done: true,
+        error: null,
+      });
       return modelsReady;
     });
 
@@ -297,7 +309,13 @@ describe('face search state', () => {
         done: true,
         error: null,
       });
-      progressHandler({ kind: 'recognizer', downloaded: 500, total: 1_000, done: false, error: null });
+      progressHandler({
+        kind: 'recognizer',
+        downloaded: 500,
+        total: 1_000,
+        done: false,
+        error: null,
+      });
       halfwayProgress = faces$.models.progress.get();
       return modelsReady;
     });
@@ -305,8 +323,7 @@ describe('face search state', () => {
     await downloadFaceModels();
     // ArcFace half way carries the finished SCRFD file, so the bar does not jump
     // back to ~0 % for the second file.
-    const halfway =
-      (16_923_827 + 500) / (16_923_827 + 174_383_860);
+    const halfway = (16_923_827 + 500) / (16_923_827 + 174_383_860);
     expect(halfwayProgress).toBeCloseTo(halfway, 3);
     expect(faces$.models.progress.get()).toBe(1);
   });

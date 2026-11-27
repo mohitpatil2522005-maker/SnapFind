@@ -2,9 +2,11 @@
 title: Support & FAQ Operations Plan
 description: Support principles, issue taxonomy, FAQ, in-app help routing, diagnostics, metrics, and test checklist.
 status: planned
-last_updated: 2026-11-21
+last_updated: 2026-11-27
 tags: [support, faq, diagnostics, SLA]
 ---
+
+> **Draft; not a published FAQ.** Verify every answer against `plan.md` and current UI before publishing. Billing, device sync, Azure cloud OCR and mobile are deferred; local SQLite is plaintext; Jina ranking and Supabase gallery sharing are optional network features.
 
 ## Table of contents
 
@@ -44,13 +46,13 @@ GitHub Issues (public bugs, no user data).
 
 ## 2. Issue taxonomy
 
-| Label | Meaning | SLA |
-|-------|---------|-----|
-| `critical` | Crash, data loss, sync corruption | acknowledge 1 h, fix/hotfix 24 h |
-| `high` | Core feature broken (search/OCR/import) | acknowledge 4 h |
-| `medium` | Degraded behavior with workaround | next release |
-| `low` | Cosmetic / feature request | backlog |
-| `question` | How-to / billing / privacy | 1 business day |
+| Label      | Meaning                                 | SLA                              |
+| ---------- | --------------------------------------- | -------------------------------- |
+| `critical` | Crash, data loss, sync corruption       | acknowledge 1 h, fix/hotfix 24 h |
+| `high`     | Core feature broken (search/OCR/import) | acknowledge 4 h                  |
+| `medium`   | Degraded behavior with workaround       | next release                     |
+| `low`      | Cosmetic / feature request              | backlog                          |
+| `question` | How-to / billing / privacy              | 1 business day                   |
 
 Escalation path: support → triage owner → engineering on-call
 (`deployment-plan.md` §On-Call Rotation).
@@ -78,18 +80,18 @@ We'll take it from there.
 
 ## 4. FAQ (launch set)
 
-| Question | Answer summary |
-|----------|----------------|
-| Does SnapFind upload my images? | No. OCR is on-device; sync and cloud OCR are opt-in. |
-| Where is the index stored? | Encrypted SQLite in the app data dir; key in OS keychain. |
-| Why can't I find a word? | Check OCR confidence threshold and filters; re-run OCR on that image. |
-| Free tier limit? | 1,000 images; Plus and Pro raise/remove it. |
-| How do I sync two devices? | Settings → Sync → Add Device → scan QR on the second device. |
-| Can I use it offline? | Yes — all core features work without a network. |
-| Hindi text? | Supported on Windows/macOS/iOS/Android; Linux needs `hi.traineddata`. |
-| How do I delete everything? | Settings → Advanced → Reset index (keeps originals untouched). |
-| Is handwriting supported? | Plus/Pro only; not in the initial release. |
-| What happens to deleted images? | Soft-deleted for 30 days (sync tombstones), then purged. |
+| Question                        | Answer summary                                                                                                                               |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does SnapFind upload my images? | Local OCR/indexing stays on-device. Opt-in Jina ranking can send OCR text and/or image previews; Supabase sharing uploads photos you select. |
+| Where is the index stored?      | In the local app-data SQLite DB; it is not SQLCipher-encrypted today.                                                                        |
+| Why can't I find a word?        | Check OCR status and filters; re-run OCR on that image if needed.                                                                            |
+| Free tier limit?                | Not enforced; billing and entitlements are deferred.                                                                                         |
+| How do I sync two devices?      | Device sync is not available.                                                                                                                |
+| Can I use it offline?           | Local indexing and lexical search work offline; remote Jina ranking and gallery sharing require network access.                              |
+| Hindi text?                     | UI catalogs include Hindi; OCR language support depends on the installed OCR engine/platform.                                                |
+| How do I delete everything?     | Use the controls currently available in Settings; verify exact deletion behavior before support guidance.                                    |
+| Is handwriting supported?       | No product tier or handwriting guarantee is implemented.                                                                                     |
+| What happens to deleted images? | Verify current soft-delete and file-retention behavior; no 30-day purge guarantee is implemented.                                            |
 
 Keep the canonical FAQ in the docs site; this table is the source list.
 
@@ -99,13 +101,13 @@ Keep the canonical FAQ in the docs site; this table is the source list.
 
 ## 5. In-app help routing
 
-| Screen | Help link target |
-|--------|------------------|
+| Screen             | Help link target                          |
+| ------------------ | ----------------------------------------- |
 | Onboarding privacy | `security-plan.md` summary + FAQ "upload" |
-| Search empty state | FAQ "why can't I find a word" |
-| OCR queue failed | FAQ "confidence threshold" + retry button |
-| Sync error | FAQ "sync two devices" + `sync.md` |
-| Settings → Account | billing FAQ + support email |
+| Search empty state | FAQ "why can't I find a word"             |
+| OCR queue failed   | FAQ "confidence threshold" + retry button |
+| Sync error         | FAQ "sync two devices" + `sync.md`        |
+| Settings → Account | billing FAQ + support email               |
 
 > **Status:** In-app Help links not implemented yet.
 
@@ -125,13 +127,13 @@ Keep the canonical FAQ in the docs site; this table is the source list.
 
 ## 7. Metrics
 
-| Metric | Target |
-|--------|--------|
-| First response time | <4 h business hours (deployment-plan target) |
-| Critical acknowledged | <1 h |
-| FAQ deflection | ≥50% of "how-to" tickets resolved without reply |
-| Reopen rate | <10% |
-| CSAT (optional) | ≥4/5 |
+| Metric                | Target                                          |
+| --------------------- | ----------------------------------------------- |
+| First response time   | <4 h business hours (deployment-plan target)    |
+| Critical acknowledged | <1 h                                            |
+| FAQ deflection        | ≥50% of "how-to" tickets resolved without reply |
+| Reopen rate           | <10%                                            |
+| CSAT (optional)       | ≥4/5                                            |
 
 ---
 
@@ -147,13 +149,13 @@ Keep the canonical FAQ in the docs site; this table is the source list.
 
 ## 9. Status
 
-| Item | State | Notes |
-|------|-------|-------|
-| FAQ content | 📐 defined here | not published |
-| Support email / Discord | ⬜ | launch checklist (`implementation-plan.md`) |
-| In-app Help links | ⬜ | not implemented |
-| Diagnostics export | ⬜ | planned for Privacy/Advanced settings |
-| Ticket tracker labels | ⬜ | not configured |
+| Item                    | State           | Notes                                       |
+| ----------------------- | --------------- | ------------------------------------------- |
+| FAQ content             | 📐 defined here | not published                               |
+| Support email / Discord | ⬜              | launch checklist (`implementation-plan.md`) |
+| In-app Help links       | ⬜              | not implemented                             |
+| Diagnostics export      | ⬜              | planned for Privacy/Advanced settings       |
+| Ticket tracker labels   | ⬜              | not configured                              |
 
 Legend: 📐 designed only · ⬜ not started.
 
@@ -161,11 +163,11 @@ Legend: 📐 designed only · ⬜ not started.
 
 ## 10. Related documents
 
-| Topic | File |
-|-------|------|
+| Topic            | File                                    |
+| ---------------- | --------------------------------------- |
 | Launch checklist | `docs/implementation-plan.md` (Week 12) |
-| Privacy rules | `docs/security-plan.md` |
-| On-call rotation | `docs/deployment-plan.md` |
-| Metrics/alerts | `docs/observability-plan.md` |
-| Onboarding copy | `docs/onboarding-plan.md` |
-| Sync errors | `docs/sync.md` |
+| Privacy rules    | `docs/security-plan.md`                 |
+| On-call rotation | `docs/deployment-plan.md`               |
+| Metrics/alerts   | `docs/observability-plan.md`            |
+| Onboarding copy  | `docs/onboarding-plan.md`               |
+| Sync errors      | `docs/sync.md`                          |

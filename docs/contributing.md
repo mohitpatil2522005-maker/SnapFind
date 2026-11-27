@@ -2,7 +2,7 @@
 title: "Contributing — Setup, Conventions & Review"
 description: "Contributor walkthrough: dev setup, conventions, branching, commits, and PR review"
 status: partial
-last_updated: 2026-11-21
+last_updated: 2026-11-27
 tags: [contributing, setup, conventions]
 ---
 
@@ -28,16 +28,16 @@ tags: [contributing, setup, conventions]
 
 ## 1. Prerequisites
 
-| Tool | Version | Notes |
-|------|---------|-------|
-| Node.js | 20 LTS+ | `npm ci` uses the committed lockfile |
-| Rust | 1.77+ (MSRV) | `rustup` recommended; edition 2024 target |
-| Tauri CLI | 2.x | `npm run tauri` (installed as dev dep) |
-| Windows | VS Build Tools (C++) or GNU toolchain | required for linking |
-| macOS | Xcode command-line tools | plus CocoaPods for iOS |
-| Linux | `webkit2gtk-4.1`, `libayatana-appindicator3` | distro packages |
-| Android | Android SDK, JDK 17 | `npm run tauri android dev` |
-| iOS | macOS + Xcode 15+ | `npm run tauri ios dev` |
+| Tool      | Version                                      | Notes                                     |
+| --------- | -------------------------------------------- | ----------------------------------------- |
+| Node.js   | 20 LTS+                                      | `npm ci` uses the committed lockfile      |
+| Rust      | 1.77+ (MSRV)                                 | `rustup` recommended; edition 2024 target |
+| Tauri CLI | 2.x                                          | `npm run tauri` (installed as dev dep)    |
+| Windows   | VS Build Tools (C++) or GNU toolchain        | required for linking                      |
+| macOS     | Xcode command-line tools                     | plus CocoaPods for iOS                    |
+| Linux     | `webkit2gtk-4.1`, `libayatana-appindicator3` | distro packages                           |
+| Android   | Android SDK, JDK 17                          | `npm run tauri android dev`               |
+| iOS       | macOS + Xcode 15+                            | `npm run tauri ios dev`                   |
 
 ---
 
@@ -61,8 +61,7 @@ npm run test                         # Vitest + RTL
 npm run tauri build                   # release bundle (before release tags)
 ```
 
-The standalone UI prototype lives in `../web-ui/` and has its own `npm install`
-and `npm run dev` (see `../web-ui/README.md`).
+The old standalone `web-ui/` prototype is not part of the current checkout. Work only in the shipped Tauri app under `../SnapFind/`.
 
 ---
 
@@ -71,15 +70,14 @@ and `npm run dev` (see `../web-ui/README.md`).
 ```text
 ../SnapFind/src/             React 19 + TypeScript webview
   components/                ui/, image-grid/, image-detail/, search/, settings/, onboarding/
-  hooks/                     use-images, use-ocr, use-search, use-sync
+  hooks/                     use-images, use-ocr, use-search, feature hooks
   lib/                       db/, ocr/, sync/, utils/, errors.ts
   state/                     Legend-State observables
   tauri/                     commands.ts (invoke), events.ts (listen)
 ../SnapFind/src-tauri/src/   Rust core (commands, db, ocr, utils)
-../SnapFind/src-tauri/src/db/migrations/  SQL migrations (001, 002, 003)
-(no `supabase/` yet — PowerSync + Supabase sync is deferred)
-./                          plans and references (this directory; start at ./README.md)
-../SnapFind/web-ui/          standalone Next.js UI prototype (shadcn-studio patterns)
+../SnapFind/src-tauri/src/db/migrations/  SQL migrations 001–006 (CURRENT_VERSION = 6)
+../supabase/                 gallery-sharing schema/functions; not device sync
+./                          plans and references (start at ./README.md)
 ```
 
 ---
@@ -87,6 +85,7 @@ and `npm run dev` (see `../web-ui/README.md`).
 ## 4. Conventions
 
 ### Frontend
+
 - Functional components, TypeScript strict, colocated `*.test.tsx`.
 - State via Legend-State (`observable`, `computed`, `synced`).
 - Styling via Tailwind + Radix primitives; no inline styles in the Tauri app.
@@ -94,12 +93,14 @@ and `npm run dev` (see `../web-ui/README.md`).
 - Wire format is camelCase; errors are `AppError` with stable codes.
 
 ### Backend
+
 - Edition 2024 target; `anyhow::Result` internally, `thiserror` for IPC errors.
 - `#[tauri::command]` functions are thin: validate → delegate → map error.
 - All SQL lives in `../SnapFind/src-tauri/src/db/queries.rs` or `../SnapFind/src-tauri/src/db/search.rs`, never in commands.
 - Logging: `tracing`; `info!` for user-visible, `debug!` for diagnostics.
 
 ### Database
+
 - Schema changes require a new sequential migration file and review.
 - FTS5 triggers are owned by migrations — never edit them ad hoc.
 - Timestamps are Unix milliseconds; soft deletes use `is_deleted/deleted_at`.
@@ -118,14 +119,14 @@ and `npm run dev` (see `../web-ui/README.md`).
 
 ### Add a migration
 
-1. Create `../SnapFind/src-tauri/src/db/migrations/004_<name>.sql`.
+1. Create the next sequential migration (`007_<name>.sql` at current schema version 6).
 2. Bump `CURRENT_VERSION` in `../SnapFind/src-tauri/src/db/migrations.rs` and add a guarded block.
-3. Document the change in `./database-plan.md`.
+3. Update `./database.md` and `./plan.md`; `database-plan.md` is a historical v3 design baseline.
 4. Test fresh DB, 1→N upgrade, and rollback policy (downgrades unsupported).
 
 ### Add a UI component (shadcn copy-in style)
 
-1. Copy the primitive into `../SnapFind/src/components/ui/` (or `../web-ui/src/components/ui/`).
+1. Copy the primitive into `../SnapFind/src/components/ui/`.
 2. Keep CVA variants and `cn()` from `@/lib/utils`.
 3. Ensure labels, focus states, and `aria-*` attributes (`./accessibility-plan.md`).
 4. Add a colocated test with one default and one edge-case render.
@@ -154,25 +155,25 @@ and `npm run dev` (see `../web-ui/README.md`).
 
 ## 7. Debugging
 
-| Symptom | First check |
-|---------|-------------|
-| `invoke()` returns `undefined` | command registered in `generate_handler!`? args camelCase? |
-| Search returns nothing | FTS5 triggers present? `ocr_results` row written? |
-| Hydration mismatch | N/A — no SSR; check date/random values in state |
-| Rust linker error on Windows | MSVC Build Tools or GNU toolchain installed |
-| OCR events missing | `ocr-progress` listener in `../SnapFind/src/tauri/events.ts`; worker running? |
+| Symptom                        | First check                                                                   |
+| ------------------------------ | ----------------------------------------------------------------------------- |
+| `invoke()` returns `undefined` | command registered in `generate_handler!`? args camelCase?                    |
+| Search returns nothing         | FTS5 triggers present? `ocr_results` row written?                             |
+| Hydration mismatch             | N/A — no SSR; check date/random values in state                               |
+| Rust linker error on Windows   | MSVC Build Tools or GNU toolchain installed                                   |
+| OCR events missing             | `ocr-progress` listener in `../SnapFind/src/tauri/events.ts`; worker running? |
 
 ---
 
 ## 8. Implementation status (snapshot)
 
-| Item | State | Notes |
-|------|-------|-------|
-| `AGENTS.md` conventions | [x] | authoritative |
-| CI workflow (lint/typecheck/test/build) | [ ] | planned in Week 0 `./implementation-plan.md` — not yet present |
-| Conventional commit automation | [ ] | not configured |
-| PR template | [ ] | not created |
-| `web-ui/` prototype conventions | [x] | see `../web-ui/README.md` |
+| Item                                       | State | Notes                                                                                                                                                                    |
+| ------------------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AGENTS.md` conventions                    | [x]   | authoritative                                                                                                                                                            |
+| CI workflow (frontend + Linux Rust checks) | [x]   | `.github/workflows/ci.yml` runs audit, lint, formatting, typecheck, tests, build, `cargo fmt`, `cargo check` and `cargo test`; first GitHub run still needs verification |
+| Conventional commit automation             | [ ]   | not configured                                                                                                                                                           |
+| PR template                                | [ ]   | not created                                                                                                                                                              |
+| `web-ui/` prototype conventions            | N/A   | old prototype is not tracked in the current checkout                                                                                                                     |
 
 Legend: [x] done · [ ] not done.
 
@@ -180,11 +181,11 @@ Legend: [x] done · [ ] not done.
 
 ## 9. Related documents
 
-| Topic | File |
-|-------|------|
-| Authoritative rules | `../AGENTS.md` |
-| Project index | `./README.md` |
-| Architecture | `./architecture.md` |
-| Database quick reference | `./database.md` |
-| Testing | `./testing-plan.md` |
-| Release process | `./deployment-plan.md` |
+| Topic                    | File                   |
+| ------------------------ | ---------------------- |
+| Authoritative rules      | `../AGENTS.md`         |
+| Project index            | `./README.md`          |
+| Architecture             | `./architecture.md`    |
+| Database quick reference | `./database.md`        |
+| Testing                  | `./testing-plan.md`    |
+| Release process          | `./deployment-plan.md` |

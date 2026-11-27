@@ -2,7 +2,7 @@
 title: Internationalization Plan — en, hi
 description: UI localization strategy, i18next setup, date/number formatting, OCR language mapping, typography, and translation workflow.
 status: planned
-last_updated: 2026-11-21
+last_updated: 2026-11-27
 tags: [i18n, localization, hindi, translation]
 ---
 
@@ -31,11 +31,11 @@ tags: [i18n, localization, hindi, translation]
 
 ## 1. Scope & locales
 
-| Phase | Locales | Notes |
-|-------|---------|-------|
-| Launch | `en`, `hi` | Hindi is a core target user segment (`design-plan.md`) |
-| Post-launch | `es`, `fr`, `de`, `ja`, `zh` | Community translations |
-| Later | `ar`, `he` | RTL requires layout audit first |
+| Phase       | Locales                      | Notes                                                  |
+| ----------- | ---------------------------- | ------------------------------------------------------ |
+| Launch      | `en`, `hi`                   | Hindi is a core target user segment (`design-plan.md`) |
+| Post-launch | `es`, `fr`, `de`, `ja`, `zh` | Community translations                                 |
+| Later       | `ar`, `he`                   | RTL requires layout audit first                        |
 
 **Non-goals**: translating OCR output (engines return text in the detected
 language); visual/semantic search; changing tier pricing by locale.
@@ -48,15 +48,15 @@ language); visual/semantic search; changing tier pricing by locale.
 
 ```ts
 // src/lib/i18n/index.ts
-import i18n from 'i18next'
-import { initReactI18next } from 'react-i18next'
+import i18n from "i18next";
+import { initReactI18next } from "react-i18next";
 
 i18n.use(initReactI18next).init({
-  lng: 'en',
-  fallbackLng: 'en',
+  lng: "en",
+  fallbackLng: "en",
   interpolation: { escapeValue: false },
-  resources: { en: { translation: {} }, hi: { translation: {} } }
-})
+  resources: { en: { translation: {} }, hi: { translation: {} } },
+});
 ```
 
 - `react-i18next` in the webview; language persisted in the `settings` table
@@ -73,12 +73,12 @@ i18n.use(initReactI18next).init({
 
 ## 3. Date, number & currency formatting
 
-| Data | Formatter | Example |
-|------|-----------|---------|
-| Image dates | `Intl.DateTimeFormat(locale, { dateStyle: 'medium' })` | `18 Nov 2026` / `१८ नवंबर २०२६` |
-| Relative time | `Intl.RelativeTimeFormat` | "2 days ago" / "2 दिन पहले" |
-| Numbers | `Intl.NumberFormat(locale)` | `1,248` / `१,२४८` |
-| Prices | `Intl.NumberFormat(locale, { style: 'currency', currency: 'INR' })` | `₹299` |
+| Data          | Formatter                                                           | Example                        |
+| ------------- | ------------------------------------------------------------------- | ------------------------------ |
+| Image dates   | `Intl.DateTimeFormat(locale, { dateStyle: 'medium' })`              | `18 Nov 2026` / `१८ नवंबर २०२६` |
+| Relative time | `Intl.RelativeTimeFormat`                                           | "2 days ago" / "2 दिन पहले"     |
+| Numbers       | `Intl.NumberFormat(locale)`                                         | `1,248` / `१,२४८`              |
+| Prices        | `Intl.NumberFormat(locale, { style: 'currency', currency: 'INR' })` | `₹299`                         |
 
 Timestamps remain Unix milliseconds in the DB and over IPC; formatting happens
 only in the renderer. Never format on the Rust side.
@@ -90,12 +90,12 @@ only in the renderer. Never format on the Rust side.
 UI locale is independent of OCR languages. The `ocr_languages` setting is a
 JSON array of engine tags (`["en", "hi"]`) — see `ocr.md`.
 
-| UI locale | Suggested default OCR languages | Engine notes |
-|-----------|---------------------------------|--------------|
-| `en` | `["en"]` | all platforms |
-| `hi` | `["en", "hi"]` | Windows OCR, Apple Vision, ML Kit Devanagari |
-| `es`/`fr`/`de` | `["en", "<locale>"]` | engine-dependent; fall back to `en` |
-| `ja`/`zh` | `["en", "<locale>"]` | ML Kit script modules required on Android |
+| UI locale      | Suggested default OCR languages | Engine notes                                 |
+| -------------- | ------------------------------- | -------------------------------------------- |
+| `en`           | `["en"]`                        | all platforms                                |
+| `hi`           | `["en", "hi"]`                  | Windows OCR, Apple Vision, ML Kit Devanagari |
+| `es`/`fr`/`de` | `["en", "<locale>"]`            | engine-dependent; fall back to `en`          |
+| `ja`/`zh`      | `["en", "<locale>"]`            | ML Kit script modules required on Android    |
 
 Changing the UI locale must not silently change OCR languages; show a Settings
 hint when the suggested languages are not installed.
@@ -148,25 +148,25 @@ extract keys (i18next parser) → en/source.json
 
 ## 8. Example strings
 
-| Key | English | Hindi |
-|-----|---------|-------|
-| `search.bar.placeholder` | Search the text inside your images… | अपनी छवियों के भीतर का टेक्स्ट खोजें… |
-| `onboarding.privacy.body` | Your images never leave this device. | आपकी छवियाँ इस डिवाइस से कभी बाहर नहीं जातीं। |
-| `library.stats.indexed` | Images indexed | अनुक्रमित छवियाँ |
-| `settings.ocr.confidenceLabel` | Confidence threshold | विश्वास सीमा |
+| Key                            | English                                                                                              | Hindi                                                                                           |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `search.bar.placeholder`       | Search the text inside your images…                                                                  | अपनी छवियों के भीतर का टेक्स्ट खोजें…                                                                  |
+| `onboarding.privacy.body`      | Your library stays on this device by default; optional remote features may send the data you choose. | आपकी लाइब्रेरी डिफ़ॉल्ट रूप से इसी डिवाइस पर रहती है; वैकल्पिक ऑनलाइन सुविधाएँ आपके चुने हुए डेटा को भेज सकती हैं। |
+| `library.stats.indexed`        | Images indexed                                                                                       | अनुक्रमित छवियाँ                                                                                   |
+| `settings.ocr.confidenceLabel` | Confidence threshold                                                                                 | विश्वास सीमा                                                                                     |
 
 ---
 
 ## 9. Implementation status (snapshot)
 
-| Item | State | Notes |
-|------|-------|-------|
-| `i18next` / `react-i18next` deps | ⬜ | not added |
-| `language` setting key | ✅ | defined in `002_tags.sql` |
-| `en` / `hi` resource bundles | ⬜ | not created |
-| Intl date/number helpers | 🟡 | `web-ui` uses `Intl` ad hoc |
-| Devanagari font loading | ⬜ | not configured |
-| Pseudo-locale CI check | ⬜ | not configured |
+| Item                             | State | Notes                       |
+| -------------------------------- | ----- | --------------------------- |
+| `i18next` / `react-i18next` deps | ⬜    | not added                   |
+| `language` setting key           | ✅    | defined in `002_tags.sql`   |
+| `en` / `hi` resource bundles     | ⬜    | not created                 |
+| Intl date/number helpers         | 🟡    | `web-ui` uses `Intl` ad hoc |
+| Devanagari font loading          | ⬜    | not configured              |
+| Pseudo-locale CI check           | ⬜    | not configured              |
 
 Legend: ✅ implemented · 🟡 partial · ⬜ not started.
 
@@ -174,10 +174,10 @@ Legend: ✅ implemented · 🟡 partial · ⬜ not started.
 
 ## 10. Related documents
 
-| Topic | File |
-|-------|------|
-| Ongoing track (Week 8+) | `docs/implementation-plan.md` |
-| Onboarding copy to translate | `docs/onboarding-plan.md` |
-| OCR language configuration | `docs/ocr.md` |
-| Localized accessible names | `docs/accessibility-plan.md` |
-| UI prototype | `web-ui/README.md` |
+| Topic                        | File                          |
+| ---------------------------- | ----------------------------- |
+| Ongoing track (Week 8+)      | `docs/implementation-plan.md` |
+| Onboarding copy to translate | `docs/onboarding-plan.md`     |
+| OCR language configuration   | `docs/ocr.md`                 |
+| Localized accessible names   | `docs/accessibility-plan.md`  |
+| UI prototype                 | `web-ui/README.md`            |

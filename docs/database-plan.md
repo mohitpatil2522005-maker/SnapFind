@@ -1,12 +1,14 @@
 ---
 title: Database Schema & Migration Plan
-description: Local SQLite schema, migrations 001–003, FTS5 index, queries, performance tuning, and post-MVP Supabase/PowerSync design for PhotoText Search.
-status: partial
-last_updated: 2026-11-21
+description: Historical SQLite schema design baseline (version 3) plus deferred PowerSync design. Current runtime schema is migrations 001–006; verify against source and database.md.
+status: historical-reference
+last_updated: 2026-11-27
 tags: [database, sqlite, fts5, migration, schema, sqlcipher, queries]
 ---
 
 # Database Schema & Migration Plan
+
+> **Historical design baseline, not current schema authority.** This plan describes an earlier schema version and contains deferred sync designs. Runtime migrations are `001_core.sql` through `006_faces.sql` (`CURRENT_VERSION = 6`). Verify actual schema and query behavior in `SnapFind/src-tauri/src/db/migrations/` and `docs/database.md` before making any database change. Device sync remains deferred; Supabase gallery sharing is separate.
 
 ## Table of contents
 
@@ -431,14 +433,14 @@ WHERE i.is_deleted = 0;
 
 ## Performance Tuning
 
-| Setting | Value | Reason |
-|---------|-------|--------|
-| `PRAGMA journal_mode = WAL` | Required | Concurrent readers + writer |
-| `PRAGMA synchronous = NORMAL` | Required | Safe + fast |
-| `PRAGMA cache_size = -32768` | 32MB | Larger cache for search |
-| `PRAGMA temp_store = MEMORY` | Required | FTS5 temp tables in RAM |
-| `PRAGMA mmap_size = 268435456` | 256MB | Memory-mapped I/O |
-| `PRAGMA page_size = 4096` | Default | Optimal for SSD |
+| Setting                        | Value    | Reason                      |
+| ------------------------------ | -------- | --------------------------- |
+| `PRAGMA journal_mode = WAL`    | Required | Concurrent readers + writer |
+| `PRAGMA synchronous = NORMAL`  | Required | Safe + fast                 |
+| `PRAGMA cache_size = -32768`   | 32MB     | Larger cache for search     |
+| `PRAGMA temp_store = MEMORY`   | Required | FTS5 temp tables in RAM     |
+| `PRAGMA mmap_size = 268435456` | 256MB    | Memory-mapped I/O           |
+| `PRAGMA page_size = 4096`      | Default  | Optimal for SSD             |
 
 Pragmas are applied in [`SnapFind/src-tauri/src/db/mod.rs`](../SnapFind/src-tauri/src/db/mod.rs)
 `configure()`.
@@ -478,8 +480,8 @@ SELECT json_group_array(json_object(
 
 ## Supabase Schema (Post-MVP Sync)
 
-> Deferred: there is no `supabase/` directory and no sync commands. This schema
-> is the design for the optional cloud sync tier.
+> Deferred: a `supabase/` directory exists for gallery sharing, but there are no device-sync commands or PowerSync client. This schema
+> is an earlier design for the optional cloud sync tier.
 
 ```sql
 -- profiles (extends auth.users)
@@ -639,13 +641,13 @@ buckets:
 
 ## Data Retention & Cleanup
 
-| Data | Retention | Cleanup Job |
-|------|-----------|-------------|
-| Soft-deleted images | 30 days | Weekly: `DELETE FROM images WHERE is_deleted=1 AND deleted_at < now()-30d` |
-| OCR queue failed | 7 days | Daily: `DELETE FROM ocr_queue WHERE status='failed' AND completed_at < now()-7d` |
-| Powersync metadata | Forever | N/A |
-| Settings | Forever | N/A |
-| Supabase thumbnails | 90 days after image delete | Via Storage lifecycle policy (deferred) |
+| Data                | Retention                  | Cleanup Job                                                                      |
+| ------------------- | -------------------------- | -------------------------------------------------------------------------------- |
+| Soft-deleted images | 30 days                    | Weekly: `DELETE FROM images WHERE is_deleted=1 AND deleted_at < now()-30d`       |
+| OCR queue failed    | 7 days                     | Daily: `DELETE FROM ocr_queue WHERE status='failed' AND completed_at < now()-7d` |
+| Powersync metadata  | Forever                    | N/A                                                                              |
+| Settings            | Forever                    | N/A                                                                              |
+| Supabase thumbnails | 90 days after image delete | Via Storage lifecycle policy (deferred)                                          |
 
 ---
 
@@ -665,12 +667,12 @@ buckets:
 
 ## Related Documents
 
-| Topic | File |
-|-------|------|
-| Database implementation reference | [`./database.md`](./database.md) |
-| Migration policy | [`./../AGENTS.md`](./../AGENTS.md), [`./contributing.md`](./contributing.md) |
-| Search subsystem | [`./search-subsystem.md`](./search-subsystem.md) |
-| System context & IPC | [`./architecture.md`](./architecture.md) |
-| Testing strategy | [`./testing-plan.md`](./testing-plan.md) |
-| Security/encryption | [`./security-plan.md`](./security-plan.md) |
-| Week-by-week delivery | [`./implementation-plan.md`](./implementation-plan.md) |
+| Topic                             | File                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| Database implementation reference | [`./database.md`](./database.md)                                             |
+| Migration policy                  | [`./../AGENTS.md`](./../AGENTS.md), [`./contributing.md`](./contributing.md) |
+| Search subsystem                  | [`./search-subsystem.md`](./search-subsystem.md)                             |
+| System context & IPC              | [`./architecture.md`](./architecture.md)                                     |
+| Testing strategy                  | [`./testing-plan.md`](./testing-plan.md)                                     |
+| Security/encryption               | [`./security-plan.md`](./security-plan.md)                                   |
+| Week-by-week delivery             | [`./implementation-plan.md`](./implementation-plan.md)                       |

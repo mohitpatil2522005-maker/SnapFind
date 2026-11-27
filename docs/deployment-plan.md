@@ -2,11 +2,11 @@
 title: Deployment & Distribution Plan
 description: Desktop and mobile build pipelines, code signing, update server, rollback, launch checklist, and post-launch operations.
 status: planned
-last_updated: 2026-11-21
+last_updated: 2026-11-27
 tags: [deployment, ci, code-signing, updates, distribution]
 ---
 
-> **Implementation status** — No CI (`.github/` workflows), no code signing/notarization, no Tauri updater config, and no store assets exist yet. Deployment is planned, not implemented. The core that **is** implemented: desktop data path (import/index/OCR/search), settings get/set, OCR queue control, smart capture/filename suggestions, dialog plugin + `dialog:default`, DB migrations 001–003 + WAL pragmas, and local-first on-device OCR. This document remains the target specification; checkboxes below show done vs planned.
+> **Re-audited implementation status (2026-11-27)** — `.github/workflows/ci.yml` now runs frontend checks and Linux Rust format/check/test gates; its first GitHub run remains pending. No desktop release build workflow, code signing/notarization, Tauri updater config or store releases are configured. The desktop source includes import/index/OCR/search, settings, tray/capture, Jina remote ranking and Supabase gallery sharing; database migrations are 001–006. Azure cloud OCR, device sync, billing and mobile product flows are approved in the expanded roadmap but remain unimplemented pending their provider, security and platform requirements. This is a target release specification, not evidence of shipped distribution.
 
 ## Table of contents
 
@@ -32,13 +32,13 @@ tags: [deployment, ci, code-signing, updates, distribution]
 
 ## Overview
 
-| Platform | Distribution | Format | Update Mechanism | Review Process |
-|----------|--------------|--------|------------------|----------------|
-| Windows | GitHub Releases + Winget + Scoop | MSIX (Store-ready) + Portable .exe | Tauri Updater (GitHub Releases) | Manual (no store) |
-| macOS | GitHub Releases + Homebrew | DMG (notarized) + .app.zip | Tauri Updater (GitHub Releases) + Sparkle | Manual (no store) |
-| Linux | GitHub Releases + Flathub + AUR | AppImage + .deb + .rpm | Tauri Updater + Flatpak | Manual |
-| iOS | TestFlight → App Store | .ipa | App Store | Apple Review (7-14 days) |
-| Android | Play Console Internal → Play Store | .aab | Play Store | Google Review (1-3 days) |
+| Platform | Distribution                       | Format                             | Update Mechanism                          | Review Process           |
+| -------- | ---------------------------------- | ---------------------------------- | ----------------------------------------- | ------------------------ |
+| Windows  | GitHub Releases + Winget + Scoop   | MSIX (Store-ready) + Portable .exe | Tauri Updater (GitHub Releases)           | Manual (no store)        |
+| macOS    | GitHub Releases + Homebrew         | DMG (notarized) + .app.zip         | Tauri Updater (GitHub Releases) + Sparkle | Manual (no store)        |
+| Linux    | GitHub Releases + Flathub + AUR    | AppImage + .deb + .rpm             | Tauri Updater + Flatpak                   | Manual                   |
+| iOS      | TestFlight → App Store             | .ipa                               | App Store                                 | Apple Review (7-14 days) |
+| Android  | Play Console Internal → Play Store | .aab                               | Play Store                                | Google Review (1-3 days) |
 
 **Strategy**: Direct distribution for desktop (fast iteration, no 30% fee, full control), store distribution for mobile (required for reach).
 
@@ -160,7 +160,7 @@ jobs:
           prerelease: ${{ contains(github.ref_name, 'beta') }}
 ```
 
-> **Status:** `.github/workflows/build-desktop.yml` does not exist; no CI runs. This workflow is planned.
+> **Status:** `.github/workflows/ci.yml` runs checks but does not build distributable desktop artifacts. `.github/workflows/build-desktop.yml` is still planned; signing credentials and release configuration are not set up.
 
 ### Tauri Updater Config (`tauri.conf.json`)
 
@@ -181,11 +181,11 @@ jobs:
 
 ### Release Channels
 
-| Channel | Tag Pattern | Auto-Update | Audience |
-|---------|-------------|-------------|----------|
-| `stable` | `v*` (semver) | Yes | All users |
-| `beta` | `v*-beta.*` | Opt-in | Beta testers |
-| `nightly` | `nightly-*` | Opt-in | Developers |
+| Channel   | Tag Pattern   | Auto-Update | Audience     |
+| --------- | ------------- | ----------- | ------------ |
+| `stable`  | `v*` (semver) | Yes         | All users    |
+| `beta`    | `v*-beta.*`   | Opt-in      | Beta testers |
+| `nightly` | `nightly-*`   | Opt-in      | Developers   |
 
 ---
 
@@ -198,7 +198,7 @@ jobs:
 name: Build iOS
 on:
   push:
-    tags: ['v*']
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       configuration:
@@ -213,7 +213,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/setup-node@v4
-        with: { node-version: '20', cache: 'npm' }
+        with: { node-version: "20", cache: "npm" }
       - run: npm ci
       - name: Install CocoaPods
         run: cd src-tauri/gen/ios && pod install
@@ -254,7 +254,7 @@ jobs:
 name: Build Android
 on:
   push:
-    tags: ['v*']
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       track:
@@ -269,9 +269,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/setup-node@v4
-        with: { node-version: '20', cache: 'npm' }
+        with: { node-version: "20", cache: "npm" }
       - uses: actions/setup-java@v4
-        with: { distribution: 'temurin', java-version: '17' }
+        with: { distribution: "temurin", java-version: "17" }
       - run: npm ci
       - name: Build AAB
         run: |
@@ -347,34 +347,34 @@ cargo set-version $(node -p "require('./package.json').version")
 
 ### Windows
 
-| Artifact | Method | Certificate |
-|----------|--------|-------------|
-| MSIX | Azure Trusted Signing (preferred) or EV Cert | `CN=PhotoText Search, O=PhotoText Search, L=City, S=State, C=IN` |
-| Portable .exe | SignTool + timestamp | Same |
-| Installer | MSIX includes signature | N/A |
+| Artifact      | Method                                       | Certificate                                                      |
+| ------------- | -------------------------------------------- | ---------------------------------------------------------------- |
+| MSIX          | Azure Trusted Signing (preferred) or EV Cert | `CN=PhotoText Search, O=PhotoText Search, L=City, S=State, C=IN` |
+| Portable .exe | SignTool + timestamp                         | Same                                                             |
+| Installer     | MSIX includes signature                      | N/A                                                              |
 
 ### macOS
 
-| Artifact | Method | Certificate |
-|----------|--------|-------------|
-| .app | `codesign --deep --force --options runtime` | Developer ID Application |
-| DMG | `codesign` + `notarytool` + `stapler` | Same |
-| Sparkle Update | EdDSA signature (minisign) | Separate keypair |
+| Artifact       | Method                                      | Certificate              |
+| -------------- | ------------------------------------------- | ------------------------ |
+| .app           | `codesign --deep --force --options runtime` | Developer ID Application |
+| DMG            | `codesign` + `notarytool` + `stapler`       | Same                     |
+| Sparkle Update | EdDSA signature (minisign)                  | Separate keypair         |
 
 ### Linux
 
-| Artifact | Method |
-|----------|--------|
-| AppImage | `gpg --detach-sign` (user verifies) |
-| .deb / .rpm | `dpkg-sig` / `rpmsign` (GPG) |
-| Flatpak | Flathub signs automatically |
+| Artifact    | Method                              |
+| ----------- | ----------------------------------- |
+| AppImage    | `gpg --detach-sign` (user verifies) |
+| .deb / .rpm | `dpkg-sig` / `rpmsign` (GPG)        |
+| Flatpak     | Flathub signs automatically         |
 
 ### Mobile
 
-| Platform | Method |
-|----------|--------|
-| iOS | Xcode automatic (App Store Connect) |
-| Android | Google Play App Signing (upload key + deployment key) |
+| Platform | Method                                                |
+| -------- | ----------------------------------------------------- |
+| iOS      | Xcode automatic (App Store Connect)                   |
+| Android  | Google Play App Signing (upload key + deployment key) |
 
 > **Status:** No code signing certificates, notarization, or signing pipeline configured yet. Planned.
 
@@ -416,15 +416,15 @@ releases.phototextsearch.com/
 
 ## Package Managers (Post-Launch)
 
-| Manager | Command | Maintenance |
-|---------|---------|-------------|
-| Winget | `winget install PhotoTextSearch` | Auto via GitHub Action on release |
-| Scoop | `scoop install phototextsearch` | PR to Scoop bucket |
-| Homebrew | `brew install phototextsearch` | PR to homebrew-core or custom tap |
-| Chocolatey | `choco install phototextsearch` | PR to Chocolatey |
-| Flatpak | `flatpak install flathub com.phototextsearch.App` | Flathub build bot |
-| AUR | `yay -S phototextsearch` | PKGBUILD in AUR |
-| Snap | `snap install phototextsearch` | Snapcraft.yaml + GitHub Action |
+| Manager    | Command                                           | Maintenance                       |
+| ---------- | ------------------------------------------------- | --------------------------------- |
+| Winget     | `winget install PhotoTextSearch`                  | Auto via GitHub Action on release |
+| Scoop      | `scoop install phototextsearch`                   | PR to Scoop bucket                |
+| Homebrew   | `brew install phototextsearch`                    | PR to homebrew-core or custom tap |
+| Chocolatey | `choco install phototextsearch`                   | PR to Chocolatey                  |
+| Flatpak    | `flatpak install flathub com.phototextsearch.App` | Flathub build bot                 |
+| AUR        | `yay -S phototextsearch`                          | PKGBUILD in AUR                   |
+| Snap       | `snap install phototextsearch`                    | Snapcraft.yaml + GitHub Action    |
 
 > **Status:** None of these package manager entries exist yet; all post-launch.
 
@@ -441,10 +441,10 @@ releases.phototextsearch.com/
 
 ### Mobile
 
-| Platform | Rollback |
-|----------|----------|
-| iOS | App Store Connect → Remove from Sale → Re-submit previous build (expedited review) |
-| Android | Play Console → Halt rollout → Promote previous version to track |
+| Platform | Rollback                                                                           |
+| -------- | ---------------------------------------------------------------------------------- |
+| iOS      | App Store Connect → Remove from Sale → Re-submit previous build (expedited review) |
+| Android  | Play Console → Halt rollout → Promote previous version to track                    |
 
 > **Status:** No releases exist yet; rollback procedures are untested.
 
@@ -454,14 +454,14 @@ releases.phototextsearch.com/
 
 ### Release Health Dashboard (Grafana + Prometheus)
 
-| Metric | Source | Alert Threshold |
-|--------|--------|-----------------|
-| Crash-free sessions | Sentry | <99% for 1 hour |
-| Update adoption | Tauri Updater ping | <50% in 7 days |
-| Search latency p95 | Custom events | >500ms |
-| Index throughput | Custom events | <100 img/min |
-| Sync failure rate | PowerSync logs | >5% |
-| App Store rating | App Store Connect API | <4.0 stars |
+| Metric              | Source                | Alert Threshold |
+| ------------------- | --------------------- | --------------- |
+| Crash-free sessions | Sentry                | <99% for 1 hour |
+| Update adoption     | Tauri Updater ping    | <50% in 7 days  |
+| Search latency p95  | Custom events         | >500ms          |
+| Index throughput    | Custom events         | <100 img/min    |
+| Sync failure rate   | PowerSync logs        | >5%             |
+| App Store rating    | App Store Connect API | <4.0 stars      |
 
 ### On-Call Rotation
 
@@ -544,31 +544,31 @@ releases.phototextsearch.com/
 
 ## Implementation Status
 
-| Area | Implemented | Planned / Not Started |
-|------|-------------|-----------------------|
-| CI (GitHub Actions) | — | Not present (no `.github/`) |
-| Code signing (Windows/macOS/Linux) | — | Not configured |
-| Notarization (macOS) | — | Not configured |
-| Tauri Updater | — | No updater block in `tauri.conf.json` |
-| Update server / domain | — | Not set up |
-| Package managers (Winget, Scoop, Homebrew, etc.) | — | Not registered |
-| iOS / Android builds & store submission | — | Mobile not implemented |
-| Release channels (stable/beta/nightly) | — | Not configured |
-| Changelog generation | — | Not implemented |
-| Monitoring / on-call | — | Not configured |
-| Core desktop data path (import/index/OCR/search) | ✅ Yes | — |
-| Local-first on-device OCR | ✅ Yes | — |
-| DB migrations 001–003 + WAL pragmas | ✅ Yes | — |
+| Area                                             | Implemented | Planned / Not Started                 |
+| ------------------------------------------------ | ----------- | ------------------------------------- |
+| CI (GitHub Actions)                              | —           | Not present (no `.github/`)           |
+| Code signing (Windows/macOS/Linux)               | —           | Not configured                        |
+| Notarization (macOS)                             | —           | Not configured                        |
+| Tauri Updater                                    | —           | No updater block in `tauri.conf.json` |
+| Update server / domain                           | —           | Not set up                            |
+| Package managers (Winget, Scoop, Homebrew, etc.) | —           | Not registered                        |
+| iOS / Android builds & store submission          | —           | Mobile not implemented                |
+| Release channels (stable/beta/nightly)           | —           | Not configured                        |
+| Changelog generation                             | —           | Not implemented                       |
+| Monitoring / on-call                             | —           | Not configured                        |
+| Core desktop data path (import/index/OCR/search) | ✅ Yes      | —                                     |
+| Local-first on-device OCR                        | ✅ Yes      | —                                     |
+| DB migrations 001–006 + WAL pragmas              | ✅ Yes      | —                                     |
 
 ---
 
 ## Related Documents
 
-| Topic | File |
-|-------|------|
-| Security controls & key management | `docs/security-plan.md` |
-| Sync design | `docs/sync.md` |
-| Legal & store disclosures | `docs/legal-plan.md` |
-| Billing / IAP entitlements | `docs/billing-plan.md` |
-| Week-by-week delivery | `docs/implementation-plan.md` |
-| Observability / release health | `docs/observability-plan.md` |
+| Topic                              | File                          |
+| ---------------------------------- | ----------------------------- |
+| Security controls & key management | `docs/security-plan.md`       |
+| Sync design                        | `docs/sync.md`                |
+| Legal & store disclosures          | `docs/legal-plan.md`          |
+| Billing / IAP entitlements         | `docs/billing-plan.md`        |
+| Week-by-week delivery              | `docs/implementation-plan.md` |
+| Observability / release health     | `docs/observability-plan.md`  |

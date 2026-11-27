@@ -509,7 +509,7 @@ function PersonCard({
       </span>
     </button>
   );
-};
+}
 
 const PersonCardMemo = React.memo(PersonCard);
 

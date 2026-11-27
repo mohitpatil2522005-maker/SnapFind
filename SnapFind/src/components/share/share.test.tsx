@@ -10,7 +10,13 @@ vi.mock('@/lib/supabase', () => ({
       signOut: async () => ({}),
     },
     from: () => ({
-      select: () => ({ eq: () => ({ single: async () => ({ data: { trial_ends_at: new Date(Date.now() + 2 * 86400000).toISOString() } }) }) }),
+      select: () => ({
+        eq: () => ({
+          single: async () => ({
+            data: { trial_ends_at: new Date(Date.now() + 2 * 86400000).toISOString() },
+          }),
+        }),
+      }),
     }),
   }),
 }));

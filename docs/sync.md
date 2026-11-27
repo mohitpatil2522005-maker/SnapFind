@@ -2,11 +2,11 @@
 title: Sync Plan — PowerSync + Supabase
 description: Optional, deferred sync of the encrypted index across devices via PowerSync and Supabase (not implemented; boundary-guarded).
 status: planned
-last_updated: 2026-11-21
+last_updated: 2026-11-27
 tags: [sync, powersync, supabase, deferred]
 ---
 
-> **Status: DEFERRED** — Sync is boundary-guarded per `AGENTS.md` and is **not implemented**. There is no `supabase/` directory, no `user_id` column in the local `images` table, no sync commands, and no device pairing. This document is a design record only; do not implement sync without an explicit task. Checklists below are intentionally unchecked.
+> **Status: DEFERRED** — Device/index sync is boundary-guarded per `AGENTS.md` and is **not implemented**: there is no PowerSync client, sync command set, local `user_id` ownership or device pairing. The repository now has a `supabase/` directory and Supabase Auth/RLS/storage code for photo gallery sharing; that feature is separate and does not sync the local library. This document is design-only; keep checklist items unchecked until explicitly scoped.
 
 ## Table of contents
 
@@ -27,7 +27,7 @@ tags: [sync, powersync, supabase, deferred]
 
 # Sync Plan — PowerSync + Supabase (Optional, Post-MVP)
 
-> **Purpose**: define how an encrypted *index* is synchronized across a user's
+> **Purpose**: define how an encrypted _index_ is synchronized across a user's
 > devices without uploading original images. Product intent is in
 > `design-plan.md`; the remote schema and bucket SQL are in `database-plan.md`;
 > pairing cryptography is in `security-plan.md`.
@@ -87,15 +87,15 @@ SQLite mirror; PowerSync queues writes and replays them on reconnect.
 
 ## 3. What is synced
 
-| Local table | Remote table | Sync rule |
-|-------------|--------------|-----------|
-| `images` | `images` | `user_id = auth.uid() AND is_deleted = 0`; tombstones propagate as `is_deleted` |
-| `ocr_results` | `ocr_results` | one row per image; `full_text` is the searchable payload |
-| `tags` / `image_tags` | same | union semantics on re-tag (see §6) |
-| `smart_collections` | — | local only in MVP |
-| thumbnails | Storage bucket `user-thumbnails` | 256px, ≤256 KB, private |
-| original images | — | **never synced** |
-| `settings` | — | per-device, never synced |
+| Local table           | Remote table                     | Sync rule                                                                       |
+| --------------------- | -------------------------------- | ------------------------------------------------------------------------------- |
+| `images`              | `images`                         | `user_id = auth.uid() AND is_deleted = 0`; tombstones propagate as `is_deleted` |
+| `ocr_results`         | `ocr_results`                    | one row per image; `full_text` is the searchable payload                        |
+| `tags` / `image_tags` | same                             | union semantics on re-tag (see §6)                                              |
+| `smart_collections`   | —                                | local only in MVP                                                               |
+| thumbnails            | Storage bucket `user-thumbnails` | 256px, ≤256 KB, private                                                         |
+| original images       | —                                | **never synced**                                                                |
+| `settings`            | —                                | per-device, never synced                                                        |
 
 ---
 
@@ -142,7 +142,7 @@ config:
 All remote tables enforce `user_id = auth.uid()` via RLS. The sync service
 authenticates with a user-scoped JWT — no cross-user reads are possible.
 
-> **Status:** Bucket SQL is designed only; no local `user_id` column exists in `images` (migrations 001–003 only).
+> **Status:** Bucket SQL is designed only; no local `user_id` column exists in `images` (current local migrations 001–006).
 
 ---
 
@@ -169,13 +169,13 @@ Supabase Auth issues JWT (1h access / 30d refresh) → PowerSync session
 
 ## 6. Conflict resolution
 
-| Entity | Strategy | Rule |
-|--------|----------|------|
-| `images`, `ocr_results` | Last-write-wins | compare `updated_at`; newer wins; ties broken by `device_id` |
-| `tags` | Union | a tag added on either device survives; renames create a new tag |
-| `image_tags` | Union | apply the most recent `applied_at` per pair |
-| soft deletes | Tombstone wins | `is_deleted = 1` beats a concurrent edit; 30-day retention |
-| settings | Not synced | per-device by design |
+| Entity                  | Strategy        | Rule                                                            |
+| ----------------------- | --------------- | --------------------------------------------------------------- |
+| `images`, `ocr_results` | Last-write-wins | compare `updated_at`; newer wins; ties broken by `device_id`    |
+| `tags`                  | Union           | a tag added on either device survives; renames create a new tag |
+| `image_tags`            | Union           | apply the most recent `applied_at` per pair                     |
+| soft deletes            | Tombstone wins  | `is_deleted = 1` beats a concurrent edit; 30-day retention      |
+| settings                | Not synced      | per-device by design                                            |
 
 When LWW discards a local OCR result, keep the remote text but log the conflict
 at `debug!` level; never surface raw text in telemetry.
@@ -196,7 +196,7 @@ stateDiagram-v2
 ```
 
 - `sync_status` exposes `{ enabled, paired_devices, pending_writes,
-  last_synced_at, error }`.
+last_synced_at, error }`.
 - Wifi/always/manual modes are controlled by the `sync_mode` setting.
 - Local-only mode (Privacy settings) disables all network paths, including sync.
 
@@ -204,15 +204,15 @@ stateDiagram-v2
 
 ## 8. Privacy & security controls
 
-| Control | Implementation |
-|---------|----------------|
-| Opt-in only | Sync disabled until the user pairs a device |
-| Originals stay local | only index rows + thumbnails cross the boundary |
-| Transport | TLS 1.3 + WSS; JWT auth on every PowerSync request |
-| At rest | SQLCipher (AES-256) locally; SSE-AES256 in Storage |
-| RLS | `user_id = auth.uid()` on all remote tables |
-| No PII in telemetry | sync counters only; no paths, filenames, or OCR text |
-| Revocation | unpair invalidates the shared secret; remote rows remain user-scoped |
+| Control              | Implementation                                                       |
+| -------------------- | -------------------------------------------------------------------- |
+| Opt-in only          | Sync disabled until the user pairs a device                          |
+| Originals stay local | only index rows + thumbnails cross the boundary                      |
+| Transport            | TLS 1.3 + WSS; JWT auth on every PowerSync request                   |
+| At rest              | SQLCipher (AES-256) locally; SSE-AES256 in Storage                   |
+| RLS                  | `user_id = auth.uid()` on all remote tables                          |
+| No PII in telemetry  | sync counters only; no paths, filenames, or OCR text                 |
+| Revocation           | unpair invalidates the shared secret; remote rows remain user-scoped |
 
 See `security-plan.md` for key derivation, rotation, and incident response.
 
@@ -220,14 +220,14 @@ See `security-plan.md` for key derivation, rotation, and incident response.
 
 ## 9. Failure modes
 
-| Failure | Behavior | User-visible signal |
-|---------|----------|---------------------|
-| JWT expired | Refresh; if refresh fails, pause sync | "Sign in again to continue syncing" |
-| Network offline | Queue writes locally; search keeps working | "Offline — N changes pending" |
-| Bucket query error | Retry with backoff; alert on repeated failure | "Sync temporarily unavailable" |
-| Thumbnail upload >256 KB | Skip upload; index still syncs | no blocking error |
-| Concurrent edit conflict | LWW / union per §6 | none (resolved silently) |
-| Schema version mismatch | Block sync until app update | "Update required to sync" |
+| Failure                  | Behavior                                      | User-visible signal                 |
+| ------------------------ | --------------------------------------------- | ----------------------------------- |
+| JWT expired              | Refresh; if refresh fails, pause sync         | "Sign in again to continue syncing" |
+| Network offline          | Queue writes locally; search keeps working    | "Offline — N changes pending"       |
+| Bucket query error       | Retry with backoff; alert on repeated failure | "Sync temporarily unavailable"      |
+| Thumbnail upload >256 KB | Skip upload; index still syncs                | no blocking error                   |
+| Concurrent edit conflict | LWW / union per §6                            | none (resolved silently)            |
+| Schema version mismatch  | Block sync until app update                   | "Update required to sync"           |
 
 ---
 
@@ -244,14 +244,14 @@ See `security-plan.md` for key derivation, rotation, and incident response.
 
 ## 11. Implementation status (snapshot)
 
-| Component | State | Notes |
-|-----------|-------|-------|
-| Remote schema + RLS SQL | 📐 designed | `database-plan.md` §Supabase Schema |
-| PowerSync bucket config | 📐 designed | `database-plan.md` §PowerSync Config |
-| Device pairing crypto | 📐 designed | `security-plan.md` §Device Pairing |
-| Rust `commands/sync.rs` | ⬜ | not created yet |
-| `src/lib/sync/` + `use-sync.ts` | ⬜ | not implemented |
-| End-to-end two-device test | ⬜ | not run |
+| Component                       | State       | Notes                                |
+| ------------------------------- | ----------- | ------------------------------------ |
+| Remote schema + RLS SQL         | 📐 designed | `database-plan.md` §Supabase Schema  |
+| PowerSync bucket config         | 📐 designed | `database-plan.md` §PowerSync Config |
+| Device pairing crypto           | 📐 designed | `security-plan.md` §Device Pairing   |
+| Rust `commands/sync.rs`         | ⬜          | not created yet                      |
+| `src/lib/sync/` + `use-sync.ts` | ⬜          | not implemented                      |
+| End-to-end two-device test      | ⬜          | not run                              |
 
 Legend: ✅ implemented · 🟡 partial · 📐 designed only · ⬜ not started.
 
@@ -259,12 +259,12 @@ Legend: ✅ implemented · 🟡 partial · 📐 designed only · ⬜ not started
 
 ## 12. Related documents
 
-| Topic | File |
-|-------|------|
-| System context & sync flow | `docs/architecture.md` |
-| Supabase schema & bucket SQL | `docs/database-plan.md` |
-| Threat model, pairing, key management | `docs/security-plan.md` |
-| Week 7 delivery tasks | `docs/implementation-plan.md` |
-| Sync test cases | `docs/testing-plan.md` |
-| Release & rollout | `docs/deployment-plan.md` |
-| Billing boundary | `docs/billing-plan.md` |
+| Topic                                 | File                          |
+| ------------------------------------- | ----------------------------- |
+| System context & sync flow            | `docs/architecture.md`        |
+| Supabase schema & bucket SQL          | `docs/database-plan.md`       |
+| Threat model, pairing, key management | `docs/security-plan.md`       |
+| Week 7 delivery tasks                 | `docs/implementation-plan.md` |
+| Sync test cases                       | `docs/testing-plan.md`        |
+| Release & rollout                     | `docs/deployment-plan.md`     |
+| Billing boundary                      | `docs/billing-plan.md`        |

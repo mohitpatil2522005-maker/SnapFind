@@ -3,7 +3,13 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { getSupabase } from '@/lib/supabase';
 import { uploadGalleryPhotos } from '@/tauri/share';
 
-export function GalleryUpload({ galleryId, accessToken }: { galleryId: string; accessToken: string }) {
+export function GalleryUpload({
+  galleryId,
+  accessToken,
+}: {
+  galleryId: string;
+  accessToken: string;
+}) {
   const [progress, setProgress] = useState(0);
   const [failures, setFailures] = useState<string[]>([]);
 

@@ -2,7 +2,7 @@
 title: "Settings Page & Settings Windows — Analysis, Plan and i18n Spec"
 description: "Element-by-element analysis of the reference settings screenshots, the multi-window settings architecture (hub window + one configuration window per option), behavior spec, and the internationalization contract (locales, catalogs, ICU plurals, Intl formatting, RTL)."
 status: reference
-last_updated: 2026-11-21
+last_updated: 2026-11-27
 tags: [settings, windows, tauri, i18n, localization, rtl, ui]
 ---
 
@@ -50,11 +50,11 @@ so browsing every option cannot litter the taskbar with a window per click.
 
 ### 2.1 Window chrome (all windows)
 
-| Element                 | Visual cue                                                          | Purpose                                                            | Typical use case                                                     |
-| ----------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| Element                 | Visual cue                                                                                 | Purpose                                                            | Typical use case                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------- |
 | App icon + window title | Rounded-square indigo icon with white magnifier, `SnapFind Settings` (plus ` - <section>`) | Identifies the window in the taskbar/Alt-Tab and to screen readers | Finding the one settings window again via Alt-Tab |
-| Window controls         | `— □ ✕` at the trailing edge of the title bar                       | Native minimize / maximize / close                                 | Closing settings after changing a shortcut                           |
-| Page title `Settings`   | 30–34 px bold, top of content                                       | Confirms surface; anchor for `document.title`                      | First glance after opening from the gear icon                        |
+| Window controls         | `— □ ✕` at the trailing edge of the title bar                                              | Native minimize / maximize / close                                 | Closing settings after changing a shortcut        |
+| Page title `Settings`   | 30–34 px bold, top of content                                                              | Confirms surface; anchor for `document.title`                      | First glance after opening from the gear icon     |
 
 ### 2.2 General section
 
@@ -119,11 +119,11 @@ so browsing every option cannot litter the taskbar with a window per click.
 
 ### 2.8 Main window (entry point)
 
-| Element                     | Visual cue                                                                               | Purpose                                      | Typical use case                                     |
-| --------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------- |
-| Gear (cog) icon             | Trailing edge of the search row; a toothed cog, deliberately not the sun glyph of the theme toggle | **Opens — or focuses — the settings window** | Reaching settings without leaving search |
-| Result tiles / preview meta | `1250×1770 · Saturday, October 3, 2026, 18:06 · screenshots`                             | Regional date/time formatting lives here too | Confirming the settings' locale choice took effect   |
-| Status bar                  | `254 images · 215 with text · visual off · indexed 1 new image · Ctrl+Shift+S to summon` | Live index summary + the current shortcut    | Discovering the hotkey the shortcut setting controls |
+| Element                     | Visual cue                                                                                         | Purpose                                      | Typical use case                                     |
+| --------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------- |
+| Gear (cog) icon             | Trailing edge of the search row; a toothed cog, deliberately not the sun glyph of the theme toggle | **Opens — or focuses — the settings window** | Reaching settings without leaving search             |
+| Result tiles / preview meta | `1250×1770 · Saturday, October 3, 2026, 18:06 · screenshots`                                       | Regional date/time formatting lives here too | Confirming the settings' locale choice took effect   |
+| Status bar                  | `254 images · 215 with text · visual off · indexed 1 new image · Ctrl+Shift+S to summon`           | Live index summary + the current shortcut    | Discovering the hotkey the shortcut setting controls |
 
 ---
 
@@ -277,15 +277,15 @@ through the formatters.
 
 ## 7. Known gaps / what the UI assumes
 
-| Item                                                                                          | State                                                                                                | Contract                                                                                                                                                             |
-| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Visual / semantic search                                                                      | **Missing** in the app itself (`plan.md`); the ranking path is the opt-in Jina integration           | Toggles `visual_search_enabled` / `meaning_search_enabled` are read by the Rust Jina indexer (`src-tauri/src/jina/`)                                                 |
-| Model downloads                                                                               | Implemented in the backend (`commands/models.rs`): real on-disk progress, chunked `save_model_chunk` | CLIP ViT-B/16 is downloadable; `embeddinggemma-2-text` is intentionally **not** (repo id unverified in the reference material) — provenance text, no link, no button |
-| `set_search_hotkey`, `open_data_folder`, `open_log`, `get_app_paths`, `get_supported_locales` | Implemented (`commands/settings.rs`, `commands/app.rs`, `i18n.rs`)                                   | `get_settings` injects the effective accelerator under `search_hotkey`                                                                                               |
-| Shortcut conflict detection ("checked against shortcuts other apps already use")              | **Missing**                                                                                          | The status line reports the registered chord; conflict wording is shown when the backend rejects a chord                                                             |
-| Start-with-Windows autostart                                                                  | **Missing** (needs OS autostart registration)                                                        | Toggle persists the intent via `set_setting`                                                                                                                         |
-| OneDrive hydration                                                                            | **Missing**                                                                                          | Toggle persists the intent                                                                                                                                           |
-| Model download network access                                                                 | No Rust HTTP dependency — the webview streams the file and pushes chunks                             | Download is strictly user-initiated; nothing is uploaded                                                                                                             |
+| Item                                                                                          | State                                                                                                                                           | Contract                                                                                                                                                                                         |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Visual / semantic search                                                                      | Implemented as opt-in Jina remote ranking; local/offline CLIP/EmbeddingGemma ranking is missing                                                 | Toggles `visual_search_enabled` / `meaning_search_enabled` are read by the Rust Jina indexer (`src-tauri/src/jina/`); image-as-query search is documented in `visual-groups-and-image-search.md` |
+| Model downloads                                                                               | Implemented in the backend (`commands/models.rs`): real on-disk progress, chunked `save_model_chunk`                                            | CLIP ViT-B/16 is downloadable; `embeddinggemma-2-text` is intentionally **not** (repo id unverified in the reference material) — provenance text, no link, no button                             |
+| `set_search_hotkey`, `open_data_folder`, `open_log`, `get_app_paths`, `get_supported_locales` | Implemented (`commands/settings.rs`, `commands/app.rs`, `i18n.rs`)                                                                              | `get_settings` injects the effective accelerator under `search_hotkey`                                                                                                                           |
+| Shortcut conflict detection ("checked against shortcuts other apps already use")              | **Missing**                                                                                                                                     | The status line reports the registered chord; conflict wording is shown when the backend rejects a chord                                                                                         |
+| Start-with-Windows autostart                                                                  | **Missing** (needs OS autostart registration)                                                                                                   | Toggle persists the intent via `set_setting`                                                                                                                                                     |
+| OneDrive hydration                                                                            | **Missing**                                                                                                                                     | Toggle persists the intent                                                                                                                                                                       |
+| Model download network access                                                                 | Model downloads are user-initiated and streamed through the webview; Rust `reqwest` is also present for the separate Jina/sharing network paths | The model-download flow downloads only selected model assets; Jina ranking and Supabase gallery upload are distinct outbound features                                                            |
 
 ### 7.1 Deviations from the reference screenshots (deliberate)
 
@@ -310,23 +310,23 @@ through the formatters.
 
 ## 8. Implementation map
 
-| File                                             | Role                                                                                                                                                     |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/lib/i18n/types.ts`, `locales/{en,hi,ar}.ts` | Typed catalogs, locale metadata (incl. `dir`)                                                                                                            |
-| `src/lib/i18n/format.ts`                         | `Intl`-based number/date/time/relative/bytes/percent                                                                                                     |
-| `src/lib/i18n/index.tsx`                         | `I18nProvider`, `useI18n()`, `t()` with plurals + interpolation, `<html lang dir>` sync                                                                  |
-| `src/tauri/settings-windows.ts`                  | Window label, hash routing (`parseSettingsRoute`), `openSettingsWindow`, `currentSettingsKind`, `settingsWindowTitle`, `SETTINGS_FOCUS_EVENT`, `SETTINGS_NAVIGATE_EVENT`, `openExternal` |
-| `src/state/i18n.ts`                              | Locale persistence + cross-window sync event                                                                                                             |
-| `src/state/model-downloads.ts`                   | Model download state machine (backend-fed, degrades)                                                                                                     |
-| `src/components/ui/icons.tsx`                    | Inline SVG glyphs (no new dependency)                                                                                                                    |
-| `src/components/settings/controls/`              | `SettingRow`, `ToggleSwitch`, `NumberStepper`, `ProgressBar`, `ShortcutPicker`, `ModelDownloadCard`, `FolderRow`, `SettingsButton`                       |
-| `src/components/settings/windows/HubWindow.tsx`  | Settings hub: one option row per section, each routing the settings window to that section                                                               |
-| `src/components/settings/windows/*.tsx`          | One component per section (general, folders, visual, meaning, faces, indexing, language, ai, about)                                                       |
-| `src/components/settings/SettingsWindowHost.tsx` | Hash/label router that mounts the hub or a section, and applies `settings://navigate` + window titles                                                     |
-| `src/main.tsx`                                   | Mounts host vs. `App` per window label, wraps `I18nProvider`                                                                                             |
-| `src/App.tsx`                                    | Gear button in the main window opens the hub                                                                                                             |
+| File                                             | Role                                                                                                                                                                                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/lib/i18n/types.ts`, `locales/{en,hi,ar}.ts` | Typed catalogs, locale metadata (incl. `dir`)                                                                                                                                                                                  |
+| `src/lib/i18n/format.ts`                         | `Intl`-based number/date/time/relative/bytes/percent                                                                                                                                                                           |
+| `src/lib/i18n/index.tsx`                         | `I18nProvider`, `useI18n()`, `t()` with plurals + interpolation, `<html lang dir>` sync                                                                                                                                        |
+| `src/tauri/settings-windows.ts`                  | Window label, hash routing (`parseSettingsRoute`), `openSettingsWindow`, `currentSettingsKind`, `settingsWindowTitle`, `SETTINGS_FOCUS_EVENT`, `SETTINGS_NAVIGATE_EVENT`, `openExternal`                                       |
+| `src/state/i18n.ts`                              | Locale persistence + cross-window sync event                                                                                                                                                                                   |
+| `src/state/model-downloads.ts`                   | Model download state machine (backend-fed, degrades)                                                                                                                                                                           |
+| `src/components/ui/icons.tsx`                    | Inline SVG glyphs (no new dependency)                                                                                                                                                                                          |
+| `src/components/settings/controls/`              | `SettingRow`, `ToggleSwitch`, `NumberStepper`, `ProgressBar`, `ShortcutPicker`, `ModelDownloadCard`, `FolderRow`, `SettingsButton`                                                                                             |
+| `src/components/settings/windows/HubWindow.tsx`  | Settings hub: one option row per section, each routing the settings window to that section                                                                                                                                     |
+| `src/components/settings/windows/*.tsx`          | One component per section (general, folders, visual, meaning, faces, indexing, language, ai, about)                                                                                                                            |
+| `src/components/settings/SettingsWindowHost.tsx` | Hash/label router that mounts the hub or a section, and applies `settings://navigate` + window titles                                                                                                                          |
+| `src/main.tsx`                                   | Mounts host vs. `App` per window label, wraps `I18nProvider`                                                                                                                                                                   |
+| `src/App.tsx`                                    | Gear button in the main window opens the hub                                                                                                                                                                                   |
 | `src-tauri/capabilities/default.json`            | `settings*` labels + `core:webview:allow-create-webview-window`, `core:webview:allow-get-all-webviews`, `core:window:allow-show`, `core:window:allow-set-focus`, `core:window:allow-set-title`, `core:window:allow-unminimize` |
-| `src-tauri/src/lib.rs`                           | `tauri-plugin-single-instance` (one process) + `focus_existing_window`                                                                                   |
+| `src-tauri/src/lib.rs`                           | `tauri-plugin-single-instance` (one process) + `focus_existing_window`                                                                                                                                                         |
 
 Tests: `src/lib/i18n/i18n.test.tsx` (key parity, plurals, interpolation, formatting,
 RTL), `src/tauri/settings-windows.test.ts` (routing, in-place section switching, create vs.

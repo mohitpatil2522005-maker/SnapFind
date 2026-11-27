@@ -42,13 +42,13 @@ tags: [observability, telemetry, sentry, logging, metrics]
 
 ## 2. Stack
 
-| Concern | Tool | Notes |
-|---------|------|-------|
-| Crash + performance | Sentry (desktop + mobile) | scrubbed events; release/version tags |
-| Product analytics | Plausible (or self-hosted) | cookieless, no PII |
-| Local logs | `tracing` + `tracing-subscriber` | file in app data dir, rotation |
-| Release dashboard | Grafana + Prometheus (post-launch) | from `deployment-plan.md` |
-| Health endpoint | app-side `sync_status` / `get_stats` | no network service in MVP |
+| Concern             | Tool                                 | Notes                                 |
+| ------------------- | ------------------------------------ | ------------------------------------- |
+| Crash + performance | Sentry (desktop + mobile)            | scrubbed events; release/version tags |
+| Product analytics   | Plausible (or self-hosted)           | cookieless, no PII                    |
+| Local logs          | `tracing` + `tracing-subscriber`     | file in app data dir, rotation        |
+| Release dashboard   | Grafana + Prometheus (post-launch)   | from `deployment-plan.md`             |
+| Health endpoint     | app-side `sync_status` / `get_stats` | no network service in MVP             |
 
 > **Status:** `tracing` logging is used in the Rust OCR orchestrator and `telemetry_enabled` / `crash_reporting_enabled` settings are defined in `002_tags.sql`, but Plausible/Sentry SDKs are not wired and no Grafana dashboard exists.
 
@@ -56,18 +56,18 @@ tags: [observability, telemetry, sentry, logging, metrics]
 
 ## 3. Event catalogue (opt-in only)
 
-| Event | Properties | Allowed? |
-|-------|------------|----------|
-| `app_started` | platform, version, locale | ✅ |
-| `onboarding_step_completed` | step, duration_ms | ✅ |
-| `folder_added` | count only | ✅ (no path) |
-| `import_completed` | found/added/duplicates/failed, duration_ms | ✅ |
-| `ocr_batch_completed` | engine, image_count, avg_confidence | ✅ (no text) |
-| `search_performed` | latency_ms, result_count, filter_count | ✅ (no query) |
-| `result_opened` | position, latency_ms | ✅ |
-| `sync_completed` | changes_pushed/pulled, duration_ms | ✅ |
-| `error_occurred` | stable error code only | ✅ (no message with paths) |
-| anything containing text/path/hash | — | ❌ never |
+| Event                              | Properties                                 | Allowed?                   |
+| ---------------------------------- | ------------------------------------------ | -------------------------- |
+| `app_started`                      | platform, version, locale                  | ✅                         |
+| `onboarding_step_completed`        | step, duration_ms                          | ✅                         |
+| `folder_added`                     | count only                                 | ✅ (no path)               |
+| `import_completed`                 | found/added/duplicates/failed, duration_ms | ✅                         |
+| `ocr_batch_completed`              | engine, image_count, avg_confidence        | ✅ (no text)               |
+| `search_performed`                 | latency_ms, result_count, filter_count     | ✅ (no query)              |
+| `result_opened`                    | position, latency_ms                       | ✅                         |
+| `sync_completed`                   | changes_pushed/pulled, duration_ms         | ✅                         |
+| `error_occurred`                   | stable error code only                     | ✅ (no message with paths) |
+| anything containing text/path/hash | —                                          | ❌ never                   |
 
 Implementation: `src/lib/telemetry.ts` (frontend) and `tracing` macros
 (Rust). A shared allow-list of event names prevents accidental additions.
@@ -78,16 +78,16 @@ Implementation: `src/lib/telemetry.ts` (frontend) and `tracing` macros
 
 ## 4. Metrics & targets
 
-| Metric | Target | Source |
-|--------|--------|--------|
-| Search latency p95 (10K images) | <100 ms | client timing |
-| OCR throughput | 500 images <10 min | queue events |
-| Activation (≥5 images imported) | 40% | onboarding events |
-| Searches/user/day | 3 | search events |
-| Successful search rate | ≥80% | result_opened / search_performed |
-| 7-day retention | ≥40% beta, ≥25% launch | app_started |
-| Crash-free sessions | >99.5% | Sentry |
-| Sync 1K changes | <5 s | sync events |
+| Metric                          | Target                 | Source                           |
+| ------------------------------- | ---------------------- | -------------------------------- |
+| Search latency p95 (10K images) | <100 ms                | client timing                    |
+| OCR throughput                  | 500 images <10 min     | queue events                     |
+| Activation (≥5 images imported) | 40%                    | onboarding events                |
+| Searches/user/day               | 3                      | search events                    |
+| Successful search rate          | ≥80%                   | result_opened / search_performed |
+| 7-day retention                 | ≥40% beta, ≥25% launch | app_started                      |
+| Crash-free sessions             | >99.5%                 | Sentry                           |
+| Sync 1K changes                 | <5 s                   | sync events                      |
 
 Targets come from `design-plan.md` and `implementation-plan.md`.
 
@@ -95,12 +95,12 @@ Targets come from `design-plan.md` and `implementation-plan.md`.
 
 ## 5. Logging policy
 
-| Level | Use | Shipped? |
-|-------|-----|----------|
-| `error!` | unrecoverable failure with error code | Sentry (scrubbed) |
-| `warn!` | retryable failure, OCR/engine error | Sentry sample |
-| `info!` | user-visible milestones (import, sync, OCR done) | local only |
-| `debug!` | SQL timings, queue details, conflicts | local only; dev builds |
+| Level    | Use                                              | Shipped?               |
+| -------- | ------------------------------------------------ | ---------------------- |
+| `error!` | unrecoverable failure with error code            | Sentry (scrubbed)      |
+| `warn!`  | retryable failure, OCR/engine error              | Sentry sample          |
+| `info!`  | user-visible milestones (import, sync, OCR done) | local only             |
+| `debug!` | SQL timings, queue details, conflicts            | local only; dev builds |
 
 Log rotation: 5 MB × 3 files in app data dir; 7-day retention; never log
 `full_text`, file paths, or thumbnails.
@@ -121,14 +121,14 @@ Log rotation: 5 MB × 3 files in app data dir; 7-day retention; never log
 
 ## 7. Alerts
 
-| Alert | Threshold | Route |
-|-------|-----------|-------|
-| Crash-free sessions <99% | 1h window | on-call (Sentry) |
-| Search p95 >200 ms | 15 min | engineering channel |
-| Sync error rate >5% | 15 min | on-call |
-| New dependency CVE | on publish | security channel (`security-plan.md`) |
+| Alert                    | Threshold  | Route                                 |
+| ------------------------ | ---------- | ------------------------------------- |
+| Crash-free sessions <99% | 1h window  | on-call (Sentry)                      |
+| Search p95 >200 ms       | 15 min     | engineering channel                   |
+| Sync error rate >5%      | 15 min     | on-call                               |
+| New dependency CVE       | on publish | security channel (`security-plan.md`) |
 
-> **Status:** No alerting infrastructure exists yet (no CI, no Sentry project configured).
+> **Status:** No alerting infrastructure or Sentry project is configured. CI exists at `.github/workflows/ci.yml`, but it is a build/check workflow, not production alerting.
 
 ---
 
@@ -145,13 +145,13 @@ Log rotation: 5 MB × 3 files in app data dir; 7-day retention; never log
 
 ## 9. Status
 
-| Item | State | Notes |
-|------|-------|-------|
-| `tracing` logging in Rust | 🟡 | used in OCR orchestrator |
-| `telemetry_enabled` / `crash_reporting_enabled` settings | ✅ | defined in `002_tags.sql` |
-| Plausible integration | ⬜ | not wired |
-| Sentry projects + scrubbing | ⬜ | planned in Week 8 |
-| Grafana dashboard | ⬜ | post-launch |
+| Item                                                     | State | Notes                     |
+| -------------------------------------------------------- | ----- | ------------------------- |
+| `tracing` logging in Rust                                | 🟡    | used in OCR orchestrator  |
+| `telemetry_enabled` / `crash_reporting_enabled` settings | ✅    | defined in `002_tags.sql` |
+| Plausible integration                                    | ⬜    | not wired                 |
+| Sentry projects + scrubbing                              | ⬜    | planned in Week 8         |
+| Grafana dashboard                                        | ⬜    | post-launch               |
 
 Legend: ✅ present · 🟡 partial · ⬜ not started.
 
@@ -159,10 +159,10 @@ Legend: ✅ present · 🟡 partial · ⬜ not started.
 
 ## 10. Related documents
 
-| Topic | File |
-|-------|------|
-| Privacy rules | `docs/security-plan.md` |
-| Release health & on-call | `docs/deployment-plan.md` |
-| Beta metrics | `docs/design-plan.md`, `docs/research-summary.md` |
-| Test strategy | `docs/testing-plan.md` |
-| Support metrics | `docs/support-plan.md` |
+| Topic                    | File                                              |
+| ------------------------ | ------------------------------------------------- |
+| Privacy rules            | `docs/security-plan.md`                           |
+| Release health & on-call | `docs/deployment-plan.md`                         |
+| Beta metrics             | `docs/design-plan.md`, `docs/research-summary.md` |
+| Test strategy            | `docs/testing-plan.md`                            |
+| Support metrics          | `docs/support-plan.md`                            |

@@ -245,12 +245,12 @@ scripts that print "not set up yet" and exit 1. Do not report them as verificati
 - **Indexes**: add via migration, then verify with `EXPLAIN QUERY PLAN`.
 
 ### Git & Commits
-- **commits**: make a direct commit when editing 5‑10 files
+- **commits**: make a direct commit when editing 5–10 files, then push it (`git push`) to the
+  current branch — no separate confirmation at that size (*C2* exception).
 - **Branches**: `feat/`, `fix/`, `chore/`, `refactor/` from `main`.
 - **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
 - **PRs**: focused; include behavior changed, verification steps, screenshots for UI changes.
-- **No direct pushes to `main`** — PR + CI pass required, and pushing needs explicit confirmation at
-  the moment of the push.
+- **No direct pushes to `main`** — PR + CI pass required.
 
 ## Scope & Boundaries
 

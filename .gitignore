@@ -11,6 +11,12 @@ test-env/
 .goals/
 .kilo/
 
+# UI verification screenshots (kept on disk, never committed)
+.shots/
+
+# Detached dev-server logs (kept on disk, never committed)
+.devlog/
+
 # The Next.js design prototype. It is mock data and not the shipped app (that
 # lives in SnapFind/), so it stays on disk for reference but out of the
 # repository.

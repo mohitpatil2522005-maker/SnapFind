@@ -245,7 +245,7 @@ scripts that print "not set up yet" and exit 1. Do not report them as verificati
 - **Indexes**: add via migration, then verify with `EXPLAIN QUERY PLAN`.
 
 ### Git & Commits
-
+- **commits**: make a direct commit when editing 5‑10 files
 - **Branches**: `feat/`, `fix/`, `chore/`, `refactor/` from `main`.
 - **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
 - **PRs**: focused; include behavior changed, verification steps, screenshots for UI changes.

@@ -325,3 +325,26 @@ export function AlertTriangleIcon(props: IconProps) {
     </svg>
   );
 }
+
+/** Camera / smart capture. */
+export function CameraIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M3 8.5h3l1.6-2.5h8.8L18 8.5h3a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13.5" r="3.2" />
+    </svg>
+  );
+}
+
+/** Share / publish to a gallery. */
+export function ShareIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="18" cy="5.5" r="2.5" />
+      <circle cx="6" cy="12" r="2.5" />
+      <circle cx="18" cy="18.5" r="2.5" />
+      <path d="m8.2 10.8 7.6-4.2" />
+      <path d="m8.2 13.2 7.6 4.2" />
+    </svg>
+  );
+}

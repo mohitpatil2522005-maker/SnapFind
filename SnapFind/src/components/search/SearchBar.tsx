@@ -6,6 +6,7 @@
 //! from typing text.
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils/cn';
 import { ImageIcon, TrashIcon } from '@/components/ui/icons';
@@ -28,6 +29,8 @@ export interface SearchBarProps {
   loading?: boolean;
   /** Open the file picker to search the library with an image. */
   onSearchWithImage?: () => void;
+  /** Extra controls rendered on the channel row, next to "Visual". */
+  children?: ReactNode;
 }
 
 const MODES: readonly SearchMode[] = ['all', 'text', 'filename', 'visual'];
@@ -46,6 +49,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
     onChangeMode,
     loading = false,
     onSearchWithImage,
+    children,
   }: SearchBarProps,
   forwardedRef,
 ) {
@@ -239,6 +243,9 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
             );
           })}
         </div>
+
+        {/* Filters sit next to the channel selector (e.g. "Visual"). */}
+        {children}
 
         {onSearchWithImage ? (
           <button

@@ -49,19 +49,20 @@ export function SearchFiltersPanel({ filters, folders, onChange }: SearchFilters
     }
   }
 
+  // Compact sizing so the filters sit next to the "Visual" channel without
+  // crowding it: smaller text, tighter padding, narrower controls.
+  const selectClass =
+    'rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+
   return (
-    <div
-      role="group"
-      aria-label="Search filters"
-      className="flex flex-wrap items-center gap-3 text-sm"
-    >
-      <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+    <div role="group" aria-label="Search filters" className="flex flex-wrap items-center gap-2 text-xs">
+      <label className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
         Date
         <select
           aria-label="Date filter"
           value={preset}
           onChange={(event) => applyPreset(event.target.value as DatePreset)}
-          className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          className={selectClass}
         >
           <option value="any">Any time</option>
           <option value="7d">Last 7 days</option>
@@ -70,13 +71,13 @@ export function SearchFiltersPanel({ filters, folders, onChange }: SearchFilters
         </select>
       </label>
 
-      <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+      <label className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
         Folder
         <select
           aria-label="Folder filter"
           value={filters.folder ?? ''}
           onChange={(event) => onChange('folder', event.target.value || null)}
-          className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          className={selectClass}
         >
           <option value="">All folders</option>
           {folders.map((folder) => (
@@ -87,13 +88,13 @@ export function SearchFiltersPanel({ filters, folders, onChange }: SearchFilters
         </select>
       </label>
 
-      <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+      <label className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
         Source
         <select
           aria-label="Source filter"
           value={filters.source ?? ''}
           onChange={(event) => onChange('source', event.target.value || null)}
-          className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          className={selectClass}
         >
           <option value="">All sources</option>
           <option value="import">Import</option>
@@ -103,7 +104,7 @@ export function SearchFiltersPanel({ filters, folders, onChange }: SearchFilters
         </select>
       </label>
 
-      <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+      <label className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
         Confidence ≥ {Math.round((filters.confidenceMin ?? 0) * 100)}%
         <input
           type="range"
@@ -116,7 +117,7 @@ export function SearchFiltersPanel({ filters, folders, onChange }: SearchFilters
             const value = clamp(Number(event.target.value), 0, 100) / 100;
             onChange('confidenceMin', value > 0 ? value : null);
           }}
-          className="w-28 accent-indigo-600"
+          className="w-20 accent-indigo-600"
         />
       </label>
     </div>

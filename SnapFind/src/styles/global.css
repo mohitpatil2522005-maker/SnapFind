@@ -1,5 +1,11 @@
 @import 'tailwindcss';
 
+/* Tailwind CSS v4 defaults `dark:` to `prefers-color-scheme`. The app manages
+   theme manually (`useTheme` toggles `.dark` on `<html>`), so compile `dark:`
+   against that class instead. Without this, dark/light switching has no effect
+   and forced light cannot override a dark OS preference. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Settings-window design tokens (dark surfaces, cyan accent) — see
    docs/settings-windows-plan.md §4. Named `sf-*` so the main window theme is
    untouched. */

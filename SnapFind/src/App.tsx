@@ -441,12 +441,14 @@ export default function App() {
             onChangeMode={search.setMode}
             loading={search.loading}
             onSearchWithImage={() => void chooseImageForSearch()}
-          />
-          <SearchFiltersPanel
-            filters={search.filters}
-            folders={folders}
-            onChange={search.setFilter}
-          />
+          >
+            {/* Compact filters sit on the channel row, next to "Visual". */}
+            <SearchFiltersPanel
+              filters={search.filters}
+              folders={folders}
+              onChange={search.setFilter}
+            />
+          </SearchBar>
         </div>
       </header>
 

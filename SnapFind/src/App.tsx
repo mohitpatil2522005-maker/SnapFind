@@ -26,9 +26,8 @@ import { useSearch } from '@/hooks/use-search';
 import { useOcrQueue } from '@/hooks/use-ocr';
 import { useCapture } from '@/hooks/use-capture';
 
-import { Button } from '@/components/ui/button';
-import { AppLogo, FolderPlusIcon } from '@/components/ui/icons';
-import { HeaderActions } from '@/components/app/HeaderActions';
+import { AppLogo, CameraIcon, FolderIcon, FolderPlusIcon, ShareIcon } from '@/components/ui/icons';
+import { HeaderActions, HeaderIconButton } from '@/components/app/HeaderActions';
 import { useTheme } from '@/lib/use-theme';
 import { useI18n } from '@/lib/i18n';
 import { SearchBar } from '@/components/search/SearchBar';
@@ -347,13 +346,13 @@ export default function App() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-3 px-4 py-3">
-          <h1 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100">
-            <AppLogo className="size-6 rounded-md object-contain" aria-hidden="true" alt="" />
-            PhotoText Search
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3">
+          <h1 className="flex min-w-0 items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100">
+            <AppLogo className="size-7 shrink-0 rounded-lg object-contain" aria-hidden="true" alt="" />
+            <span className="truncate">PhotoText Search</span>
           </h1>
           {stats ? (
-            <span className="text-xs text-slate-500 dark:text-slate-400">
+            <span className="hidden shrink-0 whitespace-nowrap text-xs text-slate-500 xl:inline dark:text-slate-400">
               {stats.totalImages.toLocaleString()} images · {stats.ocrDone.toLocaleString()}{' '}
               searchable
             </span>

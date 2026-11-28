@@ -1,16 +1,59 @@
 //! Header action buttons.
 //!
-//! The dark/light toggle and Settings are deliberately two different controls:
-//! one icon button that only switches the theme, one labelled button that only
-//! opens Settings, separated by a divider. A screen reader gets distinct names
-//! ("Switch to dark mode" vs "Settings"), and each has its own test id so the
-//! split cannot silently regress.
+//! The main window header is one compact toolbar: every action is a square,
+//! icon-only button with an accessible name and a native tooltip. Labelled
+//! buttons used to wrap onto three rows at desktop width and onto four rows on
+//! a phone, so the header is deliberately icon-only at every size.
+//!
+//! The dark/light toggle and Settings are still two different controls: one
+//! icon button that only switches the theme, one that only opens Settings,
+//! separated by a divider. A screen reader gets distinct names ("Switch to dark
+//! mode" vs "Settings"), and each has its own test id so the split cannot
+//! silently regress.
 
-import type { ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 import { useI18n } from '@/lib/i18n';
-import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils/cn';
+import { Button, type ButtonProps } from '@/components/ui/button';
 import { FaceIcon, GearIcon, LayersIcon, MoonIcon, SunIcon } from '@/components/ui/icons';
+
+export interface HeaderIconButtonProps
+  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'title'> {
+  /** Accessible name *and* tooltip: the button itself only shows an icon. */
+  label: string;
+  variant?: ButtonProps['variant'];
+  /** Toggle state, for the view buttons that switch a panel on and off. */
+  pressed?: boolean;
+  children: ReactNode;
+}
+
+/**
+ * Square, icon-only header button. `label` becomes both the accessible name
+ * and the hover tooltip, so hiding the text never hides the name.
+ */
+export function HeaderIconButton({
+  label,
+  variant = 'ghost',
+  pressed,
+  className,
+  children,
+  ...rest
+}: HeaderIconButtonProps) {
+  return (
+    <Button
+      size="sm"
+      variant={variant}
+      aria-label={label}
+      aria-pressed={pressed}
+      title={label}
+      className={cn('size-9 shrink-0 px-0', className)}
+      {...rest}
+    >
+      {children}
+    </Button>
+  );
+}
 
 export interface HeaderActionsProps {
   /** The theme currently in effect. */
@@ -41,64 +84,56 @@ export function HeaderActions({
   const { t } = useI18n();
 
   return (
-    <div className="ml-auto flex flex-wrap items-center gap-2">
+    <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
       {children}
-
-      <Button
-        size="sm"
-        variant="ghost"
-        aria-pressed={groupsOpen}
-        data-testid="toggle-groups"
-        onClick={onToggleGroups}
-        title={t('groups.title')}
-      >
-        <LayersIcon className="size-4" />
-        <span className="hidden md:inline">{t('header.groups')}</span>
-      </Button>
-
-      <Button
-        size="sm"
-        variant="ghost"
-        aria-pressed={facesOpen}
-        data-testid="toggle-faces"
-        onClick={onToggleFaces}
-        title={t('face.title')}
-      >
-        <FaceIcon className="size-4" />
-        <span className="hidden md:inline">{t('header.faces')}</span>
-      </Button>
 
       <span
         aria-hidden="true"
-        className="mx-0.5 hidden h-6 w-px bg-slate-200 sm:block dark:bg-slate-700"
+        className="mx-0.5 h-6 w-px shrink-0 bg-slate-200 dark:bg-slate-700"
+      />
+
+      <HeaderIconButton
+        data-testid="toggle-groups"
+        label={t('header.groups')}
+        pressed={groupsOpen}
+        onClick={onToggleGroups}
+      >
+        <LayersIcon className="size-4" />
+      </HeaderIconButton>
+
+      <HeaderIconButton
+        data-testid="toggle-faces"
+        label={t('header.faces')}
+        pressed={facesOpen}
+        onClick={onToggleFaces}
+      >
+        <FaceIcon className="size-4" />
+      </HeaderIconButton>
+
+      <span
+        aria-hidden="true"
+        className="mx-0.5 h-6 w-px shrink-0 bg-slate-200 dark:bg-slate-700"
       />
 
       {/* Theme: its own button, its own icon, its own handler. */}
-      <Button
-        size="sm"
-        variant="ghost"
-        onClick={onToggleTheme}
-        aria-label={t('header.theme.switchTo', { mode: themeTarget })}
-        aria-pressed={isDark}
+      <HeaderIconButton
         data-testid="theme-toggle"
-        title={t('header.theme.switchTo', { mode: themeTarget })}
+        label={t('header.theme.switchTo', { mode: themeTarget })}
+        pressed={isDark}
+        onClick={onToggleTheme}
       >
         {isDark ? <SunIcon className="size-4" /> : <MoonIcon className="size-4" />}
-        <span className="hidden sm:inline">{themeTarget}</span>
-      </Button>
+      </HeaderIconButton>
 
-      {/* Settings: separate button, gear icon, always labelled. */}
-      <Button
-        size="sm"
+      {/* Settings: separate button, cog glyph, its own handler. */}
+      <HeaderIconButton
+        data-testid="open-settings"
+        label={t('header.settings')}
         variant="secondary"
         onClick={onOpenSettings}
-        aria-label={t('header.settings')}
-        data-testid="open-settings"
-        title={t('header.settings')}
       >
         <GearIcon className="size-4" />
-        <span>{t('header.settings')}</span>
-      </Button>
+      </HeaderIconButton>
     </div>
   );
 }

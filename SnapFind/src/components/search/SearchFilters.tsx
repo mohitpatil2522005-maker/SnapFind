@@ -55,7 +55,11 @@ export function SearchFiltersPanel({ filters, folders, onChange }: SearchFilters
     'rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
 
   return (
-    <div role="group" aria-label="Search filters" className="flex flex-wrap items-center gap-2 text-xs">
+    <div
+      role="group"
+      aria-label="Search filters"
+      className="flex flex-wrap items-center gap-2 text-xs"
+    >
       <label className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
         Date
         <select

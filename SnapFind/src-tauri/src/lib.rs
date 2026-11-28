@@ -156,7 +156,11 @@ pub fn run() {
 
     builder
         .setup(|app| {
-            let data_dir = app.path().app_data_dir().expect("no app data dir");
+            // Propagating the path error lets Tauri surface it as a startup
+            // failure instead of panicking — important on Android, where the
+            // app data dir can be unavailable on first launch and a panic
+            // shows as an instant "APK not open" crash with no log.
+            let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
 
             // Logs go to stdout and to <app data>/logs/snapfind.log, so
@@ -209,7 +213,12 @@ pub fn run() {
             jina::indexer::start_worker(app.handle(), &db, &embedding_cache, &embedding_control);
             #[cfg(not(target_os = "android"))]
             capture::smart::register_hotkey(app.handle(), capture_state.clone(), db.clone());
+            // Desktop-only: `notify` watches <Pictures>/Screenshots, which does
+            // not exist on Android and must not spawn a thread at launch.
+            #[cfg(not(target_os = "android"))]
             capture::watcher::start_watcher(app.handle().clone(), db, capture_state);
+            #[cfg(target_os = "android")]
+            let _ = &db;
 
             #[cfg(not(target_os = "android"))]
             let _ = setup_tray(app);

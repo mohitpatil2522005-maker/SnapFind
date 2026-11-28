@@ -67,136 +67,88 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
   }, []);
 
   return (
-    <div className="relative flex w-full items-start gap-2">
-      {onSearchWithImage ? (
-        <button
-          type="button"
-          data-testid="search-with-image"
-          onClick={onSearchWithImage}
-          aria-label={t('search.withImage')}
-          title={t('search.withImageHint')}
+    <div className="flex w-full flex-col gap-1.5">
+      <div className="relative">
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <input
+          ref={inputRef}
+          type="search"
+          role="searchbox"
+          aria-label={t('search.inputLabel')}
+          placeholder={t('search.placeholder')}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onFocus={() => setShowRecent(true)}
+          onBlur={() => window.setTimeout(() => setShowRecent(false), 150)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              onSearchNow();
+            } else if (event.key === 'Escape') {
+              event.preventDefault();
+              onClear();
+            }
+          }}
           className={cn(
-            'flex h-[42px] shrink-0 items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-medium text-slate-700',
-            'hover:border-indigo-400 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40',
-            'dark:border-slate-700 dark:text-slate-200 dark:hover:border-indigo-500 dark:hover:text-indigo-300',
+            'w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-24 text-sm text-slate-900',
+            'placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40',
+            'dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
           )}
-        >
-          <ImageIcon className="size-4" />
-          <span className="hidden sm:inline">{t('search.withImage')}</span>
-        </button>
-      ) : null}
-      <div className="relative flex-1">
-        <div
-          role="radiogroup"
-          aria-label={t('search.mode.label')}
-          className="mb-1.5 flex flex-wrap items-center gap-1"
-        >
-          {MODES.map((option) => {
-            const active = option === mode;
-            return (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                data-testid={`search-mode-${option}`}
-                title={t(`search.mode.hint.${option}`)}
-                onClick={() => onChangeMode?.(option)}
-                className={cn(
-                  'rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40',
-                  active
-                    ? 'border-indigo-500 bg-indigo-500 text-white'
-                    : 'border-slate-300 text-slate-600 hover:border-indigo-400 hover:text-indigo-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500 dark:hover:text-indigo-300',
-                )}
-              >
-                {t(`search.mode.${option}`)}
-              </button>
-            );
-          })}
-        </div>
-        <div className="relative">
-          <svg
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m21 21-4.3-4.3" />
-          </svg>
-          <input
-            ref={inputRef}
-            type="search"
-            role="searchbox"
-            aria-label={t('search.inputLabel')}
-            placeholder={t('search.placeholder')}
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            onFocus={() => setShowRecent(true)}
-            onBlur={() => window.setTimeout(() => setShowRecent(false), 150)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                onSearchNow();
-              } else if (event.key === 'Escape') {
-                event.preventDefault();
-                onClear();
-              }
-            }}
-            className={cn(
-              'w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-24 text-sm text-slate-900',
-              'placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40',
-              'dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
-            )}
-          />
-          {/* Right-hand controls live in one flex row so they can never sit on
+        />
+        {/* Right-hand controls live in one flex row so they can never sit on
               top of each other: the cross clears the query, the bin clears the
               whole search history, and both stay reachable while a query is
               typed (the bin used to disappear as soon as there was text). */}
-          <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
-            {loading ? (
-              <span
-                role="status"
-                aria-label={t('search.searching')}
-                className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent"
-              />
-            ) : null}
-            {recent.length > 0 && onClearRecent ? (
-              <button
-                type="button"
-                aria-label={t('search.clearHistory')}
-                title={t('search.clearHistory')}
-                data-testid="search-clear-history"
-                onClick={() => {
-                  onClearRecent?.();
-                  setShowRecent(false);
-                }}
-                className="rounded p-0.5 text-slate-400 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:hover:text-rose-400"
-              >
-                <TrashIcon className="size-4" />
-              </button>
-            ) : null}
-            {value ? (
-              <button
-                type="button"
-                aria-label={t('search.clear')}
-                title={t('search.clear')}
-                data-testid="search-clear"
-                onClick={onClear}
-                className="rounded p-0.5 text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:hover:text-slate-200"
-              >
-                ✕
-              </button>
-            ) : null}
-            {!value && recent.length === 0 && !loading ? (
-              <kbd className="hidden rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-400 sm:block dark:border-slate-700">
-                Ctrl K
-              </kbd>
-            ) : null}
-          </div>
+        <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
+          {loading ? (
+            <span
+              role="status"
+              aria-label={t('search.searching')}
+              className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent"
+            />
+          ) : null}
+          {recent.length > 0 && onClearRecent ? (
+            <button
+              type="button"
+              aria-label={t('search.clearHistory')}
+              title={t('search.clearHistory')}
+              data-testid="search-clear-history"
+              onClick={() => {
+                onClearRecent?.();
+                setShowRecent(false);
+              }}
+              className="rounded p-0.5 text-slate-400 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:hover:text-rose-400"
+            >
+              <TrashIcon className="size-4" />
+            </button>
+          ) : null}
+          {value ? (
+            <button
+              type="button"
+              aria-label={t('search.clear')}
+              title={t('search.clear')}
+              data-testid="search-clear"
+              onClick={onClear}
+              className="rounded p-0.5 text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:hover:text-slate-200"
+            >
+              ✕
+            </button>
+          ) : null}
+          {!value && recent.length === 0 && !loading ? (
+            <kbd className="hidden rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-400 sm:block dark:border-slate-700">
+              Ctrl K
+            </kbd>
+          ) : null}
         </div>
 
         {showRecent && recent.length > 0 && !value ? (
@@ -254,6 +206,55 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
               ))}
             </ul>
           </div>
+        ) : null}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="radiogroup"
+          aria-label={t('search.mode.label')}
+          className="flex flex-wrap items-center gap-1"
+        >
+          {MODES.map((option) => {
+            const active = option === mode;
+            return (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                data-testid={`search-mode-${option}`}
+                title={t(`search.mode.hint.${option}`)}
+                onClick={() => onChangeMode?.(option)}
+                className={cn(
+                  'rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40',
+                  active
+                    ? 'border-indigo-500 bg-indigo-500 text-white'
+                    : 'border-slate-300 text-slate-600 hover:border-indigo-400 hover:text-indigo-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500 dark:hover:text-indigo-300',
+                )}
+              >
+                {t(`search.mode.${option}`)}
+              </button>
+            );
+          })}
+        </div>
+
+        {onSearchWithImage ? (
+          <button
+            type="button"
+            data-testid="search-with-image"
+            onClick={onSearchWithImage}
+            aria-label={t('search.withImage')}
+            title={t('search.withImageHint')}
+            className={cn(
+              'flex size-8 shrink-0 items-center justify-center rounded-full border border-slate-300 text-slate-600',
+              'hover:border-indigo-400 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40',
+              'dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500 dark:hover:text-indigo-300',
+            )}
+          >
+            <ImageIcon className="size-4" />
+          </button>
         ) : null}
       </div>
     </div>

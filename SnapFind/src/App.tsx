@@ -346,9 +346,13 @@ export default function App() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex w-full max-w-7xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3">
-          <h1 className="flex min-w-0 items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100">
-            <AppLogo className="size-7 shrink-0 rounded-lg object-contain" aria-hidden="true" alt="" />
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3">
+          <h1 className="flex w-full min-w-0 items-center gap-2 text-base font-semibold text-slate-900 sm:w-auto dark:text-slate-100">
+            <AppLogo
+              className="size-7 shrink-0 rounded-lg object-contain"
+              aria-hidden="true"
+              alt=""
+            />
             <span className="truncate">PhotoText Search</span>
           </h1>
           {stats ? (
@@ -401,6 +405,7 @@ export default function App() {
             <HeaderIconButton
               data-testid="import-folder"
               label={importing ? 'Importing…' : 'Import folder'}
+              variant="primary"
               onClick={() => void chooseFolder()}
               disabled={importing}
             >

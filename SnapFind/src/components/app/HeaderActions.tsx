@@ -18,8 +18,10 @@ import { cn } from '@/lib/utils/cn';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import { FaceIcon, GearIcon, LayersIcon, MoonIcon, SunIcon } from '@/components/ui/icons';
 
-export interface HeaderIconButtonProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
+export interface HeaderIconButtonProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'children'
+> {
   /** Accessible name *and* tooltip: the button itself only shows an icon. */
   label: string;
   variant?: ButtonProps['variant'];
@@ -30,7 +32,8 @@ export interface HeaderIconButtonProps
 
 /**
  * Square, icon-only header button. `label` becomes both the accessible name
- * and the hover tooltip, so hiding the text never hides the name.
+ * and the hover tooltip, so hiding the text never hides the name. The button is
+ * 32px on a phone (so all nine controls fit one row) and 36px from `sm` up.
  */
 export function HeaderIconButton({
   label,
@@ -48,7 +51,7 @@ export function HeaderIconButton({
       aria-label={label}
       aria-pressed={pressed}
       title={title ?? label}
-      className={cn('size-9 shrink-0 px-0', className)}
+      className={cn('size-8 shrink-0 px-0 sm:size-9', className)}
       {...rest}
     >
       {children}
@@ -85,12 +88,12 @@ export function HeaderActions({
   const { t } = useI18n();
 
   return (
-    <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+    <div className="ml-auto flex flex-wrap items-center justify-end gap-1 sm:gap-2">
       {children}
 
       <span
         aria-hidden="true"
-        className="mx-0.5 h-6 w-px shrink-0 bg-slate-200 dark:bg-slate-700"
+        className="mx-0.5 hidden h-6 w-px shrink-0 bg-slate-200 sm:block dark:bg-slate-700"
       />
 
       <HeaderIconButton
@@ -113,7 +116,7 @@ export function HeaderActions({
 
       <span
         aria-hidden="true"
-        className="mx-0.5 h-6 w-px shrink-0 bg-slate-200 dark:bg-slate-700"
+        className="mx-0.5 hidden h-6 w-px shrink-0 bg-slate-200 sm:block dark:bg-slate-700"
       />
 
       {/* Theme: its own button, its own icon, its own handler. */}

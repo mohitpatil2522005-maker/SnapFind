@@ -8,10 +8,25 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.snapfind">
+        <!--
+          configChanges: keep the single Activity (and the webview / Rust runtime
+          behind it) alive across rotation, theme changes, keyboard and locale
+          changes. Without it every rotation recreates the Activity and the app
+          restarts from scratch, which looks like a crash or a black screen.
+
+          launchMode=singleTask: tapping the launcher icon returns to the running
+          app instead of stacking a second instance.
+
+          windowSoftInputMode=adjustResize: the search field must stay visible
+          when the on-screen keyboard opens.
+        -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|fontScale|uiMode|locale|layoutDirection"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/app_name"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

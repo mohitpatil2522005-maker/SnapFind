@@ -388,7 +388,11 @@ export function ExternalBrowser({ onUseDriveForCopy }: ExternalBrowserProps = {}
   );
 }
 
-/** Header button that opens the browser (kept here so the icon + label live together). */
+/**
+ * Header button that opens the browser (kept here so the icon + label live
+ * together). Icon-only like the rest of the header toolbar: the visible text
+ * lives in the tooltip and the accessible name, not in the row.
+ */
 export function OpenExternalBrowserButton() {
   const { t } = useI18n();
   return (
@@ -396,10 +400,12 @@ export function OpenExternalBrowserButton() {
       size="sm"
       variant="secondary"
       data-testid="open-external-browser"
+      aria-label={t('external.open')}
       onClick={() => void openExternalBrowser()}
       title={t('external.openHint')}
+      className="size-9 shrink-0 px-0"
     >
-      {t('external.open')}
+      <DriveIcon className="size-4" />
     </Button>
   );
 }

@@ -72,14 +72,28 @@ describe('HeaderActions', () => {
     expect(onToggleTheme).not.toHaveBeenCalled();
   });
 
-  it('shows the mode the theme button will switch to', () => {
+  it('names the mode the theme button will switch to, without printing it', () => {
     renderActions({ isDark: true, themeTarget: 'Light mode' });
-    expect(screen.getByTestId('theme-toggle')).toHaveTextContent('Light mode');
-    expect(screen.getByTestId('theme-toggle')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('theme-toggle')).toHaveAttribute(
-      'aria-label',
-      'Switch to Light mode',
-    );
+    const theme = screen.getByTestId('theme-toggle');
+    expect(theme).toHaveAttribute('aria-label', 'Switch to Light mode');
+    expect(theme).toHaveAttribute('title', 'Switch to Light mode');
+    expect(theme).toHaveAttribute('aria-pressed', 'true');
+    // Icon-only: the header must stay a single compact row on a phone.
+    expect(theme).toHaveTextContent('');
+  });
+
+  it('keeps every header control icon-only with a name and a tooltip', () => {
+    renderActions();
+    for (const testId of ['toggle-groups', 'toggle-faces', 'theme-toggle', 'open-settings']) {
+      const button = screen.getByTestId(testId);
+      expect(button).toHaveTextContent('');
+      expect(button.querySelector('svg')).not.toBeNull();
+      const name = button.getAttribute('aria-label');
+      expect(name).toBeTruthy();
+      expect(button).toHaveAttribute('title', name);
+      // size-9 = 36px square: small enough for nine controls in one row.
+      expect(button.className).toContain('size-9');
+    }
   });
 
   it('toggles the photo-groups view independently', () => {

@@ -19,7 +19,7 @@ import { Button, type ButtonProps } from '@/components/ui/button';
 import { FaceIcon, GearIcon, LayersIcon, MoonIcon, SunIcon } from '@/components/ui/icons';
 
 export interface HeaderIconButtonProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'title'> {
+  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
   /** Accessible name *and* tooltip: the button itself only shows an icon. */
   label: string;
   variant?: ButtonProps['variant'];
@@ -37,6 +37,7 @@ export function HeaderIconButton({
   variant = 'ghost',
   pressed,
   className,
+  title,
   children,
   ...rest
 }: HeaderIconButtonProps) {
@@ -46,7 +47,7 @@ export function HeaderIconButton({
       variant={variant}
       aria-label={label}
       aria-pressed={pressed}
-      title={label}
+      title={title ?? label}
       className={cn('size-9 shrink-0 px-0', className)}
       {...rest}
     >

@@ -378,44 +378,47 @@ export default function App() {
               setShowFaces((value) => !value);
             }}
           >
-            <Button
-              size="sm"
+            <HeaderIconButton
+              data-testid="smart-capture"
+              label="Smart capture"
               variant="secondary"
               onClick={() => void capture.captureNow().catch(() => undefined)}
               disabled={capture.settingsLoading}
             >
-              Smart capture
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
+              <CameraIcon className="size-4" />
+            </HeaderIconButton>
+            <HeaderIconButton
               data-testid="add-photos"
+              label={importing ? t('library.uploading') : t('library.upload')}
+              variant="secondary"
               onClick={() => void choosePhotos()}
               disabled={importing}
               title={t('library.uploadHint')}
             >
               <FolderPlusIcon className="size-4" />
-              {importing ? t('library.uploading') : t('library.upload')}
-            </Button>
+            </HeaderIconButton>
             <OpenExternalBrowserButton />
-            <Button size="sm" onClick={() => void chooseFolder()} disabled={importing}>
-              {importing ? 'Importing…' : 'Import folder'}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-pressed={showShare}
+            <HeaderIconButton
+              data-testid="import-folder"
+              label={importing ? 'Importing…' : 'Import folder'}
+              onClick={() => void chooseFolder()}
+              disabled={importing}
+            >
+              <FolderIcon className="size-4" />
+            </HeaderIconButton>
+            <HeaderIconButton
               data-testid="toggle-share"
+              label="Share photos"
+              pressed={showShare}
               onClick={() => {
                 search.clearVisual();
                 setShowGroups(false);
                 setShowFaces(false);
                 setShowShare((value) => !value);
               }}
-              title="Share"
             >
-              Share
-            </Button>
+              <ShareIcon className="size-4" />
+            </HeaderIconButton>
           </HeaderActions>
         </div>
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 pb-3">

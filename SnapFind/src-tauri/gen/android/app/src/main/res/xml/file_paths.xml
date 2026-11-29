@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Full external storage (legacy) -->
   <external-path name="my_images" path="." />
+  <!-- App-private cache -->
   <cache-path name="my_cache_images" path="." />
+  <!-- App-specific external files dir -->
+  <external-files-path name="my_external_files" path="." />
+  <!-- App-private internal files -->
+  <files-path name="my_internal_files" path="." />
+  <!-- DCIM / Pictures / Downloads via media store -->
+  <external-media-path name="my_media" path="." />
 </paths>

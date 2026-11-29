@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from '@legendapp/state/react';
 import { open as openDialog, confirm as confirmDialog } from '@tauri-apps/plugin-dialog';
 import type { UnlistenFn } from '@tauri-apps/api/event';
+import { isAndroid, pickAndCopyAndroidImages } from '@/lib/android-import';
 
 import {
   listenIndexProgress,
@@ -177,6 +178,28 @@ export default function App() {
   }, [ocr.progress, refreshStats]);
 
   const chooseFolder = useCallback(async () => {
+    // Android: no folder picker; pick photos + copy `content://` to app data,
+    // then import local copies via `import_files`.
+    if (isAndroid()) {
+      images$.importing.set(true);
+      images$.error.set(null);
+      try {
+        const local = await pickAndCopyAndroidImages();
+        if (local.length === 0) {
+          images$.importing.set(false);
+          return;
+        }
+        await importFiles(local);
+        await loadImages();
+        await listSearchFolders();
+        images$.importing.set(false);
+      } catch (err) {
+        images$.importing.set(false);
+        images$.error.set(toAppError(err).userMessage);
+      }
+      return;
+    }
+
     let selectedPath: string | null = null;
     try {
       const picked = await openDialog({
@@ -244,7 +267,7 @@ export default function App() {
       images$.error.set(toAppError(err).userMessage);
       throw err;
     }
-  }, [importFolder, t]);
+  }, [importFolder, importFiles, t]);
 
   // Photo upload: pick files from disk and index them in place (they are never
   // moved or rewritten, so the originals stay untouched).
@@ -507,7 +530,7 @@ export default function App() {
             onOpenImage={(image) => void setSelected(image)}
           />
         ) : items.length === 0 && !loading ? (
-          <EmptyLibrary onImportFolder={(path) => void importFolder(path)} importing={importing} />
+          <EmptyLibrary onImportFolder={() => void chooseFolder()} importing={importing} />
         ) : (
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">

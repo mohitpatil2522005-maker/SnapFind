@@ -4683,6 +4683,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-device-ai-apis",
  "tauri-plugin-dialog",
+ "tauri-plugin-fs",
  "tauri-plugin-global-shortcut",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",

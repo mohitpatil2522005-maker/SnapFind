@@ -8,6 +8,7 @@ mod capture;
 mod commands;
 mod db;
 mod error;
+mod android_folder;
 pub mod i18n;
 mod jina;
 mod ocr;
@@ -139,7 +140,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_device_ai_apis::init());
+        .plugin(tauri_plugin_device_ai_apis::init())
+        .plugin(android_folder::android_folder_plugin::<tauri::Wry>());
 
     #[cfg(not(target_os = "android"))]
     {

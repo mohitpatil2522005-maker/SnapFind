@@ -1,0 +1,376 @@
+package com.mohit.snapfind
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.StatFs
+import android.provider.DocumentsContract
+import androidx.activity.result.ActivityResult
+import app.tauri.annotation.ActivityCallback
+import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
+import app.tauri.plugin.JSObject
+import app.tauri.plugin.Plugin
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
+import kotlin.math.max
+
+/**
+ * Storage Access Framework folder import for SnapFind.
+ *
+ * Android's `ACTION_OPEN_DOCUMENT_TREE` is the only way to let the user pick a
+ * whole folder (Camera, WhatsApp, Download, …) without `MANAGE_EXTERNAL_STORAGE`.
+ * Tauri's dialog plugin only implements single-file `ACTION_GET_CONTENT`, so the
+ * tree picker lives here.
+ *
+ * Picked trees are persisted (`takePersistableUriPermission`), which keeps the
+ * folder readable after a restart and lets the library re-scan it later. Files
+ * are copied into app-private storage (`filesDir/imports/<folder>/…`) because
+ * Rust's `walkdir`/`image` crates cannot read `content://` URIs. The copy is
+ * downscaled by default (longest edge `maxDimension`, JPEG `quality`) so a
+ * large gallery folder does not exhaust the phone's free space; the gallery
+ * originals are never touched.
+ */
+@TauriPlugin
+class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
+
+    companion object {
+        private const val MAX_DEPTH = 12
+        private const val IMAGE_EXTENSIONS =
+            "jpg,jpeg,png,webp,gif,bmp,tif,tiff,heic,heif"
+    }
+
+    @InvokeArg
+    class PickFolderArgs
+
+    @InvokeArg
+    class ImportFolderArgs {
+        lateinit var uri: String
+        var folderName: String? = null
+        var maxDimension: Int = 2048
+        var quality: Int = 85
+    }
+
+    @InvokeArg
+    class ReleaseFolderArgs {
+        lateinit var uri: String
+    }
+
+    @Command
+    fun pickFolder(invoke: Invoke) {
+        try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+            }
+            startActivityForResult(invoke, intent, "folderPicked")
+        } catch (ex: Exception) {
+            invoke.reject(ex.message ?: "Could not open the folder picker")
+        }
+    }
+
+    @ActivityCallback
+    fun folderPicked(invoke: Invoke, result: ActivityResult) {
+        if (result.resultCode != Activity.RESULT_OK) {
+            invoke.reject("cancelled")
+            return
+        }
+        val uri = result.data?.data
+        if (uri == null) {
+            invoke.reject("cancelled")
+            return
+        }
+        try {
+            activity.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        } catch (_: Exception) {
+            // Some providers do not offer persistable grants; the copy still
+            // works for this session, so this is not fatal.
+        }
+        val out = JSObject()
+        out.put("uri", uri.toString())
+        out.put("name", displayName(uri))
+        invoke.resolve(out)
+    }
+
+    /**
+     * Copy every supported image below the picked tree into app storage.
+     *
+     * Returns `{ folder, paths, skipped, bytes, availableBytes }`. `paths` are
+     * absolute local files ready for `import_files`.
+     */
+    @Command
+    fun importFolder(invoke: Invoke) {
+        val args = invoke.parseArgs(ImportFolderArgs::class.java)
+        val treeUri = Uri.parse(args.uri)
+        val folderName = sanitize(args.folderName ?: displayName(treeUri))
+        val maxDimension = args.maxDimension.coerceIn(0, 8192)
+        val quality = args.quality.coerceIn(40, 100)
+
+        try {
+            val root = File(activity.filesDir, "imports")
+            val destRoot = File(root, folderName)
+            if (!destRoot.exists() && !destRoot.mkdirs()) {
+                invoke.reject("Could not create the import folder")
+                return
+            }
+
+            val paths = ArrayList<String>()
+            var skipped = 0
+            var bytes = 0L
+            var visited = 0
+
+            fun walk(docId: String, relative: String, depth: Int) {
+                if (depth > MAX_DEPTH || visited > 20000) return
+                for (entry in children(treeUri, docId)) {
+                    visited += 1
+                    if (entry.name.startsWith(".")) continue
+                    if (entry.isDirectory) {
+                        walk(entry.documentId, "$relative/${entry.name}", depth + 1)
+                        continue
+                    }
+                    if (!isSupportedImage(entry.name, entry.mimeType)) continue
+
+                    val target = File(destRoot, "$relative/${entry.name}")
+                    target.parentFile?.mkdirs()
+                    val written = copyDocument(treeUri, entry, target, maxDimension, quality)
+                    if (written <= 0L) {
+                        skipped += 1
+                        target.delete()
+                        continue
+                    }
+                    if (entry.lastModified > 0L) target.setLastModified(entry.lastModified)
+                    bytes += written
+                    paths.add(target.absolutePath)
+                }
+            }
+
+            walk(DocumentsContract.getTreeDocumentId(treeUri), "", 0)
+
+            val out = JSObject()
+            out.put("folder", folderName)
+            out.put("paths", JSArray.from(paths.toTypedArray()))
+            out.put("skipped", skipped)
+            out.put("bytes", bytes)
+            out.put("availableBytes", availableBytes())
+            invoke.resolve(out)
+        } catch (ex: Exception) {
+            invoke.reject(ex.message ?: "Could not read the selected folder")
+        }
+    }
+
+    /** Release a persisted tree grant when the user removes the folder. */
+    @Command
+    fun releaseFolder(invoke: Invoke) {
+        val args = invoke.parseArgs(ReleaseFolderArgs::class.java)
+        try {
+            activity.contentResolver.releasePersistableUriPermission(
+                Uri.parse(args.uri),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        } catch (_: Exception) {
+            // Nothing to release.
+        }
+        invoke.resolve()
+    }
+
+    /** Free bytes in app storage, used for the pre-import space check. */
+    @Command
+    fun freeSpace(invoke: Invoke) {
+        val out = JSObject()
+        out.put("availableBytes", availableBytes())
+        invoke.resolve(out)
+    }
+
+    // ------------------------------------------------------------------
+    // Helpers
+    // ------------------------------------------------------------------
+
+    private class DocEntry(
+        val documentId: String,
+        val name: String,
+        val mimeType: String,
+        val lastModified: Long,
+    ) {
+        val isDirectory: Boolean
+            get() = mimeType == DocumentsContract.Document.MIME_TYPE_DIR
+    }
+
+    private fun children(treeUri: Uri, parentDocumentId: String): List<DocEntry> {
+        val childrenUri =
+            DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocumentId)
+        val out = ArrayList<DocEntry>()
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
+        activity.contentResolver.query(childrenUri, projection, null, null, null)
+            ?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(0) ?: continue
+                    val name = cursor.getString(1) ?: continue
+                    val mime = cursor.getString(2) ?: ""
+                    val modified = if (cursor.isNull(3)) 0L else cursor.getLong(3)
+                    out.add(DocEntry(id, name, mime, modified))
+                }
+            }
+        return out
+    }
+
+    private fun displayName(treeUri: Uri): String {
+        val docUri = DocumentsContract.buildDocumentUriUsingTree(
+            treeUri,
+            DocumentsContract.getTreeDocumentId(treeUri),
+        )
+        try {
+            activity.contentResolver.query(
+                docUri,
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    cursor.getString(0)?.let { return it }
+                }
+            }
+        } catch (_: Exception) {
+            // Fall through to the URI segment.
+        }
+        return treeUri.lastPathSegment ?: "Imported folder"
+    }
+
+    private fun isSupportedImage(name: String, mimeType: String): Boolean {
+        if (mimeType.startsWith("image/")) return true
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return ext.isNotEmpty() && IMAGE_EXTENSIONS.split(',').contains(ext)
+    }
+
+    private fun sanitize(raw: String): String {
+        val cleaned = raw.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().trim('.')
+        return if (cleaned.isEmpty()) "Imported folder" else cleaned.take(60)
+    }
+
+    /**
+     * Copy one document. Tries a downscaled JPEG re-encode first and falls back
+     * to a raw byte copy when the format cannot be decoded (HEIC on old
+     * Android, TIFF, truncated downloads).
+     *
+     * @return bytes written, or 0 when the document could not be read.
+     */
+    private fun copyDocument(
+        treeUri: Uri,
+        entry: DocEntry,
+        target: File,
+        maxDimension: Int,
+        quality: Int,
+    ): Long {
+        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, entry.documentId)
+
+        if (maxDimension > 0 && isJpegEncodable(entry.name, entry.mimeType)) {
+            val scaled = try {
+                encodeScaled(docUri, target, maxDimension, quality)
+            } catch (_: Exception) {
+                -1L
+            }
+            if (scaled > 0L) return scaled
+            target.delete()
+        }
+
+        return try {
+            activity.contentResolver.openInputStream(docUri)?.use { input ->
+                FileOutputStream(target).use { output ->
+                    input.copyTo(output, 64 * 1024)
+                }
+            }
+            if (target.exists()) target.length() else 0L
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
+    private fun isJpegEncodable(name: String, mimeType: String): Boolean {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return mimeType == "image/jpeg" ||
+            mimeType == "image/png" ||
+            mimeType == "image/webp" ||
+            ext in setOf("jpg", "jpeg", "png", "webp", "bmp")
+    }
+
+    private fun encodeScaled(
+        docUri: Uri,
+        target: File,
+        maxDimension: Int,
+        quality: Int,
+    ): Long {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        openStream(docUri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return -1L
+
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxDimension)
+        }
+        val decoded = openStream(docUri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?: return -1L
+
+        val longest = max(decoded.width, decoded.height)
+        val bitmap: Bitmap = if (longest > maxDimension) {
+            val ratio = maxDimension.toFloat() / longest.toFloat()
+            Bitmap.createScaledBitmap(
+                decoded,
+                (decoded.width * ratio).toInt().coerceAtLeast(1),
+                (decoded.height * ratio).toInt().coerceAtLeast(1),
+                true,
+            )
+        } else {
+            decoded
+        }
+
+        return try {
+            FileOutputStream(target).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            }
+            target.length()
+        } finally {
+            if (bitmap !== decoded) bitmap.recycle()
+            decoded.recycle()
+        }
+    }
+
+    private fun openStream(uri: Uri): InputStream? =
+        try {
+            activity.contentResolver.openInputStream(uri)
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun sampleSize(width: Int, height: Int, maxDimension: Int): Int {
+        var sample = 1
+        var longest = max(width, height)
+        while (longest / 2 >= maxDimension) {
+            longest /= 2
+            sample *= 2
+        }
+        return sample
+    }
+
+    private fun availableBytes(): Long {
+        return try {
+            val stat = StatFs(activity.filesDir.absolutePath)
+            stat.availableBytes
+        } catch (_: Exception) {
+            0L
+        }
+    }
+}

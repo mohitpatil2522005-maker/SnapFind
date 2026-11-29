@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Device root, so folders outside app storage can be shared/read
+       (requires storage permission / MANAGE_EXTERNAL_STORAGE). -->
+  <root-path name="root" path="." />
   <!-- Full external storage (legacy) -->
   <external-path name="my_images" path="." />
   <!-- App-private cache -->

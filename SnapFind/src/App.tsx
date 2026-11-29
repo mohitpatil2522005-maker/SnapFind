@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from '@legendapp/state/react';
 import { open as openDialog, confirm as confirmDialog } from '@tauri-apps/plugin-dialog';
 import type { UnlistenFn } from '@tauri-apps/api/event';
-import { isAndroid, pickAndCopyAndroidImages } from '@/lib/android-import';
+import { isAndroid, pickAndCopyAndroidFolder, pickAndCopyAndroidImages } from '@/lib/android-import';
 
 import {
   listenIndexProgress,
@@ -178,18 +178,29 @@ export default function App() {
   }, [ocr.progress, refreshStats]);
 
   const chooseFolder = useCallback(async () => {
-    // Android: no folder picker; pick photos + copy `content://` to app data,
-    // then import local copies via `import_files`.
+    // Android: "Import folder". Storage Access Framework returns `content://`,
+    // which Rust `walkdir` can't read, so `pickAndCopyAndroidFolder` either
+    // returns a real filesystem path (`import_folder`) or copies a `content://`
+    // tree into app data (`import_files`). Fall back to multi-image picking if
+    // no folder picker / unreadable tree.
     if (isAndroid()) {
       images$.importing.set(true);
       images$.error.set(null);
       try {
-        const local = await pickAndCopyAndroidImages();
-        if (local.length === 0) {
-          images$.importing.set(false);
-          return;
+        const pickedFolder = await pickAndCopyAndroidFolder();
+        if (pickedFolder?.kind === 'path') {
+          await importFolder(pickedFolder.path);
+        } else if (pickedFolder?.kind === 'localCopies' && pickedFolder.paths.length > 0) {
+          await importFiles(pickedFolder.paths);
+        } else {
+          // Fallback: no folder picker / unreadable tree -> pick photos.
+          const local = await pickAndCopyAndroidImages();
+          if (local.length === 0) {
+            images$.importing.set(false);
+            return;
+          }
+          await importFiles(local);
         }
-        await importFiles(local);
         await loadImages();
         await listSearchFolders();
         images$.importing.set(false);

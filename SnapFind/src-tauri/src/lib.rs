@@ -290,6 +290,7 @@ pub fn run() {
             commands::semantic::jina_key_configured,
             commands::share::get_supabase_config,
             commands::share::upload_gallery_photos,
+            commands::auth::get_auth_config,
             commands::visual::plan_similar_folders,
             commands::visual::search_by_image,
             commands::visual::search_similar_images,

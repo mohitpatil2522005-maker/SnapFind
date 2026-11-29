@@ -3,6 +3,7 @@
 
 pub mod android;
 pub mod app;
+pub mod auth;
 pub mod capture;
 pub mod external;
 pub mod faces;

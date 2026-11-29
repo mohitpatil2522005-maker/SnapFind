@@ -1,20 +1,73 @@
 import { invoke } from '@tauri-apps/api/core';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
+/** Supabase project config (legacy sharing API). */
 export interface SupabaseConfig {
   url: string;
   anonKey: string;
 }
 
+/** Auth config resolved by the Rust `get_auth_config` command.
+ *  `configured: false` means this build has no cloud sign-in credentials —
+ *  callers must surface a "not configured" state instead of attempting a call.
+ */
+export interface AuthConfig {
+  configured: boolean;
+  url: string | null;
+  anonKey: string | null;
+}
+
+/** Typed error thrown when the build has no cloud sign-in credentials. */
+export class AuthNotConfiguredError extends Error {
+  constructor() {
+    super('This build is not configured for cloud sign-in.');
+    this.name = 'AuthNotConfiguredError';
+  }
+}
+
+/** Resolve the auth config for this build.
+ *
+ *  Resolution order (Phase 1, login-signup-resolution-plan.md):
+ *  1. `SNAPFIND_SUPABASE_URL` / `SNAPFIND_SUPABASE_ANON_KEY` env (dev override)
+ *  2. Build-time baked `option_env!` values (release builds, never hardcoded)
+ *  3. `configured: false` — no network attempted; frontend shows explicit state.
+ *
+ *  Environment reads and `option_env!` are trivial, so this runs sync.
+ */
+export function getAuthConfig(): Promise<AuthConfig> {
+  return invoke<AuthConfig>('get_auth_config');
+}
+
 let cached: Promise<SupabaseClient> | null = null;
 
+/** Legacy: read raw Supabase URL/anon key from env (for sharing). */
 export function getSupabaseConfig(): Promise<SupabaseConfig> {
   return invoke<SupabaseConfig>('get_supabase_config');
 }
 
+/** Create a Supabase client; throws `AuthNotConfiguredError` when the
+ *  build lacks cloud sign-in credentials. */
 export function getSupabase(): Promise<SupabaseClient> {
   if (!cached) {
-    cached = getSupabaseConfig().then((cfg) => createClient(cfg.url, cfg.anonKey));
+    cached = getAuthConfig().then((cfg) => {
+      if (!cfg.configured || !cfg.url || !cfg.anonKey) {
+        throw new AuthNotConfiguredError();
+      }
+      return createClient(cfg.url, cfg.anonKey, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          flowType: 'pkce',
+        },
+      });
+    });
+    // A failed resolution (unconfigured build, IPC error) must not poison
+    // the cache: the next call retries instead of replaying the same
+    // rejection.
+    cached.catch(() => {
+      cached = null;
+    });
   }
   return cached;
 }

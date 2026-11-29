@@ -20,7 +20,11 @@ export function useAuth() {
       });
       unsub = () => sub.subscription.unsubscribe();
       setLoading(false);
-    })();
+    })().catch(() => {
+      // Unconfigured build or IPC failure: stay signed out. `LoginScreen`
+      // surfaces the reason when the user tries to sign in.
+      setLoading(false);
+    });
     return () => {
       unsub?.();
     };

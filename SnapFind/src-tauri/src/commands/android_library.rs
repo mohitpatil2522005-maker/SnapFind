@@ -180,12 +180,12 @@ fn remove_blocking(
         .path()
         .app_data_dir()
         .map_err(|e| AppError::Io(e.to_string()))?;
-    // Tauri resolves `app_data_dir()` to `activity.dataDir` on Android, while
-    // builds before the staging-root fix wrote under `filesDir`. Check both so
-    // an upgrade can still free the copies it created earlier.
+    // The Kotlin plugin stages copies under Android's `filesDir`, i.e.
+    // `app_data_dir()/files/imports`. The second path covers builds that staged
+    // directly under `app_data_dir()`; checking both keeps upgrades clean.
     let import_roots = [
-        data_dir.join("imports").join(folder),
         data_dir.join("files").join("imports").join(folder),
+        data_dir.join("imports").join(folder),
     ];
     let thumb_dir = data_dir.join("thumbnails");
 

@@ -127,7 +127,7 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
         }
 
         try {
-            val destRoot = uniqueDestRoot(File(activity.dataDir, "imports"), folderName, treeUri)
+            val destRoot = uniqueDestRoot(File(activity.filesDir, "imports"), folderName, treeUri)
 
             val paths = ArrayList<String>()
             var skipped = 0
@@ -297,7 +297,9 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
             }
             // An unmarked folder comes from an older build; adopt it.
             if (owner.isEmpty() || owner == uri) break
-            candidate = File(root, "$baseName-$index")
+            // Keep the whole name within sanitize()'s 60-char cap so a rescan
+            // passes the stored folder back unchanged.
+            candidate = File(root, "${baseName.take(55)}-$index")
             index += 1
         }
         if (!candidate.exists() && !candidate.mkdirs()) {

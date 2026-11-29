@@ -50,7 +50,7 @@ describe('pickAndCopyAndroidFolder', () => {
     expect(await pickAndCopyAndroidFolder()).toEqual({ kind: 'cancelled' });
   });
 
-  it('returns cancelled when the picked folder produced no images', async () => {
+  it('fails clearly when the picked folder produced no images', async () => {
     pickAndroidFolderMock.mockResolvedValue({ uri: 'content://tree/1', name: 'Camera' });
     importAndroidFolderMock.mockResolvedValue({
       folder: 'Camera',
@@ -59,7 +59,23 @@ describe('pickAndCopyAndroidFolder', () => {
       bytes: 0,
       availableBytes: 1024,
     });
-    expect(await pickAndCopyAndroidFolder()).toEqual({ kind: 'cancelled' });
+    await expect(pickAndCopyAndroidFolder()).rejects.toThrow(/No supported images/);
+  });
+
+  it('continues when the platform cannot report free space (0)', async () => {
+    androidFreeSpaceMock.mockResolvedValue({ availableBytes: 0 });
+    pickAndroidFolderMock.mockResolvedValue({ uri: 'content://tree/1', name: 'Camera' });
+    importAndroidFolderMock.mockResolvedValue({
+      folder: 'Camera',
+      paths: ['/data/app/imports/Camera/a.jpg'],
+      skipped: 0,
+      bytes: 1,
+      availableBytes: 0,
+    });
+
+    const result = await pickAndCopyAndroidFolder();
+    expect(result.kind).toBe('localCopies');
+    expect(importAndroidFolderMock).toHaveBeenCalled();
   });
 
   it('returns staged local copies with the folder label', async () => {

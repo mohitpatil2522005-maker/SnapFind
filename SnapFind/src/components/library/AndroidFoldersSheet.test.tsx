@@ -53,6 +53,16 @@ describe('AndroidFoldersSheet', () => {
     expect(screen.getByText('12 photos')).toBeTruthy();
   });
 
+  it('rescans using the stored staging folder, not the display name', async () => {
+    const onChanged = vi.fn();
+    render(<AndroidFoldersSheet onClose={vi.fn()} onChanged={onChanged} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Rescan' }));
+    await waitFor(() => {
+      expect(rescanAndroidFolder).toHaveBeenCalledWith('content://tree/camera', 'Camera');
+    });
+    expect(onChanged).toHaveBeenCalled();
+  });
+
   it('removes a folder, forgets it and refreshes', async () => {
     const onChanged = vi.fn();
     render(<AndroidFoldersSheet onClose={vi.fn()} onChanged={onChanged} />);

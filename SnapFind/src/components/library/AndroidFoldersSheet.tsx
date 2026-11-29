@@ -43,7 +43,7 @@ export function AndroidFoldersSheet({ onClose, onChanged }: AndroidFoldersSheetP
     setBusy(folder.folder);
     setError(null);
     try {
-      await rescanAndroidFolder(folder.uri, folder.name);
+      await rescanAndroidFolder(folder.uri, folder.folder);
       await load();
       onChanged?.();
     } catch (err) {

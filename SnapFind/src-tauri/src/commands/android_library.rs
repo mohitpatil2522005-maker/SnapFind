@@ -42,60 +42,77 @@ fn read_stored(conn: &rusqlite::Connection) -> Result<Vec<StoredFolder>, AppErro
 
 /// List persisted folders with their current photo counts.
 #[tauri::command]
-pub fn list_android_folders(db: State<'_, DbState>) -> Result<Vec<AndroidFolderInfo>, AppError> {
-    let conn = db.lock()?;
-    let stored = read_stored(&conn)?;
-    let mut out = Vec::with_capacity(stored.len());
-    for item in stored {
-        let count: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM images WHERE folder = ?1 AND is_deleted = 0",
-            [&item.folder],
-            |row| row.get(0),
-        )?;
-        out.push(AndroidFolderInfo {
-            uri: item.uri,
-            name: item.name,
-            folder: item.folder,
-            count: count.max(0) as u32,
-        });
-    }
-    Ok(out)
+pub async fn list_android_folders(
+    db: State<'_, DbState>,
+) -> Result<Vec<AndroidFolderInfo>, AppError> {
+    let db = db.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn = db.lock()?;
+        let stored = read_stored(&conn)?;
+        let mut out = Vec::with_capacity(stored.len());
+        for item in stored {
+            let count: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM images WHERE folder = ?1 AND is_deleted = 0",
+                [&item.folder],
+                |row| row.get(0),
+            )?;
+            out.push(AndroidFolderInfo {
+                uri: item.uri,
+                name: item.name,
+                folder: item.folder,
+                count: count.max(0) as u32,
+            });
+        }
+        Ok(out)
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("folder list task failed: {err}")))?
 }
 
 /// Persist a newly imported folder (deduped by tree URI) in the settings table.
 #[tauri::command]
-pub fn remember_android_folder(
+pub async fn remember_android_folder(
     uri: String,
     name: String,
     folder: String,
     db: State<'_, DbState>,
 ) -> Result<(), AppError> {
-    let conn = db.lock()?;
-    let mut stored = read_stored(&conn)?;
-    if !stored.iter().any(|item| item.uri == uri) {
-        stored.push(StoredFolder { uri, name, folder });
-        set_setting(
-            &conn,
-            FOLDERS_SETTING,
-            &serde_json::to_string(&stored).map_err(|e| AppError::Internal(e.to_string()))?,
-        )?;
-    }
-    Ok(())
+    let db = db.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn = db.lock()?;
+        let mut stored = read_stored(&conn)?;
+        if !stored.iter().any(|item| item.uri == uri) {
+            stored.push(StoredFolder { uri, name, folder });
+            set_setting(
+                &conn,
+                FOLDERS_SETTING,
+                &serde_json::to_string(&stored).map_err(|e| AppError::Internal(e.to_string()))?,
+            )?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("folder save task failed: {err}")))?
 }
 
 /// Drop a folder from the persisted list after removal.
 #[tauri::command]
-pub fn forget_android_folder(folder: String, db: State<'_, DbState>) -> Result<(), AppError> {
-    let conn = db.lock()?;
-    let stored: Vec<StoredFolder> = read_stored(&conn)?
-        .into_iter()
-        .filter(|item| item.folder != folder)
-        .collect();
-    set_setting(
-        &conn,
-        FOLDERS_SETTING,
-        &serde_json::to_string(&stored).map_err(|e| AppError::Internal(e.to_string()))?,
-    )
+pub async fn forget_android_folder(folder: String, db: State<'_, DbState>) -> Result<(), AppError> {
+    let db = db.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn = db.lock()?;
+        let stored: Vec<StoredFolder> = read_stored(&conn)?
+            .into_iter()
+            .filter(|item| item.folder != folder)
+            .collect();
+        set_setting(
+            &conn,
+            FOLDERS_SETTING,
+            &serde_json::to_string(&stored).map_err(|e| AppError::Internal(e.to_string()))?,
+        )
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("folder forget task failed: {err}")))?
 }
 
 /// Outcome of removing one imported SAF folder.
@@ -163,7 +180,13 @@ fn remove_blocking(
         .path()
         .app_data_dir()
         .map_err(|e| AppError::Io(e.to_string()))?;
-    let import_root = data_dir.join("imports").join(folder);
+    // Tauri resolves `app_data_dir()` to `activity.dataDir` on Android, while
+    // builds before the staging-root fix wrote under `filesDir`. Check both so
+    // an upgrade can still free the copies it created earlier.
+    let import_roots = [
+        data_dir.join("imports").join(folder),
+        data_dir.join("files").join("imports").join(folder),
+    ];
     let thumb_dir = data_dir.join("thumbnails");
 
     let mut report = RemovedFolderReport {
@@ -178,7 +201,7 @@ fn remove_blocking(
         // named sibling (`Camera2`) cannot match `Camera`.
         if let Some(path) = file_path {
             let path = std::path::PathBuf::from(path);
-            if path.starts_with(&import_root)
+            if import_roots.iter().any(|root| path.starts_with(root))
                 && path.is_file()
                 && std::fs::remove_file(&path).is_ok()
             {
@@ -197,6 +220,12 @@ fn remove_blocking(
         soft_delete_image(&conn, &id)?;
         drop(conn);
         report.removed += 1;
+    }
+
+    // Best effort: drop the ownership marker and the now-empty staging folder.
+    for root in &import_roots {
+        let _ = std::fs::remove_file(root.join(".snapfind-tree"));
+        let _ = std::fs::remove_dir(root);
     }
 
     Ok(report)

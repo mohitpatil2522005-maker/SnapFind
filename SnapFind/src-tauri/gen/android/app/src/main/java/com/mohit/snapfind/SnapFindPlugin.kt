@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.StatFs
 import android.provider.DocumentsContract
 import androidx.activity.result.ActivityResult
@@ -42,17 +43,13 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
 
     companion object {
         private const val MAX_DEPTH = 12
+        private const val TREE_MARKER = ".snapfind-tree"
         private const val IMAGE_EXTENSIONS =
             "jpg,jpeg,png,webp,gif,bmp,tif,tiff,heic,heif"
     }
 
     @InvokeArg
     class PickFolderArgs
-
-    @InvokeArg
-    class ListImagesArgs {
-        lateinit var uri: String
-    }
 
     @InvokeArg
     class ImportFolderArgs {
@@ -107,37 +104,6 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(out)
     }
 
-    /** Enumerate supported images below a tree without copying anything. */
-    @Command
-    fun listImages(invoke: Invoke) {
-        val args = invoke.parseArgs(ListImagesArgs::class.java)
-        val treeUri = Uri.parse(args.uri)
-        try {
-            val out = JSArray()
-            fun walk(docId: String, relative: String, depth: Int) {
-                if (depth > MAX_DEPTH) return
-                for (entry in children(treeUri, docId)) {
-                    if (entry.isDirectory) {
-                        walk(entry.documentId, "$relative/${entry.name}", depth + 1)
-                        continue
-                    }
-                    if (!isSupportedImage(entry.name, entry.mimeType)) continue
-                    val item = JSObject()
-                    item.put("name", entry.name)
-                    item.put("relativePath", relative.trim('/'))
-                    item.put("size", entry.size)
-                    item.put("mime", entry.mimeType)
-                    out.put(item)
-                }
-            }
-            walk(DocumentsContract.getTreeDocumentId(treeUri), "", 0)
-            // Invoke.resolve takes a JSObject; wrap the array in one.
-            invoke.resolve(JSObject().apply { put("images", out) })
-        } catch (ex: Exception) {
-            invoke.reject(ex.message ?: "Could not list the selected folder")
-        }
-    }
-
     /**
      * Copy every supported image below the picked tree into app storage.
      *
@@ -161,12 +127,7 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
         }
 
         try {
-            val root = File(activity.filesDir, "imports")
-            val destRoot = File(root, folderName)
-            if (!destRoot.exists() && !destRoot.mkdirs()) {
-                invoke.reject("Could not create the import folder")
-                return
-            }
+            val destRoot = uniqueDestRoot(File(activity.dataDir, "imports"), folderName, treeUri)
 
             val paths = ArrayList<String>()
             var skipped = 0
@@ -179,12 +140,21 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
                     visited += 1
                     if (entry.name.startsWith(".")) continue
                     if (entry.isDirectory) {
-                        walk(entry.documentId, "$relative/${entry.name}", depth + 1)
+                        walk(entry.documentId, joinRelative(relative, entry.name), depth + 1)
                         continue
                     }
                     if (!isSupportedImage(entry.name, entry.mimeType)) continue
 
-                    val target = File(destRoot, "$relative/${entry.name}")
+                    val target = File(destRoot, joinRelative(relative, entry.name))
+                    // Re-scans must not re-encode every photo: the copy is
+                    // already current when its modified time matches the source.
+                    if (target.isFile && entry.lastModified > 0L &&
+                        target.lastModified() == entry.lastModified
+                    ) {
+                        bytes += target.length()
+                        paths.add(target.absolutePath)
+                        continue
+                    }
                     target.parentFile?.mkdirs()
                     val written = copyDocument(treeUri, entry, target, maxDimension, quality)
                     if (written <= 0L) {
@@ -201,7 +171,7 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
             walk(DocumentsContract.getTreeDocumentId(treeUri), "", 0)
 
             val out = JSObject()
-            out.put("folder", folderName)
+            out.put("folder", destRoot.name)
             out.put("paths", JSArray.from(paths.toTypedArray()))
             out.put("skipped", skipped)
             out.put("bytes", bytes)
@@ -244,7 +214,6 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
         val name: String,
         val mimeType: String,
         val lastModified: Long,
-        val size: Long,
     ) {
         val isDirectory: Boolean
             get() = mimeType == DocumentsContract.Document.MIME_TYPE_DIR
@@ -259,7 +228,6 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE,
             DocumentsContract.Document.COLUMN_LAST_MODIFIED,
-            DocumentsContract.Document.COLUMN_SIZE,
         )
         activity.contentResolver.query(childrenUri, projection, null, null, null)
             ?.use { cursor ->
@@ -268,8 +236,7 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
                     val name = cursor.getString(1) ?: continue
                     val mime = cursor.getString(2) ?: ""
                     val modified = if (cursor.isNull(3)) 0L else cursor.getLong(3)
-                    val size = if (cursor.isNull(4)) 0L else cursor.getLong(4)
-                    out.add(DocEntry(id, name, mime, modified, size))
+                    out.add(DocEntry(id, name, mime, modified))
                 }
             }
         return out
@@ -307,6 +274,41 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
     private fun sanitize(raw: String): String {
         val cleaned = raw.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().trim('.')
         return if (cleaned.isEmpty()) "Imported folder" else cleaned.take(60)
+    }
+
+    private fun joinRelative(relative: String, name: String): String =
+        if (relative.isEmpty()) name else "$relative/$name"
+
+    /**
+     * Reuse the staging folder for the same tree, but never merge two different
+     * trees that share a display name ("Camera" on internal storage and on an SD
+     * card). A marker file records which tree owns each staging folder.
+     */
+    private fun uniqueDestRoot(root: File, baseName: String, treeUri: Uri): File {
+        val uri = treeUri.toString()
+        var index = 2
+        var candidate = File(root, baseName)
+        while (candidate.exists()) {
+            val owner = try {
+                val marker = File(candidate, TREE_MARKER)
+                if (marker.isFile) marker.readText().trim() else ""
+            } catch (_: Exception) {
+                ""
+            }
+            // An unmarked folder comes from an older build; adopt it.
+            if (owner.isEmpty() || owner == uri) break
+            candidate = File(root, "$baseName ($index)")
+            index += 1
+        }
+        if (!candidate.exists() && !candidate.mkdirs()) {
+            throw IllegalStateException("Could not create the import folder")
+        }
+        try {
+            File(candidate, TREE_MARKER).writeText(uri)
+        } catch (_: Exception) {
+            // The marker only prevents name collisions; the copy still works.
+        }
+        return candidate
     }
 
     /**
@@ -349,6 +351,11 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun isJpegEncodable(name: String, mimeType: String): Boolean {
         val ext = name.substringAfterLast('.', "").lowercase()
+        if (ext in setOf("heic", "heif") || mimeType == "image/heic" || mimeType == "image/heif") {
+            // BitmapFactory decodes HEIF from Android 9. Older devices fall back
+            // to a raw copy that the Rust decoder reports as unsupported.
+            return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        }
         return mimeType == "image/jpeg" ||
             mimeType == "image/png" ||
             mimeType == "image/webp" ||

@@ -99,10 +99,11 @@ export async function pickAndCopyAndroidFolder(): Promise<AndroidFolderPick> {
 
   // Refuse a copy that is doomed to run out of space: a half-written import is
   // worse than a clear error. The Kotlin plugin downscales by default, so 100 MB
-  // is a conservative floor for the staged copies.
+  // is a conservative floor for the staged copies. A reported 0 means the
+  // platform could not measure free space, so it is not treated as "full".
   try {
     const free = await androidFreeSpace();
-    if (free.availableBytes < 100 * 1024 * 1024) {
+    if (free.availableBytes > 0 && free.availableBytes < 100 * 1024 * 1024) {
       throw new Error('Not enough free storage to import this folder.');
     }
   } catch (err) {
@@ -116,7 +117,11 @@ export async function pickAndCopyAndroidFolder(): Promise<AndroidFolderPick> {
     maxDimension: ANDROID_IMPORT_MAX_DIMENSION,
     quality: ANDROID_IMPORT_QUALITY,
   });
-  if (report.paths.length === 0) return { kind: 'cancelled' };
+  if (report.paths.length === 0) {
+    // Not a cancel: the tree was readable but held no supported images. Say so
+    // instead of silently returning to the library.
+    throw new Error('No supported images found in that folder.');
+  }
 
   return {
     kind: 'localCopies',

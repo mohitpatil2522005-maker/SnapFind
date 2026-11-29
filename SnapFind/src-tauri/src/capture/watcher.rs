@@ -186,7 +186,10 @@ fn direct_files_in(folders: &[PathBuf]) -> Vec<PathBuf> {
         let entries = match std::fs::read_dir(folder) {
             Ok(entries) => entries,
             Err(err) => {
-                tracing::warn!("cannot reconcile watched folder {}: {err}", folder.display());
+                tracing::warn!(
+                    "cannot reconcile watched folder {}: {err}",
+                    folder.display()
+                );
                 continue;
             }
         };

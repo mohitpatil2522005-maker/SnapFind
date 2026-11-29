@@ -1,6 +1,6 @@
 //! OCR queue panel: progress + pause / resume / retry controls.
 
-import type { OcrProgress, QueueStatus } from '@/lib/db/types';
+import type { OcrFailure, OcrProgress, QueueStatus } from '@/lib/db/types';
 import { Button } from '@/components/ui/button';
 
 export interface OcrQueuePanelProps {
@@ -10,6 +10,9 @@ export interface OcrQueuePanelProps {
   onPause: () => void;
   onResume: () => void;
   onRetryFailed: () => void;
+  /** Failed OCR jobs with their real engine error strings. */
+  failures?: OcrFailure[];
+  onCopyDiagnostics?: () => void;
 }
 
 export function OcrQueuePanel({
@@ -19,6 +22,8 @@ export function OcrQueuePanel({
   onPause,
   onResume,
   onRetryFailed,
+  failures = [],
+  onCopyDiagnostics,
 }: OcrQueuePanelProps) {
   if (
     !queue ||
@@ -58,6 +63,16 @@ export function OcrQueuePanel({
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {processed} / {total} processed · {queue.failed} failed · {queue.pending} queued
           </p>
+          {failures.length > 0 ? (
+            <p
+              data-testid="ocr-failure"
+              role="status"
+              className="mt-1 truncate text-xs text-amber-700 dark:text-amber-400"
+              title={failures[0].error}
+            >
+              {failures[0].filePath.split(/[\\/]/).pop()}: {failures[0].error}
+            </p>
+          ) : null}
         </div>
         <div className="flex gap-2">
           {active ? (
@@ -72,6 +87,11 @@ export function OcrQueuePanel({
           {queue.failed > 0 ? (
             <Button variant="ghost" size="sm" onClick={onRetryFailed}>
               Retry failed
+            </Button>
+          ) : null}
+          {queue.failed > 0 && onCopyDiagnostics ? (
+            <Button variant="ghost" size="sm" onClick={onCopyDiagnostics}>
+              Copy diagnostics
             </Button>
           ) : null}
         </div>

@@ -1,7 +1,7 @@
 //! Tauri commands (IPC surface). See `src/tauri/commands.ts` for the typed
 //! frontend wrappers — keep the two in sync.
 
-pub mod android;
+pub mod android_library;
 pub mod app;
 pub mod auth;
 pub mod capture;

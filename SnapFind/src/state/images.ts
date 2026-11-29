@@ -114,7 +114,10 @@ export async function importFromFolder(path: string): Promise<ImportReport> {
  * Add the photos the user picked ("upload"). The files are indexed in place,
  * so the original stays exactly where it is on disk.
  */
-export async function importFromFiles(paths: string[]): Promise<ImportReport> {
+export async function importFromFiles(
+  paths: string[],
+  folder?: string | null,
+): Promise<ImportReport> {
   if (paths.length === 0) {
     return { added: 0, duplicates: 0, skipped: 0, errors: [] };
   }
@@ -122,7 +125,7 @@ export async function importFromFiles(paths: string[]): Promise<ImportReport> {
   images$.error.set(null);
   images$.lastReport.set(null);
   try {
-    const report = await commands.importFiles(paths);
+    const report = await commands.importFiles(paths, folder);
     images$.lastReport.set(report);
     await loadImages();
     return report;

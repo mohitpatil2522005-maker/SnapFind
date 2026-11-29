@@ -8,13 +8,14 @@ import { listenOcrProgress } from '@/tauri/events';
 import {
   ocr$,
   pauseOcrQueue,
+  refreshFailures,
   refreshQueue,
   resumeOcrQueue,
   retryFailedOcr,
   setOcrProgress,
   startOcrQueue,
 } from '@/state/ocr';
-import type { OcrProgress, QueueStatus } from '@/lib/db/types';
+import type { OcrFailure, OcrProgress, QueueStatus } from '@/lib/db/types';
 
 /** How long to wait for the progress events to settle before reading the queue. */
 const QUEUE_REFRESH_DEBOUNCE_MS = 250;
@@ -23,17 +24,20 @@ export interface UseOcrQueue {
   progress: OcrProgress | null;
   queue: QueueStatus | null;
   error: string | null;
+  failures: OcrFailure[];
   start: () => Promise<void>;
   pause: () => Promise<void>;
   resume: () => Promise<void>;
   retryFailed: () => Promise<void>;
   refresh: () => Promise<void>;
+  refreshFailures: () => Promise<void>;
 }
 
 export function useOcrQueue(): UseOcrQueue {
   const progress = useSelector(() => ocr$.progress.get());
   const queue = useSelector(() => ocr$.queue.get());
   const error = useSelector(() => ocr$.error.get());
+  const failures = useSelector(() => ocr$.failures.get());
 
   // The backend emits an `ocr-progress` event per processed image. Reading
   // the queue status on every one of them produced hundreds of round trips
@@ -46,6 +50,7 @@ export function useOcrQueue(): UseOcrQueue {
     refreshTimer.current = setTimeout(() => {
       refreshTimer.current = null;
       void refreshQueue();
+      void refreshFailures();
     }, QUEUE_REFRESH_DEBOUNCE_MS);
   }, []);
 
@@ -60,6 +65,7 @@ export function useOcrQueue(): UseOcrQueue {
       else unlisten = fn;
     });
     void refreshQueue();
+    void refreshFailures();
     return () => {
       cancelled = true;
       unlisten?.();
@@ -74,10 +80,12 @@ export function useOcrQueue(): UseOcrQueue {
     progress,
     queue,
     error,
+    failures,
     start: startOcrQueue,
     pause: pauseOcrQueue,
     resume: resumeOcrQueue,
     retryFailed: retryFailedOcr,
     refresh: refreshQueue,
+    refreshFailures,
   };
 }

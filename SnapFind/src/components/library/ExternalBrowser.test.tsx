@@ -122,7 +122,7 @@ describe('ExternalBrowser', () => {
     await waitFor(() => expect(screen.getByTestId('external-preview')).toBeInTheDocument());
     fireEvent.click(screen.getByTestId('external-add-photo'));
 
-    await waitFor(() => expect(importFiles).toHaveBeenCalledWith(['E:\\sunset.png']));
+    await waitFor(() => expect(importFiles).toHaveBeenCalledWith(['E:\\sunset.png'], null));
   });
 
   it('adds the whole folder to the library', async () => {
@@ -131,7 +131,7 @@ describe('ExternalBrowser', () => {
 
     fireEvent.click(screen.getByTestId('external-add-folder'));
 
-    await waitFor(() => expect(importFiles).toHaveBeenCalledWith(['E:\\']));
+    await waitFor(() => expect(importFiles).toHaveBeenCalledWith(['E:\\'], 'E:\\'));
   });
 
   it('keeps the drive list and its free space inside the same dialog', async () => {

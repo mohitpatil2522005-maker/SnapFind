@@ -34,7 +34,9 @@ export class AppError extends Error {
       case 'image':
         return 'This image could not be processed.';
       default:
-        return 'Something went wrong.';
+        // A stable code without a known translation still carries the engine's
+        // real message — a bare "Something went wrong." cannot be diagnosed.
+        return this.message ? `Something went wrong: ${this.message}` : 'Something went wrong.';
     }
   }
 }

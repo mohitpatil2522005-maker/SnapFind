@@ -105,7 +105,7 @@ describe('photos on this PC (pendrive browsing)', () => {
 
     const report = await addSelectedToLibrary();
 
-    expect(importFiles).toHaveBeenCalledWith(['/Volumes/USB/a.png']);
+    expect(importFiles).toHaveBeenCalledWith(['/Volumes/USB/a.png'], null);
     expect(report?.added).toBe(1);
     expect(external$.importing.get()).toBe(false);
   });
@@ -115,7 +115,7 @@ describe('photos on this PC (pendrive browsing)', () => {
 
     await addFolderToLibrary('/Volumes/USB');
 
-    expect(importFiles).toHaveBeenCalledWith(['/Volumes/USB']);
+    expect(importFiles).toHaveBeenCalledWith(['/Volumes/USB'], '/Volumes/USB');
   });
 
   it('searches the library by a photo from the pendrive', async () => {

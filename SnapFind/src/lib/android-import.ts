@@ -1,40 +1,32 @@
 //! Android photo + folder import.
 //!
 //! Android's Storage Access Framework hands back `content://` URIs that Rust
-//! `std::fs`/`walkdir` cannot open. `pickAndCopyAndroidFolder` opens a folder
-//! picker: a plain filesystem path goes straight to `import_folder`; a
-//! `content://` tree is enumerated recursively and every supported image is
-//! copied into `app_data_dir/imports/` for `import_files`. Where no folder
-//! picker exists, `pickAndCopyAndroidImages` picks multiple images and copies
-//! each `content://` into `app_data_dir/imports/`. Originals are untouched.
-//! Storage read permission must be granted (AndroidManifest). Desktop keeps the
-//! folder-picker + `import_folder` path.
+//! `std::fs`/`walkdir` cannot open. `pickAndCopyAndroidFolder` asks the native
+//! `ACTION_OPEN_DOCUMENT_TREE` picker for a whole folder, the app copies every
+//! supported image into app-private storage via `DocumentsContract`, and hands
+//! back absolute local paths for the normal import pipeline. Where the folder
+//! picker is unavailable, `pickAndCopyAndroidImages` falls back to the
+//! multi-image picker. Originals are untouched.
 
 import { open } from '@tauri-apps/plugin-dialog';
-import { readFile, writeFile, mkdir, readDir, BaseDirectory } from '@tauri-apps/plugin-fs';
-import { appDataDir, join } from '@tauri-apps/api/path';
-import { checkManageExternalStorage, requestManageExternalStorage } from '@/tauri/commands';
+import { readFile, writeFile, mkdir, BaseDirectory } from '@tauri-apps/plugin-fs';
+import { appDataDir } from '@tauri-apps/api/path';
+import { androidFreeSpace, pickAndroidFolder, importAndroidFolder } from '@/tauri/commands';
+import type { FolderPick, FolderImportReport } from '@/lib/db/types';
 
 /** True on Android (Tauri WebView UA contains "Android"). */
 export function isAndroid(): boolean {
   return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
 }
 
-const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff'];
-
-function safeName(uri: string, index: number): string {
-  const last = uri.split('?')[0].split('/').pop() ?? '';
-  const base = last.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '');
-  const hasExt = /\.[a-z0-9]+$/i.test(base);
-  const stem = hasExt ? base : `${base || 'photo_' + index}.jpg`;
-  // Ensure a supported extension so `import_files` won't skip it; `image::open`
-  // still sniffs real content.
-  return /\.(jpg|jpeg|png|webp|gif|bmp|tif|tiff)$/i.test(stem) ? stem : `${stem}.jpg`;
-}
+/** Longest edge of a copied photo before it is downscaled (px). */
+export const ANDROID_IMPORT_MAX_DIMENSION = 2048;
+/** JPEG quality used for downscaled copies. */
+export const ANDROID_IMPORT_QUALITY = 85;
 
 /**
- * On Android: open a multi-image picker, copy `content://` selections into
- * `app_data_dir/imports/`, and return absolute local paths ready for
+ * On Android: multi-image picker (`ACTION_GET_CONTENT`), copy the selected
+ * `content://` URIs into `app_data_dir/imports/`, return local paths for
  * `import_files`. Returns [] if the user cancels.
  */
 export async function pickAndCopyAndroidImages(): Promise<string[]> {
@@ -42,7 +34,9 @@ export async function pickAndCopyAndroidImages(): Promise<string[]> {
     multiple: true,
     directory: false,
     title: 'Choose photos to import',
-    filters: [{ name: 'Images', extensions: IMAGE_EXTENSIONS }],
+    filters: [
+      { name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff'] },
+    ],
   });
   const uris = Array.isArray(picked) ? picked : typeof picked === 'string' ? [picked] : [];
   if (uris.length === 0) return [];
@@ -65,95 +59,72 @@ export async function pickAndCopyAndroidImages(): Promise<string[]> {
   return out;
 }
 
+function safeName(uri: string, index: number): string {
+  const last = uri.split('?')[0].split('/').pop() ?? '';
+  const base = last.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '');
+  const hasExt = /\.[a-z0-9]+$/i.test(base);
+  const stem = hasExt ? base : `${base || `photo_${index}`}.jpg`;
+  return /\.(jpg|jpeg|png|webp|gif|bmp|tif|tiff)$/i.test(stem) ? stem : `${stem}.jpg`;
+}
+
 /**
  * Result of an Android folder pick.
- * - `path`: a real filesystem folder (non-`content://`); feed straight to
- *   `import_folder` so the Rust `walkdir` import runs on it.
+ * - `path`: a real filesystem folder; feed it straight to `import_folder`.
  * - `localCopies`: a `content://` tree whose supported images were copied into
- *   `app_data_dir/imports/`; feed the local paths to `import_files`.
- * - `null`: user cancelled or no folder picker / unreadable tree (caller falls
- *   back to `pickAndCopyAndroidImages`).
+ *   app-private storage; feed the local paths to `import_files`.
+ * - `cancelled`: the user backed out of the picker.
  */
 export type AndroidFolderPick =
-  { kind: 'path'; path: string } | { kind: 'localCopies'; paths: string[] } | null;
-
-function stripFileScheme(uri: string): string {
-  return uri.startsWith('file://') ? uri.slice('file://'.length) : uri;
-}
-
-function isSupportedImageName(name: string): boolean {
-  return /\.(jpg|jpeg|png|webp|gif|bmp|tif|tiff)$/i.test(name);
-}
-
-async function copyContentTree(
-  treeUri: string,
-  appRoot: string,
-  sep: string,
-  out: string[],
-  counter: { n: number },
-): Promise<void> {
-  const entries = await readDir(treeUri);
-  for (const entry of entries) {
-    const child = await join(treeUri, entry.name);
-    if (entry.isDirectory) {
-      await copyContentTree(child, appRoot, sep, out, counter);
-      continue;
+  | { kind: 'path'; path: string }
+  | {
+      kind: 'localCopies';
+      paths: string[];
+      folder: string;
+      /** SAF tree URI of the picked folder (for rescan / removal). */
+      uri: string;
+      /** Display name of the picked folder (Camera, WhatsApp, …). */
+      name: string;
+      bytes: number;
+      skipped: number;
     }
-    if (!entry.isFile || !isSupportedImageName(entry.name)) continue;
-    const data = await readFile(child);
-    const name = `${Date.now()}_${counter.n++}_${safeName(entry.name, counter.n)}`;
-    const rel = `imports/${name}`;
-    await writeFile(rel, data, { baseDir: BaseDirectory.AppData });
-    out.push(`${appRoot}${sep}imports${sep}${name}`);
-  }
-}
+  | { kind: 'cancelled' };
 
 /**
- * On Android: open a folder picker and import a whole folder.
- *
- * Tauri's Android dialog returns a `content://` tree URI (Storage Access
- * Framework), which Rust `walkdir` cannot read. We resolve it two ways:
- * a plain filesystem path is returned for `import_folder`; a `content://` tree
- * is enumerated recursively (`readDir`) and every supported image is copied to
- * `app_data_dir/imports/` for `import_files`. Storage read permission must be
- * granted (see AndroidManifest). Returns `null` when unsupported so the caller
- * can fall back to `pickAndCopyAndroidImages`.
+ * Pick a whole folder with the Android Storage Access Framework and stage its
+ * images in app-private storage, ready for `import_files`.
  */
 export async function pickAndCopyAndroidFolder(): Promise<AndroidFolderPick> {
-  // On Android 14+, MANAGE_EXTERNAL_STORAGE is required to read arbitrary folders.
-  if (isAndroid()) {
-    try {
-      const hasPermission = await checkManageExternalStorage();
-      if (!hasPermission) {
-        // Permission not granted - request it and return null to indicate the user needs to grant it
-        await requestManageExternalStorage();
-        return null;
-      }
-    } catch {
-      // If permission check fails, continue anyway (may be older Android version)
+  const picked: FolderPick | null = await pickAndroidFolder();
+  if (!picked) return { kind: 'cancelled' };
+
+  // Refuse a copy that is doomed to run out of space: a half-written import is
+  // worse than a clear error. The Kotlin plugin downscales by default, so 100 MB
+  // is a conservative floor for the staged copies.
+  try {
+    const free = await androidFreeSpace();
+    if (free.availableBytes < 100 * 1024 * 1024) {
+      throw new Error('Not enough free storage to import this folder.');
     }
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith('Not enough free storage')) throw err;
+    // Older builds may not expose the plugin yet; continue without the check.
   }
 
-  let picked: unknown;
-  try {
-    picked = await open({ directory: true, multiple: false, title: 'Choose a folder to import' });
-  } catch {
-    return null; // FolderPickerNotImplemented / dialog error -> caller falls back.
-  }
-  if (typeof picked !== 'string' || picked.length === 0) return null; // cancelled
+  const report: FolderImportReport = await importAndroidFolder({
+    uri: picked.uri,
+    folderName: picked.name,
+    maxDimension: ANDROID_IMPORT_MAX_DIMENSION,
+    quality: ANDROID_IMPORT_QUALITY,
+  });
+  if (report.paths.length === 0) return { kind: 'cancelled' };
 
-  if (!picked.startsWith('content://')) {
-    return { kind: 'path', path: stripFileScheme(picked) };
-  }
-
-  try {
-    await mkdir('imports', { recursive: true, baseDir: BaseDirectory.AppData });
-    const appRoot = (await appDataDir()).replace(/\/+$/, '');
-    const sep = appRoot.includes('\\') ? '\\' : '/';
-    const out: string[] = [];
-    await copyContentTree(picked, appRoot, sep, out, { n: 0 });
-    return { kind: 'localCopies', paths: out };
-  } catch {
-    return null; // unreadable tree -> caller falls back to photo picking.
-  }
+  return {
+    kind: 'localCopies',
+    paths: report.paths,
+    folder: report.folder,
+    name: picked.name,
+    uri: picked.uri,
+    bytes: report.bytes,
+    skipped: report.skipped,
+  };
 }

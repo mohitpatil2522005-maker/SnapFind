@@ -29,7 +29,7 @@ export interface UseImages {
   loadMore: () => Promise<void>;
   importFolder: (path: string) => Promise<ImportReport>;
   /** Add photos picked from disk ("upload"); originals stay in place. */
-  importFiles: (paths: string[]) => Promise<ImportReport>;
+  importFiles: (paths: string[], folder?: string) => Promise<ImportReport>;
   deleteImage: (id: string) => Promise<void>;
   onImportProgress: (progress: IndexProgress | null) => void;
 }
@@ -47,7 +47,10 @@ export function useImages(): UseImages {
   const refresh = useCallback(() => loadImages(), []);
   const loadMore = useCallback(() => loadMoreImages(), []);
   const importFolder = useCallback((path: string) => importFromFolder(path), []);
-  const importFiles = useCallback((paths: string[]) => importFromFiles(paths), []);
+  const importFiles = useCallback(
+    (paths: string[], folder?: string) => importFromFiles(paths, folder),
+    [],
+  );
   const deleteImage = useCallback((id: string) => removeImage(id), []);
   const onImportProgress = useCallback(
     (progress: IndexProgress | null) => setImportProgress(progress),

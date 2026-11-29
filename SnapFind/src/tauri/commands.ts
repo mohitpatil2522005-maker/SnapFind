@@ -15,9 +15,15 @@ import type {
   FolderInfo,
   ImageRecord,
   ExternalListing,
+  AndroidFolderInfo,
+  FolderImportReport,
+  FolderPick,
+  FreeSpace,
+  RemovedFolderReport,
   ImportReport,
   JinaTestResult,
   LibraryStats,
+  OcrFailure,
   OcrRecord,
   PhotoLocation,
   QueueStatus,
@@ -40,15 +46,58 @@ import type {
 } from '@/lib/db/types';
 
 // ---------------------------------------------------------------------------
-// Android permissions
+// Android folder import (Storage Access Framework)
 // ---------------------------------------------------------------------------
 
-export function checkManageExternalStorage(): Promise<boolean> {
-  return invoke<boolean>('check_manage_external_storage');
+export function pickAndroidFolder(): Promise<FolderPick | null> {
+  return invoke<FolderPick | null>('pick_android_folder', {});
 }
 
-export function requestManageExternalStorage(): Promise<void> {
-  return invoke('request_manage_external_storage');
+export interface ImportAndroidFolderInput {
+  uri: string;
+  folderName?: string;
+  maxDimension?: number;
+  quality?: number;
+}
+
+export function importAndroidFolder(input: ImportAndroidFolderInput): Promise<FolderImportReport> {
+  return invoke<FolderImportReport>('import_android_folder', {
+    uri: input.uri,
+    folderName: input.folderName,
+    maxDimension: input.maxDimension,
+    quality: input.quality,
+  });
+}
+
+export function releaseAndroidFolder(uri: string): Promise<void> {
+  return invoke('release_android_folder', { uri });
+}
+
+export function androidFreeSpace(): Promise<FreeSpace> {
+  return invoke<FreeSpace>('android_free_space', {});
+}
+
+/** Persisted SAF folders with their indexed photo counts. */
+export function listAndroidFolders(): Promise<AndroidFolderInfo[]> {
+  return invoke<AndroidFolderInfo[]>('list_android_folders');
+}
+
+export function rememberAndroidFolder(uri: string, name: string, folder: string): Promise<void> {
+  return invoke('remember_android_folder', { uri, name, folder });
+}
+
+export function forgetAndroidFolder(folder: string): Promise<void> {
+  return invoke('forget_android_folder', { folder });
+}
+
+/** Soft-delete the folder's photos, remove its copies and release the SAF grant. */
+export function removeLibraryFolder(folder: string, uri?: string): Promise<RemovedFolderReport> {
+  return invoke<RemovedFolderReport>('remove_library_folder', { folder, uri: uri ?? null });
+}
+
+/** Re-copy a persisted SAF tree and index any new photos. */
+export function rescanAndroidFolder(uri: string, folderName: string): Promise<ImportReport> {
+  return invoke<ImportReport>('rescan_android_folder', { uri, folderName });
 }
 
 // ---------------------------------------------------------------------------
@@ -62,9 +111,12 @@ export function importFolder(path: string): Promise<ImportReport> {
 /**
  * Add user-picked files ("upload"). Images are indexed where they already live;
  * nothing is moved or rewritten.
+ *
+ * `folder` is an optional display label for imported photos (used by the
+ * Android folder import, which stages copies into app-private storage).
  */
-export function importFiles(paths: string[]): Promise<ImportReport> {
-  return invoke<ImportReport>('import_files', { paths });
+export function importFiles(paths: string[], folder?: string | null): Promise<ImportReport> {
+  return invoke<ImportReport>('import_files', { paths, folder });
 }
 
 /**
@@ -296,6 +348,11 @@ export function retryFailedOcr(): Promise<QueueStatus> {
 
 export function getQueueStatus(): Promise<QueueStatus> {
   return invoke<QueueStatus>('get_queue_status');
+}
+
+/** Failed OCR jobs with the engine's real error string. */
+export function getOcrFailures(limit = 20): Promise<OcrFailure[]> {
+  return invoke<OcrFailure[]>('get_ocr_failures', { limit });
 }
 
 // ---------------------------------------------------------------------------

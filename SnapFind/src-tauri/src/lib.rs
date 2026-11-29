@@ -4,11 +4,11 @@
 // wired here. Previously these directories existed as orphaned files that were
 // not compiled; this crate roots them so `cargo check` covers the whole app.
 
+mod android_folder;
 mod capture;
 mod commands;
 mod db;
 mod error;
-mod android_folder;
 pub mod i18n;
 mod jina;
 mod ocr;
@@ -141,7 +141,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_device_ai_apis::init())
-        .plugin(android_folder::android_folder_plugin::<tauri::Wry>());
+        .plugin(android_folder::android_folder_plugin());
 
     #[cfg(not(target_os = "android"))]
     {
@@ -264,6 +264,7 @@ pub fn run() {
             commands::ocr::pause_ocr_queue,
             commands::ocr::resume_ocr_queue,
             commands::ocr::retry_failed_ocr,
+            commands::ocr::get_ocr_failures,
             commands::settings::get_settings,
             commands::settings::set_setting,
             #[cfg(not(target_os = "android"))]
@@ -325,8 +326,16 @@ pub fn run() {
             commands::faces::rename_face_person,
             commands::faces::delete_face_person,
             commands::faces::clear_face_index,
-            commands::android::check_manage_external_storage,
-            commands::android::request_manage_external_storage,
+            // App-local Android SAF folder import (no-op error on desktop).
+            android_folder::pick_android_folder,
+            android_folder::import_android_folder,
+            android_folder::release_android_folder,
+            android_folder::android_free_space,
+            commands::android_library::remove_library_folder,
+            commands::android_library::rescan_android_folder,
+            commands::android_library::list_android_folders,
+            commands::android_library::remember_android_folder,
+            commands::android_library::forget_android_folder,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

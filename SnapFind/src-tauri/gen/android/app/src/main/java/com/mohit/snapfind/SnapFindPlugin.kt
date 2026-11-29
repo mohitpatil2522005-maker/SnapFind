@@ -50,6 +50,11 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
     class PickFolderArgs
 
     @InvokeArg
+    class ListImagesArgs {
+        lateinit var uri: String
+    }
+
+    @InvokeArg
     class ImportFolderArgs {
         lateinit var uri: String
         var folderName: String? = null
@@ -102,6 +107,37 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(out)
     }
 
+    /** Enumerate supported images below a tree without copying anything. */
+    @Command
+    fun listImages(invoke: Invoke) {
+        val args = invoke.parseArgs(ListImagesArgs::class.java)
+        val treeUri = Uri.parse(args.uri)
+        try {
+            val out = JSArray()
+            fun walk(docId: String, relative: String, depth: Int) {
+                if (depth > MAX_DEPTH) return
+                for (entry in children(treeUri, docId)) {
+                    if (entry.isDirectory) {
+                        walk(entry.documentId, "$relative/${entry.name}", depth + 1)
+                        continue
+                    }
+                    if (!isSupportedImage(entry.name, entry.mimeType)) continue
+                    val item = JSObject()
+                    item.put("name", entry.name)
+                    item.put("relativePath", relative.trim('/'))
+                    item.put("size", entry.size)
+                    item.put("mime", entry.mimeType)
+                    out.put(item)
+                }
+            }
+            walk(DocumentsContract.getTreeDocumentId(treeUri), "", 0)
+            // Invoke.resolve takes a JSObject; wrap the array in one.
+            invoke.resolve(JSObject().apply { put("images", out) })
+        } catch (ex: Exception) {
+            invoke.reject(ex.message ?: "Could not list the selected folder")
+        }
+    }
+
     /**
      * Copy every supported image below the picked tree into app storage.
      *
@@ -115,6 +151,14 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
         val folderName = sanitize(args.folderName ?: displayName(treeUri))
         val maxDimension = args.maxDimension.coerceIn(0, 8192)
         val quality = args.quality.coerceIn(40, 100)
+
+        // Fail early rather than leaving a half-written import when the device
+        // is nearly full. 0 means "unknown", so it is not treated as an error.
+        val free = availableBytes()
+        if (free > 0L && free < 64L * 1024L * 1024L) {
+            invoke.reject("Not enough free storage to import this folder")
+            return
+        }
 
         try {
             val root = File(activity.filesDir, "imports")
@@ -200,6 +244,7 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
         val name: String,
         val mimeType: String,
         val lastModified: Long,
+        val size: Long,
     ) {
         val isDirectory: Boolean
             get() = mimeType == DocumentsContract.Document.MIME_TYPE_DIR
@@ -214,6 +259,7 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE,
             DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+            DocumentsContract.Document.COLUMN_SIZE,
         )
         activity.contentResolver.query(childrenUri, projection, null, null, null)
             ?.use { cursor ->
@@ -222,7 +268,8 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
                     val name = cursor.getString(1) ?: continue
                     val mime = cursor.getString(2) ?: ""
                     val modified = if (cursor.isNull(3)) 0L else cursor.getLong(3)
-                    out.add(DocEntry(id, name, mime, modified))
+                    val size = if (cursor.isNull(4)) 0L else cursor.getLong(4)
+                    out.add(DocEntry(id, name, mime, modified, size))
                 }
             }
         return out

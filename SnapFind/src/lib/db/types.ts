@@ -32,6 +32,50 @@ export interface ImportReport {
   errors: string[];
 }
 
+/** Result of an Android `ACTION_OPEN_DOCUMENT_TREE` folder pick + copy. */
+export interface FolderPick {
+  /** Persistable `content://` tree URI granted by the Storage Access Framework. */
+  uri: string;
+  /** Display name of the picked folder (Camera, WhatsApp, …). */
+  name: string;
+}
+
+/** Outcome of copying a picked folder into app-private storage. */
+export interface FolderImportReport {
+  folder: string;
+  paths: string[];
+  skipped: number;
+  bytes: number;
+  availableBytes: number;
+}
+
+/** Free bytes in the app-private storage directory. */
+export interface FreeSpace {
+  availableBytes: number;
+}
+
+/** An imported SAF folder as shown in the Android "Folders" sheet. */
+export interface AndroidFolderInfo {
+  uri: string;
+  name: string;
+  folder: string;
+  count: number;
+}
+
+/** Outcome of removing an imported folder from the library. */
+export interface RemovedFolderReport {
+  removed: number;
+  filesDeleted: number;
+  thumbnailsDeleted: number;
+}
+
+/** A failed OCR job with the real engine error string. */
+export interface OcrFailure {
+  imageId: string;
+  filePath: string;
+  error: string;
+}
+
 export interface IndexProgress {
   /** `skipped` means the file could not be read and was passed over. */
   phase: 'scanning' | 'hashing' | 'thumbnail' | 'skipped' | 'done';

@@ -70,10 +70,11 @@ describe('tauri command wrappers', () => {
     expect(invoke).toHaveBeenCalledWith('get_queue_status');
   });
 
-  it('importFiles passes the picked paths', async () => {
-    await importFiles(['/photos/a.png', '/photos/b.png']);
+  it('importFiles passes the picked paths and optional folder', async () => {
+    await importFiles(['/photos/a.png', '/photos/b.png'], 'Camera');
     expect(invoke).toHaveBeenCalledWith('import_files', {
       paths: ['/photos/a.png', '/photos/b.png'],
+      folder: 'Camera',
     });
   });
 

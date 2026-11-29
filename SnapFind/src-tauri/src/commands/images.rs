@@ -93,7 +93,7 @@ fn import_folder_blocking(
             Err(err) => tracing::warn!("failed to walk {path}: {err}"),
         }
     }
-    run_import(app, db, files)
+    run_import(app, db, files, None)
 }
 
 /// Add user-picked files or folders ("upload"). Images are indexed where they
@@ -105,11 +105,12 @@ fn import_folder_blocking(
 #[tauri::command]
 pub async fn import_files(
     paths: Vec<String>,
+    folder: Option<String>,
     app: AppHandle,
     db: State<'_, DbState>,
 ) -> Result<ImportReport, AppError> {
     let db = db.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || import_files_blocking(&app, &db, paths))
+    tauri::async_runtime::spawn_blocking(move || import_files_blocking(&app, &db, paths, folder))
         .await
         .map_err(|err| AppError::Internal(format!("import task failed: {err}")))?
 }
@@ -118,6 +119,7 @@ fn import_files_blocking(
     app: &AppHandle,
     db: &DbState,
     paths: Vec<String>,
+    folder: Option<String>,
 ) -> Result<ImportReport, AppError> {
     if paths.is_empty() {
         return Err(AppError::InvalidInput("no files were selected".into()));
@@ -162,7 +164,19 @@ fn import_files_blocking(
             "none of the selected files are supported images".into(),
         ));
     }
-    run_import(app, db, files)
+    run_import(app, db, files, folder.as_deref())
+}
+
+/// Import already-staged local paths (used by the Android folder re-scan).
+/// Exposed so the Android command can share the exact same pipeline as
+/// `import_files` without duplicating hashing/thumbnail/OCR logic.
+pub fn import_paths_with_folder(
+    app: &AppHandle,
+    db: &DbState,
+    paths: Vec<String>,
+    folder: Option<String>,
+) -> Result<ImportReport, AppError> {
+    import_files_blocking(app, db, paths, folder)
 }
 
 /// Minimum gap between two progress events.
@@ -205,6 +219,7 @@ fn run_import(
     app: &AppHandle,
     db: &DbState,
     files: Vec<PathBuf>,
+    folder_override: Option<&str>,
 ) -> Result<ImportReport, AppError> {
     let total = files.len() as u32;
     emit_progress(app, "scanning", 0, total, None);
@@ -242,7 +257,7 @@ fn run_import(
         // decode, a truncated download, a mislabelled image) into "This image
         // could not be processed." and discarded every image indexed before
         // it. The file is skipped and the reason is reported instead.
-        let record = match prepare_record(file, &device_id) {
+        let record = match prepare_record(file, &device_id, folder_override) {
             Ok(record) => record,
             Err(err) => {
                 tracing::warn!("skipping unreadable image {}: {err}", file.display());
@@ -295,17 +310,25 @@ fn run_import(
 }
 
 /// Hash/probe/metadata for one file: pure file work, run outside the DB lock.
-fn prepare_record(file: &Path, device_id: &str) -> Result<ImageRecord, AppError> {
+fn prepare_record(
+    file: &Path,
+    device_id: &str,
+    folder_override: Option<&str>,
+) -> Result<ImageRecord, AppError> {
     let id = Uuid::new_v4().to_string();
     let hash = sha256_file(file)?;
     let (width, height, size) = probe(file)?;
     let created_at = created_at_ms(file);
     let metadata = extract_metadata(file);
     let source = classify_source(file);
-    let folder = file
-        .parent()
-        .and_then(|p| p.file_name())
-        .map(|n| n.to_string_lossy().into_owned());
+    // Android SAF copies land under `imports/<folder>/…`; an explicit folder
+    // override keeps the gallery name (Camera, WhatsApp, …) instead of the
+    // physical parent directory.
+    let folder = folder_override.map(str::to_string).or_else(|| {
+        file.parent()
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+    });
 
     Ok(ImageRecord {
         id,

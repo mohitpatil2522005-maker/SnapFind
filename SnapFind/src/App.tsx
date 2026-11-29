@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from '@legendapp/state/react';
 import { open as openDialog, confirm as confirmDialog } from '@tauri-apps/plugin-dialog';
 import type { UnlistenFn } from '@tauri-apps/api/event';
-import { isAndroid, pickAndCopyAndroidFolder, pickAndCopyAndroidImages } from '@/lib/android-import';
+import { isAndroid, pickAndCopyAndroidFolder } from '@/lib/android-import';
 
 import {
   listenIndexProgress,
@@ -17,7 +17,13 @@ import {
   listenTrayCapture,
   listenTrayReindex,
 } from '@/tauri/events';
-import { getImage, getStats, listSearchFolders, rebuildSearchIndex } from '@/tauri/commands';
+import {
+  getImage,
+  getStats,
+  listSearchFolders,
+  rebuildSearchIndex,
+  rememberAndroidFolder,
+} from '@/tauri/commands';
 import { openSettingsWindow } from '@/tauri/settings-windows';
 import type { FolderInfo, ImageRecord, LibraryStats, SearchResult } from '@/lib/db/types';
 import { toAppError } from '@/lib/errors';
@@ -53,6 +59,7 @@ import { ImageDetail } from '@/components/image-detail/ImageDetail';
 import { OcrQueuePanel } from '@/components/settings/OcrQueuePanel';
 import { SuggestionToast } from '@/components/capture/SuggestionToast';
 import { ImportStatus } from '@/components/library/ImportStatus';
+import { AndroidFoldersSheet } from '@/components/library/AndroidFoldersSheet';
 import { CaptureModal } from '@/components/capture/CaptureModal';
 
 export default function App() {
@@ -83,6 +90,7 @@ export default function App() {
   const [showGroups, setShowGroups] = useState(false);
   const [showFaces, setShowFaces] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [showAndroidFolders, setShowAndroidFolders] = useState(false);
   const faceSearchEnabled = useSelector(() => faces$.enabled.get());
   const [folders, setFolders] = useState<FolderInfo[]>([]);
   const [stats, setStats] = useState<LibraryStats | null>(null);
@@ -169,13 +177,23 @@ export default function App() {
     refreshStats();
   }, [items.length, refreshStats]);
 
+  // Fetch real OCR error strings so the queue panel can show a cause instead
+  // of only a failed count.
+  const { refreshFailures } = ocr;
   useEffect(() => {
-    if (!ocr.progress) return;
-    const { status, processed } = ocr.progress;
-    if (status === 'done' || (status === 'processing' && processed % 25 === 0)) {
-      refreshStats();
+    void refreshFailures();
+  }, [refreshFailures]);
+
+  const copyOcrDiagnostics = useCallback(async () => {
+    const failures = ocr.failures;
+    const text = failures.map((f) => `${f.imageId} — ${f.error}`).join('\n');
+    try {
+      if (navigator.clipboard) await navigator.clipboard.writeText(text);
+      setLibraryError('OCR diagnostics copied to clipboard.');
+    } catch {
+      setLibraryError('Could not copy OCR diagnostics.');
     }
-  }, [ocr.progress, refreshStats]);
+  }, [ocr.failures]);
 
   const chooseFolder = useCallback(async () => {
     // Android: "Import folder". Storage Access Framework returns `content://`,
@@ -188,18 +206,17 @@ export default function App() {
       images$.error.set(null);
       try {
         const pickedFolder = await pickAndCopyAndroidFolder();
-        if (pickedFolder?.kind === 'path') {
+        if (pickedFolder.kind === 'path') {
           await importFolder(pickedFolder.path);
-        } else if (pickedFolder?.kind === 'localCopies' && pickedFolder.paths.length > 0) {
-          await importFiles(pickedFolder.paths);
+        } else if (pickedFolder.kind === 'localCopies') {
+          await importFiles(pickedFolder.paths, pickedFolder.folder);
+          // Persist the SAF grant so the folder can be re-scanned or removed
+          // later without asking the user to pick it again.
+          await rememberAndroidFolder(pickedFolder.uri, pickedFolder.name, pickedFolder.folder);
         } else {
-          // Fallback: no folder picker / unreadable tree -> pick photos.
-          const local = await pickAndCopyAndroidImages();
-          if (local.length === 0) {
-            images$.importing.set(false);
-            return;
-          }
-          await importFiles(local);
+          // User backed out of the folder picker: stay on the library.
+          images$.importing.set(false);
+          return;
         }
         await loadImages();
         await listSearchFolders();
@@ -435,7 +452,17 @@ export default function App() {
             >
               <FolderPlusIcon className="size-4" />
             </HeaderIconButton>
-            <OpenExternalBrowserButton />
+            {!isAndroid() ? <OpenExternalBrowserButton /> : null}
+            {isAndroid() ? (
+              <HeaderIconButton
+                data-testid="imported-folders"
+                label="Imported folders"
+                variant="secondary"
+                onClick={() => setShowAndroidFolders(true)}
+              >
+                <FolderIcon className="size-4" />
+              </HeaderIconButton>
+            ) : null}
             <HeaderIconButton
               data-testid="import-folder"
               label={importing ? 'Importing…' : 'Import folder'}
@@ -445,6 +472,16 @@ export default function App() {
             >
               <FolderIcon className="size-4" />
             </HeaderIconButton>
+            {!isAndroid() ? null : (
+              <HeaderIconButton
+                data-testid="android-folders"
+                label="Imported folders"
+                variant="secondary"
+                onClick={() => setShowAndroidFolders(true)}
+              >
+                <FolderIcon className="size-4" />
+              </HeaderIconButton>
+            )}
             <HeaderIconButton
               data-testid="toggle-share"
               label="Share photos"
@@ -581,6 +618,8 @@ export default function App() {
           onPause={() => void ocr.pause()}
           onResume={() => void ocr.resume()}
           onRetryFailed={() => void ocr.retryFailed()}
+          failures={ocr.failures}
+          onCopyDiagnostics={() => void copyOcrDiagnostics()}
         />
       </footer>
 
@@ -615,14 +654,33 @@ export default function App() {
 
       <CopyPhotosDialog onCopied={() => clearSelection()} />
       <GroupCopyDialog />
-      <ExternalBrowser
-        onUseDriveForCopy={(path) => {
-          // Same promise as the drive panel's "Use for copy": the photos ticked
-          // in the library are copied to this drive.
-          closeExternalBrowser();
-          if (selectedIds.size > 0) openCopyDialog([...selectedIds], path);
-        }}
-      />
+      {isAndroid() && showAndroidFolders ? (
+        <AndroidFoldersSheet
+          onClose={() => setShowAndroidFolders(false)}
+          onChanged={() => void refresh()}
+        />
+      ) : null}
+      {/* "Photos on this PC" is a desktop-only concept (local drives); the
+          Android library has the SAF folder import instead. */}
+      {!isAndroid() ? (
+        <ExternalBrowser
+          onUseDriveForCopy={(path) => {
+            // Same promise as the drive panel's "Use for copy": the photos ticked
+            // in the library are copied to this drive.
+            closeExternalBrowser();
+            if (selectedIds.size > 0) openCopyDialog([...selectedIds], path);
+          }}
+        />
+      ) : null}
+      {showAndroidFolders ? (
+        <AndroidFoldersSheet
+          onClose={() => setShowAndroidFolders(false)}
+          onChanged={() => {
+            void refresh();
+            void refreshStats();
+          }}
+        />
+      ) : null}
       <SuggestionToast />
       <CaptureModal />
     </div>

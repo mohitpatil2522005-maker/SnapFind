@@ -124,7 +124,7 @@ async function addPathsToLibrary(
   external$.importingFolder.set(folder);
   external$.error.set(null);
   try {
-    return await importFromFiles(paths);
+    return await importFromFiles(paths, folder);
   } catch (err) {
     external$.error.set(toAppError(err).userMessage);
     return null;

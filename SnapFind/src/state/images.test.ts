@@ -98,7 +98,7 @@ describe('library pagination and upload', () => {
 
     const report = await importFromFiles(['/photos/one.png', '/photos/two.png']);
 
-    expect(importFiles).toHaveBeenCalledWith(['/photos/one.png', '/photos/two.png']);
+    expect(importFiles).toHaveBeenCalledWith(['/photos/one.png', '/photos/two.png'], undefined);
     expect(report.added).toBe(2);
     expect(images$.items.get()).toHaveLength(2);
   });

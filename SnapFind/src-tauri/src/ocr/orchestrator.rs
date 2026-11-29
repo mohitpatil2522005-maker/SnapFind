@@ -71,6 +71,45 @@ impl ProgressThrottle {
 
 pub const OCR_PROGRESS_EVENT: &str = "ocr-progress";
 
+/// Path handed to the platform engine.
+///
+/// On Android, ML Kit decodes with `BitmapFactory`, which returns null for some
+/// HEIC/huge originals. A re-encoded JPEG at up to 1600 px is reliably
+/// decodable, much smaller than the original, and still far above the 256 px
+/// gallery thumbnail, so on-screen text remains readable. Desktop keeps the
+/// original path — no extra decode pass there.
+fn ocr_source_path(app: &AppHandle, image_id: &str, file_path: &str) -> String {
+    #[cfg(target_os = "android")]
+    {
+        let dir = match app.path().app_data_dir() {
+            Ok(dir) => dir.join("ocr-cache"),
+            Err(_) => return file_path.to_string(),
+        };
+        let dest = dir.join(format!("{image_id}.jpg"));
+        if dest.is_file() {
+            return dest.to_string_lossy().into_owned();
+        }
+        let prepared = (|| -> Result<(), Box<dyn std::error::Error>> {
+            std::fs::create_dir_all(&dir)?;
+            let image = ::image::open(file_path)?;
+            image.thumbnail(1600, 1600).save(&dest)?;
+            Ok(())
+        })();
+        match prepared {
+            Ok(()) => dest.to_string_lossy().into_owned(),
+            Err(err) => {
+                tracing::warn!(image_id = %image_id, error = %err, "could not prepare OCR JPEG; using original");
+                file_path.to_string()
+            }
+        }
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, image_id);
+        file_path.to_string()
+    }
+}
+
 /// Spawn the queue worker if it is not already running.
 /// Returns `true` when a new worker was started.
 ///
@@ -178,12 +217,33 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
             );
         }
 
+        // Record exactly what the engine is being asked to read. When ML Kit
+        // returns null on Android the path and file metadata are the difference
+        // between "3 failed" and a diagnosable cause (missing file, 0 bytes,
+        // unsupported format).
+        match std::fs::metadata(&job.file_path) {
+            Ok(meta) => tracing::info!(
+                image_id = %job.image_id,
+                file_path = %job.file_path,
+                size = meta.len(),
+                "OCR source metadata",
+            ),
+            Err(err) => tracing::warn!(
+                image_id = %job.image_id,
+                file_path = %job.file_path,
+                error = %err,
+                "OCR source is unreadable before engine call",
+            ),
+        }
+
         tracing::info!(image_id = %job.image_id, "processing OCR");
         let started = std::time::Instant::now();
+        let source = ocr_source_path(&app, &job.image_id, &job.file_path);
+        tracing::debug!(image_id = %job.image_id, ocr_source = %source, "using OCR source");
         let options = OcrOptions::new().with_languages(languages);
         let result = app
             .device_ai_apis()
-            .vision_recognize_text(ImageSource::from_path(&job.file_path), options);
+            .vision_recognize_text(ImageSource::from_path(&source), options);
 
         let record = match result {
             Ok(recognized) => {

@@ -98,7 +98,10 @@ mod tests {
 
     #[test]
     fn falls_back_to_baked_when_env_missing() {
-        let cfg = resolve(None, Some(("https://baked.example".into(), "baked-key".into())));
+        let cfg = resolve(
+            None,
+            Some(("https://baked.example".into(), "baked-key".into())),
+        );
         assert!(cfg.configured);
         assert_eq!(cfg.url.as_deref(), Some("https://baked.example"));
         assert_eq!(cfg.anon_key.as_deref(), Some("baked-key"));

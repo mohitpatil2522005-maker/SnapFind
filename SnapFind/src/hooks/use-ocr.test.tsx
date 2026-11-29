@@ -1,22 +1,24 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 
-const { listenOcrProgress, refreshQueue, emitProgress, resetHandlers } = vi.hoisted(() => {
-  const handlers: Array<(payload: unknown) => void> = [];
-  return {
-    listenOcrProgress: vi.fn((handler: (payload: unknown) => void) => {
-      handlers.push(handler);
-      return Promise.resolve(() => undefined);
-    }),
-    refreshQueue: vi.fn(async (_args?: unknown) => undefined),
-    emitProgress: (payload: unknown) => {
-      handlers.forEach((handler) => handler(payload));
-    },
-    resetHandlers: () => {
-      handlers.length = 0;
-    },
-  };
-});
+const { listenOcrProgress, refreshQueue, refreshFailures, emitProgress, resetHandlers } =
+  vi.hoisted(() => {
+    const handlers: Array<(payload: unknown) => void> = [];
+    return {
+      listenOcrProgress: vi.fn((handler: (payload: unknown) => void) => {
+        handlers.push(handler);
+        return Promise.resolve(() => undefined);
+      }),
+      refreshQueue: vi.fn(async (_args?: unknown) => undefined),
+      refreshFailures: vi.fn(async () => undefined),
+      emitProgress: (payload: unknown) => {
+        handlers.forEach((handler) => handler(payload));
+      },
+      resetHandlers: () => {
+        handlers.length = 0;
+      },
+    };
+  });
 
 vi.mock('@/tauri/events', () => ({
   listenOcrProgress: (handler: (payload: unknown) => void) => listenOcrProgress(handler),
@@ -25,9 +27,10 @@ vi.mock('@/tauri/events', () => ({
 vi.mock('@/state/ocr', async () => {
   const { observable } = await import('@legendapp/state');
   return {
-    ocr$: observable({ progress: null, queue: null, error: null }),
+    ocr$: observable({ progress: null, queue: null, error: null, failures: [] }),
     setOcrProgress: () => undefined,
     refreshQueue: () => refreshQueue(),
+    refreshFailures: () => refreshFailures(),
     startOcrQueue: () => undefined,
     pauseOcrQueue: () => undefined,
     resumeOcrQueue: () => undefined,

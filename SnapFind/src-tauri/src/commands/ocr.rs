@@ -5,6 +5,7 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::capture::CaptureState;
@@ -45,6 +46,44 @@ pub async fn get_queue_status(
     tauri::async_runtime::spawn_blocking(move || status(&db, &control))
         .await
         .map_err(|err| AppError::Internal(format!("queue status task failed: {err}")))?
+}
+
+/// One failed OCR job with the real engine error string.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OcrFailure {
+    pub image_id: String,
+    pub file_path: String,
+    pub error: String,
+}
+
+/// Recent OCR failures. The queue panel shows the actual error instead of a
+/// bare count, so a device can be diagnosed without guessing at logcat.
+#[tauri::command]
+pub async fn get_ocr_failures(
+    limit: Option<u32>,
+    db: State<'_, DbState>,
+) -> Result<Vec<OcrFailure>, AppError> {
+    let db = db.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn = db.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT q.image_id, i.file_path, q.error \
+             FROM ocr_queue AS q JOIN images AS i ON i.id = q.image_id \
+             WHERE q.status = 'failed' AND q.error IS NOT NULL \
+             ORDER BY q.completed_at DESC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map([limit.unwrap_or(20)], |row| {
+            Ok(OcrFailure {
+                image_id: row.get(0)?,
+                file_path: row.get(1)?,
+                error: row.get(2)?,
+            })
+        })?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(AppError::from)
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("OCR failure query failed: {err}")))?
 }
 
 #[tauri::command]

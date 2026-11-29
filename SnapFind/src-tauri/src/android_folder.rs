@@ -1,28 +1,17 @@
 //! Bridge to the app-local Android folder-import plugin (`SnapFindPlugin`).
 //!
-//! Android has no filesystem folder picker that Tauri's dialog plugin can drive
-//! for directories — the dialog plugin only implements single-file
-//! `ACTION_GET_CONTENT`, and the storage layer cannot read `content://` trees
-//! anyway. SnapFind therefore ships its own tiny Tauri Android plugin
-//! (`com.mohit.snapfind.SnapFindPlugin`) that:
-//!
-//!   * launches `ACTION_OPEN_DOCUMENT_TREE` (persistable grant) and resolves the
-//!     tree with its display name, or rejects on cancel;
-//!   * recursively copies every supported image from the tree into
-//!     app-private storage (`filesDir/imports/<folder>/…`) and returns absolute
-//!     local paths plus a downscale/quality report for the normal import pipeline;
-//!   * releases the persistable grant when the folder is removed.
-//!
-//! Copied files keep flowing through the existing `import_files` pipeline
-//! (hash → probe → thumbnail → OCR queue → FTS), so search and indexing work
-//! without touching the desktop import path.
+//! Android's dialog plugin cannot pick directories and Rust `walkdir` cannot
+//! read `content://` trees. SnapFind ships a tiny Tauri Android plugin that
+//! launches `ACTION_OPEN_DOCUMENT_TREE`, copies supported images into app-private
+//! storage, and releases the persisted grant on removal. The copies flow through
+//! the ordinary `import_files` pipeline, so desktop code stays untouched.
+//! Desktop builds register the same commands, which simply return an error.
 
 use serde::{Deserialize, Serialize};
-use tauri::ipc;
+use tauri::Manager;
 use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
-use tauri::State;
 
-/// Picked folder returned by the Android `ACTION_OPEN_DOCUMENT_TREE` picker.
+/// Folder returned by the Android document-tree picker.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderPick {
@@ -30,7 +19,7 @@ pub struct FolderPick {
     pub name: String,
 }
 
-/// Result of copying a picked folder into app-private storage.
+/// Result of copying a picked tree into app-private storage.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderImportReport {
@@ -38,137 +27,156 @@ pub struct FolderImportReport {
     pub paths: Vec<String>,
     pub skipped: u32,
     pub bytes: i64,
-    pub availableBytes: i64,
+    pub available_bytes: i64,
 }
 
-/// Free space (bytes) in the app-private storage directory.
+/// Free bytes reported by the Kotlin plugin's StatFs check.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FreeSpace {
-    pub availableBytes: i64,
+    pub available_bytes: i64,
 }
 
-/// Holds the Android-only plugin handle; commands are stubs elsewhere.
-#[derive(Clone, Default)]
+/// Android-only plugin handle; `None` on desktop.
+#[derive(Clone)]
 pub struct AndroidFolder(pub Option<PluginHandle<tauri::Wry>>);
 
-fn android_folder_plugin<R: tauri::Runtime>() -> TauriPlugin<R> {
+/// Register the plugin and expose its commands. On desktop `AndroidFolder` is
+/// still managed (with `None`) so every command degrades to a clear error.
+pub fn android_folder_plugin() -> TauriPlugin<tauri::Wry> {
     Builder::new("snapfind-android")
-        .invoke_handler(
-            ipc::generate_handler![
-                android_pick_folder,
-                android_import_folder,
-                android_release_folder,
-                android_free_space
-            ],
-        )
+        .invoke_handler(tauri::generate_handler![
+            pick_android_folder,
+            import_android_folder,
+            release_android_folder,
+            android_free_space,
+        ])
         .setup(|app, api| {
             #[cfg(target_os = "android")]
             {
-                let handle: PluginHandle<R> = api
+                let handle: PluginHandle<tauri::Wry> = api
                     .register_android_plugin("com.mohit.snapfind", "SnapFindPlugin")
-                    .map_err(|e| -> Box<dyn std::error::Error> {
-                        std::io::Error::other(e.to_string()).into()
-                    })?;
+                    .map_err(|e| -> Box<dyn std::error::Error> { e.to_string().into() })?;
                 app.manage(AndroidFolder(Some(handle)));
             }
             #[cfg(not(target_os = "android"))]
             {
-                let _ = (app, api);
+                let _ = api;
+                app.manage(AndroidFolder(None));
             }
             Ok(())
         })
         .build()
 }
 
+#[cfg(target_os = "android")]
+fn android_handle(app: &tauri::AppHandle) -> Result<PluginHandle<tauri::Wry>, String> {
+    app.try_state::<AndroidFolder>()
+        .and_then(|state| state.0.clone())
+        .ok_or_else(|| "Android folder plugin is not registered".to_string())
+}
+
+#[cfg(target_os = "android")]
+fn is_cancel(error: &str) -> bool {
+    error.to_ascii_lowercase().contains("cancel")
+}
+
+/// Open the system folder picker; a cancelled picker resolves to `None`.
 #[tauri::command]
-pub async fn android_pick_folder(app: tauri::AppHandle) -> Result<Option<FolderPick>, String> {
-    let state = app.state::<AndroidFolder>();
-    #[cfg(target_os = "android")]
-    {
-        let handle = state.0.clone().expect("android folder handle missing");
-        let result = handle
-            .run_mobile_plugin_async::<Option<FolderPick>>("pickFolder", ())
-            .await
-            .map_err(|e| e.to_string())?;
-        Ok(result?)
-    }
+pub async fn pick_android_folder(app: tauri::AppHandle) -> Result<Option<FolderPick>, String> {
     #[cfg(not(target_os = "android"))]
     {
-        let _ = state;
         let _ = app;
-        Err("Folder picking is Android-only".to_string())
+        return Err("Android folder import is only available on Android".to_string());
+    }
+    #[cfg(target_os = "android")]
+    {
+        let handle = android_handle(&app)?;
+        match handle
+            .run_mobile_plugin_async::<FolderPick>("pickFolder", ())
+            .await
+        {
+            Ok(folder) => Ok(Some(folder)),
+            Err(err) if is_cancel(&err.to_string()) => Ok(None),
+            Err(err) => Err(err.to_string()),
+        }
     }
 }
 
-#[tauri::command]
-pub async fn android_import_folder(
-    app: tauri::AppHandle,
+/// Copy every supported image below `uri` into app-private storage.
+/// Downscale defaults (2048 px / JPEG 85) match the Kotlin plugin.
+pub async fn copy_folder(
+    app: &tauri::AppHandle,
     uri: String,
     folder_name: Option<String>,
     max_dimension: Option<u32>,
     quality: Option<u32>,
 ) -> Result<FolderImportReport, String> {
-    let state = app.state::<AndroidFolder>();
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, uri, folder_name, max_dimension, quality);
+        Err("Android folder import is only available on Android".to_string())
+    }
     #[cfg(target_os = "android")]
     {
-        let handle = state.0.clone().expect("android folder handle missing");
+        let handle = android_handle(app)?;
         let payload = serde_json::json!({
             "uri": uri,
             "folderName": folder_name.unwrap_or_else(|| "Imported folder".to_string()),
             "maxDimension": max_dimension.unwrap_or(2048),
             "quality": quality.unwrap_or(85),
         });
-        let report: FolderImportReport = handle
+        handle
             .run_mobile_plugin_async::<FolderImportReport>("importFolder", payload)
             .await
-            .map_err(|e| e.to_string())?;
-        Ok(report)
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = (state, app, uri, folder_name, max_dimension, quality);
-        Err("Folder importing is Android-only".to_string())
+            .map_err(|e| e.to_string())
     }
 }
 
+/// Tauri command wrapper around [`copy_folder`].
 #[tauri::command]
-pub async fn android_release_folder(
+pub async fn import_android_folder(
     app: tauri::AppHandle,
     uri: String,
-) -> Result<(), String> {
-    let state = app.state::<AndroidFolder>();
-    #[cfg(target_os = "android")]
-    {
-        let handle = state.0.clone().expect("android folder handle missing");
-        handle
-            .run_mobile_plugin_async::<()>("releaseFolder", serde_json::json! { "uri": uri })
-            .await
-            .map_err(|e| e.to_string())?;
-        Ok(())
-    }
+    folder_name: Option<String>,
+    max_dimension: Option<u32>,
+    quality: Option<u32>,
+) -> Result<FolderImportReport, String> {
+    copy_folder(&app, uri, folder_name, max_dimension, quality).await
+}
+
+/// Release the persisted SAF grant when the folder is removed.
+#[tauri::command]
+pub async fn release_android_folder(app: tauri::AppHandle, uri: String) -> Result<(), String> {
     #[cfg(not(target_os = "android"))]
     {
-        let _ = (state, app, uri);
-        Err("Folder releasing is Android-only".to_string())
+        let _ = (app, uri);
+        return Err("Android folder release is only available on Android".to_string());
+    }
+    #[cfg(target_os = "android")]
+    {
+        let handle = android_handle(&app)?;
+        handle
+            .run_mobile_plugin_async::<()>("releaseFolder", serde_json::json!({ "uri": uri }))
+            .await
+            .map_err(|e| e.to_string())
     }
 }
 
+/// Free bytes in app storage for the pre-import space check.
 #[tauri::command]
-pub async fn android_free_space(_app: tauri::AppHandle) -> Result<FreeSpace, String> {
-    #[cfg(target_os = "android")]
-    {
-        let state = _app.state::<AndroidFolder>();
-        let handle = state.0.clone().expect("android folder handle missing");
-        let space: FreeSpace = handle
-            .run_mobile_plugin_async::<FreeSpace>("freeSpace", ())
-            .await
-            .map_err(|e| e.to_string())?;
-        Ok(space)
-    }
+pub async fn android_free_space(app: tauri::AppHandle) -> Result<FreeSpace, String> {
     #[cfg(not(target_os = "android"))]
     {
-        let _ = _app;
-        Err("Folder queries are Android-only".to_string())
+        let _ = app;
+        return Err("Android storage queries are only available on Android".to_string());
+    }
+    #[cfg(target_os = "android")]
+    {
+        let handle = android_handle(&app)?;
+        handle
+            .run_mobile_plugin_async::<FreeSpace>("freeSpace", ())
+            .await
+            .map_err(|e| e.to_string())
     }
 }

@@ -13,6 +13,7 @@
 import { open } from '@tauri-apps/plugin-dialog';
 import { readFile, writeFile, mkdir, readDir, BaseDirectory } from '@tauri-apps/plugin-fs';
 import { appDataDir, join } from '@tauri-apps/api/path';
+import { checkManageExternalStorage, requestManageExternalStorage } from '@/tauri/commands';
 
 /** True on Android (Tauri WebView UA contains "Android"). */
 export function isAndroid(): boolean {
@@ -74,9 +75,7 @@ export async function pickAndCopyAndroidImages(): Promise<string[]> {
  *   back to `pickAndCopyAndroidImages`).
  */
 export type AndroidFolderPick =
-  | { kind: 'path'; path: string }
-  | { kind: 'localCopies'; paths: string[] }
-  | null;
+  { kind: 'path'; path: string } | { kind: 'localCopies'; paths: string[] } | null;
 
 function stripFileScheme(uri: string): string {
   return uri.startsWith('file://') ? uri.slice('file://'.length) : uri;
@@ -121,6 +120,20 @@ async function copyContentTree(
  * can fall back to `pickAndCopyAndroidImages`.
  */
 export async function pickAndCopyAndroidFolder(): Promise<AndroidFolderPick> {
+  // On Android 14+, MANAGE_EXTERNAL_STORAGE is required to read arbitrary folders.
+  if (isAndroid()) {
+    try {
+      const hasPermission = await checkManageExternalStorage();
+      if (!hasPermission) {
+        // Permission not granted - request it and return null to indicate the user needs to grant it
+        await requestManageExternalStorage();
+        return null;
+      }
+    } catch {
+      // If permission check fails, continue anyway (may be older Android version)
+    }
+  }
+
   let picked: unknown;
   try {
     picked = await open({ directory: true, multiple: false, title: 'Choose a folder to import' });

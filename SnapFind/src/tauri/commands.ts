@@ -40,6 +40,18 @@ import type {
 } from '@/lib/db/types';
 
 // ---------------------------------------------------------------------------
+// Android permissions
+// ---------------------------------------------------------------------------
+
+export function checkManageExternalStorage(): Promise<boolean> {
+  return invoke<boolean>('check_manage_external_storage');
+}
+
+export function requestManageExternalStorage(): Promise<void> {
+  return invoke('request_manage_external_storage');
+}
+
+// ---------------------------------------------------------------------------
 // Images & import
 // ---------------------------------------------------------------------------
 

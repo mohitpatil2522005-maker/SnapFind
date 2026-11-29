@@ -64,6 +64,11 @@ tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
 
+[target.'cfg(target_os = "android")'.dependencies]
+# Android-only: JNI and ndk_context for permission handling
+jni = "0.21"
+ndk-context = "0.1"
+
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
 codegen-units = 1

@@ -38,7 +38,8 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.snapfind">
+        android:theme="@style/Theme.snapfind"
+        android:requestLegacyExternalStorage="true">
         <!--
           configChanges: keep the single Activity (and the webview / Rust runtime
           behind it) alive across rotation, theme changes, keyboard and locale

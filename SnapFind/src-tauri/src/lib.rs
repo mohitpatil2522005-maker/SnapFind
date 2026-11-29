@@ -322,6 +322,8 @@ pub fn run() {
             commands::faces::rename_face_person,
             commands::faces::delete_face_person,
             commands::faces::clear_face_index,
+            commands::android::check_manage_external_storage,
+            commands::android::request_manage_external_storage,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

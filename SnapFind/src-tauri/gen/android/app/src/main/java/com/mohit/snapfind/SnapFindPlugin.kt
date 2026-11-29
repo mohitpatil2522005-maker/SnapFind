@@ -297,7 +297,7 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
             }
             // An unmarked folder comes from an older build; adopt it.
             if (owner.isEmpty() || owner == uri) break
-            candidate = File(root, "$baseName ($index)")
+            candidate = File(root, "$baseName-$index")
             index += 1
         }
         if (!candidate.exists() && !candidate.mkdirs()) {

@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 
 export function GalleryQr({ slug, supabaseUrl }: { slug: string; supabaseUrl: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const url = `${supabaseUrl}/functions/v1/gallery/${slug}`;
+  const url = `${supabaseUrl}/functions/v1/gallery?slug=${encodeURIComponent(slug)}`;
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {

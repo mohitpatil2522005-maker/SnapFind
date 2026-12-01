@@ -363,6 +363,9 @@ export const ar: TypedCatalog = {
   'copy.originalsIntact': 'لم تُنقل ملفاتك الأصلية ولم تتغير.',
   'copy.error': 'فشل النسخ: {message}',
 
+  // المشاركة عبر رمز QR ---------------------------------------------------------
+  'share.title': 'مشاركة',
+
   // نسخ الصور المتشابهة إلى مجلدات -------------------------------------------
   'visual.copyFolders': 'النسخ إلى مجلدات…',
   'groupcopy.title': 'نسخ الصور المتشابهة إلى مجلدات',
@@ -618,4 +621,46 @@ export const ar: TypedCatalog = {
   'setup.faceFiles': '{detector} + {recognizer}',
   'setup.totalSize': 'الإجمالي {size}',
   'setup.failed': 'فشلت بعض التنزيلات. أعد المحاولة أو تخطَّ.',
+
+  // المشاركة عبر رمز QR (SnapFind إلى SnapFind عبر تطبيق AlterSend الجانبي) ----
+  'qr.title': 'المشاركة عبر رمز QR',
+  'qr.intro':
+    'شارك الصور مع جهاز SnapFind آخر قريب: أنشئ جلسة وامسح رمزها، أو انضم إلى جلسة.',
+  'qr.start': 'بدء المشاركة',
+  'qr.stop': 'إيقاف المشاركة',
+  'qr.shareSelected': 'مشاركة المحدد',
+  'qr.selectFiles': 'اختيار الملفات',
+  'qr.filesReady': {
+    zero: 'لا ملفات جاهزة للمشاركة',
+    one: 'ملف واحد جاهز للمشاركة',
+    two: 'ملفان جاهزان للمشاركة',
+    few: '{count} ملفات جاهزة للمشاركة',
+    many: '{count} ملفًا جاهزًا للمشاركة',
+    other: '{count} ملفًا جاهزًا للمشاركة',
+  },
+  'qr.codeAlt': 'رمز الانضمام QR',
+  'qr.copied': 'تم النسخ',
+  'qr.copy': 'نسخ',
+  'qr.join': 'انضمام',
+  'qr.scan': 'مسح QR',
+  'qr.codeLabel': 'رمز المشاركة',
+  'qr.codePlaceholder': 'الصق الرمز المكوّن من 64 حرفًا',
+  'qr.invalidCode': 'أدخل الرمز الكامل المكوّن من 64 حرفًا.',
+  'qr.incoming': 'الملفات الواردة',
+  'qr.selectAll': 'اختيار الكل',
+  'qr.clear': 'مسح',
+  'qr.downloadSelected': 'تنزيل المحدد ({count})',
+  'qr.chooseFolder': 'اختيار مجلد',
+  'qr.progress': 'تقدم التنزيل',
+  'qr.downloaded': {
+    zero: 'لم يتم تنزيل أي ملفات',
+    one: 'تم تنزيل ملف واحد',
+    two: 'تم تنزيل ملفين',
+    few: 'تم تنزيل {count} ملفات',
+    many: 'تم تنزيل {count} ملفًا',
+    other: 'تم تنزيل {count} ملفًا',
+  },
+  'qr.noFiles': 'لم تتم مشاركة أي ملفات بعد.',
+  'qr.scanHint': 'لم يتم العثور على رمز — وجّه الكاميرا إلى رمز QR.',
+  'qr.cameraUnavailable': 'الكاميرا غير متاحة. أدخل الرمز يدويًا.',
 };

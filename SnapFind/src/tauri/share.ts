@@ -4,17 +4,24 @@ import type { SupabaseConfig } from '@/lib/supabase';
 export type { SupabaseConfig };
 
 export interface UploadedPhoto {
-  url: string;
+  storage_path: string;
+  thumb_path: string;
+  filename: string;
+  width: number;
+  height: number;
+  size_bytes: number;
+  mime: string;
+}
+
+export interface FailedUpload {
   path: string;
-  width?: number;
-  height?: number;
-  bytes?: number;
+  reason: string;
 }
 
 export interface UploadReport {
-  uploaded: UploadedPhoto[];
-  failed: { file: string; error: string }[];
-  total: number;
+  uploaded: number;
+  failed: FailedUpload[];
+  photos: UploadedPhoto[];
 }
 
 export async function getSupabaseConfig(): Promise<SupabaseConfig> {

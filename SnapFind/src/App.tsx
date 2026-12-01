@@ -20,6 +20,7 @@ import {
 import {
   getImage,
   getStats,
+  listExternalImages,
   listSearchFolders,
   rebuildSearchIndex,
   rememberAndroidFolder,
@@ -33,8 +34,9 @@ import { useSearch } from '@/hooks/use-search';
 import { useOcrQueue } from '@/hooks/use-ocr';
 import { useCapture } from '@/hooks/use-capture';
 
-import { AppLogo, CameraIcon, FolderIcon, FolderPlusIcon, ShareIcon } from '@/components/ui/icons';
+import { AppLogo, CameraIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, QrIcon, ShareIcon } from '@/components/ui/icons';
 import { HeaderActions, HeaderIconButton } from '@/components/app/HeaderActions';
+import { QrSharingView } from '@/components/qr/QrSharingView';
 import { useTheme } from '@/lib/use-theme';
 import { useI18n } from '@/lib/i18n';
 import { SearchBar } from '@/components/search/SearchBar';
@@ -96,6 +98,8 @@ export default function App() {
   const [showGroups, setShowGroups] = useState(false);
   const [showFaces, setShowFaces] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const [sharePaths, setSharePaths] = useState<string[]>([]);
   const [showAndroidFolders, setShowAndroidFolders] = useState(false);
   const faceSearchEnabled = useSelector(() => faces$.enabled.get());
   const [folders, setFolders] = useState<FolderInfo[]>([]);
@@ -346,6 +350,53 @@ export default function App() {
     }
   }, [importFiles, t]);
 
+  // Share selected library photos: resolve their on-disk paths and open the
+  // share view so they can be uploaded to a gallery and reached via QR.
+  const shareSelected = useCallback(() => {
+    const paths = [...selectedIds]
+      .map((id) => items.find((image) => image.id === id)?.filePath)
+      .filter((path): path is string => Boolean(path));
+    if (paths.length === 0) return;
+    setSharePaths(paths);
+    setShowShare(true);
+    clearSelection();
+  }, [selectedIds, items, clearSelection]);
+
+  // Share an entire folder: pick a folder, enumerate its images, then open the
+  // share view to upload them to a gallery and reach them via QR.
+  const shareFolder = useCallback(async () => {
+    let picked: string | null = null;
+    try {
+      picked = await openDialog({
+        directory: true,
+        multiple: false,
+        title: t('library.import.chooseFolder'),
+      });
+    } catch {
+      return;
+    }
+    const folder = typeof picked === 'string' ? picked : null;
+    if (!folder) return;
+    try {
+      const listing = await listExternalImages(folder, 1000, 0);
+      const paths = listing.images.map((image) => image.path);
+      if (paths.length === 0) {
+        setLibraryError(t('library.import.empty'));
+        return;
+      }
+      setSharePaths(paths);
+      setShowShare(true);
+    } catch (err) {
+      setLibraryError(toAppError(err).userMessage);
+    }
+  }, [listExternalImages, t]);
+
+  // Drop the pending share paths whenever the share view is closed so a stale
+  // selection is never re-uploaded.
+  useEffect(() => {
+    if (!showShare) setSharePaths([]);
+  }, [showShare]);
+
   const toggleSelect = useCallback((id: string) => {
     setSelectedIds((current) => {
       const next = new Set(current);
@@ -429,6 +480,7 @@ export default function App() {
               search.clearVisual();
               setShowFaces(false);
               setShowShare(false);
+              setShowQr(false);
               setShowGroups((value) => !value);
             }}
             facesOpen={showFaces}
@@ -436,6 +488,7 @@ export default function App() {
               search.clearVisual();
               setShowGroups(false);
               setShowShare(false);
+              setShowQr(false);
               setShowFaces((value) => !value);
             }}
           >
@@ -496,10 +549,39 @@ export default function App() {
                 search.clearVisual();
                 setShowGroups(false);
                 setShowFaces(false);
+                setShowQr(false);
                 setShowShare((value) => !value);
               }}
             >
               <ShareIcon className="size-4" />
+            </HeaderIconButton>
+            <HeaderIconButton
+              data-testid="toggle-qr"
+              label={t('qr.title')}
+              pressed={showQr}
+              onClick={() => {
+                search.clearVisual();
+                setShowGroups(false);
+                setShowFaces(false);
+                setShowShare(false);
+                setShowQr((value) => !value);
+              }}
+            >
+              <QrIcon className="size-4" />
+            </HeaderIconButton>
+            <HeaderIconButton
+              data-testid="share-folder"
+              label="Share folder"
+              onClick={() => {
+                search.clearVisual();
+                setShowGroups(false);
+                setShowFaces(false);
+                setShowShare(false);
+                setShowQr(false);
+                void shareFolder();
+              }}
+            >
+              <FolderOpenIcon className="size-4" />
             </HeaderIconButton>
           </HeaderActions>
         </div>
@@ -572,7 +654,9 @@ export default function App() {
             onSelect={openSearchResult}
           />
         ) : showShare ? (
-          <SharePage />
+          <SharePage initialPaths={sharePaths} />
+        ) : showQr ? (
+          <QrSharingView />
         ) : showFaces ? (
           <FacesView
             refreshToken={stats?.totalImages ?? 0}
@@ -599,6 +683,7 @@ export default function App() {
               count={selectedIds.size}
               available={items.length}
               onCopy={() => openCopyDialog([...selectedIds])}
+              onShare={shareSelected}
               onSelectAll={selectAll}
               onClear={clearSelection}
             />

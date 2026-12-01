@@ -3,13 +3,14 @@
 
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
-import { CopyIcon } from '@/components/ui/icons';
+import { CopyIcon, ShareIcon } from '@/components/ui/icons';
 
 export interface PhotoSelectionBarProps {
   count: number;
   /** Total photos currently loaded in the gallery. */
   available: number;
   onCopy: () => void;
+  onShare: () => void;
   onSelectAll: () => void;
   onClear: () => void;
 }
@@ -18,6 +19,7 @@ export function PhotoSelectionBar({
   count,
   available,
   onCopy,
+  onShare,
   onSelectAll,
   onClear,
 }: PhotoSelectionBarProps) {
@@ -45,6 +47,10 @@ export function PhotoSelectionBar({
         <Button size="sm" data-testid="selection-copy" onClick={onCopy}>
           <CopyIcon className="size-4" />
           {t('copy.title')}
+        </Button>
+        <Button size="sm" data-testid="selection-share" onClick={onShare}>
+          <ShareIcon className="size-4" />
+          {t('share.title')}
         </Button>
       </div>
     </div>

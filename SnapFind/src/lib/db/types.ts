@@ -577,3 +577,75 @@ export interface FaceOverview {
   image: ImageRecord;
   faces: FaceBox[];
 }
+
+// ---------------------------------------------------------------------------
+// QR photo sharing (AlterSend sidecar)
+// ---------------------------------------------------------------------------
+
+/** A connected peer in a QR sharing session. */
+export interface QrPeer {
+  id: string;
+  connectedAt: number;
+  /** True when the connection is going through a relay rather than directly. */
+  relayed: boolean;
+}
+
+/** State of a QR sharing session. Mirrors the Rust `QrShareSession`. */
+export interface QrShareSession {
+  /** 64-character hex join code. Empty when no session is active. */
+  topic: string;
+  /** 'idle' | 'hosting' | 'joining' | 'connected' | 'error' */
+  status: string;
+  /** 'sender' | 'receiver' | null */
+  role: 'sender' | 'receiver' | null;
+  peers: QrPeer[];
+}
+
+/** A file the sender has offered. */
+export interface QrOffer {
+  id: string;
+  /** Sidecar transfer id from the `transfer-ready` offer; required to download. */
+  transferId: string;
+  name: string;
+  path: string;
+  size: number;
+  kind: 'file' | 'text';
+}
+
+/** Result of offering files to a session. */
+export interface QrOfferReport {
+  accepted: number;
+  /** Paths that were rejected, e.g. unsupported extensions. */
+  rejected: string[];
+}
+
+/** One file the receiver wants. */
+export interface QrDownloadRequest {
+  transferId: string;
+  fileId: string;
+  path: string;
+  name?: string;
+  size?: number;
+  targetDir?: string;
+}
+
+/** Per-file download outcome. */
+export interface QrDownloadResult {
+  fileId?: string;
+  fileName: string;
+  ok: boolean;
+  savedTo?: string;
+  message?: string;
+}
+
+/** Result of a download batch. */
+export interface QrDownloadReport {
+  files: QrDownloadResult[];
+}
+
+/** Progress/status event emitted by the sidecar on `qr-share-event`. */
+export type QrShareEvent =
+  | { type: 'status'; state: string; peer?: string; file?: string; savedTo?: string; transferId?: string; fileId?: string; totalBytes?: number; bytesTransferred?: number; message?: string; connectionType?: 'direct' | 'relay' | 'own-relay' }
+  | { type: 'role'; role: 'sender' | 'receiver' | null }
+  | { type: 'error'; message: string; code?: string }
+  | { type: 'ready' };

@@ -12,6 +12,7 @@ mod error;
 pub mod i18n;
 mod jina;
 mod ocr;
+mod qr;
 mod utils;
 
 use std::sync::Arc;
@@ -140,6 +141,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_device_ai_apis::init())
         .plugin(android_folder::android_folder_plugin());
 
@@ -294,6 +296,13 @@ pub fn run() {
             commands::share::get_supabase_config,
             commands::share::upload_gallery_photos,
             commands::auth::get_auth_config,
+            commands::qr::qr_share_host,
+            commands::qr::qr_share_join,
+            commands::qr::qr_share_offer,
+            commands::qr::qr_share_download,
+            commands::qr::qr_share_disconnect,
+            commands::qr::qr_share_pause,
+            commands::qr::qr_share_status,
             commands::visual::plan_similar_folders,
             commands::visual::search_by_image,
             commands::visual::search_similar_images,

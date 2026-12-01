@@ -1,44 +1,87 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { getSupabase } from '@/lib/supabase';
+import type { UploadReport } from '@/tauri/share';
 import { uploadGalleryPhotos } from '@/tauri/share';
 
 export function GalleryUpload({
   galleryId,
   accessToken,
+  paths: preSelectedPaths,
 }: {
   galleryId: string;
   accessToken: string;
+  /** Pre-selected file paths to upload (library / folder share). When omitted,
+   *  a file picker opens so the user chooses files themselves. */
+  paths?: string[];
 }) {
   const [progress, setProgress] = useState(0);
   const [failures, setFailures] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
 
   const pick = async () => {
     const selected = await open({ multiple: true });
     if (!selected) return;
-    const paths = Array.isArray(selected) ? selected : [selected];
+    const filePaths = Array.isArray(selected) ? selected : [selected];
+    await uploadPaths(filePaths);
+  };
+
+  const uploadPaths = async (filePaths: string[]) => {
+    setBusy(true);
     setProgress(0);
     setFailures([]);
-    const report = await uploadGalleryPhotos(galleryId, accessToken, paths);
-    const sb = await getSupabase();
-    for (const p of report.uploaded) {
-      await sb.from('photos').insert({
-        gallery_id: galleryId,
-        url: p.url,
-        path: p.path,
-        width: p.width,
-        height: p.height,
-      });
+    try {
+      const report: UploadReport = await uploadGalleryPhotos(
+        galleryId,
+        accessToken,
+        filePaths,
+      );
+      const sb = await getSupabase();
+      for (const p of report.photos) {
+        await sb.from('photos').insert({
+          gallery_id: galleryId,
+          storage_path: p.storage_path,
+          thumb_path: p.thumb_path,
+          filename: p.filename,
+          width: p.width,
+          height: p.height,
+          size_bytes: p.size_bytes,
+          mime: p.mime,
+        });
+      }
+      setFailures(report.failed.map((f) => `${f.path}: ${f.reason}`));
+      setProgress(100);
+    } catch (err) {
+      setFailures([err instanceof Error ? err.message : String(err)]);
+    } finally {
+      setBusy(false);
     }
-    setFailures(report.failed.map((f) => `${f.file}: ${f.error}`));
-    setProgress(100);
   };
+
+  // Auto-upload pre-selected paths when they change (library / folder share).
+  useEffect(() => {
+    if (preSelectedPaths && preSelectedPaths.length > 0 && !busy) {
+      void uploadPaths(preSelectedPaths);
+    }
+  }, [preSelectedPaths, galleryId, accessToken, busy]);
 
   return (
     <div className="flex flex-col gap-2 p-4">
-      <button className="rounded bg-blue-600 px-4 py-2 text-white" onClick={() => void pick()}>
-        Upload photos
-      </button>
+      {!preSelectedPaths && (
+        <button
+          className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-60"
+          onClick={() => void pick()}
+          disabled={busy}
+        >
+          {busy ? 'Uploading…' : 'Upload photos'}
+        </button>
+      )}
+      {preSelectedPaths && (
+        <p className="text-sm">
+          {preSelectedPaths.length} photo{preSelectedPaths.length !== 1 ? 's' : ''}
+          ready to upload
+        </p>
+      )}
       <p className="text-sm">Progress: {progress}%</p>
       {failures.length > 0 && (
         <ul className="text-sm text-red-600">

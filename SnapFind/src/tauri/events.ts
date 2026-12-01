@@ -9,6 +9,7 @@ import type {
   FaceModelProgress,
   IndexProgress,
   OcrProgress,
+  QrShareEvent,
 } from '@/lib/db/types';
 
 export const INDEX_PROGRESS_EVENT = 'index-progress';
@@ -81,4 +82,11 @@ export function listenFaceModelProgress(
   handler: (payload: FaceModelProgress) => void,
 ): Promise<UnlistenFn> {
   return listen<FaceModelProgress>(FACE_MODEL_PROGRESS_EVENT, (event) => handler(event.payload));
+}
+
+/** Progress and status events from the QR sharing sidecar. */
+export const QR_SHARE_EVENT = 'qr-share-event';
+
+export function listenQrShare(handler: (payload: QrShareEvent) => void): Promise<UnlistenFn> {
+  return listen<QrShareEvent>(QR_SHARE_EVENT, (event) => handler(event.payload));
 }

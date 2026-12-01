@@ -7,7 +7,20 @@ interface Gallery {
   slug: string;
 }
 
-export function GalleryList({ userId }: { userId: string }) {
+export interface Gallery {
+  id: string;
+  title: string;
+  slug: string;
+}
+
+export function GalleryList({
+  userId,
+  onSelect,
+}: {
+  userId: string;
+  /** Called when the user clicks a gallery to share to it. */
+  onSelect?: (gallery: Gallery) => void;
+}) {
   const [galleries, setGalleries] = useState<Gallery[]>([]);
   const [title, setTitle] = useState('');
 
@@ -52,7 +65,13 @@ export function GalleryList({ userId }: { userId: string }) {
       <ul className="flex flex-col gap-2">
         {galleries.map((g) => (
           <li key={g.id} className="flex items-center justify-between rounded border p-2">
-            <span>{g.title}</span>
+            <span
+              className="cursor-pointer truncate"
+              onClick={() => void onSelect?.(g)}
+              title={g.title}
+            >
+              {g.title}
+            </span>
             <button className="text-red-600" onClick={() => void remove(g.id)}>
               Delete
             </button>

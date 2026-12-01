@@ -324,6 +324,9 @@ export const hi: TypedCatalog = {
   'copy.originalsIntact': 'आपकी मूल फ़ाइलें न हटाई गईं न बदली गईं।',
   'copy.error': 'कॉपी विफल: {message}',
 
+  // QR के ज़रिए शेयर करें -------------------------------------------------------
+  'share.title': 'शेयर करें',
+
   // मिलती-जुलती तस्वीरें अलग-अलग फ़ोल्डरों में -------------------------------
   'visual.copyFolders': 'फ़ोल्डरों में कॉपी करें…',
   'groupcopy.title': 'मिलती-जुलती तस्वीरें फ़ोल्डरों में कॉपी करें',
@@ -570,4 +573,38 @@ export const hi: TypedCatalog = {
   'setup.faceFiles': '{detector} + {recognizer}',
   'setup.totalSize': 'कुल {size}',
   'setup.failed': 'कुछ डाउनलोड विफल हुए। फिर कोशिश करें या छोड़ दें।',
+
+  // QR फ़ोटो शेयरिंग (AlterSend साइडकार के ज़रिए) ----------------------------
+  'qr.title': 'QR से शेयर करें',
+  'qr.intro':
+    'पास की किसी दूसरी SnapFind डिवाइस के साथ तस्वीरें शेयर करें: एक सत्र शुरू करें और उसका कोड स्कैन करें, या किसी में शामिल हों।',
+  'qr.start': 'शेयर करना शुरू करें',
+  'qr.stop': 'शेयर करना बंद करें',
+  'qr.shareSelected': 'चुनी हुई शेयर करें',
+  'qr.selectFiles': 'फ़ाइलें चुनें',
+  'qr.filesReady': {
+    one: '{count} फ़ाइल शेयर के लिए तैयार',
+    other: '{count} फ़ाइलें शेयर के लिए तैयार',
+  },
+  'qr.codeAlt': 'जॉइन QR कोड',
+  'qr.copied': 'कॉपी हो गया',
+  'qr.copy': 'कॉपी करें',
+  'qr.join': 'शामिल हों',
+  'qr.scan': 'QR स्कैन करें',
+  'qr.codeLabel': 'शेयर कोड',
+  'qr.codePlaceholder': '64 अक्षरों का कोड पेस्ट करें',
+  'qr.invalidCode': 'पूरा 64 अक्षरों का कोड दर्ज करें।',
+  'qr.incoming': 'आने वाली फ़ाइलें',
+  'qr.selectAll': 'सभी चुनें',
+  'qr.clear': 'हटाएँ',
+  'qr.downloadSelected': 'चुनी हुई डाउनलोड करें ({count})',
+  'qr.chooseFolder': 'फ़ोल्डर चुनें',
+  'qr.progress': 'डाउनलोड प्रगति',
+  'qr.downloaded': {
+    one: '{count} फ़ाइल डाउनलोड हुई',
+    other: '{count} फ़ाइलें डाउनलोड हुईं',
+  },
+  'qr.noFiles': 'अभी कोई फ़ाइल शेयर नहीं हुई।',
+  'qr.scanHint': 'कोई कोड नहीं मिला — कैमरा QR कोड की ओर करें।',
+  'qr.cameraUnavailable': 'कैमरा उपलब्ध नहीं। कोड हाथ से दर्ज करें।',
 };

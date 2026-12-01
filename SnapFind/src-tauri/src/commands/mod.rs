@@ -10,6 +10,7 @@ pub mod faces;
 pub mod images;
 pub mod models;
 pub mod ocr;
+pub mod qr;
 pub mod search;
 pub mod semantic;
 pub mod settings;

@@ -42,6 +42,10 @@ import type {
   FaceStatus,
   NewFace,
   PeopleReport,
+  QrDownloadReport,
+  QrDownloadRequest,
+  QrOfferReport,
+  QrShareSession,
   VisualSearchResponse,
 } from '@/lib/db/types';
 
@@ -601,4 +605,39 @@ export function deleteFacePerson(personId: string): Promise<void> {
 /** Delete every face template and person. Library photos stay untouched. */
 export function clearFaceIndex(): Promise<FaceStatus> {
   return invoke<FaceStatus>('clear_face_index');
+}
+
+// ---------------------------------------------------------------------------
+// QR sharing (AlterSend sidecar)
+// ---------------------------------------------------------------------------
+
+export function qrShareHost(): Promise<QrShareSession> {
+  return invoke<QrShareSession>('qr_share_host');
+}
+
+export function qrShareJoin(topic: string): Promise<QrShareSession> {
+  return invoke<QrShareSession>('qr_share_join', { topic });
+}
+
+export function qrShareOffer(paths: string[]): Promise<QrOfferReport> {
+  return invoke<QrOfferReport>('qr_share_offer', { paths });
+}
+
+export function qrShareDownload(
+  files: QrDownloadRequest[],
+  targetDir: string,
+): Promise<QrDownloadReport> {
+  return invoke<QrDownloadReport>('qr_share_download', { files, targetDir });
+}
+
+export function qrShareDisconnect(): Promise<void> {
+  return invoke<void>('qr_share_disconnect');
+}
+
+export function qrSharePause(fileId: string): Promise<void> {
+  return invoke<void>('qr_share_pause', { fileId });
+}
+
+export function qrShareStatus(): Promise<QrShareSession> {
+  return invoke<QrShareSession>('qr_share_status');
 }

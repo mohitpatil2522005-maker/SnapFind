@@ -36,6 +36,8 @@ const PLURAL_KEYS = [
   'copy.desc',
   'groupcopy.photoCount',
   'library.photoCount',
+  'qr.filesReady',
+  'qr.downloaded',
 ] as const;
 
 const AR_CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'] as const;

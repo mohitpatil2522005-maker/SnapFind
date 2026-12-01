@@ -343,6 +343,9 @@ export const en = {
   'copy.originalsIntact': 'Your originals were not moved or changed.',
   'copy.error': 'Copy failed: {message}',
 
+  // Share via QR ---------------------------------------------------------------
+  'share.title': 'Share',
+
   // Copy look-alike photos into per-group folders -------------------------------
   'visual.copyFolders': 'Copy into folders…',
   'groupcopy.title': 'Copy look-alike photos into folders',
@@ -596,6 +599,34 @@ export const en = {
   'setup.faceFiles': '{detector} + {recognizer}',
   'setup.totalSize': '{size} total',
   'setup.failed': 'Some downloads failed. You can retry or skip.',
+
+  // QR photo-sharing (SnapFind-to-SnapFind via the AlterSend sidecar) ----------
+  'qr.title': 'Share via QR',
+  'qr.intro':
+    'Share photos with another SnapFind device nearby: host a session and scan its code, or join one.',
+  'qr.start': 'Start sharing',
+  'qr.stop': 'Stop sharing',
+  'qr.shareSelected': 'Share selected',
+  'qr.selectFiles': 'Select files',
+  'qr.filesReady': { one: '{count} file ready to share', other: '{count} files ready to share' },
+  'qr.codeAlt': 'Join QR code',
+  'qr.copied': 'Copied',
+  'qr.copy': 'Copy',
+  'qr.join': 'Join',
+  'qr.scan': 'Scan QR',
+  'qr.codeLabel': 'Share code',
+  'qr.codePlaceholder': 'Paste the 64-character code',
+  'qr.invalidCode': 'Enter the full 64-character code.',
+  'qr.incoming': 'Incoming files',
+  'qr.selectAll': 'Select all',
+  'qr.clear': 'Clear',
+  'qr.downloadSelected': 'Download selected ({count})',
+  'qr.chooseFolder': 'Choose folder',
+  'qr.progress': 'Download progress',
+  'qr.downloaded': { one: '{count} file downloaded', other: '{count} files downloaded' },
+  'qr.noFiles': 'No files shared yet.',
+  'qr.scanHint': 'No code found — point the camera at a QR code.',
+  'qr.cameraUnavailable': 'Camera unavailable. Enter the code manually.',
 } satisfies Catalog;
 
 export type MessageKey = keyof typeof en;

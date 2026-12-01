@@ -7,6 +7,7 @@
     "core:default",
     "opener:default",
     "dialog:default",
+    "shell:allow-execute",
     "fs:default",
     "fs:allow-read-file",
     "fs:allow-write-file",

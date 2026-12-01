@@ -336,6 +336,20 @@ export function CameraIcon(props: IconProps) {
   );
 }
 
+/** QR code / share-link badge. */
+export function QrIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="3" y="3" width="6" height="6" rx="1" />
+      <rect x="15" y="3" width="6" height="6" rx="1" />
+      <rect x="3" y="15" width="6" height="6" rx="1" />
+      <path d="M5 5h2v2H5zM17 5h2v2h-2zM5 17h2v2H5z" fill="currentColor" stroke="none" />
+      <path d="M12 12h2v2h-2zM16 12h2v2h-2zM12 16h2v2h-2zM16 16h2v2h-2z" fill="currentColor" stroke="none" />
+      <path d="M10.5 6h.01M13.5 6h.01M18 10.5h.01M18 13.5h.01" />
+    </svg>
+  );
+}
+
 /** Share / publish to a gallery. */
 export function ShareIcon(props: IconProps) {
   return (

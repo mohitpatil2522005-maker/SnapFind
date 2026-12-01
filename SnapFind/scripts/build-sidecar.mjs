@@ -17,7 +17,7 @@
 // Dependency-free: Node builtins only, no npm packages, no global tsc.
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -84,6 +84,12 @@ if (stubOnly) {
   mkdirSync(binariesDir, { recursive: true });
   const target = launcherPath();
   writeLauncher(target);
+  // `bundle.resources` is ALSO validated at compile time:
+  //   glob pattern ../sidecar/dist/**/* path not found or didn't match any files.
+  // So the glob has to resolve too, not just `externalBin`.
+  mkdirSync(join(sidecarDir, 'dist'), { recursive: true });
+  const resourcePlaceholder = join(sidecarDir, 'dist', '.gitkeep');
+  if (!existsSync(resourcePlaceholder)) writeFileSync(resourcePlaceholder, '');
   console.log(`build-sidecar: STUB written -> ${target}`);
   console.log('  (placeholder only -- run without --stub before building a bundle)');
   process.exit(0);
@@ -121,6 +127,9 @@ if (build.status !== 0) {
 // would break on import.
 mkdirSync(binariesDir, { recursive: true });
 cpSync(join(sidecarDir, 'dist'), sidecarDistDir, { recursive: true });
+// Drop the stub-mode marker so it never ships inside a real bundle.
+const placeholder = join(sidecarDistDir, '.gitkeep');
+if (existsSync(placeholder)) rmSync(placeholder);
 
 // --- Write the launcher ---------------------------------------------------------
 // Named exactly what tauri-build resolves for the current triple so the

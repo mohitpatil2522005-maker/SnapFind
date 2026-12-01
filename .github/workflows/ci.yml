@@ -126,23 +126,30 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
-      # `gh run view --log` is not always reachable (job logs are served from a
-      # blob host). Workflow commands go through the check-run API, so emitting
-      # the first compiler errors as annotations makes a red build diagnosable
-      # without downloading the log. The step still fails on a real error.
+      # `gh run view --log` is not always reachable (job logs live on a blob
+      # host). Workflow commands go through the check-run API instead, so this
+      # emits the compiler diagnostics as annotations, making a red build
+      # diagnosable without the log. The step still fails on a real error.
       - name: Compile
         run: |
+          echo "rustc: $(rustc --version)"
+          echo "cargo: $(cargo --version)"
           set -o pipefail
           if cargo check --locked 2>&1 | tee /tmp/cargo-check.log; then
             exit 0
           fi
           echo "::error title=cargo check failed::cargo check --locked exited non-zero"
-          grep -E '^(error|warning: unused)' /tmp/cargo-check.log | head -20 | while IFS= read -r line; do
-            escaped=${line//'%'/'%25'}
-            escaped=${escaped//$'\r'/'%0D'}
-            escaped=${escaped//$'\n'/'%0A'}
-            echo "::error title=cargo::${escaped}"
-          done
+          emit() {
+            local line="$1" title="$2"
+            line="${line//'%'/'%25'}"
+            line="${line//$'\r'/'%0D'}"
+            line="${line//$'\n'/'%0A'}"
+            echo "::error title=${title}::${line:0:900}"
+          }
+          # Any error-shaped line, then the log tail, so the failure is visible
+          # even when it carries no `error:` prefix (build script, linker, exit).
+          grep -inE 'error|cannot find|unsupported|not found|conflict' /tmp/cargo-check.log | head -25 | while IFS= read -r l; do emit "$l" cargo; done
+          tail -n 25 /tmp/cargo-check.log | while IFS= read -r l; do emit "$l" "cargo tail"; done
           exit 1
 
       - name: Run tests

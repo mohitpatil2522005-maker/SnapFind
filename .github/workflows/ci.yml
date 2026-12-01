@@ -160,5 +160,22 @@ jobs:
           done < /tmp/tail.txt
           exit 1
 
+      # Same reason as Compile: job logs may be unreachable, so surface the
+      # failing test output as annotations (last 10 lines, ANSI stripped).
       - name: Run tests
-        run: cargo test --locked
+        run: |
+          set -o pipefail
+          if cargo test --locked 2>&1 | tee /tmp/cargo-test.log; then
+            exit 0
+          fi
+          echo "::error title=cargo test failed::cargo test --locked exited non-zero"
+          grep -E "^(test .* FAILED|failures:|---- .* stdout ----)" /tmp/cargo-test.log | head -10 | while IFS= read -r l; do
+            echo "::error title=failing test::${l:0:900}"
+          done
+          sed -E 's/\x1b\[[0-9;]*m//g' /tmp/cargo-test.log | tail -n 10 > /tmp/test-tail.txt
+          while IFS= read -r l; do
+            l="${l//'%'/'%25'}"
+            l="${l//$'\r'/''}"
+            echo "::error title=cargo test tail::${l:0:900}"
+          done < /tmp/test-tail.txt
+          exit 1

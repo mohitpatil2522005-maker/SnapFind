@@ -96,16 +96,14 @@ export function SharePage({ initialPaths }: { initialPaths?: string[] } = {}) {
       </header>
       <div className="flex flex-col gap-4 p-4">
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Create or pick a gallery, upload photos to it, then show the QR code
-          to anyone who should browse and download.
+          Create or pick a gallery, upload photos to it, then show the QR code to anyone who should
+          browse and download.
         </p>
         <GalleryList userId={user.id} onSelect={setSelectedGallery} />
         {selectedGallery && (
           <div className="rounded-xl border p-4">
             <h2 className="text-sm font-semibold">{selectedGallery.title}</h2>
-            <p className="text-xs text-slate-500 mb-3 break-all">
-              Share link: {shareUrl}
-            </p>
+            <p className="text-xs text-slate-500 mb-3 break-all">Share link: {shareUrl}</p>
             <GalleryUpload
               galleryId={selectedGallery.id}
               accessToken={accessToken}

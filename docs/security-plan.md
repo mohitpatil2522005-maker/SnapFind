@@ -212,7 +212,7 @@ rust-version = "1.77"
 ]
 ```
 
-> **Status:** Actual capabilities today are exactly `core:default`, `opener:default`, `global-shortcut:default`, `dialog:default`. The broader permission set shown previously (`fs:allow-read`, `http:allow-request`, etc.) is not used. CSP is `null` today (no content security policy configured).
+> **Status (corrected 2026-12-01, verified against `src-tauri/capabilities/default.json`):** the live allow-list is **wider** than this note previously claimed. It is `core:default`, `opener:default`, `dialog:default`, **`shell:allow-execute`**, **`fs:default`**, `fs:allow-read-file`, `fs:allow-write-file`, `fs:allow-mkdir`, `fs:allow-appdata-read-recursive`, `fs:allow-appdata-write-recursive`, `fs:scope-appdata-recursive`, plus scoped `core:webview`/`core:window` permissions for the `main` and `settings*` windows. `global-shortcut:default` is **not** in the file (shortcuts are registered directly by the Rust plugin). `shell:allow-execute` exists because `src-tauri/src/qr/sidecar.rs` spawns the QR sidecar; the webview does not need it. CSP is still `null` today (no content security policy configured) — see `docs/improvement-plan.md` for the recommended policy and the capability-narrowing task.
 
 #### Windows
 

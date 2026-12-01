@@ -50,11 +50,11 @@ node dist/index.js --self-test        # local loopback verification
 
 Flags (same as the Electron host passes):
 
-| Flag | Meaning |
-| --- | --- |
-| `--storage=<dir>` | storage root; also used as identity root when `--identity` is absent |
-| `--identity=<dir>` | identity root (device identity + topic keys are stored here) |
-| `--self-test` | run a local host+join+share+download loopback and print one self-test line |
+| Flag               | Meaning                                                                    |
+| ------------------ | -------------------------------------------------------------------------- |
+| `--storage=<dir>`  | storage root; also used as identity root when `--identity` is absent       |
+| `--identity=<dir>` | identity root (device identity + topic keys are stored here)               |
+| `--self-test`      | run a local host+join+share+download loopback and print one self-test line |
 
 Defaults: `os.tmpdir()/snapfind-qr-sidecar`. All diagnostics go to stderr or
 to NDJSON `log` lines; stdout carries NDJSON only.
@@ -70,15 +70,15 @@ Replies (exactly one per request id, even on error):
 {"kind":"reply","id":"1","ok":false,"error":{"code":"BAD_REQUEST","message":"..."}}
 ```
 
-| method | args | result (`data`) |
-| --- | --- | --- |
-| `host` | `{}` | `{ topic }` |
-| `join` | `{ topic: string }` | `{ state: "joined" }` |
-| `shareFiles` | `{ requests: ShareFileRequest[] }` | `{ acceptedFiles: number }` |
-| `downloadFiles` | `{ files: DownloadFileRequest[] }` | `{ files: DownloadFileResult[] }` |
-| `pauseDownload` | `{ fileId: string }` | (void) |
-| `disconnect` | `{}` | `{ state: "disconnected" }` |
-| `status` | `{}` | session snapshot `{ role, topic, peers, state, transferId }` |
+| method          | args                               | result (`data`)                                              |
+| --------------- | ---------------------------------- | ------------------------------------------------------------ |
+| `host`          | `{}`                               | `{ topic }`                                                  |
+| `join`          | `{ topic: string }`                | `{ state: "joined" }`                                        |
+| `shareFiles`    | `{ requests: ShareFileRequest[] }` | `{ acceptedFiles: number }`                                  |
+| `downloadFiles` | `{ files: DownloadFileRequest[] }` | `{ files: DownloadFileResult[] }`                            |
+| `pauseDownload` | `{ fileId: string }`               | (void)                                                       |
+| `disconnect`    | `{}`                               | `{ state: "disconnected" }`                                  |
+| `status`        | `{}`                               | session snapshot `{ role, topic, peers, state, transferId }` |
 
 Error codes: `BAD_REQUEST` (invalid args), `UNKNOWN_COMMAND` (unknown method),
 `INTERNAL_ERROR` (thrown exception, message attached). Malformed request lines

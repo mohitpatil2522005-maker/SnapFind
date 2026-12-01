@@ -17,7 +17,7 @@
 // Dependency-free: Node builtins only, no npm packages, no global tsc.
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,9 +32,12 @@ const sidecarDistDir = join(binariesDir, 'sidecar-dist');
 // the ones Tauri produces for the current platform/arch.
 function targetTriple() {
   const { platform, arch } = process;
-  if (platform === 'win32') return arch === 'arm64' ? 'aarch64-pc-windows-msvc' : 'x86_64-pc-windows-msvc';
-  if (platform === 'darwin') return arch === 'arm64' ? 'aarch64-apple-darwin' : 'x86_64-apple-darwin';
-  if (platform === 'linux') return arch === 'arm64' ? 'aarch64-unknown-linux-gnu' : 'x86_64-unknown-linux-gnu';
+  if (platform === 'win32')
+    return arch === 'arm64' ? 'aarch64-pc-windows-msvc' : 'x86_64-pc-windows-msvc';
+  if (platform === 'darwin')
+    return arch === 'arm64' ? 'aarch64-apple-darwin' : 'x86_64-apple-darwin';
+  if (platform === 'linux')
+    return arch === 'arm64' ? 'aarch64-unknown-linux-gnu' : 'x86_64-unknown-linux-gnu';
   throw new Error(`Unsupported platform/arch: ${platform}/${arch}`);
 }
 
@@ -42,7 +45,9 @@ function targetTriple() {
 // tsc lives inside node_modules, so a missing install fails loudly here with a
 // clear message instead of a cryptic spawn error later.
 if (!existsSync(join(sidecarDir, 'node_modules'))) {
-  console.error(`build-sidecar: ${join(sidecarDir, 'node_modules')} is missing. Run \`npm install\` in sidecar/ first.`);
+  console.error(
+    `build-sidecar: ${join(sidecarDir, 'node_modules')} is missing. Run \`npm install\` in sidecar/ first.`,
+  );
   process.exit(1);
 }
 
@@ -56,7 +61,9 @@ const build = spawnSync(process.execPath, [tsc, '-p', 'tsconfig.json'], {
   shell: false,
 });
 if (build.status !== 0) {
-  console.error(`build-sidecar: tsc failed (exit ${build.status ?? build.error?.message ?? 'unknown'})`);
+  console.error(
+    `build-sidecar: tsc failed (exit ${build.status ?? build.error?.message ?? 'unknown'})`,
+  );
   process.exit(build.status ?? 1);
 }
 
@@ -72,7 +79,10 @@ cpSync(join(sidecarDir, 'dist'), sidecarDistDir, { recursive: true });
 // existence check passes. On Windows the file gets a `.exe` suffix (the name
 // Tauri expects); inside it is a batch launcher that forwards to `node`.
 const triple = targetTriple();
-const launcherPath = join(binariesDir, `snapfind-qr-sidecar-${triple}${process.platform === 'win32' ? '.exe' : ''}`);
+const launcherPath = join(
+  binariesDir,
+  `snapfind-qr-sidecar-${triple}${process.platform === 'win32' ? '.exe' : ''}`,
+);
 
 let launcher;
 if (process.platform === 'win32') {
@@ -84,11 +94,7 @@ if (process.platform === 'win32') {
     '',
   ].join('\r\n');
 } else {
-  launcher = [
-    '#!/bin/sh',
-    'exec node "$(dirname "$0")/sidecar-dist/index.js" "$@"',
-    '',
-  ].join('\n');
+  launcher = ['#!/bin/sh', 'exec node "$(dirname "$0")/sidecar-dist/index.js" "$@"', ''].join('\n');
 }
 writeFileSync(launcherPath, launcher);
 
@@ -101,4 +107,6 @@ if (process.platform !== 'win32') {
 console.log(`build-sidecar: OK`);
 console.log(`  compiled: tsc -p sidecar/tsconfig.json (exit 0)`);
 console.log(`  copied dist tree -> ${sidecarDistDir}`);
-console.log(`  launcher wrote -> ${launcherPath} (${process.platform === 'win32' ? 'batch' : 'sh'} launcher for node)`);
+console.log(
+  `  launcher wrote -> ${launcherPath} (${process.platform === 'win32' ? 'batch' : 'sh'} launcher for node)`,
+);

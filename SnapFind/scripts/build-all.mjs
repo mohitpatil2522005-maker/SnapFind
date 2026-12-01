@@ -74,7 +74,17 @@ async function main() {
       sh('npx tauri android build');
 
       // Find the release APK
-      const apkDir = join(appDir, 'src-tauri', 'gen', 'android', 'app', 'build', 'outputs', 'apk', 'release');
+      const apkDir = join(
+        appDir,
+        'src-tauri',
+        'gen',
+        'android',
+        'app',
+        'build',
+        'outputs',
+        'apk',
+        'release',
+      );
       let apk = null;
       if (existsSync(apkDir)) {
         for (const f of readdirSync(apkDir)) {
@@ -128,7 +138,9 @@ async function main() {
         const setupCopy = join(releaseDir, 'setup.exe');
         if (!existsSync(setupCopy) || statSync(setupCopy).size !== statSync(setupExe).size) {
           copyFileSync(setupExe, setupCopy);
-          console.log(`  staged as: setup.exe (${sizeMb(setupCopy)})  sha256: ${sha256(setupCopy)}`);
+          console.log(
+            `  staged as: setup.exe (${sizeMb(setupCopy)})  sha256: ${sha256(setupCopy)}`,
+          );
         }
       } else {
         console.error('  warning: no NSIS setup.exe found after build');
@@ -144,9 +156,14 @@ async function main() {
         copyToRelease(portableExe);
         // Also stage as portable.exe
         const portableCopy = join(releaseDir, 'portable.exe');
-        if (!existsSync(portableCopy) || statSync(portableCopy).size !== statSync(portableExe).size) {
+        if (
+          !existsSync(portableCopy) ||
+          statSync(portableCopy).size !== statSync(portableExe).size
+        ) {
           copyFileSync(portableExe, portableCopy);
-          console.log(`  staged as: portable.exe (${sizeMb(portableCopy)})  sha256: ${sha256(portableCopy)}`);
+          console.log(
+            `  staged as: portable.exe (${sizeMb(portableCopy)})  sha256: ${sha256(portableCopy)}`,
+          );
         }
       } else {
         console.error('  warning: no portable.exe found after build');

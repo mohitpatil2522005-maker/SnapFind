@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { getSupabase } from '@/lib/supabase';
 import type { UploadReport } from '@/tauri/share';
@@ -18,6 +18,10 @@ export function GalleryUpload({
   const [progress, setProgress] = useState(0);
   const [failures, setFailures] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  // Identity of the path list already sent. Without this, `busy` flipping back
+  // to false after a successful upload re-ran the auto-upload effect and sent
+  // the same photos again, forever.
+  const uploadedSignature = useRef<string | null>(null);
 
   const pick = async () => {
     const selected = await open({ multiple: true });
@@ -31,11 +35,7 @@ export function GalleryUpload({
     setProgress(0);
     setFailures([]);
     try {
-      const report: UploadReport = await uploadGalleryPhotos(
-        galleryId,
-        accessToken,
-        filePaths,
-      );
+      const report: UploadReport = await uploadGalleryPhotos(galleryId, accessToken, filePaths);
       const sb = await getSupabase();
       for (const p of report.photos) {
         await sb.from('photos').insert({
@@ -58,11 +58,17 @@ export function GalleryUpload({
     }
   };
 
-  // Auto-upload pre-selected paths when they change (library / folder share).
+  // Auto-upload pre-selected paths once per distinct set (library / folder share).
   useEffect(() => {
-    if (preSelectedPaths && preSelectedPaths.length > 0 && !busy) {
-      void uploadPaths(preSelectedPaths);
-    }
+    if (!preSelectedPaths || preSelectedPaths.length === 0) return;
+    if (busy) return;
+    const signature = preSelectedPaths.join('\n');
+    if (uploadedSignature.current === signature) return;
+    uploadedSignature.current = signature;
+    void uploadPaths(preSelectedPaths);
+    // `uploadPaths` is recreated on every render; listing it would re-fire this
+    // effect on each render. It only reads the values already listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preSelectedPaths, galleryId, accessToken, busy]);
 
   return (

@@ -53,6 +53,44 @@ jobs:
       - name: Build
         run: npm run build
 
+  sidecar:
+    name: QR sidecar checks
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: SnapFind
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            SnapFind/package-lock.json
+            SnapFind/sidecar/package-lock.json
+
+      # `tauri.conf.json` bundles `binaries/snapfind-qr-sidecar`, produced only by
+      # `npm run build:sidecar`. Nothing verified that before, so the sidecar
+      # could break and CI would stay green while the release bundle failed.
+      - name: Install sidecar dependencies
+        working-directory: SnapFind/sidecar
+        run: npm ci --no-audit
+
+      - name: Typecheck sidecar
+        working-directory: SnapFind/sidecar
+        run: npm run typecheck
+
+      - name: Build and stage sidecar
+        run: npm run build:sidecar
+
+      - name: Verify the staged launcher exists
+        run: |
+          test -f src-tauri/binaries/sidecar-dist/index.js
+          ls -l src-tauri/binaries/
+
   rust:
     name: Rust checks
     runs-on: ubuntu-24.04

@@ -123,11 +123,59 @@ jobs:
         with:
           workspaces: SnapFind/src-tauri -> target
 
+      # tauri-build validates `bundle.externalBin` at COMPILE time, so
+      # `cargo check`/`cargo test` fail with "resource path
+      # `binaries/snapfind-qr-sidecar-<triple>` doesn't exist" unless the file is
+      # present. The real artifact is a build output and is deliberately not
+      # committed, so stage an inert placeholder here. This keeps the Rust job
+      # from needing the sidecar's npm dependencies and TypeScript build.
+      - name: Set up Node.js (for the sidecar placeholder)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Stage sidecar placeholder
+        working-directory: SnapFind
+        run: node scripts/build-sidecar.mjs --stub
+
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+      # `gh run view --log` is not always reachable (job logs live on a blob
+      # host). Workflow commands go through the check-run API instead. GitHub
+      # caps annotations at ~10 per step, so emit ONLY the end of the log --
+      # that is where cargo prints the actual error -- with ANSI codes stripped.
       - name: Compile
-        run: cargo check --locked
+        run: |
+          set -o pipefail
+          if cargo check --locked 2>&1 | tee /tmp/cargo-check.log; then
+            exit 0
+          fi
+          echo "::error title=cargo check failed::cargo check --locked exited non-zero"
+          sed -E 's/\x1b\[[0-9;]*m//g' /tmp/cargo-check.log | tail -n 10 > /tmp/tail.txt
+          while IFS= read -r l; do
+            l="${l//'%'/'%25'}"
+            l="${l//$'\r'/''}"
+            echo "::error title=cargo tail::${l:0:900}"
+          done < /tmp/tail.txt
+          exit 1
 
+      # Same reason as Compile: job logs may be unreachable, so surface the
+      # failing test output as annotations (last 10 lines, ANSI stripped).
       - name: Run tests
-        run: cargo test --locked
+        run: |
+          set -o pipefail
+          if cargo test --locked 2>&1 | tee /tmp/cargo-test.log; then
+            exit 0
+          fi
+          echo "::error title=cargo test failed::cargo test --locked exited non-zero"
+          grep -E "^(test .* FAILED|failures:|---- .* stdout ----)" /tmp/cargo-test.log | head -10 | while IFS= read -r l; do
+            echo "::error title=failing test::${l:0:900}"
+          done
+          sed -E 's/\x1b\[[0-9;]*m//g' /tmp/cargo-test.log | tail -n 10 > /tmp/test-tail.txt
+          while IFS= read -r l; do
+            l="${l//'%'/'%25'}"
+            l="${l//$'\r'/''}"
+            echo "::error title=cargo test tail::${l:0:900}"
+          done < /tmp/test-tail.txt
+          exit 1

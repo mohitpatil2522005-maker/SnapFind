@@ -624,8 +624,7 @@ export const ar: TypedCatalog = {
 
   // المشاركة عبر رمز QR (SnapFind إلى SnapFind عبر تطبيق AlterSend الجانبي) ----
   'qr.title': 'المشاركة عبر رمز QR',
-  'qr.intro':
-    'شارك الصور مع جهاز SnapFind آخر قريب: أنشئ جلسة وامسح رمزها، أو انضم إلى جلسة.',
+  'qr.intro': 'شارك الصور مع جهاز SnapFind آخر قريب: أنشئ جلسة وامسح رمزها، أو انضم إلى جلسة.',
   'qr.start': 'بدء المشاركة',
   'qr.stop': 'إيقاف المشاركة',
   'qr.shareSelected': 'مشاركة المحدد',

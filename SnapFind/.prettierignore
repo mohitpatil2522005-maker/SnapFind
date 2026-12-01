@@ -6,3 +6,16 @@ package-lock.json
 *.ico
 *.icns
 public
+
+# Vendored upstream sources (AlterSend, Apache-2.0) — see sidecar/src/vendor/VENDOR.md.
+# Reformatting them would make every future upstream diff unreadable.
+sidecar/src/vendor
+
+# Staged sidecar build output (scripts/build-sidecar.mjs).
+src-tauri/binaries
+
+# The sidecar is its own npm package with its own tooling.
+sidecar/package-lock.json
+
+# Compiled sidecar output (sidecar/dist), created by `npm run build:sidecar`.
+sidecar/dist

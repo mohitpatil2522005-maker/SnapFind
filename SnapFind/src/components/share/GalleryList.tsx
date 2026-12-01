@@ -1,12 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getSupabase } from '@/lib/supabase';
 
-interface Gallery {
-  id: string;
-  title: string;
-  slug: string;
-}
-
 export interface Gallery {
   id: string;
   title: string;

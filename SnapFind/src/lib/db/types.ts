@@ -645,7 +645,19 @@ export interface QrDownloadReport {
 
 /** Progress/status event emitted by the sidecar on `qr-share-event`. */
 export type QrShareEvent =
-  | { type: 'status'; state: string; peer?: string; file?: string; savedTo?: string; transferId?: string; fileId?: string; totalBytes?: number; bytesTransferred?: number; message?: string; connectionType?: 'direct' | 'relay' | 'own-relay' }
+  | {
+      type: 'status';
+      state: string;
+      peer?: string;
+      file?: string;
+      savedTo?: string;
+      transferId?: string;
+      fileId?: string;
+      totalBytes?: number;
+      bytesTransferred?: number;
+      message?: string;
+      connectionType?: 'direct' | 'relay' | 'own-relay';
+    }
   | { type: 'role'; role: 'sender' | 'receiver' | null }
   | { type: 'error'; message: string; code?: string }
   | { type: 'ready' };

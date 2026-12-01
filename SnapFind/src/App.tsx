@@ -34,7 +34,15 @@ import { useSearch } from '@/hooks/use-search';
 import { useOcrQueue } from '@/hooks/use-ocr';
 import { useCapture } from '@/hooks/use-capture';
 
-import { AppLogo, CameraIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, QrIcon, ShareIcon } from '@/components/ui/icons';
+import {
+  AppLogo,
+  CameraIcon,
+  FolderIcon,
+  FolderOpenIcon,
+  FolderPlusIcon,
+  QrIcon,
+  ShareIcon,
+} from '@/components/ui/icons';
 import { HeaderActions, HeaderIconButton } from '@/components/app/HeaderActions';
 import { QrSharingView } from '@/components/qr/QrSharingView';
 import { useTheme } from '@/lib/use-theme';
@@ -350,6 +358,11 @@ export default function App() {
     }
   }, [importFiles, t]);
 
+  // Declared before `shareSelected` on purpose: it is listed in that hook's
+  // dependency array, and a `const` read before its declaration throws a
+  // ReferenceError (temporal dead zone) on every render of the library view.
+  const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+
   // Share selected library photos: resolve their on-disk paths and open the
   // share view so they can be uploaded to a gallery and reached via QR.
   const shareSelected = useCallback(() => {
@@ -389,7 +402,9 @@ export default function App() {
     } catch (err) {
       setLibraryError(toAppError(err).userMessage);
     }
-  }, [listExternalImages, t]);
+    // `listExternalImages` is a module-level import, not component state, so
+    // listing it here is a no-op that the hooks linter flags.
+  }, [t]);
 
   // Drop the pending share paths whenever the share view is closed so a stale
   // selection is never re-uploaded.
@@ -405,8 +420,6 @@ export default function App() {
       return next;
     });
   }, []);
-
-  const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
 
   // Stable callbacks for the grid: an inline arrow here would be a new
   // function on every render, which defeats the grid's `React.memo` and

@@ -262,7 +262,7 @@ scripts that print "not set up yet" and exit 1. Do not report them as verificati
 - **Database schema and migrations** (`src-tauri/src/db/`) — requires a migration file + review.
 - **Public Tauri command signatures** — breaking changes need a version bump.
 - **The sync protocol** (`src-tauri/src/db/migrations/003_sync.sql` and anything built on it).
-- **The Tauri capability allow-list** (`src-tauri/capabilities/default.json`) — currently `core:default`, `opener:default`, `dialog:default`, and scoped window/webview permissions for `main`/`settings*`; changes still require explicit review.
+- **The Tauri capability allow-list** (`src-tauri/capabilities/default.json`) — currently `core:default`, `opener:default`, `dialog:default`, `shell:allow-execute`, `fs:default` plus `fs:allow-read-file` / `fs:allow-write-file` / `fs:allow-mkdir` / `fs:allow-appdata-*-recursive` / `fs:scope-appdata-recursive`, and scoped webview/window permissions for `main`/`settings*`. **This differs from what earlier revisions of this file claimed**: the plugin permissions beyond `core`/`opener`/`dialog` were present in the file but omitted from the documentation. `shell:allow-execute` is there because `src-tauri/src/qr/sidecar.rs` spawns the QR sidecar; it is not needed by the webview, so narrowing it is an open hardening task (see `docs/improvement-plan.md`). Changes still require explicit review.
 - **OCR engine selection** and the **cloud OCR path** (provider choice, credit/cost behaviour).
 - **Billing, entitlements and tier logic** — deferred; contract lives in `docs/billing-plan.md`.
 - **Code signing, notarization and release pipelines.**

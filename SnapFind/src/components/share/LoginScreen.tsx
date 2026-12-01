@@ -13,9 +13,7 @@ export function LoginScreen() {
       await sb.auth.signInWithOAuth({ provider });
     } catch (err) {
       setError(
-        err instanceof AuthNotConfiguredError
-          ? err.message
-          : 'Sign-in failed. Please try again.',
+        err instanceof AuthNotConfiguredError ? err.message : 'Sign-in failed. Please try again.',
       );
     } finally {
       setBusy(false);

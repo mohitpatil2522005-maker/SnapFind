@@ -10,10 +10,10 @@
 // only provides the promises half, which would break the callback-style call
 // site, so we re-export the entire `node:fs` module namespace as the default
 // instead: `default` is the whole module, including `.promises`.
-export * as default from 'node:fs'
+export * as default from 'node:fs';
 
 // `bare-os` / `bare-process` are unused by the vendored file set (they only
 // appear in `worklet/index.ts`, which is not vendored) but are provided for
 // parity with the Bare surface.
-export * as os from 'node:os'
-export { default as process } from 'node:process'
+export * as os from 'node:os';
+export { default as process } from 'node:process';

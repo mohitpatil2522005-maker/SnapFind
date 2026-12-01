@@ -1,0 +1,7 @@
+# The AlterSend P2P core is by-reference provenance for the vendored sidecar
+# sources in SnapFind/sidecar/src/vendor/ (see sidecar/src/vendor/VENDOR.md).
+# Without this file the gitlink recorded at `altersend` cannot be resolved and
+# `git submodule update --init` fails / fresh clones see an empty directory.
+[submodule "altersend"]
+	path = altersend
+	url = https://github.com/denislupookov/altersend.git

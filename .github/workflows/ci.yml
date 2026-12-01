@@ -123,6 +123,21 @@ jobs:
         with:
           workspaces: SnapFind/src-tauri -> target
 
+      # tauri-build validates `bundle.externalBin` at COMPILE time, so
+      # `cargo check`/`cargo test` fail with "resource path
+      # `binaries/snapfind-qr-sidecar-<triple>` doesn't exist" unless the file is
+      # present. The real artifact is a build output and is deliberately not
+      # committed, so stage an inert placeholder here. This keeps the Rust job
+      # from needing the sidecar's npm dependencies and TypeScript build.
+      - name: Set up Node.js (for the sidecar placeholder)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Stage sidecar placeholder
+        working-directory: SnapFind
+        run: node scripts/build-sidecar.mjs --stub
+
       - name: Check formatting
         run: cargo fmt --all -- --check
 

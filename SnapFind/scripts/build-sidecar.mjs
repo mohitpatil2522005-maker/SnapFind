@@ -41,6 +41,54 @@ function targetTriple() {
   throw new Error(`Unsupported platform/arch: ${platform}/${arch}`);
 }
 
+// --- Stub mode ---------------------------------------------------------------
+// `--stub` writes ONLY the launcher, and does not compile anything.
+//
+// WHY this mode has to exist: Tauri's build script validates `bundle.externalBin`
+// at *compile* time, so `cargo check`, `cargo test` and `cargo clippy` all fail
+// with "resource path `binaries/snapfind-qr-sidecar-<triple>` doesn't exist"
+// unless the file is present. The real artifact is a build output and must not
+// be committed, and requiring a full sidecar `npm ci` + `tsc` just to run
+// `cargo check` is unreasonable. This writes an inert placeholder with the exact
+// name tauri-build looks for, so Rust-only work needs no sidecar toolchain.
+// Never bundle from a stub: `build:nsis`/`build:portable`/`build:release` always
+// run the real build, which overwrites this file.
+const stubOnly = process.argv.includes('--stub');
+
+function writeLauncher(launcherPath) {
+  let launcher;
+  if (process.platform === 'win32') {
+    launcher = [
+      '@echo off',
+      'setlocal',
+      'node "%~dp0sidecar-dist\\index.js" %*',
+      'exit /b %errorlevel%',
+      '',
+    ].join('\r\n');
+  } else {
+    launcher = ['#!/bin/sh', 'exec node "$(dirname "$0")/sidecar-dist/index.js" "$@"', ''].join(
+      '\n',
+    );
+  }
+  writeFileSync(launcherPath, launcher);
+  if (process.platform !== 'win32') chmodSync(launcherPath, 0o755);
+}
+
+function launcherPath() {
+  const triple = targetTriple();
+  const name = `snapfind-qr-sidecar-${triple}${process.platform === 'win32' ? '.exe' : ''}`;
+  return join(binariesDir, name);
+}
+
+if (stubOnly) {
+  mkdirSync(binariesDir, { recursive: true });
+  const target = launcherPath();
+  writeLauncher(target);
+  console.log(`build-sidecar: STUB written -> ${target}`);
+  console.log('  (placeholder only -- run without --stub before building a bundle)');
+  process.exit(0);
+}
+
 // --- Guard: node_modules must exist ------------------------------------------
 // tsc lives inside node_modules, so a missing install fails loudly here with a
 // clear message instead of a cryptic spawn error later.
@@ -78,35 +126,13 @@ cpSync(join(sidecarDir, 'dist'), sidecarDistDir, { recursive: true });
 // Named exactly what tauri-build resolves for the current triple so the
 // existence check passes. On Windows the file gets a `.exe` suffix (the name
 // Tauri expects); inside it is a batch launcher that forwards to `node`.
-const triple = targetTriple();
-const launcherPath = join(
-  binariesDir,
-  `snapfind-qr-sidecar-${triple}${process.platform === 'win32' ? '.exe' : ''}`,
-);
-
-let launcher;
-if (process.platform === 'win32') {
-  launcher = [
-    '@echo off',
-    'setlocal',
-    'node "%~dp0sidecar-dist\\index.js" %*',
-    'exit /b %errorlevel%',
-    '',
-  ].join('\r\n');
-} else {
-  launcher = ['#!/bin/sh', 'exec node "$(dirname "$0")/sidecar-dist/index.js" "$@"', ''].join('\n');
-}
-writeFileSync(launcherPath, launcher);
-
-// Make it executable on POSIX (no-op on Windows).
-if (process.platform !== 'win32') {
-  chmodSync(launcherPath, 0o755);
-}
+const target = launcherPath();
+writeLauncher(target);
 
 // --- Summary ----------------------------------------------------------------------
 console.log(`build-sidecar: OK`);
 console.log(`  compiled: tsc -p sidecar/tsconfig.json (exit 0)`);
 console.log(`  copied dist tree -> ${sidecarDistDir}`);
 console.log(
-  `  launcher wrote -> ${launcherPath} (${process.platform === 'win32' ? 'batch' : 'sh'} launcher for node)`,
+  `  launcher wrote -> ${target} (${process.platform === 'win32' ? 'batch' : 'sh'} launcher for node)`,
 );

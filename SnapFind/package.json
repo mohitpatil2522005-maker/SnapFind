@@ -20,7 +20,8 @@
     "test:e2e": "node -e \"console.error('Playwright e2e not set up yet \u2014 see docs/testing-plan.md'); process.exit(1)\"",
     "test:mobile": "node -e \"console.error('Appium mobile e2e not set up yet \u2014 see docs/testing-plan.md'); process.exit(1)\"",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "stage:sidecar-stub": "node scripts/build-sidecar.mjs --stub"
   },
   "dependencies": {
     "@hypothesi/tauri-plugin-device-ai-apis": "^0.3.0",

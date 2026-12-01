@@ -224,6 +224,13 @@ scripts that print "not set up yet" and exit 1. Do not report them as verificati
   cargo feature, so a format listed but not compiled in fails with `ImageError::Unsupported` and
   aborts a folder import. `every_supported_extension_is_decodable` in `src-tauri/src/utils/image.rs`
   fails the build if they drift apart.
+- **The QR sidecar binary must exist before Rust compiles.** `tauri-build` validates
+  `bundle.externalBin` (`binaries/snapfind-qr-sidecar`) at **compile time**, so `cargo check`,
+  `cargo test` and `cargo clippy` fail with ``resource path
+`binaries/snapfind-qr-sidecar-<triple>` doesn't exist`` when the file is absent. The real
+  artifact is a build output and is git-ignored, so run `npm run stage:sidecar-stub` once after
+  cloning (or `npm run build:sidecar` for a real bundle). Never commit `src-tauri/binaries/`,
+  and never "fix" this by deleting `externalBin`.
 
 ### Imports
 
@@ -248,8 +255,9 @@ scripts that print "not set up yet" and exit 1. Do not report them as verificati
 - **Indexes**: add via migration, then verify with `EXPLAIN QUERY PLAN`.
 
 ### Git & Commits
+
 - **commits**: make a direct commit when editing 5–10 files, then push it (`git push`) to the
-  current branch — no separate confirmation at that size (*C2* exception).
+  current branch — no separate confirmation at that size (_C2_ exception).
 - **Branches**: `feat/`, `fix/`, `chore/`, `refactor/` from `main`.
 - **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
 - **PRs**: focused; include behavior changed, verification steps, screenshots for UI changes.

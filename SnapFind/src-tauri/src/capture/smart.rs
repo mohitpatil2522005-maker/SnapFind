@@ -51,6 +51,33 @@ pub const ANALYSIS_TIMEOUT: Duration = Duration::from_secs(5);
 /// deleted on startup (crash between capture and save/discard).
 pub const ORPHAN_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
+/// Grab the primary display.
+///
+/// The `screenshots` crate is only a dependency on Windows and macOS: on Linux it
+/// pulls `dbus` 0.9.12, which fails to compile against its own zbus `Proxy` API
+/// (`error[E0277]` in `dbus-0.9.12/src/blocking.rs`). That single dependency broke
+/// `cargo check` for the whole Linux build, so screen capture is Windows/macOS
+/// only for now and returns a clear, actionable error elsewhere.
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn capture_primary_screen() -> Result<(image::RgbaImage, u32, u32), AppError> {
+    let screens = screenshots::Screen::all().map_err(|e| AppError::Image(e.to_string()))?;
+    let screen = screens
+        .first()
+        .ok_or_else(|| AppError::Image("no display found".into()))?;
+    let image = screen
+        .capture()
+        .map_err(|e| AppError::Image(e.to_string()))?;
+    let (width, height) = (image.width(), image.height());
+    Ok((image, width, height))
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn capture_primary_screen() -> Result<(image::RgbaImage, u32, u32), AppError> {
+    Err(AppError::InvalidInput(
+        "smart capture is only supported on Windows and macOS".into(),
+    ))
+}
+
 /// Perform a smart capture: screen → temp PNG → preview data URL → provisional
 /// suggestions → background analysis. Returns as soon as the buffer and
 /// preview exist; content-based suggestions arrive later via a second
@@ -68,14 +95,7 @@ pub fn capture_now(
         return Err(AppError::InvalidInput("smart capture is disabled".into()));
     }
 
-    let screens = screenshots::Screen::all().map_err(|e| AppError::Image(e.to_string()))?;
-    let screen = screens
-        .first()
-        .ok_or_else(|| AppError::Image("no display found".into()))?;
-    let image = screen
-        .capture()
-        .map_err(|e| AppError::Image(e.to_string()))?;
-    let (width, height) = (image.width(), image.height());
+    let (image, width, height) = capture_primary_screen()?;
 
     let id = Uuid::new_v4().to_string();
     let dir = std::env::temp_dir().join("snapfind-captures");

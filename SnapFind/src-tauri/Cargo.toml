@@ -57,13 +57,24 @@ uuid = { version = "1", features = ["v4"] }
 walkdir = "2"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
-# Desktop-only: screenshots (X11/Win32/Cocoa capture), tray icon, single-instance
-# enforcement, and global keyboard shortcuts do not compile or make sense on
-# Android. Gated so the Android target builds without them.
-screenshots = "0.8"
+# Desktop-only: tray icon, single-instance enforcement, and global keyboard
+# shortcuts do not compile or make sense on Android. Gated so the Android
+# target builds without them.
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
+
+# Screen capture is Windows/macOS only. `screenshots` 0.8 pulls `dbus` 0.9.12 on
+# Linux, which fails to compile against its own zbus `Proxy` API:
+#   error[E0277]: the trait bound ... is not satisfied
+#     --> dbus-0.9.12/src/blocking.rs:391  impl<'a, T: BlockingSender, ...>
+# That made `cargo check` fail for the whole crate on Linux (every CI run was
+# red). Smart capture is instead unavailable there and returns a clear error --
+# see `capture_primary_screen` in `src/capture/smart.rs`. Do not add
+# `screenshots` back to the Linux/Android dependency set without first
+# confirming it builds on Linux.
+[target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
+screenshots = "0.8"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

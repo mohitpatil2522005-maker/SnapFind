@@ -232,6 +232,13 @@ scripts that print "not set up yet" and exit 1. Do not report them as verificati
   cloning (or `npm run build:sidecar` for a real bundle). Never commit `src-tauri/binaries/`,
   and never "fix" this by deleting `externalBin`.
 
+- **`screenshots` is Windows/macOS only.** On Linux it resolves `dbus` 0.9.12, which does not
+  compile (`error[E0277]` in `dbus-0.9.12/src/blocking.rs`); adding it back to the Linux
+  dependency set turns CI red for the whole crate. Smart capture goes through
+  `capture_primary_screen()` in `src/capture/smart.rs`, which returns `InvalidInput` on other
+  platforms. Keep new tests platform-independent: build paths with `PathBuf::join` rather than
+  hard-coded `C:\...` strings, because `Path::file_name()` only splits on the host separator.
+
 ### Imports
 
 - **One bad file must never abort an import.** `run_import` skips an unreadable image, counts it in

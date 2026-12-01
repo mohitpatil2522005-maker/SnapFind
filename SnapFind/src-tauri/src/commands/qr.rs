@@ -307,15 +307,21 @@ mod tests {
 
     #[test]
     fn offer_partitions_supported_images_only() {
+        // Build the paths with the platform separator. Literal "C:\\p\\a.jpg"
+        // strings made this test Windows-only: on Linux `Path::file_name()` does
+        // not treat `\` as a separator, so the "name" came back as the whole
+        // path and the assertion failed on CI.
+        let dir = PathBuf::from("p");
+        let join = |name: &str| dir.join(name).to_string_lossy().into_owned();
         let (files, rejected) = partition_supported(vec![
-            r"C:\p\a.jpg".to_string(),
-            r"C:\p\b.PNG".to_string(),
-            r"C:\p\notes.txt".to_string(),
-            r"C:\p\c.heic".to_string(),
+            join("a.jpg"),
+            join("b.PNG"),
+            join("notes.txt"),
+            join("c.heic"),
         ]);
         assert_eq!(files.len(), 2);
         assert_eq!(files[0]["name"], "a.jpg");
         assert_eq!(files[1]["name"], "b.PNG");
-        assert_eq!(rejected, vec![r"C:\p\notes.txt", r"C:\p\c.heic"]);
+        assert_eq!(rejected, vec![join("notes.txt"), join("c.heic")]);
     }
 }

@@ -126,8 +126,24 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+      # `gh run view --log` is not always reachable (job logs are served from a
+      # blob host). Workflow commands go through the check-run API, so emitting
+      # the first compiler errors as annotations makes a red build diagnosable
+      # without downloading the log. The step still fails on a real error.
       - name: Compile
-        run: cargo check --locked
+        run: |
+          set -o pipefail
+          if cargo check --locked 2>&1 | tee /tmp/cargo-check.log; then
+            exit 0
+          fi
+          echo "::error title=cargo check failed::cargo check --locked exited non-zero"
+          grep -E '^(error|warning: unused)' /tmp/cargo-check.log | head -20 | while IFS= read -r line; do
+            escaped=${line//'%'/'%25'}
+            escaped=${escaped//$'\r'/'%0D'}
+            escaped=${escaped//$'\n'/'%0A'}
+            echo "::error title=cargo::${escaped}"
+          done
+          exit 1
 
       - name: Run tests
         run: cargo test --locked

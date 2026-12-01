@@ -127,29 +127,22 @@ jobs:
         run: cargo fmt --all -- --check
 
       # `gh run view --log` is not always reachable (job logs live on a blob
-      # host). Workflow commands go through the check-run API instead, so this
-      # emits the compiler diagnostics as annotations, making a red build
-      # diagnosable without the log. The step still fails on a real error.
+      # host). Workflow commands go through the check-run API instead. GitHub
+      # caps annotations at ~10 per step, so emit ONLY the end of the log --
+      # that is where cargo prints the actual error -- with ANSI codes stripped.
       - name: Compile
         run: |
-          echo "rustc: $(rustc --version)"
-          echo "cargo: $(cargo --version)"
           set -o pipefail
           if cargo check --locked 2>&1 | tee /tmp/cargo-check.log; then
             exit 0
           fi
           echo "::error title=cargo check failed::cargo check --locked exited non-zero"
-          emit() {
-            local line="$1" title="$2"
-            line="${line//'%'/'%25'}"
-            line="${line//$'\r'/'%0D'}"
-            line="${line//$'\n'/'%0A'}"
-            echo "::error title=${title}::${line:0:900}"
-          }
-          # Any error-shaped line, then the log tail, so the failure is visible
-          # even when it carries no `error:` prefix (build script, linker, exit).
-          grep -inE 'error|cannot find|unsupported|not found|conflict' /tmp/cargo-check.log | head -25 | while IFS= read -r l; do emit "$l" cargo; done
-          tail -n 25 /tmp/cargo-check.log | while IFS= read -r l; do emit "$l" "cargo tail"; done
+          sed -E 's/\x1b\[[0-9;]*m//g' /tmp/cargo-check.log | tail -n 10 > /tmp/tail.txt
+          while IFS= read -r l; do
+            l="${l//'%'/'%25'}"
+            l="${l//$'\r'/''}"
+            echo "::error title=cargo tail::${l:0:900}"
+          done < /tmp/tail.txt
           exit 1
 
       - name: Run tests

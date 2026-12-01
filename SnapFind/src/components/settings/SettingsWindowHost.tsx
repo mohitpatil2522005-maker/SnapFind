@@ -27,7 +27,8 @@ import { FaceSearchWindow } from './windows/FaceSearchWindow';
 import { IndexingWindow } from './windows/IndexingWindow';
 import { LanguageWindow } from './windows/LanguageWindow';
 import { AboutWindow } from './windows/AboutWindow';
-import { AiRankingWindow } from './windows/AiRankingWindow';
+import { AdvancedWindow } from './windows/AdvancedWindow';
+import { AccountWindow } from './windows/AccountWindow';
 
 function SectionRouter({ route }: { route: SettingsRoute }) {
   switch (route.kind) {
@@ -47,8 +48,10 @@ function SectionRouter({ route }: { route: SettingsRoute }) {
       return <LanguageWindow focusId={route.focusId ?? null} />;
     case 'about':
       return <AboutWindow focusId={route.focusId ?? null} />;
-    case 'ai':
-      return <AiRankingWindow focusId={route.focusId ?? null} />;
+    case 'advanced':
+      return <AdvancedWindow focusId={route.focusId ?? null} />;
+    case 'account':
+      return <AccountWindow focusId={route.focusId ?? null} />;
     case 'hub':
       return <HubWindow />;
   }

@@ -10,6 +10,8 @@ import { I18nProvider } from '@/lib/i18n';
 import { usePersistedLocale } from '@/state/i18n';
 import { currentSettingsKind } from '@/tauri/settings-windows';
 import { SettingsWindowHost } from '@/components/settings/SettingsWindowHost';
+import { AuthProvider } from '@/components/auth/AuthProvider';
+import { AuthGate } from '@/components/auth/AuthGate';
 import './styles/global.css';
 
 function Root() {
@@ -29,7 +31,9 @@ function Root() {
         }
       }}
     >
-      {settingsKind !== null ? <SettingsWindowHost /> : <App />}
+      <AuthProvider>
+        <AuthGate>{settingsKind !== null ? <SettingsWindowHost /> : <App />}</AuthGate>
+      </AuthProvider>
     </I18nProvider>
   );
 }

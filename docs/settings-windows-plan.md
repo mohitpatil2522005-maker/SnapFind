@@ -135,7 +135,8 @@ main window (label "main")
                                     hash #/settings/hub            ← hub, the index of options
                                     hash #/settings/<section>[/<focusId>]
                                       sections: general | folders | visual | meaning
-                                                | faces | indexing | about | language | ai
+                                                | faces | advanced | account | indexing
+                                                | about | language
 ```
 
 - **One SPA, one settings window.** `index.html` boots the same bundle in every window;
@@ -143,7 +144,7 @@ main window (label "main")
   webview label (`getCurrentWindow().label`, legacy `settings-<section>` labels included). Hash
   routing (not query strings) so the production asset resolver never sees a query.
 - **One window, many routes.** Clicking an option inside the settings window changes the hash in
-  place (plus the OS title, `setCurrentSettingsTitle`), so the hub, all eight sections and
+  place (plus the OS title, `setCurrentSettingsTitle`), so the hub, every section and
   "All settings" share the window labelled `settings`. A window per option was the original
   design and left a taskbar full of `SnapFind Settings` entries for one visit.
 - **Window lifecycle** (`src/tauri/settings-windows.ts`): `openSettingsWindow(kind, { focusId })`
@@ -300,8 +301,9 @@ through the formatters.
 3. **Model sizes use decimal megabytes** ("391 MB") because model hubs list them
    that way and the backend stores `391_000_000`; the thumbnail cache keeps
    1024-based units.
-4. **One extra section** — "AI ranking" (the Jina panel) — exists in this app but
-   not in the screenshots; it gets the same row → window treatment.
+4. **Two extra sections** — "Advanced" (the opt-in Jina panel plus on-device
+   model setup) and "Account" — exist in this app but not in the screenshots;
+   they get the same row → window treatment.
 5. **Shared controls** (`SettingRow`, `ToggleSwitch`) standardize spacing and put
    the On/Off word with the switch. Every cue from the screenshots is present:
    icon column, title + muted description, trailing control, chevron,
@@ -321,7 +323,7 @@ through the formatters.
 | `src/components/ui/icons.tsx`                    | Inline SVG glyphs (no new dependency)                                                                                                                                                                                          |
 | `src/components/settings/controls/`              | `SettingRow`, `ToggleSwitch`, `NumberStepper`, `ProgressBar`, `ShortcutPicker`, `ModelDownloadCard`, `FolderRow`, `SettingsButton`                                                                                             |
 | `src/components/settings/windows/HubWindow.tsx`  | Settings hub: one option row per section, each routing the settings window to that section                                                                                                                                     |
-| `src/components/settings/windows/*.tsx`          | One component per section (general, folders, visual, meaning, faces, indexing, language, ai, about)                                                                                                                            |
+| `src/components/settings/windows/*.tsx`          | One component per section (general, folders, visual, meaning, faces, advanced, account, indexing, language, about)                                                                                                             |
 | `src/components/settings/SettingsWindowHost.tsx` | Hash/label router that mounts the hub or a section, and applies `settings://navigate` + window titles                                                                                                                          |
 | `src/main.tsx`                                   | Mounts host vs. `App` per window label, wraps `I18nProvider`                                                                                                                                                                   |
 | `src/App.tsx`                                    | Gear button in the main window opens the hub                                                                                                                                                                                   |
@@ -348,7 +350,7 @@ Keeping the hub honest after using it for a while:
 
 | Change                                                                                      | Why                                                                                                                                         |
 | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Section windows keep their own title (`SnapFind Settings - AI ranking`)                     | The hub used to pass the generic app title, so two open settings windows looked identical in the taskbar.                                   |
-| Hub rows carry a **Cloud** / **On this PC** badge and each group has a one-line explanation | Answers "will my photos leave this PC?" before opening anything; the AI ranking window is the only cloud one.                               |
-| Model pickers in AI ranking are collapsed under **Advanced: choose the models**             | Three dropdowns with `677M / 1024d` labels are jargon for a user who just wants search to work better. Defaults are fine for everyone else. |
-| `Search by meaning` / `Visual search` rows say the on/off switch also lives in AI ranking   | It is the same setting (`meaning_search_enabled`, `visual_search_enabled`); the windows differ only in the local model they manage.         |
+| Section windows keep their own title (`SnapFind Settings - Advanced`)                       | The hub used to pass the generic app title, so two open settings windows looked identical in the taskbar.                                   |
+| Hub rows carry a **Cloud** / **On this PC** badge and each group has a one-line explanation | Answers "will my photos leave this PC?" before opening anything; the Advanced window is the only cloud-capable one.                         |
+| Model pickers in Advanced are collapsed under **Advanced: choose the models**               | Three dropdowns with `677M / 1024d` labels are jargon for a user who just wants search to work better. Defaults are fine for everyone else. |
+| `Search by meaning` / `Visual search` rows say the on/off switch also lives in Advanced     | It is the same setting (`meaning_search_enabled`, `visual_search_enabled`); the windows differ only in the local model they manage.         |

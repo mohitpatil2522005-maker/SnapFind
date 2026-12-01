@@ -143,8 +143,11 @@ browsing), `import_folder`, `import_files` (upload), `copy_images`
 `visual`) that selects the search channels — see `docs/photo-management.md`.
 
 Settings sections (one window, hash-routed): hub, general, folders, visual,
-meaning, **faces**, ai, indexing, language, about — see
-`docs/settings-contract.md`.
+meaning, **faces**, **advanced**, **account**, indexing, language, about — see
+`docs/settings-contract.md`. Jina cloud ranking lives under `advanced`; the old
+`ai` route is a legacy alias. The launch sign-in/sign-up gate and the first-run
+model dialog are documented in
+`docs/first-run-auth-and-model-setup-plan.md`.
 
 Settings-window commands: `set_search_hotkey`, `get_supported_locales`,
 `get_ocr_language_suggestions`, `list_models`, `get_model_status`,

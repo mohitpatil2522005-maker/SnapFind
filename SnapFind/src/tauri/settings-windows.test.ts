@@ -35,6 +35,8 @@ const TITLES: Record<string, string> = {
   visual: '#/settings/visual',
   meaning: '#/settings/meaning',
   faces: '#/settings/faces',
+  advanced: '#/settings/advanced',
+  account: '#/settings/account',
   indexing: '#/settings/indexing',
   language: '#/settings/language',
   about: '#/settings/about',
@@ -94,6 +96,14 @@ describe('parseSettingsRoute', () => {
   it('returns null for unknown sections', () => {
     expect(parseSettingsRoute('#/settings/nope')).toBeNull();
     expect(parseSettingsRoute('#/settings/hub-extra')).toBeNull();
+  });
+
+  it('redirects the legacy ai route to advanced', () => {
+    expect(parseSettingsRoute('#/settings/ai')).toEqual({ kind: 'advanced' });
+    expect(parseSettingsRoute('#/settings/ai/jina-key')).toEqual({
+      kind: 'advanced',
+      focusId: 'jina-key',
+    });
   });
 });
 
@@ -263,10 +273,10 @@ describe('openSettingsWindow', () => {
     windowApiMock.getCurrentWindow.mockReturnValue({ label: 'settings', setTitle } as never);
     webviewWindowMock.getAllWebviewWindows.mockResolvedValue([]);
 
-    await openSettingsWindow('ai');
+    await openSettingsWindow('advanced');
 
-    expect(parseSettingsRoute(window.location.hash)).toEqual({ kind: 'ai' });
-    expect(setTitle).toHaveBeenCalledWith('SnapFind Settings - AI ranking');
+    expect(parseSettingsRoute(window.location.hash)).toEqual({ kind: 'advanced' });
+    expect(setTitle).toHaveBeenCalledWith('SnapFind Settings - Advanced');
     expect(webviewWindowMock.WebviewWindow).not.toHaveBeenCalled();
   });
 

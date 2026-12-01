@@ -54,6 +54,7 @@ tags: [index, documentation, project]
 | `visual-groups-and-image-search.md` | Image-as-query search, SnapFind-only photo groups (schema 005, clustering), header theme/Settings split           | Backend, Frontend, Design        |
 | `contributing.md`                   | Dev setup, conventions, branching/commits/PR review checklist                                                     | All contributors                 |
 | `onboarding-plan.md`                | First-run flow, platform permissions, activation metrics                                                          | Product, Frontend, Mobile        |
+| `first-run-auth-and-model-setup-plan.md` | Launch sign-in gate, local-only fallback, first-run model popup, Jina under Advanced                         | Product, Frontend, QA            |
 | `feature-screenshot-suggestions.md` | Engineering spec: screenshot/image-save interception, background analysis, three-suggestion name-before-save flow | Product, Frontend, Design        |
 | `accessibility-plan.md`             | WCAG 2.2 AA, keyboard contract, screen-reader matrix, CI gate                                                     | Design, Frontend, QA             |
 | `i18n-plan.md`                      | Locales, Intl formatting, OCR language mapping, translation workflow                                              | Product, Frontend                |

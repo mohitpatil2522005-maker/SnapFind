@@ -48,7 +48,8 @@ const OPTION_ROWS: ReadonlyArray<[label: string, section: string]> = [
   ['Face search', 'faces'],
   ['Indexing', 'indexing'],
   ['Language & region', 'language'],
-  ['AI ranking', 'ai'],
+  ['Account', 'account'],
+  ['Advanced', 'advanced'],
   ['About', 'about'],
 ];
 
@@ -91,11 +92,12 @@ describe('settings hub', () => {
 
   it('marks which options use the cloud and which stay on this PC', () => {
     renderHub();
-    expect(screen.getByTestId('badge-ai')).toHaveTextContent('Cloud');
+    expect(screen.getByTestId('badge-advanced')).toHaveTextContent('Optional');
     expect(screen.getByTestId('badge-visual')).toHaveTextContent('On this PC');
     expect(screen.getByTestId('badge-meaning')).toHaveTextContent('On this PC');
     // Face templates are biometric data and must never leave the machine.
     expect(screen.getByTestId('badge-faces')).toHaveTextContent('On this PC');
     expect(screen.queryByTestId('badge-folders')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('badge-account')).not.toBeInTheDocument();
   });
 });

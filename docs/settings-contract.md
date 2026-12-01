@@ -154,7 +154,8 @@ main window (library + search)
                        ├── #/settings/visual
                        ├── #/settings/meaning
                        ├── #/settings/faces
-                       ├── #/settings/ai
+                       ├── #/settings/advanced
+                       ├── #/settings/account
                        ├── #/settings/indexing
                        ├── #/settings/language
                        └── #/settings/about
@@ -162,7 +163,7 @@ main window (library + search)
 
 | Rule | Detail |
 |------|--------|
-| Labels | One webview label, `settings`; the section is the hash `#/settings/<sectionId>`. Section ids: `general`, `folders`, `visual`, `meaning`, `faces`, `ai`, `indexing`, `language`, `about` (legacy `settings-<sectionId>` labels still map) |
+| Labels | One webview label, `settings`; the section is the hash `#/settings/<sectionId>`. Section ids: `general`, `folders`, `visual`, `meaning`, `faces`, `advanced`, `account`, `indexing`, `language`, `about` (legacy `settings-<sectionId>` labels still map; `ai` is a legacy alias for `advanced`) |
 | Focus-or-create | Clicking an option must **focus the existing settings window and navigate it** (`settings://navigate`), never open a second one |
 | Independence | A section window owns its controls; closing it must not affect the hub or the main window |
 | Persistence | Settings live in the `settings` table, so every window sees the same values |

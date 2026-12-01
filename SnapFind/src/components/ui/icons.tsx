@@ -348,3 +348,36 @@ export function ShareIcon(props: IconProps) {
     </svg>
   );
 }
+
+/** Account / person. */
+export function UserIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </svg>
+  );
+}
+
+/** Password field / lock. */
+export function LockIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4" y="10" width="16" height="11" rx="2" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+      <path d="M12 15v2" />
+    </svg>
+  );
+}
+
+/** API key / optional cloud credential. */
+export function KeyIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="7.5" cy="15.5" r="4.5" />
+      <path d="m10.8 12.2 8.2-8.2" />
+      <path d="m15 4 5 5" />
+      <path d="m17 6 3 3" />
+    </svg>
+  );
+}

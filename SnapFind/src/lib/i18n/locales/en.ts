@@ -398,13 +398,14 @@ export const en = {
   'external.kind.downloads': 'downloads',
   'hub.group.search.desc': 'How SnapFind understands your photos and how it searches them.',
   'hub.group.library.desc': 'Where your photos come from and how they are indexed.',
-  'hub.group.app.desc': 'Shortcuts, language and version information.',
+  'hub.group.app.desc': 'Shortcuts, language, account and version information.',
   'hub.badge.cloud': 'Cloud',
   'hub.badge.local': 'On this PC',
+  'hub.badge.optional': 'Optional',
   'ai.advancedModels': 'Advanced: choose the models',
   'ai.advancedModelsHint': 'Only change these if you know which model you want.',
-  'settings.sharedToggle': 'This on/off switch lives in AI ranking — it is the same setting.',
-  'settings.openAiRanking': 'Open AI ranking',
+  'settings.sharedToggle': 'This on/off switch also appears in Advanced — it is the same setting.',
+  'settings.openAiRanking': 'Open Advanced',
 
   // Face search (local InsightFace buffalo_l) -----------------------------------
   'face.title': 'People & faces',
@@ -492,6 +493,109 @@ export const en = {
   'pendrive.useForCopy': 'Use for copy',
   'pendrive.selected': 'Selected',
   'pendrive.selectAsDestination': 'Use this drive as copy destination',
+
+  // Sign-in gate ---------------------------------------------------------------
+  'auth.title': 'Welcome to SnapFind',
+  'auth.subtitle': 'Sign in to use your account, or keep everything local without one.',
+  'auth.signIn': 'Sign in',
+  'auth.signUp': 'Create account',
+  'auth.email': 'Email',
+  'auth.password': 'Password',
+  'auth.passwordHint': 'Use at least 8 characters.',
+  'auth.submitSignIn': 'Sign in',
+  'auth.submitSignUp': 'Create account',
+  'auth.switchToSignUp': 'New here? Create an account',
+  'auth.switchToSignIn': 'Already have an account? Sign in',
+  'auth.localOnly': 'Use SnapFind without an account',
+  'auth.localOnlyHint':
+    'Local search works without signing in. You can add an account later in Settings → Account.',
+  'auth.configMissingTitle': 'Cloud sign-in is not configured',
+  'auth.configMissingDesc':
+    'This build has no Supabase URL or anon key. You can still use SnapFind locally.',
+  'auth.verifyTitle': 'Check your email',
+  'auth.verifyDesc':
+    'We sent a confirmation link to {email}. Open it, then come back and check again.',
+  'auth.resend': 'Resend email',
+  'auth.resending': 'Sending…',
+  'auth.resent': 'Email sent. Check your inbox.',
+  'auth.resendIn': 'Resend in {seconds}s',
+  'auth.checkAgain': 'I confirmed — check again',
+  'auth.checking': 'Checking…',
+  'auth.stillUnconfirmed': 'Not confirmed yet. Open the link in your email and try again.',
+  'auth.backToSignIn': 'Back to sign in',
+  'auth.busy': 'Please wait…',
+  'auth.offlineHint': 'No network? You can still use SnapFind locally.',
+  'auth.error.invalid': 'Email or password is incorrect.',
+  'auth.error.emailNotConfirmed': 'Confirm your email address first.',
+  'auth.error.emailTaken': 'That email is already registered. Sign in instead.',
+  'auth.error.rateLimited': 'Too many attempts. Wait a moment and try again.',
+  'auth.error.weakPassword': 'Use a password with at least 8 characters.',
+  'auth.error.network':
+    'Could not reach the sign-in service. Check your connection or use SnapFind locally.',
+  'auth.error.generic': 'Sign-in failed. Please try again.',
+  'auth.error.emailInvalid': 'Enter a valid email address.',
+  'auth.gateBooting': 'Starting SnapFind…',
+  'auth.localBadge': 'Local mode',
+
+  // Account settings -----------------------------------------------------------
+  'account.title': 'Account',
+  'account.subtitle': 'Your SnapFind account and local-only mode.',
+  'account.signedInAs': 'Signed in as {email}',
+  'account.localOnly': 'Using SnapFind without an account',
+  'account.localOnlyDesc':
+    'Your library, OCR and local search work normally. Sign in when you want to use sharing or cloud features.',
+  'account.signIn': 'Sign in or create an account',
+  'account.signOut': 'Sign out',
+  'account.configMissing':
+    'Cloud sign-in is not configured in this build. SnapFind still works locally.',
+  'account.status': 'Account status',
+
+  // Advanced settings ----------------------------------------------------------
+  'section.advanced': 'Advanced',
+  'section.account': 'Account',
+  'advanced.subtitle':
+    'Optional cloud ranking and model management. Everything here is off by default; the rest of SnapFind works without it.',
+  'advanced.cloudTitle': 'Optional cloud ranking (Jina)',
+  'advanced.cloudDesc':
+    'Add a Jina API key only if you want semantic or visual ranking. The key is stored on this PC and is never required for local search.',
+  'advanced.cloudBadge': 'Optional',
+  'advanced.jinaNote':
+    'Cloud ranking sends OCR text or thumbnails to Jina only when you turn it on.',
+  'advanced.modelsTitle': 'On-device models',
+  'advanced.modelsDesc':
+    'Download the visual-search and face-search models in one place. They stay on this PC; nothing is uploaded.',
+  'advanced.openSetup': 'Open model setup',
+  'advanced.modelsReady': '{installed} of {total} model groups installed',
+  'hub.group.advanced': 'Advanced options',
+  'hub.group.advanced.desc': 'Optional cloud ranking and on-device model downloads.',
+
+  // First-run model setup ------------------------------------------------------
+  'setup.title': 'Set up on-device models',
+  'setup.subtitle':
+    'Download the models that power visual and face search. They are stored on this PC and nothing is uploaded.',
+  'setup.clipTitle': 'Visual search (CLIP)',
+  'setup.clipDesc': 'Finds images by what they look like.',
+  'setup.embeddingTitle': 'Search by meaning (EmbeddingGemma)',
+  'setup.embeddingDesc': 'Finds text by meaning across languages.',
+  'setup.faceTitle': 'Face search (InsightFace)',
+  'setup.faceDesc': 'Groups photos of the same person locally.',
+  'setup.installed': 'Installed',
+  'setup.notInstalled': 'Not downloaded',
+  'setup.unavailable': 'Not available in this build',
+  'setup.downloading': 'Downloading…',
+  'setup.error': 'Download failed: {message}',
+  'setup.downloadAll': 'Download all',
+  'setup.downloadingAll': 'Downloading…',
+  'setup.skip': 'Skip for now',
+  'setup.done': 'Done',
+  'setup.close': 'Close',
+  'setup.allDone': 'All available models are installed.',
+  'setup.localNote':
+    'One-time download. The models stay on this PC; no photos or text are uploaded.',
+  'setup.manageHint': 'You can open this again from Settings → Advanced.',
+  'setup.faceFiles': '{detector} + {recognizer}',
+  'setup.totalSize': '{size} total',
+  'setup.failed': 'Some downloads failed. You can retry or skip.',
 } satisfies Catalog;
 
 export type MessageKey = keyof typeof en;

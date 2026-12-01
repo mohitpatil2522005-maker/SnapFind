@@ -61,6 +61,8 @@ import { SuggestionToast } from '@/components/capture/SuggestionToast';
 import { ImportStatus } from '@/components/library/ImportStatus';
 import { AndroidFoldersSheet } from '@/components/library/AndroidFoldersSheet';
 import { CaptureModal } from '@/components/capture/CaptureModal';
+import { ModelSetupDialog } from '@/components/setup/ModelSetupDialog';
+import { useFirstRunSetup } from '@/components/setup/use-first-run-setup';
 
 export default function App() {
   const {
@@ -84,6 +86,10 @@ export default function App() {
   const capture = useCapture();
   const { resolved, toggleTheme } = useTheme();
   const { t } = useI18n();
+  // One-time offer to download the on-device models after the launch gate
+  // unlocks. Skipping persists `model_setup_done`; the same dialog is available
+  // any time from Settings → Advanced.
+  const firstRunSetup = useFirstRunSetup();
 
   const [selected, setSelected] = useState<ImageRecord | null>(null);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -683,6 +689,7 @@ export default function App() {
       ) : null}
       <SuggestionToast />
       <CaptureModal />
+      <ModelSetupDialog open={firstRunSetup.open} onDismiss={firstRunSetup.dismiss} />
     </div>
   );
 }

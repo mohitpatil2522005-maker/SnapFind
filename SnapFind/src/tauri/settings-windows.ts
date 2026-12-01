@@ -22,7 +22,8 @@ export type SettingsSection =
   | 'visual'
   | 'meaning'
   | 'faces'
-  | 'ai'
+  | 'advanced'
+  | 'account'
   | 'indexing'
   | 'language'
   | 'about';
@@ -34,11 +35,21 @@ const SECTIONS: readonly SettingsSection[] = [
   'visual',
   'meaning',
   'faces',
-  'ai',
+  'advanced',
+  'account',
   'indexing',
   'language',
   'about',
 ];
+
+/**
+ * Old routes that still have to resolve. `#/settings/ai` used to be the Jina
+ * panel; it now lives in Advanced, so old links, labels and bookmarks land
+ * there instead of falling back to the hub.
+ */
+const LEGACY_SECTIONS: Readonly<Record<string, SettingsSection>> = {
+  ai: 'advanced',
+};
 
 const HUB_TITLE = 'SnapFind Settings';
 
@@ -90,7 +101,8 @@ const SECTION_TITLES: Record<Exclude<SettingsSection, 'hub'>, string> = {
   visual: 'Visual search',
   meaning: 'Search by meaning',
   faces: 'Face search',
-  ai: 'AI ranking',
+  advanced: 'Advanced',
+  account: 'Account',
   indexing: 'Indexing',
   language: 'Language & region',
   about: 'About',
@@ -103,6 +115,12 @@ export interface SettingsRoute {
 
 function isSettingsSection(value: string): value is SettingsSection {
   return (SECTIONS as readonly string[]).includes(value);
+}
+
+/** Resolve a section name, following the legacy `ai` → `advanced` alias. */
+function normalizeSection(value: string): SettingsSection | null {
+  if (isSettingsSection(value)) return value;
+  return LEGACY_SECTIONS[value] ?? null;
 }
 
 function isTauri(): boolean {
@@ -120,8 +138,8 @@ export function parseSettingsRoute(hash: string): SettingsRoute | null {
     .split('/')
     .filter((part) => part.length > 0);
   if (parts.length < 2 || parts[0] !== 'settings') return null;
-  const kind = parts[1];
-  if (!isSettingsSection(kind)) return null;
+  const kind = normalizeSection(parts[1]);
+  if (!kind) return null;
   if (parts.length > 3) return null;
   const route: SettingsRoute = { kind };
   if (parts.length === 3) {
@@ -143,7 +161,7 @@ export function settingsHash(kind: SettingsSection, focusId?: string): string {
 function kindFromWindowLabel(label: string): SettingsSection | null {
   if (label === 'settings') return 'hub';
   const match = /^settings-(.+)$/.exec(label);
-  return match && isSettingsSection(match[1]) ? match[1] : null;
+  return match ? normalizeSection(match[1]) : null;
 }
 
 /**

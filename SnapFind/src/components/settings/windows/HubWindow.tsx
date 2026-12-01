@@ -1,7 +1,7 @@
-//! Settings hub: the landing page. Rows are grouped by category ("Search & AI",
-//! "Library", "App") and each routes the one settings window to that section
-//! (`openSettingsWindow` navigates in place). Rows are whole `<button>`s so they
-//! are keyboard-reachable and entirely clickable.
+//! Settings hub: the landing page. Rows are grouped by category ("Search &
+//! AI", "Library", "App", "Advanced options") and each routes the one settings
+//! window to that section (`openSettingsWindow` navigates in place). Rows are
+//! whole `<button>`s so they are keyboard-reachable and entirely clickable.
 
 import type { ReactNode } from 'react';
 
@@ -19,6 +19,7 @@ import {
   LayersIcon,
   SearchIcon,
   TypeIcon,
+  UserIcon,
 } from '@/components/ui/icons';
 import { SettingsWindowShell } from '../SettingsWindowShell';
 import { SettingRow } from '../controls/SettingRow';
@@ -35,10 +36,19 @@ const GROUPS: ReadonlyArray<{
   {
     name: 'hub.group.search',
     hint: 'hub.group.search.desc',
-    sections: ['visual', 'meaning', 'faces', 'ai'],
+    sections: ['visual', 'meaning', 'faces'],
   },
   { name: 'hub.group.library', hint: 'hub.group.library.desc', sections: ['folders', 'indexing'] },
-  { name: 'hub.group.app', hint: 'hub.group.app.desc', sections: ['general', 'language', 'about'] },
+  {
+    name: 'hub.group.app',
+    hint: 'hub.group.app.desc',
+    sections: ['general', 'language', 'account', 'about'],
+  },
+  {
+    name: 'hub.group.advanced',
+    hint: 'hub.group.advanced.desc',
+    sections: ['advanced'],
+  },
 ];
 
 /**
@@ -49,7 +59,7 @@ const BADGES: Partial<Record<HubSection, { key: MessageKey; cloud: boolean }>> =
   visual: { key: 'hub.badge.local', cloud: false },
   meaning: { key: 'hub.badge.local', cloud: false },
   faces: { key: 'hub.badge.local', cloud: false },
-  ai: { key: 'hub.badge.cloud', cloud: true },
+  advanced: { key: 'hub.badge.optional', cloud: true },
 };
 
 export function HubWindow() {
@@ -82,10 +92,15 @@ export function HubWindow() {
       title: t('section.faces'),
       description: t('face.subtitle'),
     },
-    ai: {
+    advanced: {
       icon: <ChipIcon />,
-      title: t('section.ai'),
-      description: t('ai.desc'),
+      title: t('section.advanced'),
+      description: t('hub.group.advanced.desc'),
+    },
+    account: {
+      icon: <UserIcon />,
+      title: t('section.account'),
+      description: t('account.subtitle'),
     },
     indexing: {
       icon: <LayersIcon />,
@@ -110,7 +125,7 @@ export function HubWindow() {
   });
 
   // No title override: the window title follows the section ("SnapFind Settings
-  // - AI ranking") so the taskbar and Alt-Tab always say where you are.
+  // - Advanced") so the taskbar and Alt-Tab always say where you are.
   const open = (section: HubSection) => () => {
     void openSettingsWindow(section, {});
   };

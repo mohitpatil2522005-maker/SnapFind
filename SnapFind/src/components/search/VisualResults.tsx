@@ -1,5 +1,5 @@
 //! Results for image-as-query search: exact match first, then look-alike
-//! photos ordered by visual similarity.
+//! photos ordered by visual similarity, with graceful missing-key state (Screen 2.5).
 
 import { useEffect, useState } from 'react';
 
@@ -8,6 +8,7 @@ import { loadThumbnail } from '@/lib/thumbnail-cache';
 import type { ImageRecord, VisualMatch } from '@/lib/db/types';
 import { formatRelativeDate } from '@/lib/utils/format';
 import { Button } from '@/components/ui/button';
+import { SparklesIcon } from '@/components/ui/icons';
 
 export interface VisualResultsProps {
   queryLabel: string;
@@ -21,6 +22,8 @@ export interface VisualResultsProps {
   onPickAnother: () => void;
   /** Split the matches into look-alike folders and copy them to disk. */
   onCopyFolders?: () => void;
+  /** Jump directly to AI Ranking settings when Jina key is missing. */
+  onConfigureAi?: () => void;
 }
 
 function MatchCard({
@@ -48,7 +51,7 @@ function MatchCard({
   return (
     <article
       data-testid="visual-match-card"
-      className="group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+      className="group flex cursor-pointer flex-col overflow-hidden rounded-[12px] border border-sf-line bg-sf-card transition-colors hover:bg-sf-card-hover"
       onClick={() => onSelect(match.image)}
       onKeyDown={(event) => {
         if (event.key === 'Enter') onSelect(match.image);
@@ -57,7 +60,7 @@ function MatchCard({
       tabIndex={0}
       aria-label={`Open ${match.image.filePath}`}
     >
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-sf-elevated">
         {thumbnail ? (
           <img
             src={thumbnail}
@@ -66,15 +69,15 @@ function MatchCard({
             className="h-full w-full object-cover"
           />
         ) : (
-          <span className="flex h-full w-full items-center justify-center text-xs text-slate-400">
+          <span className="flex h-full w-full items-center justify-center text-xs text-sf-muted">
             No preview
           </span>
         )}
         <span
           className={
             match.exact
-              ? 'absolute left-1.5 top-1.5 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white'
-              : 'absolute left-1.5 top-1.5 rounded bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-medium text-white'
+              ? 'absolute left-2 top-2 rounded-full bg-sf-positive px-2 py-0.5 text-[10px] font-semibold text-white'
+              : 'absolute left-2 top-2 rounded-full bg-sf-accent px-2 py-0.5 text-[10px] font-medium text-white'
           }
         >
           {match.exact
@@ -82,7 +85,7 @@ function MatchCard({
             : t('visual.results.similar', { percent: similarity })}
         </span>
       </div>
-      <div className="flex items-center justify-between gap-2 p-2.5 text-[11px] text-slate-500 dark:text-slate-400">
+      <div className="flex items-center justify-between gap-2 p-2.5 text-[11px] text-sf-muted">
         <span className="truncate">{match.image.folder ?? '(root)'}</span>
         <span className="shrink-0">{formatRelativeDate(match.image.createdAt)}</span>
       </div>
@@ -101,17 +104,19 @@ export function VisualResults({
   onClear,
   onPickAnother,
   onCopyFolders,
+  onConfigureAi,
 }: VisualResultsProps) {
   const { t } = useI18n();
+  const isMissingKey = Boolean(error && /jina|api key|not configured|missing/i.test(error));
 
   return (
     <div className="flex flex-col gap-4" data-testid="visual-results">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <h2 className="text-sm font-semibold text-sf-text">
             {t('visual.results.title', { name: queryLabel })}
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-sf-muted">
             {matches.length === 1
               ? t('visual.results.count.one', { count: matches.length })
               : t('visual.results.count.other', { count: matches.length })}
@@ -134,16 +139,32 @@ export function VisualResults({
       </div>
 
       {error ? (
-        // Results on screen win: a failed attempt must not smear a red banner
-        // over a list that already answers the question.
         matches.length > 0 && !loading ? (
-          <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
+          <p role="status" className="text-xs text-sf-warning">
             {error}
           </p>
+        ) : isMissingKey ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sf-warning/40 bg-sf-warning/14 p-4 text-sm text-sf-text"
+          >
+            <div className="flex items-start gap-3">
+              <SparklesIcon className="mt-0.5 size-5 shrink-0 text-sf-warning" />
+              <div className="space-y-0.5">
+                <p className="font-medium">Visual &amp; semantic search needs a free Jina AI key</p>
+                <p className="text-xs text-sf-secondary">{error}</p>
+              </div>
+            </div>
+            {onConfigureAi ? (
+              <Button size="sm" onClick={onConfigureAi}>
+                Configure in AI Ranking
+              </Button>
+            ) : null}
+          </div>
         ) : (
           <div
             role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+            className="rounded-xl border border-sf-danger/45 bg-sf-danger/14 p-4 text-sm text-sf-danger"
           >
             {error}
           </div>
@@ -151,15 +172,13 @@ export function VisualResults({
       ) : null}
 
       {loading ? (
-        <p role="status" className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+        <p role="status" className="p-8 text-center text-sm text-sf-muted">
           {t('visual.results.analysing')}
         </p>
       ) : !error && matches.length === 0 ? (
-        <p className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-          {t('visual.results.empty')}
-        </p>
+        <p className="p-8 text-center text-sm text-sf-muted">{t('visual.results.empty')}</p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 md:gap-4">
           {matches.map((match) => (
             <MatchCard key={match.imageId} match={match} onSelect={onSelect} />
           ))}
@@ -167,7 +186,7 @@ export function VisualResults({
       )}
 
       {unindexed > 0 ? (
-        <p className="text-xs text-amber-700 dark:text-amber-400">
+        <p className="text-xs text-sf-warning">
           {t('visual.results.unindexed', { count: unindexed })}
         </p>
       ) : null}

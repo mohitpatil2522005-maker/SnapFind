@@ -1,8 +1,5 @@
-//! Image grid for the library. Thumbnail fetches are lazy-mounted: each card
-//! starts fetching its thumbnail once it scrolls near the viewport
-//! (IntersectionObserver), so a large library does not burst all IPC + data-URL
-//! work at once. Cards can be selected (checkbox) for bulk actions such as
-//! "copy photos", and the grid pages through the library with "Load more".
+//! Image grid for the library aligned with Section 2 [09] Photo Library Grid Card.
+//! Thumbnail fetches are lazy-mounted via IntersectionObserver.
 
 import React, { useEffect, useRef, useState } from 'react';
 import { loadThumbnail } from '@/lib/thumbnail-cache';
@@ -44,8 +41,6 @@ function Thumbnail({
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         load();
-        // One request per tile: without this every scroll pass re-triggered the
-        // callback for photos that were already loaded.
         observer.disconnect();
       },
       { rootMargin: '200px' },
@@ -64,8 +59,10 @@ function Thumbnail({
       {onToggleSelect ? (
         <label
           className={cn(
-            'absolute left-2 top-2 z-10 flex size-7 cursor-pointer items-center justify-center rounded-md border shadow-sm',
-            'border-slate-300 bg-white/90 dark:border-slate-600 dark:bg-slate-900/90',
+            'absolute left-2.5 top-2.5 z-10 flex size-7 cursor-pointer items-center justify-center rounded-full border shadow-sm transition-colors',
+            selected
+              ? 'border-white bg-sf-accent'
+              : 'border-white/70 bg-black/55 hover:border-white',
           )}
         >
           <input
@@ -83,14 +80,11 @@ function Thumbnail({
         onClick={() => onOpen(image)}
         aria-pressed={onToggleSelect ? selected : undefined}
         className={cn(
-          'w-full overflow-hidden rounded-xl border bg-white text-left shadow-sm transition-shadow hover:shadow-md',
-          'dark:bg-slate-900',
-          selected
-            ? 'border-indigo-500 ring-2 ring-indigo-500/40 dark:border-indigo-400'
-            : 'border-slate-200 dark:border-slate-800',
+          'w-full overflow-hidden rounded-[12px] border bg-sf-card text-left transition-all hover:bg-sf-card-hover',
+          selected ? 'border-sf-accent ring-2 ring-sf-accent/35' : 'border-sf-line',
         )}
       >
-        <div className="aspect-[4/3] w-full bg-slate-100 dark:bg-slate-800">
+        <div className="relative aspect-[4/3] w-full bg-sf-elevated">
           {thumbnail ? (
             <img
               src={thumbnail}
@@ -99,14 +93,17 @@ function Thumbnail({
               className="h-full w-full object-cover"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-xs text-slate-400">
+            <div className="flex h-full w-full items-center justify-center text-xs text-sf-muted">
               No preview
             </div>
           )}
         </div>
-        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-          <span className="truncate">{image.folder ?? '(root)'}</span>
-          <span className="shrink-0">{formatRelativeDate(image.createdAt)}</span>
+        <div className="flex flex-col gap-0.5 px-2.5 py-2">
+          <span className="truncate text-xs font-medium text-sf-text">{fileName}</span>
+          <div className="flex items-center justify-between gap-2 text-[11px] text-sf-muted">
+            <span className="truncate">{image.folder ?? '(root)'}</span>
+            <span className="shrink-0">{formatRelativeDate(image.createdAt)}</span>
+          </div>
         </div>
       </button>
     </div>
@@ -126,6 +123,8 @@ export interface ImageGridProps {
   hasMore?: boolean;
   loadingMore?: boolean;
   onLoadMore?: () => void;
+  /** Compact 3-column mobile density when true. */
+  compact?: boolean;
 }
 
 export function ImageGrid({
@@ -137,12 +136,13 @@ export function ImageGrid({
   hasMore = false,
   loadingMore = false,
   onLoadMore,
+  compact = false,
 }: ImageGridProps) {
   const { t } = useI18n();
 
   if (loading && images.length === 0) {
     return (
-      <p role="status" className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+      <p role="status" className="p-8 text-center text-sm text-sf-muted">
         {t('library.loadingMore')}
       </p>
     );
@@ -150,7 +150,14 @@ export function ImageGrid({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      <div
+        className={cn(
+          'grid gap-3 md:gap-4',
+          compact
+            ? 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-5'
+            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5',
+        )}
+      >
         {images.map((image) => (
           <ThumbnailMemo
             key={image.id}
@@ -168,10 +175,9 @@ export function ImageGrid({
             onClick={onLoadMore}
             disabled={loadingMore}
             className={cn(
-              'rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700',
-              'hover:border-indigo-400 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40',
-              'disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:text-slate-200',
-              'dark:hover:border-indigo-500 dark:hover:text-indigo-300',
+              'h-10 rounded-[10px] border border-sf-line bg-sf-card px-5 text-sm font-medium text-sf-text',
+              'hover:bg-sf-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sf-focus/40',
+              'disabled:cursor-not-allowed disabled:opacity-60',
             )}
           >
             {loadingMore ? t('library.loadingMore') : t('library.loadMore')}

@@ -23,11 +23,20 @@ export function AuthGate({ children }: { children: ReactNode }) {
 function BootPanel() {
   const { t } = useI18n();
   return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-4 bg-slate-50 text-slate-600 dark:bg-slate-950 dark:text-slate-300">
-      <AppLogo className="size-14 rounded-2xl object-contain" />
-      <p role="status" className="text-sm">
-        {t('auth.gateBooting')}
-      </p>
+    <div className="flex min-h-full flex-col items-center justify-center gap-4 bg-sf-canvas px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-sf-text">
+      <div className="flex size-16 items-center justify-center rounded-2xl border border-sf-line bg-sf-card shadow-sm">
+        <AppLogo className="size-11 rounded-xl object-contain" />
+      </div>
+      <div className="space-y-1 text-center">
+        <p className="text-lg font-semibold tracking-tight text-sf-text">SnapFind</p>
+        <p className="text-xs font-medium text-sf-muted">
+          Private On-Device Photo &amp; Text Search
+        </p>
+      </div>
+      <div className="flex items-center gap-2 text-xs text-sf-muted" role="status">
+        <span className="size-3.5 animate-spin rounded-full border-2 border-sf-accent border-t-transparent" />
+        <span>{t('auth.gateBooting')}</span>
+      </div>
     </div>
   );
 }

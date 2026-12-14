@@ -6,26 +6,87 @@
    and forced light cannot override a dark OS preference. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Settings-window design tokens (dark surfaces, cyan accent) — see
-   docs/settings-windows-plan.md §4. Named `sf-*` so the main window theme is
-   untouched. */
+/* Section 1 Design Tokens (Light default, .dark override) — synced with the
+   SnapFind Figma design system. */
+:root {
+  --sf-canvas: #f6f7fb;
+  --sf-surface-1: #ffffff;
+  --sf-surface-2: #eef1f8;
+  --sf-hover: #e4e8f2;
+  --sf-border: #dfe4ee;
+  --sf-border-focus: #6366f1;
+  --sf-text: #111827;
+  --sf-text-secondary: #4b5563;
+  --sf-muted: #5b6578;
+  --sf-accent: #5b5ef4;
+  --sf-accent-hover: #4a4de0;
+  --sf-accent-soft: rgb(91 94 244 / 0.14);
+  --sf-on-accent: #ffffff;
+  --sf-field: #eef1f8;
+  --sf-button: #eef1f8;
+  --sf-button-hover: #e4e8f2;
+  --sf-disabled: #e4e8f2;
+  --sf-disabled-text: #6b7280;
+  --sf-positive: #10b981;
+  --sf-warning: #f59e0b;
+  --sf-danger: #ef4444;
+  --sf-info: #3b82f6;
+}
+
+.dark {
+  --sf-canvas: #090b10;
+  --sf-surface-1: #121622;
+  --sf-surface-2: #1a2032;
+  --sf-hover: #222940;
+  --sf-border: #1f2638;
+  --sf-border-focus: #6366f1;
+  --sf-text: #f5f5f7;
+  --sf-text-secondary: #9ca3af;
+  --sf-muted: #939cb3;
+  --sf-accent: #5b5ef4;
+  --sf-accent-hover: #4a4de0;
+  --sf-accent-soft: rgb(91 94 244 / 0.14);
+  --sf-on-accent: #ffffff;
+  --sf-field: #090b10;
+  --sf-button: #1a2032;
+  --sf-button-hover: #222940;
+  --sf-disabled: #1a2032;
+  --sf-disabled-text: #6b7280;
+  --sf-positive: #10b981;
+  --sf-warning: #f59e0b;
+  --sf-danger: #ef4444;
+  --sf-info: #3b82f6;
+}
+
 @theme {
-  --color-sf-canvas: #1b1b1d;
-  --color-sf-card: #2a2a2c;
-  --color-sf-card-hover: #323234;
-  --color-sf-text: #f2f2f5;
-  --color-sf-muted: #a5a5ab;
-  --color-sf-accent: #4db8ff;
-  --color-sf-accent-strong: #2f9fe8;
-  --color-sf-on-accent: #10161c;
-  --color-sf-positive: #7ad97a;
-  --color-sf-button: #3a3a3c;
-  --color-sf-button-hover: #454547;
-  --color-sf-field: #1f1f21;
-  --color-sf-line: #48484a;
-  --color-sf-disabled: #2e2e30;
-  --color-sf-disabled-text: #6a6a6e;
-  --color-sf-danger: #ff7a70;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-slate-50: #f6f7fb;
+  --color-slate-950: #090b10;
+
+  --color-sf-canvas: var(--sf-canvas);
+  --color-sf-card: var(--sf-surface-1);
+  --color-sf-card-hover: var(--sf-hover);
+  --color-sf-elevated: var(--sf-surface-2);
+  --color-sf-text: var(--sf-text);
+  --color-sf-secondary: var(--sf-text-secondary);
+  --color-sf-muted: var(--sf-muted);
+  --color-sf-accent: var(--sf-accent);
+  --color-sf-accent-strong: var(--sf-accent-hover);
+  --color-sf-accent-soft: var(--sf-accent-soft);
+  --color-sf-on-accent: var(--sf-on-accent);
+  --color-sf-positive: var(--sf-positive);
+  --color-sf-warning: var(--sf-warning);
+  --color-sf-button: var(--sf-button);
+  --color-sf-button-hover: var(--sf-button-hover);
+  --color-sf-field: var(--sf-field);
+  --color-sf-line: var(--sf-border);
+  --color-sf-focus: var(--sf-border-focus);
+  --color-sf-disabled: var(--sf-disabled);
+  --color-sf-disabled-text: var(--sf-disabled-text);
+  --color-sf-danger: var(--sf-danger);
+  --color-sf-info: var(--sf-info);
 }
 
 @layer components {
@@ -52,6 +113,7 @@
   body,
   #root {
     height: 100%;
+    font-family: var(--font-sans);
   }
 
   body {

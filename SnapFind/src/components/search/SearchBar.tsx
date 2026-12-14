@@ -1,9 +1,7 @@
-//! Search bar: debounced-as-you-type input with Cmd/Ctrl+K focus, Escape
-//! clear, Enter immediate search, a channel selector (all / written text /
-//! file name / visual) and a recent-queries dropdown with per-entry delete and
-//! a clear-all action. The image button next to the field starts an
-//! image-as-query search ("show me photos like this one") — a different mode
-//! from typing text.
+//! Search bar aligned with Section 2 [04] Smart Search Bar & [05] Mode Filter Chips.
+//!
+//! Rounded-14px input, Ctrl+K badge hidden on mobile (Desktop only), horizontal
+//! scrollable mode chips, recent-queries dropdown, and trailing Visual Search trigger.
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -71,11 +69,11 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
   }, []);
 
   return (
-    <div className="flex w-full flex-col gap-1.5">
+    <div className="flex w-full flex-col gap-2.5">
       <div className="relative">
         <svg
           aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sf-muted"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -104,21 +102,16 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
             }
           }}
           className={cn(
-            'w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-24 text-sm text-slate-900',
-            'placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40',
-            'dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
+            'h-12 w-full rounded-[14px] border border-sf-line bg-sf-card pl-10 pr-28 text-sm text-sf-text',
+            'placeholder:text-sf-muted focus:border-sf-focus focus:outline-none focus:ring-2 focus:ring-sf-focus/30',
           )}
         />
-        {/* Right-hand controls live in one flex row so they can never sit on
-              top of each other: the cross clears the query, the bin clears the
-              whole search history, and both stay reachable while a query is
-              typed (the bin used to disappear as soon as there was text). */}
-        <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
+        <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
           {loading ? (
             <span
               role="status"
               aria-label={t('search.searching')}
-              className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent"
+              className="h-4 w-4 animate-spin rounded-full border-2 border-sf-accent border-t-transparent"
             />
           ) : null}
           {recent.length > 0 && onClearRecent ? (
@@ -131,7 +124,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
                 onClearRecent?.();
                 setShowRecent(false);
               }}
-              className="rounded p-0.5 text-slate-400 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:hover:text-rose-400"
+              className="flex size-8 items-center justify-center rounded-lg text-sf-muted hover:text-sf-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sf-focus/40"
             >
               <TrashIcon className="size-4" />
             </button>
@@ -143,22 +136,37 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
               title={t('search.clear')}
               data-testid="search-clear"
               onClick={onClear}
-              className="rounded p-0.5 text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:hover:text-slate-200"
+              className="flex size-8 items-center justify-center rounded-lg bg-sf-elevated text-xs text-sf-muted hover:text-sf-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sf-focus/40"
             >
               ✕
             </button>
           ) : null}
           {!value && recent.length === 0 && !loading ? (
-            <kbd className="hidden rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-400 sm:block dark:border-slate-700">
+            <kbd className="hidden rounded-md border border-sf-line bg-sf-elevated px-1.5 py-0.5 font-mono text-[11px] text-sf-muted md:block">
               Ctrl K
             </kbd>
+          ) : null}
+          {onSearchWithImage ? (
+            <button
+              type="button"
+              data-testid="search-with-image"
+              onClick={onSearchWithImage}
+              aria-label={t('search.withImage')}
+              title={t('search.withImageHint')}
+              className={cn(
+                'flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-sf-accent-soft text-sf-accent',
+                'transition-colors hover:bg-sf-accent hover:text-sf-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sf-focus',
+              )}
+            >
+              <ImageIcon className="size-4" />
+            </button>
           ) : null}
         </div>
 
         {showRecent && recent.length > 0 && !value ? (
-          <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-100 px-3 py-1.5 dark:border-slate-800">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+          <div className="absolute z-20 mt-1.5 w-full overflow-hidden rounded-xl border border-sf-line bg-sf-elevated shadow-lg">
+            <div className="flex items-center justify-between border-b border-sf-line px-3 py-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-sf-muted">
                 {t('search.recent.title')}
               </span>
               <button
@@ -169,7 +177,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
                   onClearRecent?.();
                   setShowRecent(false);
                 }}
-                className="rounded px-1 text-[11px] font-medium text-slate-500 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:text-slate-400 dark:hover:text-rose-400"
+                className="rounded px-1.5 py-0.5 text-[11px] font-medium text-sf-muted hover:text-sf-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sf-focus/40"
               >
                 {t('search.recent.clear')}
               </button>
@@ -189,7 +197,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
                       onSelectRecent?.(query);
                       setShowRecent(false);
                     }}
-                    className="min-w-0 flex-1 truncate px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                    className="min-w-0 flex-1 truncate px-3 py-2 text-left text-sm text-sf-text hover:bg-sf-card-hover"
                   >
                     {query}
                   </button>
@@ -201,7 +209,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
                       title={t('search.recent.remove', { query })}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => onRemoveRecent(query)}
-                      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:hover:bg-slate-800 dark:hover:text-rose-400"
+                      className="rounded p-1.5 text-sf-muted hover:bg-sf-card-hover hover:text-sf-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sf-focus/40"
                     >
                       ✕
                     </button>
@@ -217,7 +225,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
         <div
           role="radiogroup"
           aria-label={t('search.mode.label')}
-          className="flex flex-wrap items-center gap-1"
+          className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-0.5"
         >
           {MODES.map((option) => {
             const active = option === mode;
@@ -231,11 +239,11 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
                 title={t(`search.mode.hint.${option}`)}
                 onClick={() => onChangeMode?.(option)}
                 className={cn(
-                  'rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40',
+                  'min-h-9 shrink-0 rounded-full border px-3.5 py-1 text-xs font-medium transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sf-focus/40',
                   active
-                    ? 'border-indigo-500 bg-indigo-500 text-white'
-                    : 'border-slate-300 text-slate-600 hover:border-indigo-400 hover:text-indigo-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500 dark:hover:text-indigo-300',
+                    ? 'border-sf-accent bg-sf-accent text-sf-on-accent'
+                    : 'border-sf-line bg-sf-card text-sf-secondary hover:bg-sf-card-hover hover:text-sf-text',
                 )}
               >
                 {t(`search.mode.${option}`)}
@@ -246,23 +254,6 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
 
         {/* Filters sit next to the channel selector (e.g. "Visual"). */}
         {children}
-
-        {onSearchWithImage ? (
-          <button
-            type="button"
-            data-testid="search-with-image"
-            onClick={onSearchWithImage}
-            aria-label={t('search.withImage')}
-            title={t('search.withImageHint')}
-            className={cn(
-              'flex size-8 shrink-0 items-center justify-center rounded-full border border-slate-300 text-slate-600',
-              'hover:border-indigo-400 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40',
-              'dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500 dark:hover:text-indigo-300',
-            )}
-          >
-            <ImageIcon className="size-4" />
-          </button>
-        ) : null}
       </div>
     </div>
   );

@@ -64,10 +64,15 @@ fn capture_primary_screen() -> Result<(image::RgbaImage, u32, u32), AppError> {
     let screen = screens
         .first()
         .ok_or_else(|| AppError::Image("no display found".into()))?;
-    let image = screen
+    let captured = screen
         .capture()
         .map_err(|e| AppError::Image(e.to_string()))?;
-    let (width, height) = (image.width(), image.height());
+    let (width, height) = (captured.width(), captured.height());
+    // `screenshots` 0.8 depends on `image` 0.24 while this crate uses 0.25, so
+    // the captured buffer is a different (layout-identical) RGBA8 type.
+    // Convert through the raw bytes instead of pinning two crate versions.
+    let image = image::RgbaImage::from_raw(width, height, captured.into_raw())
+        .ok_or_else(|| AppError::Image("capture buffer size mismatch".into()))?;
     Ok((image, width, height))
 }
 

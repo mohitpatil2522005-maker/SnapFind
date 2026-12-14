@@ -1,6 +1,7 @@
-//! Empty library state: import CTA.
+//! Empty library state aligned with Section 2 [18] Empty State Block & Screen 2.2.
 
 import { Button } from '@/components/ui/button';
+import { CameraIcon, FolderIcon } from '@/components/ui/icons';
 
 export interface EmptyLibraryProps {
   onImportFolder: () => void;
@@ -9,19 +10,21 @@ export interface EmptyLibraryProps {
 
 export function EmptyLibrary({ onImportFolder, importing }: EmptyLibraryProps) {
   return (
-    <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-slate-300 px-6 py-16 text-center dark:border-slate-700">
-      <div aria-hidden="true" className="text-5xl">
-        ??
+    <div className="flex flex-col items-center gap-4 rounded-2xl border border-sf-line bg-sf-card px-6 py-14 text-center shadow-xs">
+      <div
+        aria-hidden="true"
+        className="flex size-16 items-center justify-center rounded-2xl bg-sf-accent-soft text-sf-accent"
+      >
+        <CameraIcon className="size-8" />
       </div>
-      <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-        Find any image by what&apos;s written in it
-      </h2>
-      <p className="max-w-md text-sm text-slate-500 dark:text-slate-400">
-        Import a folder of screenshots, receipts or photos. SnapFind reads the text on-device and
-        makes it searchable - nothing ever leaves your computer.
+      <h2 className="text-lg font-semibold text-sf-text">Find any photo by the text inside it</h2>
+      <p className="max-w-md text-sm leading-relaxed text-sf-secondary">
+        Import screenshots, receipts, or notes. SnapFind reads text on-device — nothing leaves your
+        device.
       </p>
-      <Button onClick={() => onImportFolder()} disabled={importing}>
-        {importing ? 'Importing.' : 'Import your first folder'}
+      <Button size="lg" onClick={() => onImportFolder()} disabled={importing}>
+        <FolderIcon className="size-4" />
+        {importing ? 'Importing…' : 'Import Folders'}
       </Button>
     </div>
   );

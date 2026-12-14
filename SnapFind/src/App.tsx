@@ -1,8 +1,10 @@
-//! PhotoText Search (SnapFind) — app shell.
+//! PhotoText Search (SnapFind) — Responsive Cross-Platform App Shell.
 //!
-//! Library grid (browse), search view (FTS5 results), photo upload plus folder
-//! import via native dialogs, copy-to-folder for selected photos, OCR queue
-//! status and the image detail dialog.
+//! Mobile-First (< md): Safe-area header, [04] Smart Search Bar, 2-col/3-col
+//! grid, [14] Live Indexing Pill, and [11] 5-tab Bottom Navigation Bar.
+//! Desktop (>= md): [12] Collapsible 240px/72px Left Navigation Rail, Ctrl+K
+//! shortcut badge, expanded 4-5 col grid, and in-app split Settings Hub
+//! (Page 3, no separate OS popup windows).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from '@legendapp/state/react';
@@ -25,9 +27,9 @@ import {
   rebuildSearchIndex,
   rememberAndroidFolder,
 } from '@/tauri/commands';
-import { openSettingsWindow } from '@/tauri/settings-windows';
 import type { FolderInfo, ImageRecord, LibraryStats, SearchResult } from '@/lib/db/types';
 import { toAppError } from '@/lib/errors';
+import { cn } from '@/lib/utils/cn';
 
 import { useImages } from '@/hooks/use-images';
 import { useSearch } from '@/hooks/use-search';
@@ -37,13 +39,21 @@ import { useCapture } from '@/hooks/use-capture';
 import {
   AppLogo,
   CameraIcon,
+  ChevronLeftIcon,
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
+  GearIcon,
+  GridIcon,
+  MoonIcon,
+  PlusIcon,
   QrIcon,
+  SearchIcon,
   ShareIcon,
+  ShieldIcon,
+  SunIcon,
+  UsersIcon,
 } from '@/components/ui/icons';
-import { HeaderActions, HeaderIconButton } from '@/components/app/HeaderActions';
 import { QrSharingView } from '@/components/qr/QrSharingView';
 import { useTheme } from '@/lib/use-theme';
 import { useI18n } from '@/lib/i18n';
@@ -67,12 +77,18 @@ import { closeExternalBrowser } from '@/state/external';
 import { openGroupCopy } from '@/state/group-copy';
 import { ImageDetail } from '@/components/image-detail/ImageDetail';
 import { OcrQueuePanel } from '@/components/settings/OcrQueuePanel';
+import {
+  InAppSettingsView,
+  type InAppSettingsSection,
+} from '@/components/settings/InAppSettingsView';
 import { SuggestionToast } from '@/components/capture/SuggestionToast';
 import { ImportStatus } from '@/components/library/ImportStatus';
 import { AndroidFoldersSheet } from '@/components/library/AndroidFoldersSheet';
 import { CaptureModal } from '@/components/capture/CaptureModal';
 import { ModelSetupDialog } from '@/components/setup/ModelSetupDialog';
 import { useFirstRunSetup } from '@/components/setup/use-first-run-setup';
+
+type PrimaryNav = 'library' | 'search' | 'groups' | 'settings';
 
 export default function App() {
   const {
@@ -96,15 +112,16 @@ export default function App() {
   const capture = useCapture();
   const { resolved, toggleTheme } = useTheme();
   const { t } = useI18n();
-  // One-time offer to download the on-device models after the launch gate
-  // unlocks. Skipping persists `model_setup_done`; the same dialog is available
-  // any time from Settings → Advanced.
   const firstRunSetup = useFirstRunSetup();
 
   const [selected, setSelected] = useState<ImageRecord | null>(null);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
-  const [showGroups, setShowGroups] = useState(false);
-  const [showFaces, setShowFaces] = useState(false);
+  const [activeNav, setActiveNav] = useState<PrimaryNav>('library');
+  const [groupsSubTab, setGroupsSubTab] = useState<'groups' | 'people'>('groups');
+  const [settingsSection, setSettingsSection] = useState<InAppSettingsSection>('hub');
+  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [showImportSheet, setShowImportSheet] = useState(false);
+  const [gridCompact, setGridCompact] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [sharePaths, setSharePaths] = useState<string[]>([]);
@@ -122,20 +139,13 @@ export default function App() {
     void listSearchFolders()
       .then(setFolders)
       .catch(() => setFolders([]));
-    // Face search is opt-in; a cheap status read tells the UI whether the
-    // "People" view has anything to work with. If the user already downloaded
-    // the two model files *and* turned the feature on, the ONNX sessions are
-    // loaded here — nothing is downloaded at startup, and nothing is read while
-    // the feature is off.
     void autoLoadFaceEngine();
   }, [refresh]);
 
-  // Import progress events from the backend scanner.
   useEffect(() => {
     let unlisten: UnlistenFn | undefined;
     let cancelled = false;
     void listenIndexProgress((payload) => {
-      console.log('[Import Progress] Received:', payload);
       onImportProgress(payload.phase === 'done' ? null : payload);
     }).then((fn) => {
       if (cancelled) fn();
@@ -168,23 +178,27 @@ export default function App() {
     );
     register(
       listenSearchSummoned(() => {
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
+        setActiveNav('search');
+        setShowShare(false);
+        setShowQr(false);
+        window.setTimeout(() => {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        }, 20);
       }),
     );
-    // Tray menu "Settings" and the header cog both open (or focus) the one
-    // settings window instead of stacking a new one per click.
-    register(listenSettingsSummoned(() => void openSettingsWindow('hub')));
+    register(
+      listenSettingsSummoned(() => {
+        setSettingsSection('hub');
+        setActiveNav('settings');
+      }),
+    );
     return () => {
       cancelled = true;
       unlisteners.forEach((unlisten) => unlisten());
     };
-  }, [capture, searchInputRef]);
+  }, [capture]);
 
-  // The header's "X images · Y searchable" counts must follow reality: a folder
-  // import or the watcher can add thousands of photos while the window is open.
-  // Refresh when the library size changes and, while OCR is chewing through the
-  // queue, every 25 images instead of on every single event.
   const refreshStats = useCallback(() => {
     void getStats()
       .then(setStats)
@@ -195,8 +209,6 @@ export default function App() {
     refreshStats();
   }, [items.length, refreshStats]);
 
-  // Fetch real OCR error strings so the queue panel can show a cause instead
-  // of only a failed count.
   const { refreshFailures } = ocr;
   useEffect(() => {
     void refreshFailures();
@@ -214,11 +226,6 @@ export default function App() {
   }, [ocr.failures]);
 
   const chooseFolder = useCallback(async () => {
-    // Android: "Import folder". Storage Access Framework returns `content://`,
-    // which Rust `walkdir` can't read, so `pickAndCopyAndroidFolder` either
-    // returns a real filesystem path (`import_folder`) or copies a `content://`
-    // tree into app data (`import_files`). Fall back to multi-image picking if
-    // no folder picker / unreadable tree.
     if (isAndroid()) {
       images$.importing.set(true);
       images$.error.set(null);
@@ -228,11 +235,8 @@ export default function App() {
           await importFolder(pickedFolder.path);
         } else if (pickedFolder.kind === 'localCopies') {
           await importFiles(pickedFolder.paths, pickedFolder.folder);
-          // Persist the SAF grant so the folder can be re-scanned or removed
-          // later without asking the user to pick it again.
           await rememberAndroidFolder(pickedFolder.uri, pickedFolder.name, pickedFolder.folder);
         } else {
-          // User backed out of the folder picker: stay on the library.
           images$.importing.set(false);
           return;
         }
@@ -253,29 +257,13 @@ export default function App() {
         multiple: false,
         title: t('library.import.chooseFolder'),
       });
-      // `open()` resolves a path (or null when cancelled); it never resolves a
-      // button label.
       selectedPath = typeof picked === 'string' ? picked : null;
     } catch (err) {
-      // Dialog failed to open - show error and return
-      const msg = toAppError(err).userMessage;
-      console.error('[Import Folder] Dialog error:', msg);
-      setLibraryError(msg);
+      setLibraryError(toAppError(err).userMessage);
       return;
     }
-    if (!selectedPath) {
-      console.log('[Import Folder] User cancelled folder selection');
-      return; // User cancelled
-    }
-    console.log('[Import Folder] Selected folder:', selectedPath);
+    if (!selectedPath) return;
 
-    // Confirm before indexing.
-    //
-    // This used to call `open({type:'info', title, text, buttons})` — the
-    // plugin-dialog v1 *message* shape. plugin-dialog v2's `open()` ignores
-    // `type`/`text`/`buttons` and resolves a *path* (or null), so the result
-    // could never equal the string 'import' and the import silently aborted
-    // every single time. v2's `confirm()` is the API that resolves a boolean.
     try {
       const confirmed = await confirmDialog(
         t('library.import.confirmText', { folder: selectedPath }),
@@ -286,37 +274,25 @@ export default function App() {
           cancelLabel: t('common.cancel'),
         },
       );
-      if (!confirmed) {
-        console.log('[Import Folder] User cancelled at confirmation');
-        return; // User cancelled
-      }
-    } catch (dialogErr) {
-      // If the confirmation dialog fails (e.g. the confirm permission is
-      // missing), proceed anyway — a broken dialog must never block an import.
-      console.warn('[Import Folder] Confirmation dialog failed, proceeding anyway:', dialogErr);
+      if (!confirmed) return;
+    } catch {
+      // Proceed if confirmation dialog fails.
     }
 
     try {
-      console.log('[Import Folder] Starting import...');
       images$.importing.set(true);
       images$.error.set(null);
       await importFolder(selectedPath);
-      console.log('[Import Folder] Import completed');
-      // lastReport will be set by importFromFolder inside the command
       await loadImages();
       await listSearchFolders();
       images$.importing.set(false);
-      // Show success report - lastReport will be displayed by ImportStatus component
     } catch (err) {
-      console.error('[Import Folder] Import failed:', err);
       images$.importing.set(false);
       images$.error.set(toAppError(err).userMessage);
       throw err;
     }
   }, [importFolder, importFiles, t]);
 
-  // Photo upload: pick files from disk and index them in place (they are never
-  // moved or rewritten, so the originals stay untouched).
   const choosePhotos = useCallback(async () => {
     let picked: string | string[] | null = null;
     try {
@@ -332,39 +308,26 @@ export default function App() {
         ],
       });
     } catch (err) {
-      const msg = toAppError(err).userMessage;
-      console.error('[Import Photos] Dialog error:', msg);
-      setLibraryError(msg);
+      setLibraryError(toAppError(err).userMessage);
       return;
     }
     const paths = Array.isArray(picked) ? picked : typeof picked === 'string' ? [picked] : [];
-    if (paths.length === 0) {
-      console.log('[Import Photos] No files selected');
-      return;
-    }
-    console.log('[Import Photos] Selected', paths.length, 'files');
+    if (paths.length === 0) return;
     try {
       await importFiles(paths);
-      console.log('[Import Photos] Import completed');
       void getStats()
         .then(setStats)
         .catch(() => undefined);
       void listSearchFolders()
         .then(setFolders)
         .catch(() => undefined);
-    } catch (err) {
-      console.error('[Import Photos] Import failed:', err);
-      // The library store already holds the localized error.
+    } catch {
+      // Error surfaced via library store.
     }
   }, [importFiles, t]);
 
-  // Declared before `shareSelected` on purpose: it is listed in that hook's
-  // dependency array, and a `const` read before its declaration throws a
-  // ReferenceError (temporal dead zone) on every render of the library view.
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
 
-  // Share selected library photos: resolve their on-disk paths and open the
-  // share view so they can be uploaded to a gallery and reached via QR.
   const shareSelected = useCallback(() => {
     const paths = [...selectedIds]
       .map((id) => items.find((image) => image.id === id)?.filePath)
@@ -375,8 +338,6 @@ export default function App() {
     clearSelection();
   }, [selectedIds, items, clearSelection]);
 
-  // Share an entire folder: pick a folder, enumerate its images, then open the
-  // share view to upload them to a gallery and reach them via QR.
   const shareFolder = useCallback(async () => {
     let picked: string | null = null;
     try {
@@ -402,12 +363,8 @@ export default function App() {
     } catch (err) {
       setLibraryError(toAppError(err).userMessage);
     }
-    // `listExternalImages` is a module-level import, not component state, so
-    // listing it here is a no-op that the hooks linter flags.
   }, [t]);
 
-  // Drop the pending share paths whenever the share view is closed so a stale
-  // selection is never re-uploaded.
   useEffect(() => {
     if (!showShare) setSharePaths([]);
   }, [showShare]);
@@ -421,18 +378,12 @@ export default function App() {
     });
   }, []);
 
-  // Stable callbacks for the grid: an inline arrow here would be a new
-  // function on every render, which defeats the grid's `React.memo` and
-  // re-renders every thumbnail in a large library on every state change.
   const openImage = useCallback((image: ImageRecord) => setSelected(image), []);
   const loadMoreImages = useCallback(() => void loadMore(), [loadMore]);
-
   const selectAll = useCallback(() => {
     setSelectedIds(new Set(items.map((image) => image.id)));
   }, [items]);
 
-  // Image-as-query search: pick a file from disk and let the visual model
-  // compare it against the library (exact match first, then look-alikes).
   const searchWithImage = search.searchWithImage;
   const findSimilar = search.findSimilar;
   const chooseImageForSearch = useCallback(async () => {
@@ -460,293 +411,541 @@ export default function App() {
     }
   }, []);
 
+  const goNav = (nav: PrimaryNav) => {
+    setShowShare(false);
+    setShowQr(false);
+    if (nav !== 'search' && nav !== 'library') search.clearVisual();
+    setActiveNav(nav);
+    if (nav === 'search') {
+      window.setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 20);
+    }
+  };
+
   const searchActive = search.searched || search.query.trim().length > 0;
   const visualActive = search.visual.active;
   const themeTarget = resolved === 'dark' ? t('header.theme.light') : t('header.theme.dark');
+  const indexedCount = stats?.ocrDone ?? 0;
+  const totalCount = stats?.totalImages ?? items.length;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3">
-          <h1 className="flex w-full min-w-0 items-center gap-2 text-base font-semibold text-slate-900 sm:w-auto dark:text-slate-100">
-            <AppLogo
-              className="size-7 shrink-0 rounded-lg object-contain"
-              aria-hidden="true"
-              alt=""
-            />
-            <span className="truncate">PhotoText Search</span>
-          </h1>
-          {stats ? (
-            <span className="hidden shrink-0 whitespace-nowrap text-xs text-slate-500 xl:inline dark:text-slate-400">
-              {stats.totalImages.toLocaleString()} images · {stats.ocrDone.toLocaleString()}{' '}
-              searchable
-            </span>
-          ) : null}
-          <HeaderActions
-            isDark={resolved === 'dark'}
-            themeTarget={themeTarget}
-            onToggleTheme={() => void toggleTheme()}
-            onOpenSettings={() => void openSettingsWindow('hub')}
-            groupsOpen={showGroups}
-            onToggleGroups={() => {
-              // Photo groups are their own view; leave any search first.
-              search.clearVisual();
-              setShowFaces(false);
-              setShowShare(false);
-              setShowQr(false);
-              setShowGroups((value) => !value);
-            }}
-            facesOpen={showFaces}
-            onToggleFaces={() => {
-              search.clearVisual();
-              setShowGroups(false);
-              setShowShare(false);
-              setShowQr(false);
-              setShowFaces((value) => !value);
-            }}
-          >
-            <HeaderIconButton
-              data-testid="smart-capture"
-              label="Smart capture"
-              variant="secondary"
-              onClick={() => void capture.captureNow().catch(() => undefined)}
-              disabled={capture.settingsLoading}
-            >
-              <CameraIcon className="size-4" />
-            </HeaderIconButton>
-            <HeaderIconButton
-              data-testid="add-photos"
-              label={importing ? t('library.uploading') : t('library.upload')}
-              variant="secondary"
-              onClick={() => void choosePhotos()}
-              disabled={importing}
-              title={t('library.uploadHint')}
-            >
-              <FolderPlusIcon className="size-4" />
-            </HeaderIconButton>
-            {!isAndroid() ? <OpenExternalBrowserButton /> : null}
-            {isAndroid() ? (
-              <HeaderIconButton
-                data-testid="imported-folders"
-                label="Imported folders"
-                variant="secondary"
-                onClick={() => setShowAndroidFolders(true)}
-              >
-                <FolderIcon className="size-4" />
-              </HeaderIconButton>
-            ) : null}
-            <HeaderIconButton
-              data-testid="import-folder"
-              label={importing ? 'Importing…' : 'Import folder'}
-              variant="primary"
-              onClick={() => void chooseFolder()}
-              disabled={importing}
-            >
-              <FolderIcon className="size-4" />
-            </HeaderIconButton>
-            {!isAndroid() ? null : (
-              <HeaderIconButton
-                data-testid="android-folders"
-                label="Imported folders"
-                variant="secondary"
-                onClick={() => setShowAndroidFolders(true)}
-              >
-                <FolderIcon className="size-4" />
-              </HeaderIconButton>
-            )}
-            <HeaderIconButton
-              data-testid="toggle-share"
-              label="Share photos"
-              pressed={showShare}
-              onClick={() => {
-                search.clearVisual();
-                setShowGroups(false);
-                setShowFaces(false);
-                setShowQr(false);
-                setShowShare((value) => !value);
-              }}
-            >
-              <ShareIcon className="size-4" />
-            </HeaderIconButton>
-            <HeaderIconButton
-              data-testid="toggle-qr"
-              label={t('qr.title')}
-              pressed={showQr}
-              onClick={() => {
-                search.clearVisual();
-                setShowGroups(false);
-                setShowFaces(false);
-                setShowShare(false);
-                setShowQr((value) => !value);
-              }}
-            >
-              <QrIcon className="size-4" />
-            </HeaderIconButton>
-            <HeaderIconButton
-              data-testid="share-folder"
-              label="Share folder"
-              onClick={() => {
-                search.clearVisual();
-                setShowGroups(false);
-                setShowFaces(false);
-                setShowShare(false);
-                setShowQr(false);
-                void shareFolder();
-              }}
-            >
-              <FolderOpenIcon className="size-4" />
-            </HeaderIconButton>
-          </HeaderActions>
-        </div>
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 pb-3">
-          <SearchBar
-            ref={searchInputRef}
-            value={search.query}
-            onChange={search.setQuery}
-            onSearchNow={() => void search.searchNow()}
-            onClear={search.clear}
-            recent={search.recent}
-            onSelectRecent={(query) => search.setQuery(query)}
-            onRemoveRecent={search.removeRecent}
-            onClearRecent={search.clearRecent}
-            mode={search.mode}
-            onChangeMode={search.setMode}
-            loading={search.loading}
-            onSearchWithImage={() => void chooseImageForSearch()}
-          >
-            {/* Compact filters sit on the channel row, next to "Visual". */}
-            <SearchFiltersPanel
-              filters={search.filters}
-              folders={folders}
-              onChange={search.setFilter}
-            />
-          </SearchBar>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-7xl flex-1 overflow-auto px-4 py-4">
-        {/* Library errors are shown even while a search is active — they are
-            not search results. */}
-        <ImportStatus
-          progress={importProgress}
-          report={lastReport}
-          onDismissReport={clearImportReport}
-        />
-        {libraryError ? (
-          <div
-            role="alert"
-            className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
-          >
-            {libraryError}
-          </div>
-        ) : null}
-        {visualActive ? (
-          <VisualResults
-            queryLabel={search.visual.queryLabel}
-            matches={search.visual.matches}
-            loading={search.visual.loading}
-            error={search.visual.error}
-            searched={search.visual.searched}
-            unindexed={search.visual.unindexed}
-            onSelect={(image) => void setSelected(image)}
-            onClear={search.clearVisual}
-            onPickAnother={() => void chooseImageForSearch()}
-            onCopyFolders={() => openGroupCopy(search.visual.matches.map((match) => match.imageId))}
-          />
-        ) : searchActive ? (
-          <SearchResults
-            query={search.query}
-            results={search.results}
-            loading={search.loading}
-            error={search.error}
-            searched={search.searched}
-            hasMore={search.nextCursor !== null}
-            semantic={search.semantic}
-            reranked={search.reranked}
-            onLoadMore={() => void search.loadMore()}
-            onSelect={openSearchResult}
-          />
-        ) : showShare ? (
-          <SharePage initialPaths={sharePaths} />
-        ) : showQr ? (
-          <QrSharingView />
-        ) : showFaces ? (
-          <FacesView
-            refreshToken={stats?.totalImages ?? 0}
-            onOpenImage={(image) => void setSelected(image)}
-          />
-        ) : showGroups ? (
-          <GroupsPanel
-            refreshToken={stats?.totalImages ?? 0}
-            onOpenImage={(image) => void setSelected(image)}
-          />
-        ) : items.length === 0 && !loading ? (
-          <EmptyLibrary onImportFolder={() => void chooseFolder()} importing={importing} />
-        ) : (
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {t('library.allPhotos')}
-              </h2>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                {t('library.photoCount', { count: stats?.totalImages ?? items.length })}
-              </span>
-            </div>
-            <PhotoSelectionBar
-              count={selectedIds.size}
-              available={items.length}
-              onCopy={() => openCopyDialog([...selectedIds])}
-              onShare={shareSelected}
-              onSelectAll={selectAll}
-              onClear={clearSelection}
-            />
-            <ImageGrid
-              images={items}
-              loading={loading}
-              onOpen={openImage}
-              selectedIds={selectedIds}
-              onToggleSelect={toggleSelect}
-              hasMore={hasMore}
-              loadingMore={loadingMore}
-              onLoadMore={loadMoreImages}
-            />
-          </div>
+    <div className="flex h-full min-h-0 bg-sf-canvas text-sf-text">
+      {/* [12] Desktop Left Navigation Rail (240px expanded / 72px collapsed) */}
+      <aside
+        aria-label="Primary navigation"
+        className={cn(
+          'hidden shrink-0 flex-col justify-between border-r border-sf-line bg-sf-card p-3 transition-[width] duration-200 md:flex',
+          railCollapsed ? 'w-[72px]' : 'w-60',
         )}
-      </main>
+      >
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <AppLogo className="size-8 shrink-0 rounded-lg object-contain" alt="" />
+              {!railCollapsed ? (
+                <span className="truncate text-base font-semibold tracking-tight text-sf-text">
+                  SnapFind
+                </span>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => setRailCollapsed((prev) => !prev)}
+              aria-label={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-sf-muted hover:bg-sf-card-hover hover:text-sf-text"
+            >
+              <ChevronLeftIcon
+                className={cn('size-4 transition-transform', railCollapsed && 'rotate-180')}
+              />
+            </button>
+          </div>
 
-      <footer className="mx-auto w-full max-w-7xl px-4 pb-4">
-        <OcrQueuePanel
-          progress={ocr.progress}
-          queue={ocr.queue}
-          onStart={() => void ocr.start()}
-          onPause={() => void ocr.pause()}
-          onResume={() => void ocr.resume()}
-          onRetryFailed={() => void ocr.retryFailed()}
-          failures={ocr.failures}
-          onCopyDiagnostics={() => void copyOcrDiagnostics()}
-        />
-      </footer>
+          <nav className="space-y-1">
+            {(
+              [
+                ['library', 'Library', <GridIcon key="grid" className="size-[18px]" />],
+                ['search', 'Search', <SearchIcon key="search" className="size-[18px]" />],
+                ['groups', 'Groups & People', <UsersIcon key="users" className="size-[18px]" />],
+                ['settings', 'Settings', <GearIcon key="gear" className="size-[18px]" />],
+              ] as const
+            ).map(([key, label, icon]) => {
+              const active = activeNav === key && !showShare && !showQr;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => goNav(key)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors',
+                    railCollapsed && 'justify-center px-0',
+                    active
+                      ? 'bg-sf-accent-soft text-sf-accent'
+                      : 'text-sf-secondary hover:bg-sf-card-hover hover:text-sf-text',
+                  )}
+                >
+                  <span className="shrink-0">{icon}</span>
+                  {!railCollapsed ? <span className="truncate">{label}</span> : null}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setShowImportSheet(true)}
+              className={cn(
+                'flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-sm font-medium text-sf-secondary transition-colors hover:bg-sf-card-hover hover:text-sf-text',
+                railCollapsed && 'justify-center px-0',
+              )}
+            >
+              <PlusIcon className="size-[18px] shrink-0 text-sf-accent" />
+              {!railCollapsed ? <span className="truncate">Import &amp; Capture</span> : null}
+            </button>
+          </nav>
+        </div>
+
+        {/* Quick Storage / Index Status Footer */}
+        <div className="space-y-2">
+          <div className="rounded-xl border border-sf-line bg-sf-elevated p-3">
+            {railCollapsed ? (
+              <div
+                className="flex justify-center"
+                title={`${indexedCount} / ${totalCount} indexed`}
+              >
+                <ShieldIcon className="size-4 text-sf-positive" />
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-sf-text">Local Index Ready</span>
+                  <span className="size-2 rounded-full bg-sf-positive" />
+                </div>
+                <p className="mt-0.5 font-mono text-[11px] text-sf-muted">
+                  {totalCount.toLocaleString()} photos · {indexedCount.toLocaleString()} OCR
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* [01] Brand Lockup & App Header */}
+        <header className="border-b border-sf-line bg-sf-canvas pt-[env(safe-area-inset-top)]">
+          <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex items-center gap-2 md:hidden">
+                <AppLogo className="size-7 shrink-0 rounded-lg object-contain" alt="" />
+                <span className="truncate text-base font-semibold text-sf-text">SnapFind</span>
+              </div>
+              <h1 className="hidden text-base font-semibold text-sf-text md:block">
+                {activeNav === 'settings'
+                  ? 'Settings'
+                  : activeNav === 'groups'
+                    ? 'Groups & People'
+                    : activeNav === 'search'
+                      ? 'Search Library'
+                      : 'Photo Library'}
+              </h1>
+              {stats ? (
+                <span className="rounded-full border border-sf-line bg-sf-card px-2.5 py-0.5 font-mono text-[11px] text-sf-secondary">
+                  {stats.ocrDone.toLocaleString()} indexed
+                </span>
+              ) : null}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void toggleTheme()}
+                aria-label={themeTarget}
+                title={themeTarget}
+                className="flex size-10 items-center justify-center rounded-[10px] border border-sf-line bg-sf-card text-sf-secondary hover:bg-sf-card-hover hover:text-sf-text"
+              >
+                {resolved === 'dark' ? (
+                  <SunIcon className="size-4" />
+                ) : (
+                  <MoonIcon className="size-4" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowImportSheet(true)}
+                aria-label="Import or Capture"
+                className="inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-sf-accent px-3.5 text-xs font-medium text-sf-on-accent hover:bg-sf-accent-strong"
+              >
+                <PlusIcon className="size-4" />
+                <span className="hidden sm:inline">Import</span>
+              </button>
+            </div>
+          </div>
+
+          {activeNav !== 'settings' && activeNav !== 'groups' && !showShare && !showQr ? (
+            <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 pb-3">
+              <SearchBar
+                ref={searchInputRef}
+                value={search.query}
+                onChange={search.setQuery}
+                onSearchNow={() => void search.searchNow()}
+                onClear={search.clear}
+                recent={search.recent}
+                onSelectRecent={(query) => search.setQuery(query)}
+                onRemoveRecent={search.removeRecent}
+                onClearRecent={search.clearRecent}
+                mode={search.mode}
+                onChangeMode={search.setMode}
+                loading={search.loading}
+                onSearchWithImage={() => void chooseImageForSearch()}
+              >
+                <SearchFiltersPanel
+                  filters={search.filters}
+                  folders={folders}
+                  onChange={search.setFilter}
+                />
+              </SearchBar>
+            </div>
+          ) : null}
+        </header>
+
+        {/* Scrollable Workspace */}
+        <main className="mx-auto w-full max-w-7xl flex-1 overflow-auto px-4 py-4 pb-24 md:pb-6">
+          <ImportStatus
+            progress={importProgress}
+            report={lastReport}
+            onDismissReport={clearImportReport}
+          />
+          {libraryError ? (
+            <div
+              role="alert"
+              className="mb-3 rounded-xl border border-sf-danger/45 bg-sf-danger/14 p-3 text-sm text-sf-danger"
+            >
+              {libraryError}
+            </div>
+          ) : null}
+
+          {activeNav === 'settings' ? (
+            <InAppSettingsView
+              key={settingsSection}
+              initialSection={settingsSection}
+              gridCompact={gridCompact}
+              onChangeGridCompact={setGridCompact}
+              onImportFolder={() => void chooseFolder()}
+              ocr={ocr}
+            />
+          ) : showShare ? (
+            <SharePage initialPaths={sharePaths} />
+          ) : showQr ? (
+            <QrSharingView />
+          ) : activeNav === 'groups' ? (
+            <div className="space-y-4">
+              {/* 2.9 Groups & People Segmented Switcher */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex rounded-xl border border-sf-line bg-sf-card p-1">
+                  <button
+                    type="button"
+                    onClick={() => setGroupsSubTab('groups')}
+                    className={cn(
+                      'rounded-lg px-4 py-1.5 text-xs font-medium transition-colors',
+                      groupsSubTab === 'groups'
+                        ? 'bg-sf-accent text-sf-on-accent'
+                        : 'text-sf-secondary hover:text-sf-text',
+                    )}
+                  >
+                    Smart Groups
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGroupsSubTab('people')}
+                    className={cn(
+                      'rounded-lg px-4 py-1.5 text-xs font-medium transition-colors',
+                      groupsSubTab === 'people'
+                        ? 'bg-sf-accent text-sf-on-accent'
+                        : 'text-sf-secondary hover:text-sf-text',
+                    )}
+                  >
+                    People
+                  </button>
+                </div>
+              </div>
+              {groupsSubTab === 'groups' ? (
+                <GroupsPanel
+                  refreshToken={stats?.totalImages ?? 0}
+                  onOpenImage={(image) => void setSelected(image)}
+                />
+              ) : (
+                <FacesView
+                  refreshToken={stats?.totalImages ?? 0}
+                  onOpenImage={(image) => void setSelected(image)}
+                />
+              )}
+            </div>
+          ) : visualActive ? (
+            <VisualResults
+              queryLabel={search.visual.queryLabel}
+              matches={search.visual.matches}
+              loading={search.visual.loading}
+              error={search.visual.error}
+              searched={search.visual.searched}
+              unindexed={search.visual.unindexed}
+              onSelect={(image) => void setSelected(image)}
+              onClear={search.clearVisual}
+              onPickAnother={() => void chooseImageForSearch()}
+              onCopyFolders={() =>
+                openGroupCopy(search.visual.matches.map((match) => match.imageId))
+              }
+              onConfigureAi={() => {
+                search.clearVisual();
+                setSettingsSection('ai');
+                setActiveNav('settings');
+              }}
+            />
+          ) : searchActive ? (
+            <SearchResults
+              query={search.query}
+              results={search.results}
+              loading={search.loading}
+              error={search.error}
+              searched={search.searched}
+              hasMore={search.nextCursor !== null}
+              semantic={search.semantic}
+              reranked={search.reranked}
+              onLoadMore={() => void search.loadMore()}
+              onSelect={openSearchResult}
+            />
+          ) : items.length === 0 && !loading ? (
+            <EmptyLibrary onImportFolder={() => void chooseFolder()} importing={importing} />
+          ) : (
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-sm font-semibold text-sf-text">{t('library.allPhotos')}</h2>
+                <span className="font-mono text-xs text-sf-muted">
+                  {t('library.photoCount', { count: stats?.totalImages ?? items.length })}
+                </span>
+              </div>
+              <PhotoSelectionBar
+                count={selectedIds.size}
+                available={items.length}
+                onCopy={() => openCopyDialog([...selectedIds])}
+                onShare={shareSelected}
+                onSelectAll={selectAll}
+                onClear={clearSelection}
+              />
+              <ImageGrid
+                images={items}
+                loading={loading}
+                onOpen={openImage}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleSelect}
+                hasMore={hasMore}
+                loadingMore={loadingMore}
+                onLoadMore={loadMoreImages}
+                compact={gridCompact}
+              />
+            </div>
+          )}
+
+          {/* [14] Live OCR Queue Status Pill (auto-hides when 0 pending/running) */}
+          {activeNav !== 'settings' ? (
+            <div className="mt-4">
+              <OcrQueuePanel
+                progress={ocr.progress}
+                queue={ocr.queue}
+                onStart={() => void ocr.start()}
+                onPause={() => void ocr.pause()}
+                onResume={() => void ocr.resume()}
+                onRetryFailed={() => void ocr.retryFailed()}
+                failures={ocr.failures}
+                onCopyDiagnostics={() => void copyOcrDiagnostics()}
+              />
+            </div>
+          ) : null}
+        </main>
+
+        {/* [11] Mobile 5-tab Bottom Navigation Bar with Safe Area */}
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-sf-line bg-sf-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
+        >
+          <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center px-2">
+            {(
+              [
+                ['library', 'Library', <GridIcon key="g" className="size-5" />],
+                ['search', 'Search', <SearchIcon key="s" className="size-5" />],
+              ] as const
+            ).map(([key, label, icon]) => {
+              const active = activeNav === key && !showShare && !showQr;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => goNav(key)}
+                  className={cn(
+                    'flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-medium',
+                    active ? 'text-sf-accent' : 'text-sf-muted',
+                  )}
+                >
+                  {icon}
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+
+            <div className="flex items-center justify-center">
+              <button
+                type="button"
+                onClick={() => setShowImportSheet(true)}
+                aria-label="Import or Smart Capture"
+                className="flex size-12 items-center justify-center rounded-2xl bg-sf-accent text-sf-on-accent shadow-md"
+              >
+                <PlusIcon className="size-6" />
+              </button>
+            </div>
+
+            {(
+              [
+                ['groups', 'Groups', <UsersIcon key="u" className="size-5" />],
+                ['settings', 'Settings', <GearIcon key="c" className="size-5" />],
+              ] as const
+            ).map(([key, label, icon]) => {
+              const active = activeNav === key && !showShare && !showQr;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => goNav(key)}
+                  className={cn(
+                    'flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-medium',
+                    active ? 'text-sf-accent' : 'text-sf-muted',
+                  )}
+                >
+                  {icon}
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
+
+      {/* [13] Import & Capture Bottom Sheet (Mobile) / Modal (Desktop) */}
+      {showImportSheet ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 md:items-center md:p-4"
+          onClick={() => setShowImportSheet(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Import and capture actions"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-3 rounded-t-2xl border border-sf-line bg-sf-elevated p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl md:rounded-2xl"
+          >
+            <div className="mx-auto h-1 w-9 rounded-full bg-sf-muted/40 md:hidden" />
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-sf-text">Import &amp; Capture</h2>
+              <button
+                type="button"
+                onClick={() => setShowImportSheet(false)}
+                className="rounded-lg px-2 py-1 text-sm text-sf-muted hover:text-sf-text"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="grid gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowImportSheet(false);
+                  void chooseFolder();
+                }}
+                className="flex min-h-12 items-center gap-3 rounded-xl border border-sf-line bg-sf-card px-4 py-3 text-left text-sm font-medium text-sf-text hover:bg-sf-card-hover"
+              >
+                <FolderIcon className="size-5 text-sf-accent" />
+                <span>Import Folder</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowImportSheet(false);
+                  void choosePhotos();
+                }}
+                className="flex min-h-12 items-center gap-3 rounded-xl border border-sf-line bg-sf-card px-4 py-3 text-left text-sm font-medium text-sf-text hover:bg-sf-card-hover"
+              >
+                <FolderPlusIcon className="size-5 text-sf-accent" />
+                <span>Add Individual Photos</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowImportSheet(false);
+                  void capture.captureNow().catch(() => undefined);
+                }}
+                className="flex min-h-12 items-center gap-3 rounded-xl border border-sf-line bg-sf-card px-4 py-3 text-left text-sm font-medium text-sf-text hover:bg-sf-card-hover"
+              >
+                <CameraIcon className="size-5 text-sf-accent" />
+                <span>Smart Screen Capture</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowImportSheet(false);
+                  setShowQr(true);
+                }}
+                className="flex min-h-12 items-center gap-3 rounded-xl border border-sf-line bg-sf-card px-4 py-3 text-left text-sm font-medium text-sf-text hover:bg-sf-card-hover"
+              >
+                <QrIcon className="size-5 text-sf-accent" />
+                <span>QR Transfer</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowImportSheet(false);
+                  void shareFolder();
+                }}
+                className="flex min-h-12 items-center gap-3 rounded-xl border border-sf-line bg-sf-card px-4 py-3 text-left text-sm font-medium text-sf-text hover:bg-sf-card-hover"
+              >
+                <FolderOpenIcon className="size-5 text-sf-accent" />
+                <span>Share a Folder</span>
+              </button>
+              {isAndroid() ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowImportSheet(false);
+                    setShowAndroidFolders(true);
+                  }}
+                  className="flex min-h-12 items-center gap-3 rounded-xl border border-sf-line bg-sf-card px-4 py-3 text-left text-sm font-medium text-sf-text hover:bg-sf-card-hover"
+                >
+                  <ShareIcon className="size-5 text-sf-accent" />
+                  <span>Manage Imported Android Folders</span>
+                </button>
+              ) : (
+                <div className="pt-1">
+                  <OpenExternalBrowserButton />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <ImageDetail
         image={selected}
         onClose={() => setSelected(null)}
         onFindSimilar={(image) => {
           setSelected(null);
-          setShowGroups(false);
+          setActiveNav('library');
           void findSimilar(image.id);
         }}
         faceSearchEnabled={faceSearchEnabled}
         onSearchFace={(faceId) => {
-          // "Show me every photo of this face": leave the dialog and switch to
-          // the People view with the matches already loaded.
           setSelected(null);
-          setShowGroups(false);
-          setShowFaces(true);
+          setGroupsSubTab('people');
+          setActiveNav('groups');
           void searchByFaceId(faceId);
         }}
         onDeleted={() => {
-          // ImageDetail performs the delete; refresh the stats and the
-          // folder list (no double delete here).
           void getStats()
             .then(setStats)
             .catch(() => undefined);
@@ -764,24 +963,11 @@ export default function App() {
           onChanged={() => void refresh()}
         />
       ) : null}
-      {/* "Photos on this PC" is a desktop-only concept (local drives); the
-          Android library has the SAF folder import instead. */}
       {!isAndroid() ? (
         <ExternalBrowser
           onUseDriveForCopy={(path) => {
-            // Same promise as the drive panel's "Use for copy": the photos ticked
-            // in the library are copied to this drive.
             closeExternalBrowser();
             if (selectedIds.size > 0) openCopyDialog([...selectedIds], path);
-          }}
-        />
-      ) : null}
-      {showAndroidFolders ? (
-        <AndroidFoldersSheet
-          onClose={() => setShowAndroidFolders(false)}
-          onChanged={() => {
-            void refresh();
-            void refreshStats();
           }}
         />
       ) : null}

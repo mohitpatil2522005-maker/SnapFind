@@ -1,18 +1,20 @@
-//! Launch sign-in / sign-up screen.
+//! Launch sign-in / sign-up screen aligned with Flow 1 (Screens 1.1–1.4).
 //!
-//! The screen is deliberately self-contained: it reads and writes only the
-//! `AuthProvider` state machine, so the same surface works in the library
-//! window and in the settings webview. Every failure is a stable code from
-//! `AuthProvider` and every string comes from the typed catalogs.
-//!
-//! Local-first promise: **Use SnapFind without an account** is always visible.
-//! A build without Supabase credentials shows the "not configured" panel
-//! instead of a form that can never succeed (docs/first-run-auth-and-model-setup-plan.md D3).
+//! Reads and writes only the `AuthProvider` state machine, preserving
+//! local-only mode as a first-class path and clear inline validation banners.
 
 import { useEffect, useState, type FormEvent } from 'react';
 
 import { useI18n, type MessageKey } from '@/lib/i18n';
-import { AppLogo, CheckIcon, LockIcon, UserIcon } from '@/components/ui/icons';
+import {
+  AppLogo,
+  CheckIcon,
+  EyeIcon,
+  EyeOffIcon,
+  LockIcon,
+  ShieldIcon,
+  UserIcon,
+} from '@/components/ui/icons';
 import { useAuth, isValidEmail, type AuthErrorCode } from './AuthProvider';
 
 const ERROR_KEYS: Record<AuthErrorCode, MessageKey> = {
@@ -29,23 +31,21 @@ const ERROR_KEYS: Record<AuthErrorCode, MessageKey> = {
 const RESEND_COOLDOWN_SECONDS = 30;
 
 const FIELD_CLASS =
-  'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 ' +
-  'placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 ' +
-  'focus-visible:outline-indigo-500 disabled:bg-slate-100 dark:border-slate-700 ' +
-  'dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:disabled:bg-slate-800';
+  'h-12 w-full rounded-[10px] border border-sf-line bg-sf-field px-3.5 text-sm text-sf-text ' +
+  'placeholder:text-sf-muted focus-visible:border-sf-focus focus-visible:outline-2 ' +
+  'focus-visible:outline-offset-0 focus-visible:outline-sf-focus disabled:bg-sf-disabled';
 
 const PRIMARY_BUTTON =
-  'inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 ' +
-  'text-sm font-semibold text-white transition-colors hover:bg-indigo-500 ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 ' +
-  'disabled:cursor-not-allowed disabled:bg-indigo-300 dark:disabled:bg-indigo-900';
+  'inline-flex h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-sf-accent px-5 ' +
+  'text-sm font-semibold text-sf-on-accent transition-colors hover:bg-sf-accent-strong ' +
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-focus ' +
+  'disabled:cursor-not-allowed disabled:opacity-50';
 
 const SECONDARY_BUTTON =
-  'inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 ' +
-  'bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 ' +
-  'disabled:cursor-not-allowed disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-900 ' +
-  'dark:text-slate-200 dark:hover:bg-slate-800';
+  'inline-flex h-12 w-full items-center justify-center gap-2 rounded-[10px] border border-sf-line ' +
+  'bg-sf-card px-5 text-sm font-medium text-sf-text transition-colors hover:bg-sf-card-hover ' +
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-focus ' +
+  'disabled:cursor-not-allowed disabled:text-sf-disabled-text';
 
 export function AuthScreen() {
   const { t } = useI18n();
@@ -53,6 +53,7 @@ export function AuthScreen() {
   const [mode, setMode] = useState<'sign_in' | 'sign_up'>('sign_in');
   const [email, setEmail] = useState(auth.email ?? '');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState<AuthErrorCode | null>(null);
   const [cooldown, setCooldown] = useState(0);
 
@@ -105,19 +106,19 @@ export function AuthScreen() {
   };
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-slate-50 px-4 py-10 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="flex min-h-full items-center justify-center bg-sf-canvas px-4 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))] text-sf-text">
       <div className="w-full max-w-md">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <AppLogo className="size-14 rounded-2xl object-contain" />
+          <div className="flex size-14 items-center justify-center rounded-2xl border border-sf-line bg-sf-card shadow-sm">
+            <AppLogo className="size-10 rounded-xl object-contain" />
+          </div>
           <div className="space-y-1">
-            <h1 className="text-2xl font-bold tracking-tight">{t('auth.title')}</h1>
-            <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              {t('auth.subtitle')}
-            </p>
+            <h1 className="text-2xl font-bold tracking-tight text-sf-text">{t('auth.title')}</h1>
+            <p className="text-sm leading-relaxed text-sf-muted">{t('auth.subtitle')}</p>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-2xl border border-sf-line bg-sf-card p-6 shadow-sm">
           {auth.configMissing ? (
             <ConfigMissingPanel />
           ) : auth.status === 'verify_email' ? (
@@ -132,7 +133,7 @@ export function AuthScreen() {
             />
           ) : (
             <>
-              <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+              <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl border border-sf-line bg-sf-canvas p-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -142,8 +143,8 @@ export function AuthScreen() {
                   }}
                   className={
                     mode === 'sign_in'
-                      ? 'rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                      : 'rounded-lg px-3 py-2 text-sm font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                      ? 'min-h-10 rounded-lg bg-sf-accent px-3 py-2 text-sm font-medium text-sf-on-accent shadow-xs'
+                      : 'min-h-10 rounded-lg px-3 py-2 text-sm font-medium text-sf-muted hover:text-sf-text'
                   }
                   aria-pressed={mode === 'sign_in'}
                 >
@@ -158,8 +159,8 @@ export function AuthScreen() {
                   }}
                   className={
                     mode === 'sign_up'
-                      ? 'rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                      : 'rounded-lg px-3 py-2 text-sm font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                      ? 'min-h-10 rounded-lg bg-sf-accent px-3 py-2 text-sm font-medium text-sf-on-accent shadow-xs'
+                      : 'min-h-10 rounded-lg px-3 py-2 text-sm font-medium text-sf-muted hover:text-sf-text'
                   }
                   aria-pressed={mode === 'sign_up'}
                 >
@@ -169,14 +170,17 @@ export function AuthScreen() {
 
               <form className="space-y-4" onSubmit={(event) => void submit(event)} noValidate>
                 <label className="block space-y-1.5">
-                  <span className="text-sm font-medium">{t('auth.email')}</span>
+                  <span className="block text-xs font-medium text-sf-secondary">
+                    {t('auth.email')}
+                  </span>
                   <span className="relative block">
-                    <UserIcon className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-slate-400" />
+                    <UserIcon className="pointer-events-none absolute inset-y-0 start-3.5 my-auto size-4 text-sf-muted" />
                     <input
                       type="email"
                       autoComplete="email"
                       inputMode="email"
                       spellCheck={false}
+                      placeholder="you@example.com"
                       value={email}
                       onChange={(event) => {
                         setEmail(event.target.value);
@@ -189,32 +193,49 @@ export function AuthScreen() {
                 </label>
 
                 <label className="block space-y-1.5">
-                  <span className="text-sm font-medium">{t('auth.password')}</span>
+                  <span className="block text-xs font-medium text-sf-secondary">
+                    {t('auth.password')}
+                  </span>
                   <span className="relative block">
-                    <LockIcon className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-slate-400" />
+                    <LockIcon className="pointer-events-none absolute inset-y-0 start-3.5 my-auto size-4 text-sf-muted" />
                     <input
-                      type="password"
+                      type={showPassword ? 'text' : 'password'}
                       autoComplete={mode === 'sign_up' ? 'new-password' : 'current-password'}
+                      placeholder="Enter your password"
                       value={password}
                       onChange={(event) => {
                         setPassword(event.target.value);
                         setLocalError(null);
                       }}
                       disabled={auth.busy}
-                      className={`${FIELD_CLASS} ps-10`}
+                      className={`${FIELD_CLASS} ps-10 pe-12`}
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute inset-y-0 end-1 my-auto flex size-10 items-center justify-center rounded-lg text-sf-muted hover:text-sf-text focus-visible:outline-2 focus-visible:outline-sf-focus"
+                    >
+                      {showPassword ? (
+                        <EyeOffIcon className="size-4" />
+                      ) : (
+                        <EyeIcon className="size-4" />
+                      )}
+                    </button>
                   </span>
                   {mode === 'sign_up' ? (
-                    <span className="block text-xs text-slate-500 dark:text-slate-400">
-                      {t('auth.passwordHint')}
-                    </span>
+                    <span className="block text-xs text-sf-muted">{t('auth.passwordHint')}</span>
                   ) : null}
                 </label>
 
                 {errorText ? (
-                  <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
-                    {errorText}
-                  </p>
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2.5 rounded-xl border border-sf-danger/45 bg-sf-danger/14 px-3.5 py-2.5 text-sm text-sf-danger"
+                  >
+                    <ShieldIcon className="mt-0.5 size-4 shrink-0" />
+                    <span>{errorText}</span>
+                  </div>
                 ) : null}
 
                 <button
@@ -231,12 +252,17 @@ export function AuthScreen() {
                 </button>
               </form>
 
+              <div className="mt-4 flex items-center gap-2 rounded-xl border border-sf-line bg-sf-elevated/60 px-3 py-2 text-xs text-sf-muted">
+                <ShieldIcon className="size-4 shrink-0 text-sf-positive" />
+                <span>Your photos &amp; OCR index stay encrypted on your device.</span>
+              </div>
+
               <div className="my-5 flex items-center gap-3">
-                <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-                <span className="text-xs uppercase tracking-wider text-slate-400">
+                <span className="h-px flex-1 bg-sf-line" />
+                <span className="text-[11px] font-medium uppercase tracking-wider text-sf-muted">
                   {t('auth.localBadge')}
                 </span>
-                <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+                <span className="h-px flex-1 bg-sf-line" />
               </div>
 
               <button
@@ -247,13 +273,11 @@ export function AuthScreen() {
               >
                 {t('auth.localOnly')}
               </button>
-              <p className="mt-3 text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="mt-3 text-center text-xs leading-relaxed text-sf-muted">
                 {t('auth.localOnlyHint')}
               </p>
               {auth.error === 'network' ? (
-                <p className="mt-2 text-center text-xs text-slate-500 dark:text-slate-400">
-                  {t('auth.offlineHint')}
-                </p>
+                <p className="mt-2 text-center text-xs text-sf-muted">{t('auth.offlineHint')}</p>
               ) : null}
             </>
           )}
@@ -268,9 +292,9 @@ function ConfigMissingPanel() {
   const auth = useAuth();
   return (
     <div className="space-y-4">
-      <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-        <p className="font-medium">{t('auth.configMissingTitle')}</p>
-        <p className="mt-1 leading-relaxed">{t('auth.configMissingDesc')}</p>
+      <div className="rounded-xl border border-sf-warning/40 bg-sf-warning/14 p-3.5 text-sm text-sf-warning">
+        <p className="font-medium text-sf-text">{t('auth.configMissingTitle')}</p>
+        <p className="mt-1 leading-relaxed text-sf-secondary">{t('auth.configMissingDesc')}</p>
       </div>
       <button
         type="button"
@@ -280,9 +304,7 @@ function ConfigMissingPanel() {
       >
         {t('auth.localOnly')}
       </button>
-      <p className="text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-        {t('auth.localOnlyHint')}
-      </p>
+      <p className="text-center text-xs leading-relaxed text-sf-muted">{t('auth.localOnlyHint')}</p>
     </div>
   );
 }
@@ -309,24 +331,22 @@ function VerifyPanel({
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 rounded-full bg-indigo-100 p-2 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+        <span className="mt-0.5 rounded-full bg-sf-accent-soft p-2 text-sf-accent">
           <CheckIcon className="size-4" />
         </span>
         <div className="space-y-1">
-          <h2 className="text-base font-semibold">{t('auth.verifyTitle')}</h2>
-          <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-            {t('auth.verifyDesc', { email })}
-          </p>
+          <h2 className="text-base font-semibold text-sf-text">{t('auth.verifyTitle')}</h2>
+          <p className="text-sm leading-relaxed text-sf-muted">{t('auth.verifyDesc', { email })}</p>
         </div>
       </div>
 
       {notice === 'resent' ? (
-        <p role="status" className="text-sm text-emerald-600 dark:text-emerald-400">
+        <p role="status" className="text-sm text-sf-positive">
           {t('auth.resent')}
         </p>
       ) : null}
       {notice === 'still_unconfirmed' ? (
-        <p role="status" className="text-sm text-amber-600 dark:text-amber-400">
+        <p role="status" className="text-sm text-sf-warning">
           {t('auth.stillUnconfirmed')}
         </p>
       ) : null}
@@ -350,7 +370,7 @@ function VerifyPanel({
         type="button"
         onClick={() => void auth.continueLocally()}
         disabled={busy}
-        className="w-full text-center text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+        className="w-full text-center text-xs font-medium text-sf-muted hover:text-sf-text"
       >
         {t('auth.localOnly')}
       </button>
@@ -358,7 +378,7 @@ function VerifyPanel({
         type="button"
         onClick={onBack}
         disabled={busy}
-        className="w-full text-center text-sm font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+        className="w-full text-center text-sm font-medium text-sf-muted hover:text-sf-text"
       >
         {t('auth.backToSignIn')}
       </button>

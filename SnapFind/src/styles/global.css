@@ -6,64 +6,101 @@
    and forced light cannot override a dark OS preference. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Section 1 Design Tokens (Light default, .dark override) — synced with the
-   SnapFind Figma design system. */
+/* Section 1 Design Tokens (Light default, .dark override, and .sf-settings-surface
+   tokens) — synced with the SnapFind cross-platform design system. */
 :root {
-  --sf-canvas: #f6f7fb;
+  --sf-canvas: #f8fafc;
   --sf-surface-1: #ffffff;
-  --sf-surface-2: #eef1f8;
-  --sf-hover: #e4e8f2;
-  --sf-border: #dfe4ee;
-  --sf-border-focus: #6366f1;
-  --sf-text: #111827;
-  --sf-text-secondary: #4b5563;
-  --sf-muted: #5b6578;
-  --sf-accent: #5b5ef4;
-  --sf-accent-hover: #4a4de0;
-  --sf-accent-soft: rgb(91 94 244 / 0.14);
+  --sf-surface-2: #f1f5f9;
+  --sf-hover: #f1f5f9;
+  --sf-border: #e2e8f0;
+  --sf-border-focus: #4f46e5;
+  --sf-text: #0f172a;
+  --sf-text-secondary: #475569;
+  --sf-muted: #64748b;
+  --sf-accent: #4f46e5;
+  --sf-accent-hover: #4338ca;
+  --sf-accent-soft: rgb(79 70 229 / 0.12);
   --sf-on-accent: #ffffff;
-  --sf-field: #eef1f8;
-  --sf-button: #eef1f8;
-  --sf-button-hover: #e4e8f2;
-  --sf-disabled: #e4e8f2;
-  --sf-disabled-text: #6b7280;
-  --sf-positive: #10b981;
-  --sf-warning: #f59e0b;
-  --sf-danger: #ef4444;
-  --sf-info: #3b82f6;
+  --sf-field: #ffffff;
+  --sf-button: #f1f5f9;
+  --sf-button-hover: #e2e8f0;
+  --sf-disabled: #e2e8f0;
+  --sf-disabled-text: #64748b;
+  --sf-positive: #16a34a;
+  --sf-warning: #d97706;
+  --sf-danger: #dc2626;
+  --sf-on-danger: #ffffff;
+  --sf-info: #2563eb;
+  --sf-badge-local-bg: #d6f3e0;
+  --sf-badge-local-text: #134e2a;
+  --sf-badge-optional-bg: #f5e6c4;
+  --sf-badge-optional-text: #5c4312;
 }
 
 .dark {
-  --sf-canvas: #090b10;
-  --sf-surface-1: #121622;
-  --sf-surface-2: #1a2032;
-  --sf-hover: #222940;
-  --sf-border: #1f2638;
+  --sf-canvas: #0f111a;
+  --sf-surface-1: #1a1d29;
+  --sf-surface-2: #222636;
+  --sf-hover: #272c3f;
+  --sf-border: #2a2f42;
   --sf-border-focus: #6366f1;
-  --sf-text: #f5f5f7;
-  --sf-text-secondary: #9ca3af;
-  --sf-muted: #939cb3;
-  --sf-accent: #5b5ef4;
-  --sf-accent-hover: #4a4de0;
-  --sf-accent-soft: rgb(91 94 244 / 0.14);
+  --sf-text: #f3f4f6;
+  --sf-text-secondary: #cbd5e1;
+  --sf-muted: #9ca3af;
+  --sf-accent: #6366f1;
+  --sf-accent-hover: #5b61f6;
+  --sf-accent-soft: rgb(99 102 241 / 0.16);
   --sf-on-accent: #ffffff;
-  --sf-field: #090b10;
-  --sf-button: #1a2032;
-  --sf-button-hover: #222940;
-  --sf-disabled: #1a2032;
+  --sf-field: #141722;
+  --sf-button: #222636;
+  --sf-button-hover: #2c3147;
+  --sf-disabled: #1e2230;
   --sf-disabled-text: #6b7280;
-  --sf-positive: #10b981;
+  --sf-positive: #4ade80;
   --sf-warning: #f59e0b;
-  --sf-danger: #ef4444;
-  --sf-info: #3b82f6;
+  --sf-danger: #f28b82;
+  --sf-on-danger: #3f1311;
+  --sf-info: #78b3f2;
+}
+
+.sf-settings-surface {
+  --sf-accent: #2563eb;
+  --sf-accent-hover: #1d4ed8;
+  --sf-accent-soft: rgb(37 99 235 / 0.12);
+  --sf-border-focus: #2563eb;
+}
+
+.dark .sf-settings-surface {
+  --sf-canvas: #181818;
+  --sf-surface-1: #242424;
+  --sf-surface-2: #2c2c2c;
+  --sf-hover: #2c2c2c;
+  --sf-border: #333333;
+  --sf-border-focus: #78b3f2;
+  --sf-text: #f3f4f6;
+  --sf-text-secondary: #d1d5db;
+  --sf-muted: #9ca3af;
+  --sf-accent: #78b3f2;
+  --sf-accent-hover: #5ea3ec;
+  --sf-accent-soft: rgb(120 179 242 / 0.16);
+  --sf-on-accent: #0f172a;
+  --sf-field: #1b1b1b;
+  --sf-button: #2c2c2c;
+  --sf-button-hover: #383838;
+  --sf-disabled: #262626;
+  --sf-disabled-text: #6b7280;
+  --sf-positive: #4ade80;
+  --sf-danger: #f28b82;
+  --sf-on-danger: #3f1311;
 }
 
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', 'Segoe UI Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-slate-50: #f6f7fb;
-  --color-slate-950: #090b10;
+  --color-slate-50: #f8fafc;
+  --color-slate-950: #0f111a;
 
   --color-sf-canvas: var(--sf-canvas);
   --color-sf-card: var(--sf-surface-1);
@@ -86,7 +123,12 @@
   --color-sf-disabled: var(--sf-disabled);
   --color-sf-disabled-text: var(--sf-disabled-text);
   --color-sf-danger: var(--sf-danger);
+  --color-sf-on-danger: var(--sf-on-danger);
   --color-sf-info: var(--sf-info);
+  --color-sf-badge-local-bg: var(--sf-badge-local-bg);
+  --color-sf-badge-local-text: var(--sf-badge-local-text);
+  --color-sf-badge-optional-bg: var(--sf-badge-optional-bg);
+  --color-sf-badge-optional-text: var(--sf-badge-optional-text);
 }
 
 @layer components {

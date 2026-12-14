@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils/cn';
-import { AppLogo, ChevronRightIcon } from '@/components/ui/icons';
+import { AppLogo, ChevronLeftIcon, ChevronRightIcon } from '@/components/ui/icons';
 
 export interface SettingsWindowShellProps {
   title: ReactNode;
@@ -24,7 +24,12 @@ export function SettingsSectionHeading({
   className?: string;
 }) {
   return (
-    <h2 className={cn('mb-3 mt-10 text-[15px] font-semibold text-sf-text', className)}>
+    <h2
+      className={cn(
+        'mb-3 mt-8 text-[11px] font-semibold uppercase tracking-[0.08em] text-sf-muted sm:text-xs',
+        className,
+      )}
+    >
       {children}
     </h2>
   );
@@ -38,16 +43,18 @@ export function SettingsWindowShell({
 }: SettingsWindowShellProps) {
   const { t } = useI18n();
   return (
-    <div className="min-h-screen bg-sf-canvas text-sf-text antialiased">
-      <header className="flex items-center gap-3 px-10 pt-7">
-        <AppLogo />
-        <span className="text-[17px] font-medium">{t('app.title')}</span>
+    <div className="sf-settings-surface min-h-screen bg-sf-canvas text-sf-text antialiased">
+      <header className="mx-auto flex w-full max-w-[960px] items-center gap-3 px-4 pt-5 md:px-8 md:pt-7 lg:px-10">
+        <AppLogo className="size-10 shrink-0 rounded-xl" />
+        <span className="text-[18px] font-semibold tracking-tight text-sf-text">
+          {t('app.title')}
+        </span>
         {onBack ? (
           <button
             type="button"
             onClick={onBack}
             className={cn(
-              'ms-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-sf-muted',
+              'ms-auto hidden min-h-10 items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-sf-muted md:inline-flex',
               'hover:bg-sf-card hover:text-sf-text',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent',
             )}
@@ -58,10 +65,29 @@ export function SettingsWindowShell({
         ) : null}
       </header>
 
-      <main className="mx-auto w-full max-w-[1120px] px-10 pb-16">
-        <h1 className="mt-8 text-[32px] font-bold leading-tight">{title}</h1>
+      <main className="mx-auto w-full max-w-[960px] px-4 pb-16 md:px-8 lg:px-10">
+        <div className="mt-6 flex items-center gap-2.5 md:mt-8">
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label={t('nav.backToHub')}
+              className={cn(
+                'flex size-11 shrink-0 items-center justify-center rounded-xl border border-sf-line bg-sf-card text-sf-text md:hidden',
+                'hover:bg-sf-card-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent',
+              )}
+            >
+              <ChevronLeftIcon className="size-5 rtl:rotate-180" />
+            </button>
+          ) : null}
+          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-sf-text md:text-[32px]">
+            {title}
+          </h1>
+        </div>
         {subtitle ? (
-          <p className="mt-2 max-w-[72ch] text-[15px] leading-relaxed text-sf-muted">{subtitle}</p>
+          <p className="mt-2 max-w-[72ch] text-[13px] leading-[1.45] text-sf-muted md:text-[14px]">
+            {subtitle}
+          </p>
         ) : null}
         {children}
       </main>

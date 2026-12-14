@@ -11,11 +11,11 @@ const VARIANTS: Record<Variant, string> = {
   accent:
     'bg-sf-accent text-sf-on-accent hover:bg-sf-accent-strong disabled:bg-sf-disabled disabled:text-sf-disabled-text',
   secondary:
-    'bg-sf-button text-sf-text hover:bg-sf-button-hover disabled:bg-sf-disabled disabled:text-sf-disabled-text',
+    'border border-sf-line bg-sf-button text-sf-text hover:bg-sf-button-hover disabled:bg-sf-disabled disabled:text-sf-disabled-text',
   ghost:
     'bg-transparent text-sf-muted hover:bg-sf-button hover:text-sf-text disabled:text-sf-disabled-text',
   danger:
-    'bg-sf-danger text-sf-on-accent hover:opacity-90 disabled:bg-sf-disabled disabled:text-sf-disabled-text',
+    'bg-sf-danger text-sf-on-danger hover:opacity-90 disabled:bg-sf-disabled disabled:text-sf-disabled-text',
 };
 
 export interface SettingsButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -37,7 +37,7 @@ export function SettingsButton({
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-[15px] font-medium transition-colors',
+        'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-[14px] font-medium transition-colors sm:min-h-9',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent',
         'disabled:cursor-not-allowed',
         VARIANTS[variant],

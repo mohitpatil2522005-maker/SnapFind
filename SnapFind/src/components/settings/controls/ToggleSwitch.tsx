@@ -53,7 +53,9 @@ export function ToggleSwitch({
           aria-hidden="true"
           className={cn(
             'pointer-events-none inline-block size-[18px] transform rounded-full shadow-xs transition-transform',
-            checked ? 'translate-x-5 bg-white rtl:-translate-x-5' : 'translate-x-0 bg-sf-text/80',
+            checked
+              ? 'translate-x-5 bg-sf-on-accent rtl:-translate-x-5'
+              : 'translate-x-0 bg-sf-text/80',
           )}
         />
       </button>

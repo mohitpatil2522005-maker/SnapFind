@@ -63,8 +63,9 @@ export function SettingRow({
       data-focus-id={id}
       data-testid={id}
       className={cn(
-        'flex w-full items-center gap-3 rounded-2xl bg-sf-card px-4 py-3.5 text-start',
-        interactive && 'cursor-pointer hover:bg-sf-card-hover',
+        'flex w-full items-center gap-3 rounded-xl border border-sf-line bg-sf-card px-5 py-4 text-start shadow-xs transition-colors dark:shadow-none',
+        !interactive && 'flex-wrap gap-y-3 sm:flex-nowrap',
+        interactive && 'min-h-11 cursor-pointer hover:bg-sf-card-hover',
         className,
       )}
     >
@@ -73,19 +74,21 @@ export function SettingRow({
           {icon}
         </span>
       )}
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-sf-text">{title}</span>
+      <span className="min-w-0 flex-1 basis-[220px]">
+        <span className="block text-[15px] font-semibold text-sf-text">{title}</span>
         {description !== undefined && (
-          <span className="mt-0.5 block text-xs leading-relaxed text-sf-muted">{description}</span>
+          <span className="mt-1 block text-[13px] leading-[1.45] text-sf-muted">
+            {description}
+          </span>
         )}
-        {extraContent !== undefined && <span className="mt-2 block">{extraContent}</span>}
+        {extraContent !== undefined && <span className="mt-2.5 block">{extraContent}</span>}
       </span>
       {badge !== undefined && <span className="shrink-0">{badge}</span>}
       {/* The trailing control wraps instead of being clipped: `overflow-hidden`
           used to cut the AI-ranking index buttons off at the window edge, and
           the toggle's On/Off word with it. */}
       {control !== undefined && (
-        <span className="flex min-w-0 shrink flex-wrap items-center justify-end gap-2">
+        <span className="ms-auto flex min-w-0 shrink flex-wrap items-center justify-end gap-2">
           {control}
         </span>
       )}

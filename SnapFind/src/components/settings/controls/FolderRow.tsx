@@ -35,16 +35,21 @@ export function FolderRow({
 }: FolderRowProps) {
   const { t } = useI18n();
   const [armed, setArmed] = useState(false);
+  const displayName = path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
   return (
     <SettingRow
       as="div"
       icon={<FolderIcon />}
       testId={focusId}
-      title={path}
+      title={
+        <span title={path} className="block truncate">
+          {displayName}
+        </span>
+      }
       description={t('folders.images', { count })}
       children={
-        <>
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
           <input
             type="text"
             value={name}
@@ -52,11 +57,11 @@ export function FolderRow({
             title={t('folders.nameHint')}
             onChange={(event) => onNameChange(event.target.value)}
             className={cn(
-              'min-w-0 max-w-[70%] rounded-lg border border-sf-line bg-sf-field px-3 py-2 text-[15px] text-sf-text',
+              'min-h-11 min-w-0 flex-1 rounded-lg border border-sf-line bg-sf-field px-3 py-2 text-[14px] text-sf-text sm:min-h-9 sm:w-44 sm:flex-none',
               'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sf-accent',
             )}
           />
-          <label className="flex cursor-pointer items-center gap-2 text-[15px] text-sf-text">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[14px] text-sf-text sm:min-h-9">
             <input
               type="checkbox"
               checked={includeSubfolders}
@@ -69,7 +74,7 @@ export function FolderRow({
             type="button"
             aria-label={`${t('folders.open')}: ${path}`}
             onClick={onOpen}
-            className="rounded-lg p-2 text-sf-muted hover:bg-sf-button hover:text-sf-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-sf-muted hover:bg-sf-button hover:text-sf-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent sm:min-h-9 sm:min-w-9"
           >
             <FolderOpenIcon className="size-5" />
           </button>
@@ -93,12 +98,12 @@ export function FolderRow({
               type="button"
               aria-label={`${t('folders.remove')}: ${path}`}
               onClick={() => setArmed(true)}
-              className="rounded-lg p-2 text-sf-muted hover:bg-sf-button hover:text-sf-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-sf-muted hover:bg-sf-button hover:text-sf-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent sm:min-h-9 sm:min-w-9"
             >
               <TrashIcon className="size-5" />
             </button>
           )}
-        </>
+        </div>
       }
     />
   );

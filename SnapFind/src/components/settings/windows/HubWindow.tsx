@@ -132,47 +132,49 @@ export function HubWindow() {
 
   return (
     <SettingsWindowShell title={t('hub.title')} subtitle={t('hub.subtitle')}>
-      <div className="mt-8 space-y-7">
+      <div className="mt-8 space-y-8">
         {GROUPS.map((group) => (
-          <section key={group.name} className="space-y-3">
+          <section key={group.name} className="space-y-4">
             <div className="space-y-1">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-sf-muted">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-sf-muted sm:text-xs">
                 {t(group.name)}
               </h2>
-              <p className="text-[13px] text-sf-muted">{t(group.hint)}</p>
+              <p className="text-[13px] leading-[1.45] text-sf-muted">{t(group.hint)}</p>
             </div>
-            {group.sections.map((kind) => {
-              const badge = BADGES[kind];
-              return (
-                <SettingRow
-                  key={kind}
-                  icon={rows[kind].icon}
-                  title={rows[kind].title}
-                  description={rows[kind].description}
-                  onClick={open(kind)}
-                  badge={
-                    badge ? (
-                      <span
-                        data-testid={`badge-${kind}`}
-                        className={
-                          badge.cloud
-                            ? 'pointer-events-none whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
-                            : 'pointer-events-none whitespace-nowrap rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
-                        }
-                      >
-                        {t(badge.key)}
-                      </span>
-                    ) : undefined
-                  }
-                />
-              );
-            })}
+            <div className="space-y-4">
+              {group.sections.map((kind) => {
+                const badge = BADGES[kind];
+                return (
+                  <SettingRow
+                    key={kind}
+                    icon={rows[kind].icon}
+                    title={rows[kind].title}
+                    description={rows[kind].description}
+                    onClick={open(kind)}
+                    badge={
+                      badge ? (
+                        <span
+                          data-testid={`badge-${kind}`}
+                          className={
+                            badge.cloud
+                              ? 'pointer-events-none whitespace-nowrap rounded-full bg-sf-badge-optional-bg px-2.5 py-0.5 text-[11px] font-semibold text-sf-badge-optional-text'
+                              : 'pointer-events-none whitespace-nowrap rounded-full bg-sf-badge-local-bg px-2.5 py-0.5 text-[11px] font-semibold text-sf-badge-local-text'
+                          }
+                        >
+                          {t(badge.key)}
+                        </span>
+                      ) : undefined
+                    }
+                  />
+                );
+              })}
+            </div>
           </section>
         ))}
       </div>
 
-      <footer className="mt-8 rounded-2xl bg-sf-card px-6 py-4">
-        <span className="text-[15px] text-sf-muted">{summary}</span>
+      <footer className="mt-8 rounded-xl border border-sf-line bg-sf-card px-5 py-4 shadow-xs dark:shadow-none">
+        <span className="text-[14px] text-sf-muted">{summary}</span>
       </footer>
     </SettingsWindowShell>
   );

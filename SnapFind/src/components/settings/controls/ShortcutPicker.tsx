@@ -92,18 +92,18 @@ export function ShortcutPicker({ value, onChange, keyLabel }: ShortcutPickerProp
             aria-pressed={active}
             onClick={() => toggleModifier(modifier)}
             className={cn(
-              'rounded-lg px-4 py-2 text-base font-medium transition-colors',
+              'min-h-11 rounded-lg px-4 py-2 font-mono text-sm font-medium transition-colors sm:min-h-9',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent',
               active
                 ? 'bg-sf-accent text-sf-on-accent'
-                : 'bg-sf-button text-sf-text hover:bg-sf-button-hover',
+                : 'border border-sf-line bg-sf-button text-sf-text hover:bg-sf-button-hover',
             )}
           >
             {SHORTCUT_MODIFIER_LABELS[modifier]}
           </button>
         );
       })}
-      <span aria-hidden="true" className="px-1 text-sf-muted">
+      <span aria-hidden="true" className="px-1 font-mono text-sf-muted">
         +
       </span>
       <div className="relative">
@@ -112,7 +112,7 @@ export function ShortcutPicker({ value, onChange, keyLabel }: ShortcutPickerProp
           value={value.key}
           onChange={(event) => onChange({ ...value, key: event.target.value })}
           className={cn(
-            'appearance-none rounded-lg border border-sf-line bg-sf-field py-2 ps-4 pe-10 text-base text-sf-text',
+            'min-h-11 appearance-none rounded-lg border border-sf-line bg-sf-field py-2 ps-4 pe-10 font-mono text-sm text-sf-text sm:min-h-9',
             'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sf-accent',
           )}
         >
@@ -122,7 +122,7 @@ export function ShortcutPicker({ value, onChange, keyLabel }: ShortcutPickerProp
             </option>
           ))}
         </select>
-        <ChevronDownIcon className="pointer-events-none absolute end-2 top-1/2 size-4 -translate-y-1/2 text-sf-muted" />
+        <ChevronDownIcon className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-sf-muted" />
       </div>
     </div>
   );

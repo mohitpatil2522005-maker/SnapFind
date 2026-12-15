@@ -3,6 +3,7 @@
 
 pub mod android_library;
 pub mod backup;
+pub mod collections;
 pub mod app;
 pub mod auth;
 pub mod capture;

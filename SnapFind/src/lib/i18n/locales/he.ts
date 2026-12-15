@@ -271,6 +271,14 @@ export const he: TypedCatalog = {
   'groups.noCover': 'אין כריכה',
   'groups.deleteConfirm': 'למחוק קבוצה זו? התמונות נשארות על הדיסק.',
   'groups.report': 'קובצו {grouped} תמונות ל-{groups} תיקיות; {skipped} נשארו לבד.',
+  'smart.title': 'אוספים חכמים',
+  'smart.desc': 'חיפושים שמורים שנשארים חיים: החברות מתעדכנת כשספרייתכם משתנה.',
+  'smart.namePlaceholder': 'שם האוסף',
+  'smart.textPlaceholder': 'טקסט חיפוש (אופציונלי)',
+  'smart.create': 'צור',
+  'smart.empty': 'אין עדיין אוספים חכמים. תנו שם לחיפוש כדי לשמור אותו כאן.',
+  'smart.delete': 'מחק',
+  'smart.matches': { one: 'התאמה אחת', other: '{count} התאמות' },
 
   // Byte units (localized symbols; SI-style symbols stay as-is where natural) ----
   'unit.b': 'B',

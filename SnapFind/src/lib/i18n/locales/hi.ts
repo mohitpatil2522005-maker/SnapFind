@@ -258,6 +258,14 @@ export const hi: TypedCatalog = {
   'groups.noCover': 'कोई कवर नहीं',
   'groups.deleteConfirm': 'यह समूह हटाएँ? तस्वीरें डिस्क पर बनी रहेंगी।',
   'groups.report': '{grouped} तस्वीरें {groups} फ़ोल्डरों में रखी गईं; {skipped} अलग रहीं।',
+  'smart.title': 'स्मार्ट संग्रह',
+  'smart.desc': 'सहेजी गई खोजें जो लाइव रहती हैं: आपकी लाइब्रेरी बदलने पर सदस्यता अपडेट होती है।',
+  'smart.namePlaceholder': 'संग्रह का नाम',
+  'smart.textPlaceholder': 'खोज टेक्स्ट (वैकल्पिक)',
+  'smart.create': 'बनाएँ',
+  'smart.empty': 'अभी कोई स्मार्ट संग्रह नहीं। कोई खोज सहेजने के लिए उसका नाम दें।',
+  'smart.delete': 'हटाएँ',
+  'smart.matches': { one: '{count} मेल', other: '{count} मेल' },
 
   // खोज मोड, हाल की खोजें, चयन और प्रतिलिपि --------------------------------------
   'search.placeholder': 'छवियों के भीतर टेक्स्ट खोजें… (Ctrl+K)',

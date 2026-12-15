@@ -290,6 +290,21 @@ export const ar: TypedCatalog = {
   'groups.noCover': 'لا غلاف',
   'groups.deleteConfirm': 'حذف هذه المجموعة؟ ستبقى الصور على القرص.',
   'groups.report': 'تم تجميع {grouped} صورة في {groups} مجلدات؛ وتُركت {skipped} على حالها.',
+  'smart.title': 'مجموعات ذكية',
+  'smart.desc': 'عمليات بحث محفوظة تبقى حية: تتحدث العضوية مع تغير مكتبتك.',
+  'smart.namePlaceholder': 'اسم المجموعة',
+  'smart.textPlaceholder': 'نص البحث (اختياري)',
+  'smart.create': 'إنشاء',
+  'smart.empty': 'لا توجد مجموعات ذكية بعد. سمِّ بحثًا لحفظه هنا.',
+  'smart.delete': 'حذف',
+  'smart.matches': {
+    zero: 'لا مطابقات',
+    one: 'مطابقة واحدة',
+    two: 'مطابقتان',
+    few: '{count} مطابقات',
+    many: '{count} مطابقة',
+    other: '{count} مطابقة',
+  },
 
   // أوضاع البحث والسجل والاختيار والنسخ -----------------------------------------
   'search.placeholder': 'ابحث عن نص داخل الصور… (Ctrl+K)',

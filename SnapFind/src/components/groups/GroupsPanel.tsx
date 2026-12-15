@@ -8,6 +8,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useI18n } from '@/lib/i18n';
+import {
+  createSmartCollection,
+  deleteSmartCollection,
+  listSmartCollections,
+  type SmartCollectionInfo,
+} from '@/tauri/commands';
 import { loadThumbnail } from '@/lib/thumbnail-cache';
 import type { GroupImage, ImageRecord, VisualGroup } from '@/lib/db/types';
 import { useGroups } from '@/hooks/use-groups';
@@ -87,6 +93,136 @@ function GroupThumb({
         </button>
       ) : null}
     </figure>
+  );
+}
+
+/**
+ * Smart collections: saved searches evaluated live against the library
+ * (backend in db/collections.rs). Creating one from a name + search text
+ * is the v1 surface; richer filters ride the same stored query_json.
+ */
+function SmartCollectionsSection() {
+  const { t } = useI18n();
+  const [collections, setCollections] = useState<SmartCollectionInfo[]>([]);
+  const [name, setName] = useState('');
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async (): Promise<void> => {
+    try {
+      setCollections(await listSmartCollections());
+    } catch {
+      // Keep the last known list; the section is auxiliary to visual groups.
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const create = (): void => {
+    const trimmedName = name.trim();
+    if (!trimmedName) return;
+    setError(null);
+    void createSmartCollection(trimmedName, {
+      text: text.trim() || null,
+      tags: [],
+      sources: [],
+    })
+      .then(() => {
+        setName('');
+        setText('');
+        return refresh();
+      })
+      .catch((cause: unknown) =>
+        setError(
+          t('common.error', {
+            message: cause instanceof Error ? cause.message : String(cause),
+          }),
+        ),
+      );
+  };
+
+  const remove = (id: string): void => {
+    void deleteSmartCollection(id)
+      .then(refresh)
+      .catch(() => undefined);
+  };
+
+  const fieldClass =
+    'min-h-11 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+      <div>
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          {t('smart.title')}
+        </h3>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('smart.desc')}</p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder={t('smart.namePlaceholder')}
+          aria-label={t('smart.namePlaceholder')}
+          className={fieldClass}
+        />
+        <input
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder={t('smart.textPlaceholder')}
+          aria-label={t('smart.textPlaceholder')}
+          className={fieldClass}
+        />
+        <Button
+          size="sm"
+          variant="secondary"
+          data-testid="smart-create"
+          disabled={!name.trim()}
+          onClick={create}
+        >
+          {t('smart.create')}
+        </Button>
+      </div>
+
+      {error ? (
+        <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
+          {error}
+        </p>
+      ) : null}
+
+      {collections.length === 0 ? (
+        <p className="text-xs text-slate-500 dark:text-slate-400">{t('smart.empty')}</p>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {collections.map((collection) => (
+            <li
+              key={collection.id}
+              className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800/60"
+            >
+              <span className="min-w-0">
+                <span className="font-medium text-slate-900 dark:text-slate-100">
+                  {collection.name}
+                </span>{' '}
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {t('smart.matches', { count: collection.matchCount })}
+                </span>
+              </span>
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-label={`${t('smart.delete')} ${collection.name}`}
+                onClick={() => remove(collection.id)}
+              >
+                {t('smart.delete')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -200,6 +336,8 @@ export function GroupsPanel({ onOpenImage, refreshToken = 0 }: GroupsPanelProps)
           })}
         </p>
       ) : null}
+
+      <SmartCollectionsSection />
 
       {selected ? (
         <div className="flex flex-col gap-3">

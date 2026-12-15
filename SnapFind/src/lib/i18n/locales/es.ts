@@ -271,6 +271,14 @@ export const es: TypedCatalog = {
   'groups.noCover': 'Sin portada',
   'groups.deleteConfirm': '¿Eliminar este grupo? Las fotos se quedan en disco.',
   'groups.report': '{grouped} fotos agrupadas en {groups} carpetas; {skipped} quedaron solas.',
+  'smart.title': 'Colecciones inteligentes',
+  'smart.desc': 'Búsquedas guardadas que permanecen activas: la membresía se actualiza cuando cambia tu biblioteca.',
+  'smart.namePlaceholder': 'Nombre de la colección',
+  'smart.textPlaceholder': 'Texto de búsqueda (opcional)',
+  'smart.create': 'Crear',
+  'smart.empty': 'Aún no hay colecciones inteligentes. Nombra una búsqueda para guardarla aquí.',
+  'smart.delete': 'Eliminar',
+  'smart.matches': { one: '{count} coincidencia', other: '{count} coincidencias' },
 
   // Byte units (localized symbols; SI-style symbols stay as-is where natural) ----
   'unit.b': 'B',

@@ -1,5 +1,6 @@
 pub mod faces;
 pub mod groups;
+pub mod collections;
 pub mod hybrid;
 pub mod maintenance;
 pub mod migrations;

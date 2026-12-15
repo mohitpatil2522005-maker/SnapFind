@@ -271,6 +271,14 @@ export const de: TypedCatalog = {
   'groups.noCover': 'Kein Cover',
   'groups.deleteConfirm': 'Diese Gruppe löschen? Die Fotos bleiben auf Platte.',
   'groups.report': '{grouped} Fotos in {groups} Ordner gruppiert; {skipped} allein gelassen.',
+  'smart.title': 'Smarte Sammlungen',
+  'smart.desc': 'Gespeicherte Suchen, die live bleiben: Die Mitgliedschaft aktualisiert sich, wenn sich Ihre Bibliothek ändert.',
+  'smart.namePlaceholder': 'Sammlungsname',
+  'smart.textPlaceholder': 'Suchtext (optional)',
+  'smart.create': 'Erstellen',
+  'smart.empty': 'Noch keine smarten Sammlungen. Benennen Sie eine Suche, um sie hier zu speichern.',
+  'smart.delete': 'Löschen',
+  'smart.matches': { one: '{count} Treffer', other: '{count} Treffer' },
 
   // Byte units (localized symbols; SI-style symbols stay as-is where natural) ----
   'unit.b': 'B',

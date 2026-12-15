@@ -404,6 +404,56 @@ export function reindexLibrary(mode: ReindexMode): Promise<ReindexReport> {
   return invoke<ReindexReport>('reindex_library', { mode });
 }
 
+// ---------------------------------------------------------------------------
+// Smart collections (saved live-evaluated searches)
+// ---------------------------------------------------------------------------
+
+export interface SmartQuery {
+  text?: string | null;
+  dateFrom?: number | null;
+  dateTo?: number | null;
+  folder?: string | null;
+  tags: string[];
+  confidenceMin?: number | null;
+  sources: string[];
+}
+
+export interface SmartCollectionInfo {
+  id: string;
+  name: string;
+  query: SmartQuery;
+  matchCount: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export function listSmartCollections(): Promise<SmartCollectionInfo[]> {
+  return invoke<SmartCollectionInfo[]>('list_smart_collections');
+}
+
+export function createSmartCollection(
+  name: string,
+  query: SmartQuery,
+): Promise<SmartCollectionInfo> {
+  return invoke<SmartCollectionInfo>('create_smart_collection', { name, query });
+}
+
+export function updateSmartCollection(
+  id: string,
+  name: string,
+  query: SmartQuery,
+): Promise<SmartCollectionInfo> {
+  return invoke<SmartCollectionInfo>('update_smart_collection', { id, name, query });
+}
+
+export function deleteSmartCollection(id: string): Promise<boolean> {
+  return invoke<boolean>('delete_smart_collection', { id });
+}
+
+export function getSmartCollectionImages(id: string): Promise<string[]> {
+  return invoke<string[]>('get_smart_collection_images', { id });
+}
+
 export function getOcrLanguageSuggestions(uiLocale: string): Promise<string[]> {
   return invoke<string[]>('get_ocr_language_suggestions', { uiLocale });
 }

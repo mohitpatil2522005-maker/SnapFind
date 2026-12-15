@@ -39,6 +39,7 @@ const PLURAL_KEYS = [
   'qr.filesReady',
   'qr.downloaded',
   'account.planTrial',
+  'smart.matches',
 ] as const;
 
 const AR_CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'] as const;

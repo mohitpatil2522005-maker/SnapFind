@@ -269,6 +269,14 @@ export const zh: TypedCatalog = {
   'groups.noCover': '无封面',
   'groups.deleteConfirm': '删除此分组？照片将保留在磁盘上。',
   'groups.report': '已将 {grouped} 张照片分成 {groups} 个文件夹；{skipped} 张未分组。',
+  'smart.title': '智能合集',
+  'smart.desc': '实时更新的已保存搜索：图库变化时成员随之更新。',
+  'smart.namePlaceholder': '合集名称',
+  'smart.textPlaceholder': '搜索文本（可选）',
+  'smart.create': '创建',
+  'smart.empty': '尚无智能合集。为某次搜索命名即可在此保存。',
+  'smart.delete': '删除',
+  'smart.matches': '{count} 个匹配',
 
   // Byte units (localized symbols; SI-style symbols stay as-is where natural) ----
   'unit.b': 'B',

@@ -270,6 +270,14 @@ export const en = {
   'groups.noCover': 'No cover',
   'groups.deleteConfirm': 'Delete this group? The photos stay on disk.',
   'groups.report': 'Grouped {grouped} photos into {groups} folders; {skipped} left alone.',
+  'smart.title': 'Smart collections',
+  'smart.desc': 'Saved searches that stay live: membership updates as your library changes.',
+  'smart.namePlaceholder': 'Collection name',
+  'smart.textPlaceholder': 'Search text (optional)',
+  'smart.create': 'Create',
+  'smart.empty': 'No smart collections yet. Name a search to save it here.',
+  'smart.delete': 'Delete',
+  'smart.matches': { one: '{count} match', other: '{count} matches' },
 
   // Byte units (localized symbols; SI-style symbols stay as-is where natural) ----
   'unit.b': 'B',

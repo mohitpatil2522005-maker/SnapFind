@@ -271,6 +271,14 @@ export const fr: TypedCatalog = {
   'groups.noCover': 'Pas de couverture',
   'groups.deleteConfirm': 'Supprimer ce groupe ? Les photos restent sur le disque.',
   'groups.report': '{grouped} photos regroupées en {groups} dossiers ; {skipped} laissées seules.',
+  'smart.title': 'Collections intelligentes',
+  'smart.desc': 'Des recherches enregistrées qui restent actives : l’appartenance se met à jour quand votre bibliothèque change.',
+  'smart.namePlaceholder': 'Nom de la collection',
+  'smart.textPlaceholder': 'Texte de recherche (optionnel)',
+  'smart.create': 'Créer',
+  'smart.empty': 'Pas encore de collections intelligentes. Nommez une recherche pour l’enregistrer ici.',
+  'smart.delete': 'Supprimer',
+  'smart.matches': { one: '{count} correspondance', other: '{count} correspondances' },
 
   // Byte units (localized symbols; SI-style symbols stay as-is where natural) ----
   'unit.b': 'o',

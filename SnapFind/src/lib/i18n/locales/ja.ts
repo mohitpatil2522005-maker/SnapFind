@@ -269,6 +269,14 @@ export const ja: TypedCatalog = {
   'groups.noCover': 'カバーなし',
   'groups.deleteConfirm': 'このグループを削除しますか？写真はディスクに残ります。',
   'groups.report': '{grouped} 枚の写真を {groups} 個のフォルダーにグループ化し、{skipped} 枚はそのままにしました。',
+  'smart.title': 'スマートコレクション',
+  'smart.desc': '常に最新の保存済み検索です。ライブラリの変更に合わせてメンバーも更新されます。',
+  'smart.namePlaceholder': 'コレクション名',
+  'smart.textPlaceholder': '検索テキスト（任意）',
+  'smart.create': '作成',
+  'smart.empty': 'スマートコレクションはまだありません。検索に名前を付けてここに保存してください。',
+  'smart.delete': '削除',
+  'smart.matches': '{count} 件一致',
 
   // Byte units (localized symbols; SI-style symbols stay as-is where natural) ----
   'unit.b': 'B',

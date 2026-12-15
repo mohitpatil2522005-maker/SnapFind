@@ -1,0 +1,130 @@
+# Release builds: Windows NSIS + portable (and Android APK best-effort).
+#
+# Trigger manually (workflow_dispatch) or by pushing a v* tag. Tag builds
+# attach artifacts to a GitHub draft release; manual runs only upload
+# workflow artifacts.
+#
+# Signing is intentionally env/secret-gated and skipped when unset:
+#   WINDOWS_PFX_BASE64  base64-encoded Authenticode .pfx
+#   WINDOWS_PFX_PASSWORD  password for the .pfx
+# Without them the installers are unsigned (SmartScreen will warn) —
+# see docs/deployment-plan.md. The auto-updater is likewise not wired:
+# it needs a signing keypair + update endpoint (owner credentials).
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Windows release
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: SnapFind
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: SnapFind/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build NSIS installer + portable into Release/
+        run: npm run build:release
+
+      - name: Sign installers (only when a certificate secret is configured)
+        if: ${{ secrets.WINDOWS_PFX_BASE64 != '' }}
+        shell: pwsh
+        env:
+          WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'snapfind-signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_PFX_BASE64))
+          $signtool = Get-Command signtool.exe -ErrorAction SilentlyContinue
+          if (-not $signtool) { throw 'signtool.exe not found on runner' }
+          Get-ChildItem ../Release/*.exe | ForEach-Object {
+            & $signtool.Source sign /fd SHA256 /f $pfx /p $env:WINDOWS_PFX_PASSWORD $_.FullName
+          }
+          Remove-Item $pfx -Force
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapfind-windows
+          path: Release/
+          retention-days: 14
+
+      - name: Attach to draft GitHub release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          gh release create $tag --draft --title "SnapFind $tag" --notes "Unsigned build unless Authenticode signing was configured. See docs/deployment-plan.md." 2>$null
+          gh release upload $tag ../Release/*.exe --clobber
+
+  android:
+    name: Android APK (best effort)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: SnapFind
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: SnapFind/package-lock.json
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      # scripts/build-apk.mjs bakes Supabase env from .env.supabase.local
+      # when present and signs when a keystore env is configured; in CI it
+      # produces an unsigned, unconfigured APK (feature smoke only).
+      - name: Build APK
+        run: npm run build:apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapfind-android
+          path: Release/*.apk
+          retention-days: 14
+          if-no-files-found: warn

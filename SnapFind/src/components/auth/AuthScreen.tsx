@@ -16,6 +16,7 @@ import {
   UserIcon,
 } from '@/components/ui/icons';
 import { useAuth, isValidEmail, type AuthErrorCode } from './AuthProvider';
+import { startOAuth, type OAuthProvider } from '@/lib/supabase';
 
 const ERROR_KEYS: Record<AuthErrorCode, MessageKey> = {
   invalid_credentials: 'auth.error.invalid',
@@ -127,6 +128,18 @@ export function AuthScreen() {
     if (ok) {
       setResetNotice(true);
       setResetCooldown(RESEND_COOLDOWN_SECONDS);
+    }
+  };
+
+  // OAuth leaves via the system browser and returns on the snapfind://
+  // deep link (AuthProvider handles the callback session).
+  const oauth = async (provider: OAuthProvider): Promise<void> => {
+    setLocalError(null);
+    auth.clearError();
+    try {
+      await startOAuth(provider);
+    } catch {
+      setLocalError('generic');
     }
   };
 
@@ -310,6 +323,27 @@ export function AuthScreen() {
                       ? t('auth.submitSignUp')
                       : t('auth.submitSignIn')}
                 </button>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    data-testid="auth-oauth-google"
+                    onClick={() => void oauth('google')}
+                    disabled={auth.busy}
+                    className={SECONDARY_BUTTON}
+                  >
+                    {t('auth.oauthGoogle')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="auth-oauth-github"
+                    onClick={() => void oauth('github')}
+                    disabled={auth.busy}
+                    className={SECONDARY_BUTTON}
+                  >
+                    {t('auth.oauthGithub')}
+                  </button>
+                </div>
               </form>
 
               <div className="mt-4 flex items-center gap-2 rounded-xl border border-sf-line bg-sf-elevated/60 px-3 py-2 text-xs text-sf-muted">

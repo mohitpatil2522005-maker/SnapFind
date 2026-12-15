@@ -138,6 +138,9 @@ fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut builder = tauri::Builder::default()
+        // Deep links first: the plugin parses launch URLs (OAuth / password
+        // reset callbacks) during its own setup.
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -181,6 +184,16 @@ pub fn run() {
             // Logs go to stdout and to <app data>/logs/snapfind.log, so
             // "Open log" in the About settings window reveals a real file.
             crate::utils::logging::init_logging(&data_dir);
+
+            // Register the snapfind:// protocol for OAuth/reset callbacks
+            // (no-op stub on mobile, where the manifest intent-filter in
+            // gen/android declares the scheme instead).
+            {
+                use tauri_plugin_deep_link::DeepLinkExt as _;
+                if let Err(err) = app.handle().deep_link().register("snapfind") {
+                    tracing::warn!("deep-link protocol registration failed: {err}");
+                }
+            }
 
             let db_path = data_dir.join("snapfind.db");
             let conn = open(&db_path, None)?;

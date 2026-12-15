@@ -1,5 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+
+import { AUTH_DEEP_LINK } from '@/lib/auth-deeplink';
 
 /** Supabase project config (legacy sharing API). */
 export interface SupabaseConfig {
@@ -92,4 +95,22 @@ export function getSupabase(): Promise<SupabaseClient> {
     });
   }
   return cached;
+}
+
+export type OAuthProvider = 'google' | 'github';
+
+/**
+ * Start an OAuth flow in the system browser and return via the
+ * `snapfind://auth/callback` deep link (handled in AuthProvider).
+ * The webview itself never navigates away from the app.
+ */
+export async function startOAuth(provider: OAuthProvider): Promise<void> {
+  const sb = await getSupabase();
+  const { data, error } = await sb.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: AUTH_DEEP_LINK, skipBrowserRedirect: true },
+  });
+  if (error) throw error;
+  if (!data.url) throw new Error('OAuth provider returned no authorization URL.');
+  await openUrl(data.url);
 }

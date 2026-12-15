@@ -582,6 +582,8 @@ export const ar: TypedCatalog = {
   'auth.passwordPlaceholder': 'أدخل كلمة المرور',
   'auth.showPassword': 'إظهار كلمة المرور',
   'auth.hidePassword': 'إخفاء كلمة المرور',
+  'auth.oauthGoogle': 'المتابعة باستخدام Google',
+  'auth.oauthGithub': 'المتابعة باستخدام GitHub',
   'auth.error.invalid': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
   'auth.error.emailNotConfirmed': 'أكد بريدك الإلكتروني أولاً.',
   'auth.error.emailTaken': 'هذا البريد مسجل بالفعل. سجّل الدخول بدلاً من ذلك.',

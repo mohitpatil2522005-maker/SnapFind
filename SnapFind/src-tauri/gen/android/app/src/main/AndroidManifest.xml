@@ -56,6 +56,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Auth deep links: OAuth + password-reset callbacks return via
+                 snapfind://auth/callback (must also be allowlisted in the
+                 Supabase dashboard — docs/login-signup-resolution-plan.md). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="snapfind"
+                    android:host="auth"
+                    android:path="/callback" />
+            </intent-filter>
         </activity>
     </application>
 

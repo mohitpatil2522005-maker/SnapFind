@@ -7,6 +7,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 const authConfigMock = vi.hoisted(() => vi.fn());
 const getSupabaseMock = vi.hoisted(() => vi.fn());
+const startOAuthMock = vi.hoisted(() => vi.fn());
 const commandsMock = vi.hoisted(() => ({
   getSettings: vi.fn(),
   setSetting: vi.fn(),
@@ -30,6 +31,7 @@ const supabaseMock = vi.hoisted(() => ({
 vi.mock('@/lib/supabase', () => ({
   getAuthConfig: authConfigMock,
   getSupabase: getSupabaseMock,
+  startOAuth: startOAuthMock,
   AuthNotConfiguredError: class AuthNotConfiguredError extends Error {},
 }));
 
@@ -178,7 +180,9 @@ describe('AuthGate', () => {
     expect(
       await screen.findByText(/If an account exists for this email/),
     ).toBeInTheDocument();
-    expect(supabaseMock.auth.resetPasswordForEmail).toHaveBeenCalledWith('user@example.com');
+    expect(supabaseMock.auth.resetPasswordForEmail).toHaveBeenCalledWith('user@example.com', {
+      redirectTo: 'snapfind://auth/callback',
+    });
     expect(screen.queryByText('library-content')).not.toBeInTheDocument();
   });
 
@@ -218,5 +222,17 @@ describe('AuthGate', () => {
 
     expect(await screen.findByText('library-content')).toBeInTheDocument();
     expect(supabaseMock.auth.updateUser).toHaveBeenCalledWith({ password: 'brand-new-secret' });
+  });
+
+  it('starts OAuth in the system browser from the gate buttons', async () => {
+    startOAuthMock.mockResolvedValue(undefined);
+    renderGate();
+
+    await screen.findByText('Welcome to SnapFind');
+    fireEvent.click(screen.getByTestId('auth-oauth-google'));
+    expect(startOAuthMock).toHaveBeenCalledWith('google');
+
+    fireEvent.click(screen.getByTestId('auth-oauth-github'));
+    expect(startOAuthMock).toHaveBeenCalledWith('github');
   });
 });

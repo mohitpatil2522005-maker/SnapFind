@@ -26,6 +26,7 @@ import {
   localRegisterAccount,
   localSessionAccount,
 } from '@/lib/supabase';
+import { AUTH_DEEP_LINK, handleAuthDeepLink } from '@/lib/auth-deeplink';
 import { getSettings, setSetting } from '@/tauri/commands';
 import {
   effectiveTier,
@@ -387,6 +388,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         unsubscribe = () => subscription.subscription.unsubscribe();
         if (cancelled) unsubscribe();
+
+        // Auth deep links (OAuth + password-reset returns): handle the
+        // cold-start URL the app was launched with, then live arrivals.
+        // Foreign/malformed links are ignored; the plugin is absent in
+        // tests/browser previews, where this whole block no-ops.
+        void (async () => {
+          try {
+            const { getCurrent, onOpenUrl } = await import('@tauri-apps/plugin-deep-link');
+            const handleUrl = async (url: string): Promise<void> => {
+              if (cancelled) return;
+              try {
+                const outcome = await handleAuthDeepLink(sb, url);
+                if (!outcome || cancelled) return;
+                if (outcome.recovery) {
+                  setState((current) => ({
+                    ...current,
+                    status: 'password_recovery',
+                    email: emailOf(outcome.user),
+                    userId: outcome.user.id,
+                    busy: false,
+                    error: null,
+                  }));
+                } else {
+                  applySession(outcome.user);
+                }
+              } catch {
+                // Stale/foreign codes: stay on the current screen.
+              }
+            };
+            const launched = await getCurrent().catch(() => null);
+            if (launched) {
+              for (const url of launched) await handleUrl(url);
+            }
+            const unlisten = await onOpenUrl((urls) => {
+              for (const url of urls) void handleUrl(url);
+            }).catch(() => null);
+            if (unlisten) {
+              const previous = unsubscribe;
+              unsubscribe = () => {
+                previous?.();
+                unlisten();
+              };
+              if (cancelled) unsubscribe();
+            }
+          } catch {
+            // Deep-link plugin unavailable — email/password paths unaffected.
+          }
+        })();
       } catch {
         if (cancelled) return;
         if (localName) {
@@ -519,11 +568,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setState((current) => ({ ...current, busy: true, error: null, notice: null }));
       try {
         const sb = await getSupabase();
-        // No redirectTo: the deep-link return path still needs the Supabase
-        // dashboard allowlist (docs/login-signup-resolution-plan.md Phase 4),
-        // so Supabase falls back to the project's Site URL for now. The
-        // recovery *session* handling below is ready for that wiring.
-        const { error } = await sb.auth.resetPasswordForEmail(email.trim());
+        // The reset email returns via the snapfind:// deep link, handled by
+        // the boot wiring above. That URL still needs the Supabase
+        // dashboard Redirect URL allowlist (docs/login-signup-resolution-plan.md)
+        // — until then Supabase falls back to the project Site URL.
+        const { error } = await sb.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: AUTH_DEEP_LINK,
+        });
         if (!mounted.current) return false;
         setState((current) => ({
           ...current,

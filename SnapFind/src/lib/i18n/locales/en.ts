@@ -555,6 +555,8 @@ export const en = {
   'auth.passwordPlaceholder': 'Enter your password',
   'auth.showPassword': 'Show password',
   'auth.hidePassword': 'Hide password',
+  'auth.oauthGoogle': 'Continue with Google',
+  'auth.oauthGithub': 'Continue with GitHub',
   'auth.error.invalid': 'Email or password is incorrect.',
   'auth.error.emailNotConfirmed': 'Confirm your email address first.',
   'auth.error.emailTaken': 'That email is already registered. Sign in instead.',

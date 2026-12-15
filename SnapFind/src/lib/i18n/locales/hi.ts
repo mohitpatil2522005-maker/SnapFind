@@ -532,6 +532,8 @@ export const hi: TypedCatalog = {
   'auth.passwordPlaceholder': 'अपना पासवर्ड डालें',
   'auth.showPassword': 'पासवर्ड दिखाएँ',
   'auth.hidePassword': 'पासवर्ड छिपाएँ',
+  'auth.oauthGoogle': 'Google के साथ जारी रखें',
+  'auth.oauthGithub': 'GitHub के साथ जारी रखें',
   'auth.error.invalid': 'ईमेल या पासवर्ड गलत है।',
   'auth.error.emailNotConfirmed': 'पहले अपना ईमेल पता पुष्टि करें।',
   'auth.error.emailTaken': 'यह ईमेल पहले से पंजीकृत है। इसके बजाय साइन इन करें।',

@@ -8,6 +8,7 @@
     "opener:default",
     "dialog:default",
     "autostart:default",
+    "deep-link:default",
     "fs:default",
     "fs:allow-read-file",
     "fs:allow-write-file",

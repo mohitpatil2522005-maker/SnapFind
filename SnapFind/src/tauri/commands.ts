@@ -389,6 +389,21 @@ export function importLibraryBackup(jsonl: string): Promise<BackupReport> {
   return invoke<BackupReport>('import_library_backup', { jsonl });
 }
 
+export type ReindexMode = 'metadata' | 'search-index' | 'ocr' | 'full';
+
+export interface ReindexReport {
+  mode: string;
+  imagesScanned: number;
+  thumbnailsRegenerated: number;
+  ocrEnqueued: number;
+  indexRebuilt: boolean;
+}
+
+/** Re-index the library: metadata | search-index | ocr | full (Workstream C). */
+export function reindexLibrary(mode: ReindexMode): Promise<ReindexReport> {
+  return invoke<ReindexReport>('reindex_library', { mode });
+}
+
 export function getOcrLanguageSuggestions(uiLocale: string): Promise<string[]> {
   return invoke<string[]>('get_ocr_language_suggestions', { uiLocale });
 }

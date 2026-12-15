@@ -6,7 +6,7 @@ pub mod cloud;
 pub mod on_device;
 pub mod orchestrator;
 
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicUsize};
 
 use crate::db::models::{OcrBlock, OcrRecord};
 use crate::db::queries::now_ms;
@@ -15,6 +15,9 @@ use crate::db::queries::now_ms;
 pub struct OcrControl {
     pub paused: AtomicBool,
     pub running: AtomicBool,
+    /// Worker threads in the current session; the last one to finish
+    /// clears `running` and emits the queue-drained event.
+    pub active_workers: AtomicUsize,
 }
 
 impl OcrControl {
@@ -22,6 +25,7 @@ impl OcrControl {
         Self {
             paused: AtomicBool::new(false),
             running: AtomicBool::new(false),
+            active_workers: AtomicUsize::new(0),
         }
     }
 }

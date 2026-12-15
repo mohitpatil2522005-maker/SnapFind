@@ -126,14 +126,69 @@ pub fn start_worker(
     if control.running.swap(true, Ordering::SeqCst) {
         return false;
     }
+    // Parallel workers: the Indexing stepper (`parallel_workers` setting,
+    // clamped 1-8, default 1). Job claiming is serialized by the DB lock,
+    // so threads never claim the same job twice.
+    let workers = worker_count(db);
+    control.active_workers.store(workers, Ordering::SeqCst);
     let app = app.clone();
     let db = db.clone();
     let control = control.clone();
     let capture_state = capture_state.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        run_queue(app, db, control, capture_state);
-    });
+    for _ in 0..workers {
+        let app = app.clone();
+        let db = db.clone();
+        let control = control.clone();
+        let capture_state = capture_state.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            run_queue(app, db, control, capture_state);
+        });
+    }
     true
+}
+
+/// Parse the `parallel_workers` setting: missing/invalid → 1 (the historic
+/// single-worker behavior), clamped to 1..=8.
+fn worker_count_from_setting(raw: Option<&str>) -> usize {
+    raw.and_then(|value| value.trim().parse::<usize>().ok())
+        .map(|count| count.clamp(1, 8))
+        .unwrap_or(1)
+}
+
+fn worker_count(db: &DbState) -> usize {
+    let raw = db
+        .lock()
+        .ok()
+        .and_then(|conn| get_setting(&conn, "parallel_workers").ok().flatten());
+    worker_count_from_setting(raw.as_deref())
+}
+
+/// Decrement the active-worker count; the last finisher clears `running`
+/// and (on the normal drain path) emits the final progress event.
+fn finish_worker(
+    app: &AppHandle,
+    db: &DbState,
+    control: &Arc<OcrControl>,
+    processed: u32,
+    total: u32,
+    emit_done: bool,
+) {
+    if control.active_workers.fetch_sub(1, Ordering::SeqCst) == 1 {
+        control.running.store(false, Ordering::SeqCst);
+        if emit_done {
+            emit(
+                app,
+                OcrProgress {
+                    status: "done".into(),
+                    processed,
+                    total,
+                    failed: failed_count(db),
+                    current_file: None,
+                },
+            );
+            tracing::info!(processed, "OCR queue drained");
+        }
+    }
 }
 
 fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_state: CaptureState) {
@@ -144,7 +199,7 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
 
     let total = {
         let Ok(conn) = db.lock() else {
-            control.running.store(false, Ordering::SeqCst);
+            finish_worker(&app, &db, &control, 0, 0, false);
             return;
         };
         queue_status(&conn).map(|s| s.pending).unwrap_or(0)
@@ -339,18 +394,7 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
         }
     }
 
-    control.running.store(false, Ordering::SeqCst);
-    emit(
-        &app,
-        OcrProgress {
-            status: "done".into(),
-            processed,
-            total,
-            failed: failed_count(&db),
-            current_file: None,
-        },
-    );
-    tracing::info!(processed, "OCR queue drained");
+    finish_worker(&app, &db, &control, processed, total, true);
 }
 
 /// Try the opt-in cloud OCR endpoint for one image. `None` when cloud OCR
@@ -450,5 +494,21 @@ fn languages_from_settings(db: &DbState) -> Vec<String> {
 fn emit(app: &AppHandle, progress: OcrProgress) {
     if let Err(err) = app.emit(OCR_PROGRESS_EVENT, &progress) {
         tracing::debug!("ocr-progress emit failed: {err}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::worker_count_from_setting;
+
+    #[test]
+    fn worker_count_defaults_to_one_and_clamps() {
+        assert_eq!(worker_count_from_setting(None), 1);
+        assert_eq!(worker_count_from_setting(Some("")), 1);
+        assert_eq!(worker_count_from_setting(Some("junk")), 1);
+        assert_eq!(worker_count_from_setting(Some("0")), 1);
+        assert_eq!(worker_count_from_setting(Some("3")), 3);
+        assert_eq!(worker_count_from_setting(Some(" 4 ")), 4);
+        assert_eq!(worker_count_from_setting(Some("64")), 8);
     }
 }

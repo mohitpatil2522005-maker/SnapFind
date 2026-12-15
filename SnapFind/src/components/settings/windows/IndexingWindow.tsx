@@ -6,7 +6,7 @@ import { useSelector } from '@legendapp/state/react';
 
 import { useI18n } from '@/lib/i18n';
 import { settings as settingsStore, updateSetting } from '@/state/settings';
-import { clearThumbnailCache, rebuildSearchIndex } from '@/tauri/commands';
+import { clearThumbnailCache, rebuildSearchIndex, reindexLibrary } from '@/tauri/commands';
 import { clearThumbnailMemoryCache } from '@/lib/thumbnail-cache';
 import { openSettingsWindow } from '@/tauri/settings-windows';
 import {
@@ -54,6 +54,19 @@ export function IndexingWindow({ focusId, embedded, embeddedOnBack }: SectionWin
   const runRebuild = (): void => {
     setError(null);
     void rebuildSearchIndex()
+      .then(refresh)
+      .catch((cause: unknown) =>
+        setError(
+          t('common.error', {
+            message: cause instanceof Error ? cause.message : String(cause),
+          }),
+        ),
+      );
+  };
+
+  const runFullReindex = (): void => {
+    setError(null);
+    void reindexLibrary('full')
       .then(refresh)
       .catch((cause: unknown) =>
         setError(
@@ -174,6 +187,9 @@ export function IndexingWindow({ focusId, embedded, embeddedOnBack }: SectionWin
               </SettingsButton>
               <SettingsButton onClick={() => setArmed(true)}>
                 {t('indexing.index.rebuild')}
+              </SettingsButton>
+              <SettingsButton onClick={() => runFullReindex()}>
+                {t('indexing.index.fullReindex')}
               </SettingsButton>
             </>
           )}

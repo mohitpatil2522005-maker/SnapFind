@@ -156,6 +156,7 @@ export const en = {
   'indexing.index.stats': '{images} · {withText} · {visual} · {byMeaning} · {unreadable} · {disk}',
   'indexing.index.reindex': 'Re-index now',
   'indexing.index.rebuild': 'Rebuild…',
+  'indexing.index.fullReindex': 'Full re-index',
   'indexing.index.lastRun': 'Last run {date}',
   'indexing.cache.title': 'Thumbnail cache',
   'indexing.cache.empty': 'Empty. Small previews are made as Command Palette searches need them.',

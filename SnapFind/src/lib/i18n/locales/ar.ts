@@ -176,6 +176,7 @@ export const ar: TypedCatalog = {
   'indexing.index.stats': '{images} · {withText} · {visual} · {byMeaning} · {unreadable} · {disk}',
   'indexing.index.reindex': 'إعادة الفهرسة الآن',
   'indexing.index.rebuild': 'إعادة البناء…',
+  'indexing.index.fullReindex': 'إعادة فهرسة كاملة',
   'indexing.index.lastRun': 'آخر تشغيل {date}',
   'indexing.cache.title': 'ذاكرة الصور المصغرة',
   'indexing.cache.empty': 'فارغة. يتم إنشاء المعاينات الصغيرة عند الحاجة إليها في عمليات البحث.',

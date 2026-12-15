@@ -143,6 +143,7 @@ export const hi: TypedCatalog = {
   'indexing.index.stats': '{images} · {withText} · {visual} · {byMeaning} · {unreadable} · {disk}',
   'indexing.index.reindex': 'अभी री-इंडेक्स करें',
   'indexing.index.rebuild': 'पुनर्निर्माण…',
+  'indexing.index.fullReindex': 'पूर्ण री-इंडेक्स',
   'indexing.index.lastRun': 'अंतिम बार {date}',
   'indexing.cache.title': 'थंबनेल कैश',
   'indexing.cache.empty': 'खाली। छोटे प्रीव्यू तब बनते हैं जब खोज को उनकी ज़रूरत होती है।',

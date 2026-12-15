@@ -306,6 +306,7 @@ pub fn run() {
             commands::search::search_images,
             commands::search::list_search_folders,
             commands::search::rebuild_search_index,
+            commands::search::reindex_library,
             commands::semantic::get_semantic_status,
             commands::semantic::start_semantic_index,
             commands::semantic::pause_semantic_index,

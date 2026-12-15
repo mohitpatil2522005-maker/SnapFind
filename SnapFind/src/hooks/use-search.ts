@@ -24,6 +24,7 @@ import type {
   SearchResult,
   VisualMatch,
 } from '@/lib/db/types';
+import { track } from '@/lib/telemetry';
 
 const DEBOUNCE_MS = 150;
 
@@ -93,6 +94,7 @@ export function useSearch(): UseSearch {
     setQuery(text);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
+      if (text.trim().length > 0) track('search_performed');
       void runSearch();
     }, DEBOUNCE_MS);
   }, []);
@@ -104,6 +106,7 @@ export function useSearch(): UseSearch {
       clearTimeout(timer.current);
       timer.current = null;
     }
+    if (search$.query.get().trim().length > 0) track('search_performed');
     return runSearch();
   }, []);
 

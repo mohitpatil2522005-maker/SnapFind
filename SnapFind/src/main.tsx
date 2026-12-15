@@ -13,7 +13,13 @@ import { SettingsWindowHost } from '@/components/settings/SettingsWindowHost';
 import { AuthProvider } from '@/components/auth/AuthProvider';
 import { AuthGate } from '@/components/auth/AuthGate';
 import { UpgradeDialog } from '@/components/billing/UpgradeDialog';
+import { initCrashReporting, track } from '@/lib/telemetry';
 import './styles/global.css';
+
+// Opt-in local telemetry/crash capture (settings-gated in Rust; no-op when
+// disabled, which is the default).
+initCrashReporting();
+track('app_started');
 
 function Root() {
   const persisted = usePersistedLocale();

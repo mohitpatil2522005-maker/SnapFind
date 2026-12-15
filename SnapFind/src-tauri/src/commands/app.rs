@@ -111,7 +111,7 @@ fn is_secret_setting_key(key: &str) -> bool {
 /// Scrub one log line for sharing: absolute paths, JWT-shaped tokens and
 /// long hex blobs (file hashes, user ids) become placeholders; `key=value`
 /// pairs with credential-shaped keys lose their value.
-fn scrub_log_line(line: &str) -> String {
+pub(crate) fn scrub_log_line(line: &str) -> String {
     line.split_whitespace()
         .map(|token| {
             let lower = token.to_ascii_lowercase();

@@ -355,6 +355,8 @@ pub fn run() {
             commands::tags::get_image_tags,
             commands::backup::export_library_jsonl,
             commands::backup::import_library_backup,
+            commands::telemetry::record_telemetry_event,
+            commands::telemetry::record_crash_report,
             commands::models::list_models,
             commands::models::get_model_status,
             commands::models::save_model_chunk,

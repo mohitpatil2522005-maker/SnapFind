@@ -18,4 +18,5 @@ pub mod settings;
 pub mod share;
 pub mod sync;
 pub mod tags;
+pub mod telemetry;
 pub mod visual;

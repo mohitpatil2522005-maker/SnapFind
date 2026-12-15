@@ -76,6 +76,10 @@ tauri-plugin-single-instance = "2"
 [target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
 screenshots = "0.8"
 
+# Login autostart ("start with Windows" toggle) is desktop-only.
+[target.'cfg(all(not(target_os = "android"), not(target_os = "ios")))'.dependencies]
+tauri-plugin-autostart = "2"
+
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
 codegen-units = 1

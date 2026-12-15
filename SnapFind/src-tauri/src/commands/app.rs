@@ -192,7 +192,7 @@ fn build_diagnostics_json(conn: &Connection, log_file: &Path) -> String {
     let tail = read_tail_text(log_file, LOG_TAIL_BYTES);
     let mut lines: Vec<&str> = tail.lines().collect();
     if lines.len() > LOG_TAIL_LINES {
-        lines.split_off(lines.len() - LOG_TAIL_LINES);
+        lines.drain(..lines.len() - LOG_TAIL_LINES);
     }
     let log_tail: Vec<String> = lines.iter().map(|line| scrub_log_line(line)).collect();
 

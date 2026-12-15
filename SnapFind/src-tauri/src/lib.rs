@@ -159,6 +159,16 @@ pub fn run() {
             .plugin(tauri_plugin_global_shortcut::Builder::new().build());
     }
 
+    // Login autostart (desktop only): backs the General "start with Windows"
+    // toggle; state is reconciled with the setting at startup below.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        builder = builder.plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![]),
+        ));
+    }
+
     builder
         .setup(|app| {
             // Propagating the path error lets Tauri surface it as a startup
@@ -186,6 +196,39 @@ pub fn run() {
                     "database maintenance ran"
                 );
             }
+
+            // Reconcile OS login-autostart with the setting (desktop only):
+            // the toggle is the source of truth, the plugin mirrors it.
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            {
+                use tauri_plugin_autostart::ManagerExt as _;
+                let want = crate::db::queries::get_setting(&conn, "start_with_windows")
+                    .ok()
+                    .flatten()
+                    .map(|value| value == "true")
+                    .unwrap_or(false);
+                let autolaunch = app.handle().autolaunch();
+                match autolaunch.is_enabled() {
+                    Ok(current) if current != want => {
+                        let result = if want {
+                            autolaunch.enable()
+                        } else {
+                            autolaunch.disable()
+                        };
+                        match result {
+                            Ok(()) => {
+                                tracing::info!(enabled = want, "login autostart reconciled")
+                            }
+                            Err(err) => {
+                                tracing::warn!("login autostart reconcile failed: {err}")
+                            }
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(err) => tracing::warn!("login autostart check failed: {err}"),
+                }
+            }
+
             let db = DbState(Arc::new(std::sync::Mutex::new(conn)));
 
             // Search uses its own connection so a slow semantic query (query

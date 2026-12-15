@@ -9,6 +9,7 @@ import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/lib/use-theme';
 import { settings as settingsStore, updateSetting } from '@/state/settings';
 import { setSearchHotkey } from '@/tauri/commands';
+import { disable as disableAutostart, enable as enableAutostart } from '@tauri-apps/plugin-autostart';
 import { openSettingsWindow } from '@/tauri/settings-windows';
 import { KeyboardIcon, MoonIcon, PowerIcon, SunIcon } from '@/components/ui/icons';
 import { useFocusRequests } from '../focus';
@@ -121,9 +122,12 @@ export function GeneralWindow({ focusId, embedded, embeddedOnBack }: SectionWind
               checked={startWithWindows}
               label={t('general.start.title')}
               statusLabel={startWithWindows ? t('common.on') : t('common.off')}
-              onCheckedChange={(checked) =>
-                void updateSetting('start_with_windows', String(checked))
-              }
+              onCheckedChange={(checked) => {
+                void updateSetting('start_with_windows', String(checked));
+                // Mirror the setting into the OS login item (desktop plugin;
+                // failures leave the persisted intent for startup reconcile).
+                void (checked ? enableAutostart() : disableAutostart()).catch(() => undefined);
+              }}
             />
           }
         />

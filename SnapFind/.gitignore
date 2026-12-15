@@ -31,6 +31,12 @@ errors.txt
 *.ps1
 
 
+# Supabase build credentials (never commit; see .env.example). The anon key
+# is public-by-design (RLS is the control) but builds inject it via env only.
+.env
+.env.*
+!.env.example
+
 # Generated sidecar staging area (scripts/build-sidecar.mjs output).
 # Rebuilt by `npm run build:sidecar` before a Tauri bundle; never commit it.
 src-tauri/binaries/

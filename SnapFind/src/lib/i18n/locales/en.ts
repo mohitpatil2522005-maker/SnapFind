@@ -166,6 +166,10 @@ export const en = {
   'about.version': 'SnapFind {version}',
   'about.openData': 'Open data folder',
   'about.openLog': 'Open log',
+  'about.localTitle': 'On this PC',
+  'about.localDesc':
+    'The SQLite database, extracted OCR text and the local search index live in a database file on this PC. Nothing is uploaded unless you turn on Jina ranking.',
+  'about.licensesTitle': 'Open-source models',
 
   // Language & region -----------------------------------------------------------
   'language.title': 'Language & region',
@@ -179,6 +183,9 @@ export const en = {
   'language.direction.rtl': 'Right to left',
   'language.preview': 'Preview',
   'language.previewValue': '{count} · {date} · {size}',
+  'language.ocr.title': 'OCR recognition languages',
+  'language.ocr.desc':
+    'Suggested for your interface language. SnapFind reads text in images with these languages; changes apply to new indexing.',
 
   // Appearance & header (theme and Settings are separate buttons) --------------
   'appearance.title': 'Appearance',
@@ -539,11 +546,19 @@ export const en = {
   'auth.error.emailInvalid': 'Enter a valid email address.',
   'auth.gateBooting': 'Starting SnapFind…',
   'auth.localBadge': 'Local mode',
+  'auth.username': 'Username',
+  'auth.localAccountTitle': 'Account on this device',
+  'auth.localAccountDesc':
+    'Works offline with just a username and password — no email or network needed.',
+  'auth.error.usernameTaken': 'That username is already taken on this device.',
+  'auth.error.invalidUsername': 'Use 3–32 letters, numbers, dots, dashes or underscores.',
+  'auth.error.localInvalid': 'Incorrect username or password.',
 
   // Account settings -----------------------------------------------------------
   'account.title': 'Account',
   'account.subtitle': 'Your SnapFind account and local-only mode.',
   'account.signedInAs': 'Signed in as {email}',
+  'account.signedInBadge': 'Signed in',
   'account.localOnly': 'Using SnapFind without an account',
   'account.localOnlyDesc':
     'Your library, OCR and local search work normally. Sign in when you want to use sharing or cloud features.',
@@ -569,6 +584,12 @@ export const en = {
     'Download the visual-search and face-search models in one place. They stay on this PC; nothing is uploaded.',
   'advanced.openSetup': 'Open model setup',
   'advanced.modelsReady': '{installed} of {total} model groups installed',
+  'advanced.resetTitle': 'Reset all settings',
+  'advanced.resetDesc':
+    'Restores the preferences on this page to their defaults. Your photos, folders, faces and index are not touched.',
+  'advanced.resetButton': 'Reset settings',
+  'search.filters.button': 'Filters',
+  'search.filters.show': 'Show results',
   'hub.group.advanced': 'Advanced options',
   'hub.group.advanced.desc': 'Optional cloud ranking and on-device model downloads.',
 

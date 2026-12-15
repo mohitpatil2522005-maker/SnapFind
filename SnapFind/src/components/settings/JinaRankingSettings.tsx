@@ -64,7 +64,7 @@ function Card({ children, className }: { children: ReactNode; className?: string
 }
 
 const FIELD_CLASS =
-  'min-w-0 rounded-lg border border-sf-line bg-sf-field px-3 py-2 text-sm text-sf-text ' +
+  'min-h-11 min-w-0 rounded-lg border border-sf-line bg-sf-field px-3 py-2 text-sm text-sf-text sm:min-h-9 ' +
   'placeholder:text-sf-disabled-text focus-visible:outline-2 focus-visible:outline-offset-2 ' +
   'focus-visible:outline-sf-accent';
 
@@ -74,6 +74,7 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [testing, setTesting] = useState(false);
   const [testMessage, setTestMessage] = useState<string | null>(null);
+  const [testOk, setTestOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ processed: number; total: number } | null>(null);
@@ -136,6 +137,7 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
     setError(null);
     try {
       const result = await testJinaConnection();
+      setTestOk(result.ok);
       setTestMessage(
         result.ok
           ? t('ai.testOk', { latency: fmt.number(result.latencyMs) })
@@ -230,7 +232,19 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
             )}
           </div>
         </div>
-        {testMessage && <p className="text-xs text-sf-muted">{testMessage}</p>}
+        {testMessage && (
+          <p>
+            <span
+              className={
+                testOk
+                  ? 'inline-flex rounded-full bg-sf-badge-local-bg px-2.5 py-0.5 text-[11px] font-semibold text-sf-badge-local-text'
+                  : 'inline-flex rounded-full bg-sf-danger px-2.5 py-0.5 text-[11px] font-semibold text-sf-on-danger'
+              }
+            >
+              {testMessage}
+            </span>
+          </p>
+        )}
         {status?.lastError && <p className="text-xs text-sf-danger">{status.lastError}</p>}
       </Card>
 

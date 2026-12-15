@@ -163,6 +163,53 @@ pub async fn release_android_folder(app: tauri::AppHandle, uri: String) -> Resul
     }
 }
 
+/// One ML Kit text block; coordinates are normalized 0.0–1.0 by the plugin.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MlKitBlock {
+    pub text: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub confidence: Option<f64>,
+}
+
+/// ML Kit recognition result for one image (bundled models, fully offline).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MlKitResult {
+    pub text: String,
+    pub blocks: Vec<MlKitBlock>,
+}
+
+/// Recognize text in a local image file with ML Kit (Android only).
+///
+/// This is the Android OCR engine: `tauri-plugin-device-ai-apis` returned a
+/// generic platform error for every job on device (2026-12-15), leaving the
+/// library unindexed. The Kotlin side runs one bundled recognizer per script
+/// in `languages` and merges the blocks.
+pub async fn recognize_text_mlkit(
+    app: &tauri::AppHandle,
+    path: &str,
+    languages: &[String],
+) -> Result<MlKitResult, String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, path, languages);
+        Err("ML Kit OCR is only available on Android".to_string())
+    }
+    #[cfg(target_os = "android")]
+    {
+        let handle = android_handle(app)?;
+        handle
+            .run_mobile_plugin_async::<MlKitResult>(
+                "recognizeText",
+                serde_json::json!({ "path": path, "languages": languages }),
+            )
+            .await
+            .map_err(|e| e.to_string())
+    }
+}
+
 /// Free bytes in app storage for the pre-import space check.
 #[tauri::command]
 pub async fn android_free_space(app: tauri::AppHandle) -> Result<FreeSpace, String> {

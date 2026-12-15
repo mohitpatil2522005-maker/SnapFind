@@ -43,21 +43,29 @@ export function ToggleSwitch({
         disabled={disabled}
         onClick={() => handleChange(!checked)}
         className={cn(
-          'relative inline-flex h-6 w-11 shrink-0 items-center overflow-hidden rounded-full border border-sf-line p-[3px] transition-colors',
+          // The button carries a 44px touch target on mobile; the visible
+          // 44x24 pill is the inner track span, so the design size is unchanged.
+          'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-focus',
-          checked ? 'border-transparent bg-sf-accent' : 'bg-sf-elevated',
           disabled && 'cursor-not-allowed opacity-50',
         )}
       >
         <span
-          aria-hidden="true"
           className={cn(
-            'pointer-events-none inline-block size-[18px] transform rounded-full shadow-xs transition-transform',
-            checked
-              ? 'translate-x-5 bg-sf-on-accent rtl:-translate-x-5'
-              : 'translate-x-0 bg-sf-text/80',
+            'relative inline-flex h-6 w-11 shrink-0 items-center overflow-hidden rounded-full border border-sf-line p-[3px] transition-colors',
+            checked ? 'border-transparent bg-sf-accent' : 'bg-sf-elevated',
           )}
-        />
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'pointer-events-none inline-block size-[18px] transform rounded-full shadow-xs transition-transform',
+              checked
+                ? 'translate-x-5 bg-sf-on-accent rtl:-translate-x-5'
+                : 'translate-x-0 bg-sf-text/80',
+            )}
+          />
+        </span>
       </button>
       <span
         aria-hidden="true"

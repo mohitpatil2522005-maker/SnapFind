@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useSelector } from '@legendapp/state/react';
 
 import { useI18n } from '@/lib/i18n';
-import { useTheme, type Theme } from '@/lib/use-theme';
+import { useTheme } from '@/lib/use-theme';
 import { settings as settingsStore, updateSetting } from '@/state/settings';
 import { setSearchHotkey } from '@/tauri/commands';
 import { openSettingsWindow } from '@/tauri/settings-windows';
@@ -15,6 +15,7 @@ import { useFocusRequests } from '../focus';
 import { FOCUS } from '../focusIds';
 import { SettingsWindowShell, type SectionWindowProps } from '../SettingsWindowShell';
 import { SettingRow } from '../controls/SettingRow';
+import { SegmentedControl } from '../controls/SegmentedControl';
 import { ToggleSwitch } from '../controls/ToggleSwitch';
 import {
   ShortcutPicker,
@@ -25,14 +26,14 @@ import {
 
 type HotkeyStatus = 'idle' | 'registered' | 'conflict' | 'error';
 
-export function GeneralWindow({ focusId }: SectionWindowProps) {
+export function GeneralWindow({ focusId, embedded, embeddedOnBack }: SectionWindowProps) {
   useFocusRequests(focusId);
   const { t } = useI18n();
   const state = useSelector(() => settingsStore.get());
   const { theme, setTheme } = useTheme();
   const [hotkeyStatus, setHotkeyStatus] = useState<HotkeyStatus>('idle');
 
-  const shortcut = parseShortcut(state.search_hotkey || 'Ctrl+Shift+S');
+  const shortcut = parseShortcut(state.search_hotkey || 'CmdOrCtrl+Shift+F');
   const startWithWindows = state.start_with_windows === 'true';
 
   const onShortcutChange = (value: ShortcutValue): void => {
@@ -47,7 +48,11 @@ export function GeneralWindow({ focusId }: SectionWindowProps) {
   };
 
   return (
-    <SettingsWindowShell title={t('section.general')} onBack={() => void openSettingsWindow('hub')}>
+    <SettingsWindowShell
+      title={t('section.general')}
+      embedded={embedded}
+      onBack={embeddedOnBack ?? (() => void openSettingsWindow('hub'))}
+    >
       <div className="mt-8 space-y-3">
         {/* Appearance lives beside the shortcut so light/dark is settable from
             Settings too — the header button is a separate, dedicated control. */}
@@ -58,33 +63,16 @@ export function GeneralWindow({ focusId }: SectionWindowProps) {
           title={t('appearance.title')}
           description={t('appearance.desc')}
           children={
-            <div
-              role="group"
-              aria-label={t('appearance.title')}
-              className="flex items-center gap-1 rounded-xl bg-sf-field p-1"
-            >
-              {(
-                [
-                  ['system', t('appearance.system')],
-                  ['light', t('appearance.light')],
-                  ['dark', t('appearance.dark')],
-                ] as Array<[Theme, string]>
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={theme === value}
-                  onClick={() => setTheme(value)}
-                  className={
-                    theme === value
-                      ? 'rounded-lg bg-sf-accent px-2.5 py-1 text-xs font-medium text-sf-on-accent'
-                      : 'rounded-lg px-2.5 py-1 text-xs font-medium text-sf-muted hover:bg-sf-card-hover'
-                  }
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              ariaLabel={t('appearance.title')}
+              value={theme}
+              onChange={setTheme}
+              options={[
+                { value: 'system', label: t('appearance.system') },
+                { value: 'light', label: t('appearance.light') },
+                { value: 'dark', label: t('appearance.dark') },
+              ]}
+            />
           }
         />
 

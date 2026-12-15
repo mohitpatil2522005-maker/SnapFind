@@ -13,7 +13,9 @@ import { useI18n } from '@/lib/i18n';
 import { openSettingsWindow } from '@/tauri/settings-windows';
 import { MODEL_REGISTRY, modelDownloads, refreshModel } from '@/state/model-downloads';
 import { faces$, refreshFaceModels } from '@/state/faces';
-import { KeyIcon, ModelIcon } from '@/components/ui/icons';
+import { resetSettingsToDefaults, settings as settingsStore } from '@/state/settings';
+import { setSearchHotkey, setSetting } from '@/tauri/commands';
+import { KeyIcon, ModelIcon, TrashIcon } from '@/components/ui/icons';
 import { ModelSetupDialog } from '@/components/setup/ModelSetupDialog';
 import { JinaRankingSettings } from '../JinaRankingSettings';
 import {
@@ -26,9 +28,26 @@ import { SettingsButton } from '../controls/SettingsButton';
 
 const CLIP_ID = MODEL_REGISTRY[0]?.id ?? 'clip-vit-base-patch16';
 
-export function AdvancedWindow(_props: SectionWindowProps) {
+export function AdvancedWindow({ embedded, embeddedOnBack }: SectionWindowProps) {
   const { t } = useI18n();
   const [setupOpen, setSetupOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  // Two-step confirm (Tauri webviews have no window.confirm) must expire,
+  // same pattern as Face search's Delete face index.
+  useEffect(() => {
+    if (!confirmReset) return;
+    const timer = window.setTimeout(() => setConfirmReset(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [confirmReset]);
+
+  const resetAll = (): void => {
+    setConfirmReset(false);
+    resetSettingsToDefaults();
+    void setSetting('jina_rerank_enabled', 'true');
+    // The store update is synchronous, so this is the restored default chord.
+    void setSearchHotkey(settingsStore.search_hotkey.get()).catch(() => undefined);
+  };
   const models = useSelector(() => modelDownloads.get());
   const faceModels = useSelector(() => faces$.models.get());
 
@@ -45,7 +64,8 @@ export function AdvancedWindow(_props: SectionWindowProps) {
     <SettingsWindowShell
       title={t('section.advanced')}
       subtitle={t('advanced.subtitle')}
-      onBack={() => void openSettingsWindow('hub')}
+      embedded={embedded}
+      onBack={embeddedOnBack ?? (() => void openSettingsWindow('hub'))}
     >
       <SettingsSectionHeading>{t('advanced.cloudTitle')}</SettingsSectionHeading>
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -76,6 +96,24 @@ export function AdvancedWindow(_props: SectionWindowProps) {
           trailing={
             <SettingsButton variant="accent" onClick={() => setSetupOpen(true)}>
               {t('advanced.openSetup')}
+            </SettingsButton>
+          }
+        />
+      </div>
+
+      <div className="mt-3">
+        <SettingRow
+          as="div"
+          icon={<TrashIcon />}
+          title={t('advanced.resetTitle')}
+          description={t('advanced.resetDesc')}
+          trailing={
+            <SettingsButton
+              variant="danger"
+              data-testid="advanced-reset-settings"
+              onClick={() => (confirmReset ? resetAll() : setConfirmReset(true))}
+            >
+              {confirmReset ? t('face.clear.confirm') : t('advanced.resetButton')}
             </SettingsButton>
           }
         />

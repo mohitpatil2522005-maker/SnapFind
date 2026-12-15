@@ -25,6 +25,9 @@ const ERROR_KEYS: Record<AuthErrorCode, MessageKey> = {
   weak_password: 'auth.error.weakPassword',
   network: 'auth.error.network',
   email_invalid: 'auth.error.emailInvalid',
+  username_taken: 'auth.error.usernameTaken',
+  invalid_username: 'auth.error.invalidUsername',
+  local_invalid: 'auth.error.localInvalid',
   generic: 'auth.error.generic',
 };
 
@@ -54,6 +57,7 @@ export function AuthScreen() {
   const [email, setEmail] = useState(auth.email ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showLocal, setShowLocal] = useState(false);
   const [localError, setLocalError] = useState<AuthErrorCode | null>(null);
   const [cooldown, setCooldown] = useState(0);
 
@@ -143,8 +147,8 @@ export function AuthScreen() {
                   }}
                   className={
                     mode === 'sign_in'
-                      ? 'min-h-10 rounded-lg bg-sf-accent px-3 py-2 text-sm font-medium text-sf-on-accent shadow-xs'
-                      : 'min-h-10 rounded-lg px-3 py-2 text-sm font-medium text-sf-muted hover:text-sf-text'
+                      ? 'min-h-11 rounded-lg bg-sf-accent px-3 py-2 text-sm font-medium text-sf-on-accent shadow-xs'
+                      : 'min-h-11 rounded-lg px-3 py-2 text-sm font-medium text-sf-muted hover:text-sf-text'
                   }
                   aria-pressed={mode === 'sign_in'}
                 >
@@ -159,8 +163,8 @@ export function AuthScreen() {
                   }}
                   className={
                     mode === 'sign_up'
-                      ? 'min-h-10 rounded-lg bg-sf-accent px-3 py-2 text-sm font-medium text-sf-on-accent shadow-xs'
-                      : 'min-h-10 rounded-lg px-3 py-2 text-sm font-medium text-sf-muted hover:text-sf-text'
+                      ? 'min-h-11 rounded-lg bg-sf-accent px-3 py-2 text-sm font-medium text-sf-on-accent shadow-xs'
+                      : 'min-h-11 rounded-lg px-3 py-2 text-sm font-medium text-sf-muted hover:text-sf-text'
                   }
                   aria-pressed={mode === 'sign_up'}
                 >
@@ -254,7 +258,7 @@ export function AuthScreen() {
 
               <div className="mt-4 flex items-center gap-2 rounded-xl border border-sf-line bg-sf-elevated/60 px-3 py-2 text-xs text-sf-muted">
                 <ShieldIcon className="size-4 shrink-0 text-sf-positive" />
-                <span>Your photos &amp; OCR index stay encrypted on your device.</span>
+                <span>Your photos &amp; OCR index stay on your device.</span>
               </div>
 
               <div className="my-5 flex items-center gap-3">
@@ -279,6 +283,19 @@ export function AuthScreen() {
               {auth.error === 'network' ? (
                 <p className="mt-2 text-center text-xs text-sf-muted">{t('auth.offlineHint')}</p>
               ) : null}
+              <button
+                type="button"
+                onClick={() => setShowLocal((prev) => !prev)}
+                aria-expanded={showLocal}
+                className="mt-3 flex min-h-11 w-full items-center justify-center text-sm font-medium text-sf-accent hover:underline"
+              >
+                {t('auth.localAccountTitle')}
+              </button>
+              {showLocal ? (
+                <div className="mt-2">
+                  <LocalAccountForm />
+                </div>
+              ) : null}
             </>
           )}
         </div>
@@ -296,15 +313,161 @@ function ConfigMissingPanel() {
         <p className="font-medium text-sf-text">{t('auth.configMissingTitle')}</p>
         <p className="mt-1 leading-relaxed text-sf-secondary">{t('auth.configMissingDesc')}</p>
       </div>
+      <LocalAccountForm />
       <button
         type="button"
         onClick={() => void auth.continueLocally()}
         disabled={auth.busy}
-        className={PRIMARY_BUTTON}
+        className={SECONDARY_BUTTON}
       >
         {t('auth.localOnly')}
       </button>
       <p className="text-center text-xs leading-relaxed text-sf-muted">{t('auth.localOnlyHint')}</p>
+    </div>
+  );
+}
+
+/**
+ * On-device username/password account. Shown when cloud sign-in is not
+ * configured in this build (and as an option otherwise) so login / sign-up
+ * always work — offline, against hashes stored on this device.
+ */
+function LocalAccountForm() {
+  const { t } = useI18n();
+  const auth = useAuth();
+  const [mode, setMode] = useState<'sign_in' | 'sign_up'>('sign_in');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [localError, setLocalError] = useState<AuthErrorCode | null>(null);
+
+  const errorCode = localError ?? auth.error;
+  const errorText = errorCode ? t(ERROR_KEYS[errorCode]) : null;
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLocalError(null);
+    auth.clearError();
+    const name = username.trim();
+    if (!/^[A-Za-z0-9_.-]{3,32}$/.test(name)) {
+      setLocalError('invalid_username');
+      return;
+    }
+    if (mode === 'sign_up' && password.length < 8) {
+      setLocalError('weak_password');
+      return;
+    }
+    if (password.length === 0) {
+      setLocalError('local_invalid');
+      return;
+    }
+    void (mode === 'sign_up' ? auth.signUpLocal(name, password) : auth.signInLocal(name, password));
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1 text-center">
+        <h2 className="text-base font-semibold text-sf-text">{t('auth.localAccountTitle')}</h2>
+        <p className="text-xs leading-relaxed text-sf-muted">{t('auth.localAccountDesc')}</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-1 rounded-xl border border-sf-line bg-sf-canvas p-1">
+        <button
+          type="button"
+          onClick={() => {
+            setMode('sign_in');
+            setLocalError(null);
+            auth.clearError();
+          }}
+          aria-pressed={mode === 'sign_in'}
+          className={
+            mode === 'sign_in'
+              ? 'min-h-11 rounded-lg bg-sf-accent px-3 py-2 text-sm font-medium text-sf-on-accent shadow-xs'
+              : 'min-h-11 rounded-lg px-3 py-2 text-sm font-medium text-sf-muted hover:text-sf-text'
+          }
+        >
+          {t('auth.signIn')}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMode('sign_up');
+            setLocalError(null);
+            auth.clearError();
+          }}
+          aria-pressed={mode === 'sign_up'}
+          className={
+            mode === 'sign_up'
+              ? 'min-h-11 rounded-lg bg-sf-accent px-3 py-2 text-sm font-medium text-sf-on-accent shadow-xs'
+              : 'min-h-11 rounded-lg px-3 py-2 text-sm font-medium text-sf-muted hover:text-sf-text'
+          }
+        >
+          {t('auth.signUp')}
+        </button>
+      </div>
+
+      <form className="space-y-4" onSubmit={submit} noValidate>
+        <label className="block space-y-1.5">
+          <span className="block text-xs font-medium text-sf-secondary">{t('auth.username')}</span>
+          <span className="relative block">
+            <UserIcon className="pointer-events-none absolute inset-y-0 start-3.5 my-auto size-4 text-sf-muted" />
+            <input
+              type="text"
+              autoComplete="username"
+              spellCheck={false}
+              placeholder="username"
+              value={username}
+              onChange={(event) => {
+                setUsername(event.target.value);
+                setLocalError(null);
+              }}
+              disabled={auth.busy}
+              className={`${FIELD_CLASS} ps-10`}
+            />
+          </span>
+        </label>
+
+        <label className="block space-y-1.5">
+          <span className="block text-xs font-medium text-sf-secondary">{t('auth.password')}</span>
+          <input
+            type="password"
+            autoComplete={mode === 'sign_up' ? 'new-password' : 'current-password'}
+            placeholder=""
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setLocalError(null);
+            }}
+            disabled={auth.busy}
+            className={FIELD_CLASS}
+          />
+          {mode === 'sign_up' ? (
+            <span className="block text-xs text-sf-muted">{t('auth.passwordHint')}</span>
+          ) : null}
+        </label>
+
+        {errorText ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-sf-danger/45 bg-sf-danger/14 px-3.5 py-2.5 text-sm text-sf-danger"
+          >
+            <ShieldIcon className="mt-0.5 size-4 shrink-0" />
+            <span>{errorText}</span>
+          </div>
+        ) : null}
+
+        <button
+          type="submit"
+          data-testid="local-auth-submit"
+          disabled={auth.busy}
+          className={PRIMARY_BUTTON}
+        >
+          {auth.busy
+            ? t('auth.busy')
+            : mode === 'sign_up'
+              ? t('auth.submitSignUp')
+              : t('auth.submitSignIn')}
+        </button>
+      </form>
     </div>
   );
 }

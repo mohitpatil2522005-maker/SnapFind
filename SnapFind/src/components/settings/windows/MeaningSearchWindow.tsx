@@ -23,7 +23,7 @@ import { ModelDownloadCard } from '../controls/ModelDownloadCard';
 
 const EMBEDDING_MODEL_ID = MODEL_REGISTRY[1].id;
 
-export function MeaningSearchWindow({ focusId }: SectionWindowProps) {
+export function MeaningSearchWindow({ focusId, embedded, embeddedOnBack }: SectionWindowProps) {
   useFocusRequests(focusId);
   const { t } = useI18n();
   const state = useSelector(() => settingsStore.get());
@@ -33,7 +33,11 @@ export function MeaningSearchWindow({ focusId }: SectionWindowProps) {
   const model = models[EMBEDDING_MODEL_ID] ?? modelState(EMBEDDING_MODEL_ID);
 
   return (
-    <SettingsWindowShell title={t('section.meaning')} onBack={() => void openSettingsWindow('hub')}>
+    <SettingsWindowShell
+      title={t('section.meaning')}
+      embedded={embedded}
+      onBack={embeddedOnBack ?? (() => void openSettingsWindow('hub'))}
+    >
       <div className="mt-8 space-y-3">
         <SettingRow
           as="div"

@@ -39,6 +39,7 @@ import { SettingsWindowShell, type SectionWindowProps } from '../SettingsWindowS
 import { SettingRow } from '../controls/SettingRow';
 import { SettingsButton } from '../controls/SettingsButton';
 import { ProgressBar } from '../controls/ProgressBar';
+import { SliderField } from '../controls/SliderField';
 import { ToggleSwitch } from '../controls/ToggleSwitch';
 
 const DEFAULT_THRESHOLD = 0.36;
@@ -47,7 +48,7 @@ function parseThreshold(value: number | undefined): number {
   return Number.isFinite(value) ? Math.min(0.7, Math.max(0.2, value as number)) : DEFAULT_THRESHOLD;
 }
 
-export function FaceSearchWindow({ focusId }: SectionWindowProps) {
+export function FaceSearchWindow({ focusId, embedded, embeddedOnBack }: SectionWindowProps) {
   useFocusRequests(focusId);
   const { t, fmt } = useI18n();
 
@@ -128,7 +129,8 @@ export function FaceSearchWindow({ focusId }: SectionWindowProps) {
     <SettingsWindowShell
       title={t('section.faces')}
       subtitle={t('face.subtitle')}
-      onBack={() => void openSettingsWindow('hub')}
+      embedded={embedded}
+      onBack={embeddedOnBack ?? (() => void openSettingsWindow('hub'))}
     >
       <div className="mt-8 space-y-3">
         <SettingRow
@@ -295,40 +297,36 @@ export function FaceSearchWindow({ focusId }: SectionWindowProps) {
             </span>
           }
           children={
-            <span className="flex flex-wrap items-center justify-end gap-2">
-              <input
-                type="range"
-                min={0.2}
-                max={0.7}
-                step={0.01}
-                value={draftThreshold}
-                disabled={!enabled || savingThreshold}
-                aria-label={t('face.threshold.label')}
-                data-testid="face-threshold"
-                onChange={(event) => setDraftThreshold(Number(event.target.value))}
-                className="w-40 accent-sf-accent"
-              />
-              <span className="tabular-nums text-xs text-sf-muted">
-                {draftThreshold.toFixed(2)}
-              </span>
-              <SettingsButton
-                disabled={
-                  !enabled ||
-                  savingThreshold ||
-                  draftThreshold === parseThreshold(status?.threshold)
-                }
-                data-testid="face-apply-threshold"
-                onClick={() => {
-                  setSavingThreshold(true);
-                  void setSetting('face_person_threshold', draftThreshold.toFixed(2))
-                    .then(() => rebuildPeople())
-                    .then(() => refreshFaceStatus())
-                    .finally(() => setSavingThreshold(false));
-                }}
-              >
-                {t('face.threshold.apply')}
-              </SettingsButton>
-            </span>
+            <SliderField
+              label={t('face.threshold.label')}
+              min={0.2}
+              max={0.7}
+              step={0.01}
+              value={draftThreshold}
+              disabled={!enabled || savingThreshold}
+              testId="face-threshold"
+              formatValue={(value) => value.toFixed(2)}
+              onChange={setDraftThreshold}
+              action={
+                <SettingsButton
+                  disabled={
+                    !enabled ||
+                    savingThreshold ||
+                    draftThreshold === parseThreshold(status?.threshold)
+                  }
+                  data-testid="face-apply-threshold"
+                  onClick={() => {
+                    setSavingThreshold(true);
+                    void setSetting('face_person_threshold', draftThreshold.toFixed(2))
+                      .then(() => rebuildPeople())
+                      .then(() => refreshFaceStatus())
+                      .finally(() => setSavingThreshold(false));
+                  }}
+                >
+                  {t('face.threshold.apply')}
+                </SettingsButton>
+              }
+            />
           }
         />
 

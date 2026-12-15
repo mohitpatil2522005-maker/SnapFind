@@ -19,8 +19,9 @@ const VARIANTS: Record<Variant, string> = {
 };
 
 const SIZES: Record<Size, string> = {
-  sm: 'h-8 px-3 text-xs',
-  md: 'h-10 px-4 text-sm',
+  // 44px touch targets on mobile (most users), compact heights from sm up.
+  sm: 'h-11 px-3 text-xs sm:h-8',
+  md: 'h-11 px-4 text-sm sm:h-10',
   lg: 'h-12 px-5 text-sm',
 };
 

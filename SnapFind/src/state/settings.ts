@@ -45,7 +45,9 @@ const DEFAULTS: SettingsStore = {
   folder_options: '{}',
   visual_search_enabled: 'false',
   gpu_acceleration_enabled: 'false',
-  search_hotkey: 'Ctrl+Shift+S',
+  // Matches the backend default (capture/smart.rs DEFAULT_SEARCH_HOTKEY) so a
+  // fresh install shows the shortcut that is actually registered.
+  search_hotkey: 'CmdOrCtrl+Shift+F',
   start_with_windows: 'false',
   auto_import_enabled: 'false',
   auto_import_folders: '',
@@ -75,6 +77,35 @@ export async function loadSettings(): Promise<void> {
     }
   } catch {
     // Backend unavailable — keep defaults/local values.
+  }
+}
+
+/**
+ * Preference keys restored by "Reset all settings" (Advanced). Deliberately
+ * excludes `folder_options` (the user's `in:name` folder aliases), `theme`
+ * and `language` (owned by the theme/i18n hooks, and resetting them here would
+ * fight the root providers), `ocr_languages` (seeded by the DB migration) and
+ * `region` (follows the language hook). Photos/index data are never settings
+ * keys, so a reset cannot touch them.
+ */
+export const RESET_SETTING_KEYS: ReadonlyArray<keyof SettingsStore> = [
+  'visual_search_enabled',
+  'visual_grouping_enabled',
+  'visual_group_threshold',
+  'meaning_search_enabled',
+  'gpu_acceleration_enabled',
+  'one_drive_placeholders_enabled',
+  'parallel_workers',
+  'search_hotkey',
+  'start_with_windows',
+  'ocr_confidence_threshold',
+  'screenshot_folder_auto_detect',
+];
+
+/** Restore RESET_SETTING_KEYS to DEFAULTS in the store and the backend. */
+export function resetSettingsToDefaults(): void {
+  for (const key of RESET_SETTING_KEYS) {
+    updateSetting(key, DEFAULTS[key]);
   }
 }
 

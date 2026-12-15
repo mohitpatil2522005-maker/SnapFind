@@ -50,17 +50,23 @@ pub struct SupabaseConfig {
 }
 
 fn load_config() -> Result<SupabaseConfig, AppError> {
-    let url = std::env::var("SUPABASE_URL").map_err(|_| {
-        AppError::InvalidInput("SUPABASE_URL environment variable is not set".into())
-    })?;
-    let anon_key = std::env::var("SUPABASE_ANON_KEY").map_err(|_| {
-        AppError::InvalidInput("SUPABASE_ANON_KEY environment variable is not set".into())
-    })?;
-    Ok(SupabaseConfig { url, anon_key })
+    // One resolution path for auth + sharing: runtime env (SNAPFIND_* or the
+    // legacy SUPABASE_* names), then build-time baked values. The previous
+    // runtime-only SUPABASE_* read could never be set inside an installed
+    // Android app, so gallery sharing was dead on mobile.
+    let resolved = crate::commands::auth::load_auth_config();
+    match (resolved.configured, resolved.url, resolved.anon_key) {
+        (true, Some(url), Some(anon_key)) => Ok(SupabaseConfig { url, anon_key }),
+        _ => Err(AppError::InvalidInput(
+            "Supabase is not configured in this build (set SNAPFIND_SUPABASE_URL and \
+             SNAPFIND_SUPABASE_ANON_KEY at build time)"
+                .into(),
+        )),
+    }
 }
 
-/// Read the Supabase config from environment variables (`SUPABASE_URL`,
-/// `SUPABASE_ANON_KEY`). Environment reads are trivial, so this runs sync.
+/// Read the Supabase config (env override or build-time baked values), the
+/// same resolution the sign-in flow uses. Runs sync: env reads only.
 #[tauri::command]
 pub fn get_supabase_config() -> Result<SupabaseConfig, AppError> {
     load_config()

@@ -40,11 +40,11 @@ export function OcrQueuePanel({
   return (
     <section
       aria-label="OCR indexing progress"
-      className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+      className="rounded-xl border border-sf-line bg-sf-card p-3"
     >
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm text-slate-700 dark:text-slate-200">
+          <p className="truncate text-sm text-sf-text">
             {active ? 'Reading text…' : queue.isPaused ? 'Indexing paused' : 'Indexing queue'}
             {progress?.currentFile ? ` — ${progress.currentFile.split(/[\\/]/).pop()}` : ''}
           </p>
@@ -53,21 +53,21 @@ export function OcrQueuePanel({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
-            className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
+            className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-sf-line"
           >
             <div
-              className="h-full rounded-full bg-indigo-600 transition-all"
+              className="h-full rounded-full bg-sf-accent transition-all"
               style={{ width: `${percent}%` }}
             />
           </div>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-sf-muted">
             {processed} / {total} processed · {queue.failed} failed · {queue.pending} queued
           </p>
           {failures.length > 0 ? (
             <p
               data-testid="ocr-failure"
               role="status"
-              className="mt-1 truncate text-xs text-amber-700 dark:text-amber-400"
+              className="mt-1 truncate text-xs text-sf-warning"
               title={failures[0].error}
             >
               {failures[0].filePath.split(/[\\/]/).pop()}: {failures[0].error}

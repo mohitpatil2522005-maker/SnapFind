@@ -185,6 +185,10 @@ export const ar: TypedCatalog = {
   'about.version': 'SnapFind {version}',
   'about.openData': 'فتح مجلد البيانات',
   'about.openLog': 'فتح السجل',
+  'about.localTitle': 'على هذا الجهاز',
+  'about.localDesc':
+    'قاعدة بيانات SQLite ونص OCR المستخرج والفهرس المحلي موجودة في ملف قاعدة بيانات على هذا الجهاز. لا يُرفع شيء إلا إذا فعّلت Jina.',
+  'about.licensesTitle': 'نماذج مفتوحة المصدر',
 
   'language.title': 'اللغة والمنطقة',
   'language.desc': 'لغة الواجهة، والصيغ الإقليمية للتواريخ والأوقات والأرقام، واتجاه النص.',
@@ -196,6 +200,9 @@ export const ar: TypedCatalog = {
   'language.direction.rtl': 'من اليمين إلى اليسار',
   'language.preview': 'معاينة',
   'language.previewValue': '{count} · {date} · {size}',
+  'language.ocr.title': 'لغات التعرف الضوئي (OCR)',
+  'language.ocr.desc':
+    'مُقترحة للغة الواجهة. يقرأ SnapFind نص الصور بهذه اللغات؛ وتُطبَّق التغييرات على الفهرسة الجديدة.',
 
   'unit.b': 'بايت',
   'unit.kb': 'ك.ب',
@@ -565,11 +572,18 @@ export const ar: TypedCatalog = {
   'auth.error.emailInvalid': 'أدخل بريداً إلكترونياً صالحاً.',
   'auth.gateBooting': 'جارٍ بدء SnapFind…',
   'auth.localBadge': 'الوضع المحلي',
+  'auth.username': 'اسم المستخدم',
+  'auth.localAccountTitle': 'حساب على هذا الجهاز',
+  'auth.localAccountDesc': 'يعمل دون اتصال باسم مستخدم وكلمة مرور فقط — لا حاجة لبريد أو شبكة.',
+  'auth.error.usernameTaken': 'اسم المستخدم هذا مستخدم على هذا الجهاز.',
+  'auth.error.invalidUsername': 'استخدم 3–32 حرفًا أو رقمًا أو نقطة أو شرطة أو شرطة سفلية.',
+  'auth.error.localInvalid': 'اسم المستخدم أو كلمة المرور غير صحيحة.',
 
   // إعدادات الحساب -------------------------------------------------------------
   'account.title': 'الحساب',
   'account.subtitle': 'حساب SnapFind والوضع المحلي.',
   'account.signedInAs': 'مسجّل الدخول باسم {email}',
+  'account.signedInBadge': 'تم تسجيل الدخول',
   'account.localOnly': 'تستخدم SnapFind بدون حساب',
   'account.localOnlyDesc':
     'مكتبتك وOCR والبحث المحلي تعمل كالمعتاد. سجّل الدخول لاستخدام المشاركة أو الميزات السحابية.',
@@ -593,6 +607,12 @@ export const ar: TypedCatalog = {
     'نزّل نماذج البحث البصري والوجوه في مكان واحد. تبقى على هذا الجهاز؛ لا يُرفع شيء.',
   'advanced.openSetup': 'فتح إعداد النماذج',
   'advanced.modelsReady': 'تم تثبيت {installed} من {total} مجموعات نماذج',
+  'advanced.resetTitle': 'إعادة تعيين كل الإعدادات',
+  'advanced.resetDesc':
+    'تعود تفضيلات هذه الصفحة إلى الافتراضية. لا تُمسّ صورك أو مجلداتك أو وجوهك أو فهرسك.',
+  'advanced.resetButton': 'إعادة تعيين',
+  'search.filters.button': 'عوامل التصفية',
+  'search.filters.show': 'عرض النتائج',
   'hub.group.advanced': 'خيارات متقدمة',
   'hub.group.advanced.desc': 'ترتيب سحابي اختياري وتنزيل نماذج على الجهاز.',
 

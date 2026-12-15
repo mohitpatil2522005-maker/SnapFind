@@ -178,10 +178,14 @@ Build auto-layout components with Light/Dark and Mobile/Desktop variants:
 - **Live Indexing Queue Bar:** Bottom diagnostic bar showing `"Indexing queue"`, progress (`5908 / 5912 processed · 4 failed · 0 queued`), progress bar, inline failure message (`Screenshot_2026_0808_090130.jpg: Text processing failed...`), and actions (`Start`, `Retry failed`, `Copy diagnostics`).
 - **Core Post-Login States:** Populated library, first-run empty state (`"Import Folders"`), clean folder picker sheet, search results with OCR highlights, visual search matches + missing Jina key card, multi-select bulk bar + Smart Capture rename sheet, and photo detail with OCR overlay + Smart Groups / People tabs.
 
+
+
+
+
+
+
 # SnapFind UI Prompt — Part 2: Complete Settings Hub, Sub-Screens & Multi-Device Rules
-
 Using the exact design tokens, dark/light themes, and reusable components from Part 1, build the complete **SnapFind Settings** experience across desktop, tablet, and mobile:
-
 ## 1. Settings Navigation Row & Control Cards
 - **Navigation Row Card:** Rounded card (`12px` radius) with bold title + muted description on the left, optional badge (`On this PC` or `Optional`) + `>` chevron on the right.
 - **Control Card Variants:**
@@ -191,7 +195,6 @@ Using the exact design tokens, dark/light themes, and reusable components from P
   - **Numeric Stepper:** Number box (`12`) with up/down arrows and `"12 workers"` caption.
   - **Shortcut Builder:** Toggleable modifier keys (`Win`, `Ctrl`, `Alt`, `Shift`) + `+` + key dropdown (`F v`), with green status `"Current shortcut Ctrl+Shift+F"`.
   - **Watched Folder Row:** Folder name + image count on the left; editable `in:name` alias input, `Subfolders` checkbox, open-folder icon, and delete icon on the right.
-
 ## 2. Settings Hub & All Sub-Screens
 - **Settings Hub:** Title `"Settings"` + `"Pick an option to configure it. Every option opens in this one window."` Grouped under:
   - **SEARCH & AI:** `Visual search` (`On this PC`), `Search by meaning` (`On this PC`), `Face search` (`On this PC`).
@@ -205,10 +208,8 @@ Using the exact design tokens, dark/light themes, and reusable components from P
 - **Folders:** List of watched folder cards (`Screenshots.int`, `new1`, `SHREENSHOTS`, `Camera Roll`, `TELEGRAM CHANNELS AND API KEYS IMAGES`, etc.) with `in:name` alias inputs, `Subfolders` checkboxes, open/delete icons, and bottom bar (`"13 folders · 5,939 images indexed"` + `"+ Add folder"` button).
 - **Indexing:** `Include OneDrive online-only files` toggle (`Off`); `Parallel workers` stepper (`12`); `Index` card (`5,941 images · 5,908 with text · 113 KB on disk` + `"Re-index now"` & `"Rebuild..."` buttons); `Thumbnail cache` (`113 KB used by 15 previews` + `"Clear"` button).
 - **General, Language & Region, Account, About & Advanced:** `Appearance` (`System` / `Light` / `Dark`), `Keyboard shortcut` (`Ctrl+Shift+F`), `Start with Windows` toggle (`Off`), interface & OCR language/date settings, account / local-only mode card, version & licenses info, and `Advanced` Jina API key + cloud ranking controls.
-
 ## 3. Multi-Device Responsiveness
 - **Desktop (1024px & 1440px):** Native desktop window frame; centered single-column settings cards (`960px` container) with `16px` vertical gaps.
 - **Tablet (768px):** Collapsible left settings category rail (`240px`) paired with the detail pane.
-- **Mobile (390px):** Top-left back arrow (`←`) instead of `< All settings`; stacked controls and full-width action buttons; adapt desktop-specific controls (`Start with Windows`, `DirectX 12 GPU`, `Ctrl+Shift+F`) to mobile equivalents (`Background indexing`, `On-device NPU acceleration`, `Quick launch / share sheet`) while keeping identical card hierarchy.
-```[cite: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+- **Mobile (390px):** Top-left back arrow (`←`) instead of `< All settings`; stacked controls and full-width action buttons; adapt desktop-specific controls (`Start with Windows`, `DirectX 12 GPU`, `Ctrl+Shift+F`) to mobile equivalents (`Background indexing`, `On-device NPU acceleration`, `Quick launch / share sheet`) while keeping identical card hierarchy.```[cite: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 

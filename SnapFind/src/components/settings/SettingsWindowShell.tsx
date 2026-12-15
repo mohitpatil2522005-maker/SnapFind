@@ -13,6 +13,12 @@ export interface SettingsWindowShellProps {
   subtitle?: ReactNode;
   /** Section windows get a back control that re-opens the hub. */
   onBack?: () => void;
+  /**
+   * Rendered inside the main window (mobile-first in-app Settings) instead of
+   * the standalone settings window: no app header row and no page title (the
+   * host owns both), settings-surface tokens still apply.
+   */
+  embedded?: boolean;
   children: ReactNode;
 }
 
@@ -39,53 +45,73 @@ export function SettingsWindowShell({
   title,
   subtitle,
   onBack,
+  embedded = false,
   children,
 }: SettingsWindowShellProps) {
   const { t } = useI18n();
   return (
-    <div className="sf-settings-surface min-h-screen bg-sf-canvas text-sf-text antialiased">
-      <header className="mx-auto flex w-full max-w-[960px] items-center gap-3 px-4 pt-5 md:px-8 md:pt-7 lg:px-10">
-        <AppLogo className="size-10 shrink-0 rounded-xl" />
-        <span className="text-[18px] font-semibold tracking-tight text-sf-text">
-          {t('app.title')}
-        </span>
-        {onBack ? (
-          <button
-            type="button"
-            onClick={onBack}
-            className={cn(
-              'ms-auto hidden min-h-10 items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-sf-muted md:inline-flex',
-              'hover:bg-sf-card hover:text-sf-text',
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent',
-            )}
-          >
-            <ChevronRightIcon className="size-4 rotate-180 rtl:rotate-0" />
-            {t('nav.backToHub')}
-          </button>
-        ) : null}
-      </header>
-
-      <main className="mx-auto w-full max-w-[960px] px-4 pb-16 md:px-8 lg:px-10">
-        <div className="mt-6 flex items-center gap-2.5 md:mt-8">
+    <div
+      className={cn(
+        'sf-settings-surface text-sf-text antialiased',
+        !embedded && 'min-h-screen bg-sf-canvas',
+      )}
+    >
+      {!embedded ? (
+        <header className="mx-auto flex w-full max-w-[960px] items-center gap-3 px-4 pt-5 md:px-8 md:pt-7 lg:px-10">
+          <AppLogo className="size-10 shrink-0 rounded-xl" />
+          <span className="text-[18px] font-semibold tracking-tight text-sf-text">
+            {t('app.title')}
+          </span>
           {onBack ? (
             <button
               type="button"
               onClick={onBack}
-              aria-label={t('nav.backToHub')}
               className={cn(
-                'flex size-11 shrink-0 items-center justify-center rounded-xl border border-sf-line bg-sf-card text-sf-text md:hidden',
-                'hover:bg-sf-card-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent',
+                'ms-auto hidden min-h-10 items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-sf-muted md:inline-flex',
+                'hover:bg-sf-card hover:text-sf-text',
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent',
               )}
             >
-              <ChevronLeftIcon className="size-5 rtl:rotate-180" />
+              <ChevronRightIcon className="size-4 rotate-180 rtl:rotate-0" />
+              {t('nav.backToHub')}
             </button>
           ) : null}
-          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-sf-text md:text-[32px]">
-            {title}
-          </h1>
-        </div>
+        </header>
+      ) : null}
+
+      <main
+        className={cn(
+          !embedded && 'mx-auto w-full max-w-[960px] px-4 pb-16 md:px-8 lg:px-10',
+          embedded && 'w-full pb-10',
+        )}
+      >
+        {!embedded ? (
+          <div className="mt-6 flex items-center gap-2.5 md:mt-8">
+            {onBack ? (
+              <button
+                type="button"
+                onClick={onBack}
+                aria-label={t('nav.backToHub')}
+                className={cn(
+                  'flex size-11 shrink-0 items-center justify-center rounded-xl border border-sf-line bg-sf-card text-sf-text md:hidden',
+                  'hover:bg-sf-card-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent',
+                )}
+              >
+                <ChevronLeftIcon className="size-5 rtl:rotate-180" />
+              </button>
+            ) : null}
+            <h1 className="text-[28px] font-bold leading-tight tracking-tight text-sf-text md:text-[32px]">
+              {title}
+            </h1>
+          </div>
+        ) : null}
         {subtitle ? (
-          <p className="mt-2 max-w-[72ch] text-[13px] leading-[1.45] text-sf-muted md:text-[14px]">
+          <p
+            className={cn(
+              'max-w-[72ch] text-[13px] leading-[1.45] text-sf-muted md:text-[14px]',
+              !embedded && 'mt-2',
+            )}
+          >
             {subtitle}
           </p>
         ) : null}
@@ -98,4 +124,8 @@ export function SettingsWindowShell({
 /** Section window props (routed by `SettingsWindowHost`). */
 export interface SectionWindowProps {
   focusId?: string | null;
+  /** Render inside the main window's Settings view instead of its own window. */
+  embedded?: boolean;
+  /** Back-to-hub handler for embedded rendering (parent owns navigation). */
+  embeddedOnBack?: () => void;
 }

@@ -10,7 +10,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from '@legendapp/state/react';
 import { open as openDialog, confirm as confirmDialog } from '@tauri-apps/plugin-dialog';
 import type { UnlistenFn } from '@tauri-apps/api/event';
-import { isAndroid, pickAndCopyAndroidFolder } from '@/lib/android-import';
+import {
+  isAndroid,
+  pickAndCopyAndroidFolder,
+  pickAndCopyAndroidImages,
+} from '@/lib/android-import';
 
 import {
   listenIndexProgress,
@@ -387,6 +391,13 @@ export default function App() {
   const searchWithImage = search.searchWithImage;
   const findSimilar = search.findSimilar;
   const chooseImageForSearch = useCallback(async () => {
+    if (isAndroid()) {
+      // The dialog plugin returns a content:// URI, which Rust cannot open.
+      // Copy the pick into app storage first (same path as photo import).
+      const copies = await pickAndCopyAndroidImages();
+      if (copies.length > 0) await searchWithImage(copies[0]);
+      return;
+    }
     const picked = await openDialog({
       multiple: false,
       directory: false,
@@ -424,6 +435,47 @@ export default function App() {
   };
 
   const searchActive = search.searched || search.query.trim().length > 0;
+
+  // Android hardware/gesture Back: the WebView has no router history, so the
+  // platform back callback would finish the Activity from any screen (the app
+  // "goes back" to the launcher). Seed one history entry and consume Back in
+  // app-state order, re-seeding after each handled press. At the library root
+  // with no active search the press falls through and exits normally.
+  useEffect(() => {
+    window.history.pushState({ snapfind: true }, '');
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const consume = () => window.history.pushState({ snapfind: true }, '');
+      if (showImportSheet) {
+        setShowImportSheet(false);
+        consume();
+      } else if (showShare) {
+        setShowShare(false);
+        consume();
+      } else if (showQr) {
+        setShowQr(false);
+        consume();
+      } else if (selected) {
+        setSelected(null);
+        consume();
+      } else if (activeNav === 'settings' && settingsSection !== 'hub') {
+        setSettingsSection('hub');
+        consume();
+      } else if (activeNav !== 'library') {
+        goNav('library');
+        consume();
+      } else if (searchActive) {
+        search.clear();
+        consume();
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+    // goNav/search are re-created per render; re-registering is harmless.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showImportSheet, showShare, showQr, selected, activeNav, settingsSection, searchActive]);
   const visualActive = search.visual.active;
   const themeTarget = resolved === 'dark' ? t('header.theme.light') : t('header.theme.dark');
   const indexedCount = stats?.ocrDone ?? 0;
@@ -561,7 +613,8 @@ export default function App() {
                 onClick={() => void toggleTheme()}
                 aria-label={themeTarget}
                 title={themeTarget}
-                className="flex size-10 items-center justify-center rounded-[10px] border border-sf-line bg-sf-card text-sf-secondary hover:bg-sf-card-hover hover:text-sf-text"
+                data-testid="theme-toggle"
+                className="flex size-11 items-center justify-center rounded-[10px] border border-sf-line bg-sf-card text-sf-secondary hover:bg-sf-card-hover hover:text-sf-text"
               >
                 {resolved === 'dark' ? (
                   <SunIcon className="size-4" />
@@ -571,9 +624,22 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => {
+                  setSettingsSection('hub');
+                  goNav('settings');
+                }}
+                aria-label={t('header.settings')}
+                title={t('header.settings')}
+                data-testid="open-settings"
+                className="flex size-11 items-center justify-center rounded-[10px] border border-sf-line bg-sf-card text-sf-secondary hover:bg-sf-card-hover hover:text-sf-text"
+              >
+                <GearIcon className="size-4" />
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowImportSheet(true)}
                 aria-label="Import or Capture"
-                className="inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-sf-accent px-3.5 text-xs font-medium text-sf-on-accent hover:bg-sf-accent-strong"
+                className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-sf-accent px-3.5 text-xs font-medium text-sf-on-accent hover:bg-sf-accent-strong"
               >
                 <PlusIcon className="size-4" />
                 <span className="hidden sm:inline">Import</span>
@@ -630,7 +696,6 @@ export default function App() {
               initialSection={settingsSection}
               gridCompact={gridCompact}
               onChangeGridCompact={setGridCompact}
-              onImportFolder={() => void chooseFolder()}
               ocr={ocr}
             />
           ) : showShare ? (
@@ -696,7 +761,7 @@ export default function App() {
               }
               onConfigureAi={() => {
                 search.clearVisual();
-                setSettingsSection('ai');
+                setSettingsSection('advanced');
                 setActiveNav('settings');
               }}
             />

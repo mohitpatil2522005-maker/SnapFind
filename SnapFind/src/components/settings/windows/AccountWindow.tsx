@@ -13,44 +13,65 @@ import { SettingsWindowShell, type SectionWindowProps } from '../SettingsWindowS
 import { SettingRow } from '../controls/SettingRow';
 import { SettingsButton } from '../controls/SettingsButton';
 
-export function AccountWindow(_props: SectionWindowProps) {
+export function AccountWindow({ embedded, embeddedOnBack }: SectionWindowProps) {
   const { t } = useI18n();
   const auth = useAuth();
-  const signedIn = auth.status === 'unlocked' && auth.email !== null;
+  const signedIn =
+    auth.status === 'unlocked' && (auth.email !== null || (auth.localAccount ?? null) !== null);
+  const displayName = auth.localAccount ?? auth.email ?? '';
 
   return (
     <SettingsWindowShell
       title={t('account.title')}
       subtitle={t('account.subtitle')}
-      onBack={() => void openSettingsWindow('hub')}
+      embedded={embedded}
+      onBack={embeddedOnBack ?? (() => void openSettingsWindow('hub'))}
     >
       <div className="mt-8 space-y-3">
-        <SettingRow
-          as="div"
-          icon={<UserIcon />}
-          title={t('account.status')}
-          description={
-            signedIn ? t('account.signedInAs', { email: auth.email ?? '' }) : t('account.localOnly')
-          }
-          footer={
-            !signedIn ? (
+        {signedIn ? (
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-sf-line bg-sf-card px-5 py-4 shadow-xs dark:shadow-none">
+            <span
+              aria-hidden="true"
+              className="flex size-12 shrink-0 items-center justify-center rounded-full bg-sf-accent-soft text-base font-bold text-sf-accent"
+            >
+              {(displayName.charAt(0) || '?').toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-semibold text-sf-text">
+                {auth.localAccount
+                  ? auth.localAccount
+                  : t('account.signedInAs', { email: auth.email ?? '' })}
+              </span>
+              <span className="mt-1.5 flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-sf-badge-local-bg px-2.5 py-0.5 text-[11px] font-semibold text-sf-badge-local-text">
+                  {t('account.signedInBadge')}
+                </span>
+              </span>
+            </span>
+            <SettingsButton variant="ghost" onClick={() => void auth.signOut()}>
+              {t('account.signOut')}
+            </SettingsButton>
+          </div>
+        ) : (
+          <SettingRow
+            as="div"
+            icon={<UserIcon />}
+            title={t('account.status')}
+            description={t('account.localOnly')}
+            footer={
               <span className="block text-xs leading-relaxed text-sf-muted">
                 {t('account.localOnlyDesc')}
               </span>
-            ) : undefined
-          }
-          trailing={
-            signedIn ? (
-              <SettingsButton variant="ghost" onClick={() => void auth.signOut()}>
-                {t('account.signOut')}
-              </SettingsButton>
-            ) : auth.configMissing ? undefined : (
-              <SettingsButton variant="accent" onClick={() => void auth.exitLocalOnly()}>
-                {t('account.signIn')}
-              </SettingsButton>
-            )
-          }
-        />
+            }
+            trailing={
+              auth.configMissing ? undefined : (
+                <SettingsButton variant="accent" onClick={() => void auth.exitLocalOnly()}>
+                  {t('account.signIn')}
+                </SettingsButton>
+              )
+            }
+          />
+        )}
 
         {auth.configMissing ? (
           <SettingRow

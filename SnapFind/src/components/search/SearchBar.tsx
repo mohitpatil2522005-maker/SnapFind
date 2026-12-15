@@ -124,7 +124,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
                 onClearRecent?.();
                 setShowRecent(false);
               }}
-              className="flex size-8 items-center justify-center rounded-lg text-sf-muted hover:text-sf-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sf-focus/40"
+              className="flex size-11 items-center justify-center rounded-lg text-sf-muted hover:text-sf-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sf-focus/40 md:size-8"
             >
               <TrashIcon className="size-4" />
             </button>
@@ -136,7 +136,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
               title={t('search.clear')}
               data-testid="search-clear"
               onClick={onClear}
-              className="flex size-8 items-center justify-center rounded-lg bg-sf-elevated text-xs text-sf-muted hover:text-sf-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sf-focus/40"
+              className="flex size-11 items-center justify-center rounded-lg bg-sf-elevated text-xs text-sf-muted hover:text-sf-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sf-focus/40 md:size-8"
             >
               ✕
             </button>
@@ -154,7 +154,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
               aria-label={t('search.withImage')}
               title={t('search.withImageHint')}
               className={cn(
-                'flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-sf-accent-soft text-sf-accent',
+                'flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-sf-accent-soft text-sf-accent md:size-9',
                 'transition-colors hover:bg-sf-accent hover:text-sf-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sf-focus',
               )}
             >
@@ -239,7 +239,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
                 title={t(`search.mode.hint.${option}`)}
                 onClick={() => onChangeMode?.(option)}
                 className={cn(
-                  'min-h-9 shrink-0 rounded-full border px-3.5 py-1 text-xs font-medium transition-colors',
+                  'min-h-11 shrink-0 rounded-full border px-3.5 py-1 text-xs font-medium transition-colors md:min-h-9',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sf-focus/40',
                   active
                     ? 'border-sf-accent bg-sf-accent text-sf-on-accent'

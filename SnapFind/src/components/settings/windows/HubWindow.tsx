@@ -62,7 +62,14 @@ const BADGES: Partial<Record<HubSection, { key: MessageKey; cloud: boolean }>> =
   advanced: { key: 'hub.badge.optional', cloud: true },
 };
 
-export function HubWindow() {
+export interface HubWindowProps {
+  /** Rendered inside the main window's in-app Settings (no window chrome). */
+  embedded?: boolean;
+  /** Section navigation for embedded rendering (parent owns the route). */
+  onNavigateSection?: (section: HubSection) => void;
+}
+
+export function HubWindow({ embedded = false, onNavigateSection }: HubWindowProps = {}) {
   const { t } = useI18n();
   const { folderCount, indexedImages, logicalProcessors } = useSettingsData();
 
@@ -127,11 +134,15 @@ export function HubWindow() {
   // No title override: the window title follows the section ("SnapFind Settings
   // - Advanced") so the taskbar and Alt-Tab always say where you are.
   const open = (section: HubSection) => () => {
-    void openSettingsWindow(section, {});
+    if (onNavigateSection) {
+      onNavigateSection(section);
+    } else {
+      void openSettingsWindow(section, {});
+    }
   };
 
   return (
-    <SettingsWindowShell title={t('hub.title')} subtitle={t('hub.subtitle')}>
+    <SettingsWindowShell embedded={embedded} title={t('hub.title')} subtitle={t('hub.subtitle')}>
       <div className="mt-8 space-y-8">
         {GROUPS.map((group) => (
           <section key={group.name} className="space-y-4">

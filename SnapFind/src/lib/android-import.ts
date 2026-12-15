@@ -60,7 +60,17 @@ export async function pickAndCopyAndroidImages(): Promise<string[]> {
 }
 
 function safeName(uri: string, index: number): string {
-  const last = uri.split('?')[0].split('/').pop() ?? '';
+  const segment = uri.split('?')[0].split('/').pop() ?? '';
+  // SAF document URIs encode the whole provider path in one segment
+  // (`primary%3ADCIM%2Fholiday.webp`); decode it and take the real file name
+  // instead of keeping the encoded `primary%3A…` blob as the file name.
+  let decoded = segment;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+    // Malformed escape sequence: keep the raw segment.
+  }
+  const last = decoded.split('/').pop() ?? decoded;
   const base = last.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '');
   const hasExt = /\.[a-z0-9]+$/i.test(base);
   const stem = hasExt ? base : `${base || `photo_${index}`}.jpg`;

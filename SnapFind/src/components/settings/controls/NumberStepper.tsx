@@ -62,6 +62,17 @@ export function NumberStepper({
           disabled && 'opacity-60',
         )}
       >
+        {/* Mobile: side buttons with 44px targets flank the input; the compact
+            stacked chevrons below are the sm+ presentation. */}
+        <button
+          type="button"
+          aria-label={decreaseLabel}
+          disabled={disabled || value <= min}
+          onClick={() => step(-1)}
+          className="order-1 flex min-h-11 min-w-11 items-center justify-center rounded-l-lg text-sf-muted hover:bg-sf-button hover:text-sf-text disabled:text-sf-disabled-text sm:hidden"
+        >
+          <Chevron up={false} />
+        </button>
         <input
           type="text"
           inputMode="numeric"
@@ -83,9 +94,18 @@ export function NumberStepper({
               step(e.key === 'PageDown' ? -5 : -1);
             }
           }}
-          className="w-12 bg-transparent px-2 py-1.5 text-center text-sm text-sf-text focus:outline-none"
+          className="order-2 w-12 bg-transparent px-2 py-1.5 text-center text-sm text-sf-text focus:outline-none"
         />
-        <div className="flex flex-col">
+        <button
+          type="button"
+          aria-label={increaseLabel}
+          disabled={disabled || value >= max}
+          onClick={() => step(1)}
+          className="order-3 flex min-h-11 min-w-11 items-center justify-center rounded-r-lg text-sf-muted hover:bg-sf-button hover:text-sf-text disabled:text-sf-disabled-text sm:hidden"
+        >
+          <Chevron up />
+        </button>
+        <div className="order-4 hidden flex-col sm:flex">
           <button
             type="button"
             aria-label={increaseLabel}

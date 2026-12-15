@@ -1,0 +1,553 @@
+<!doctype html>
+<!-- SnapFind — Settings Hub, Sub-Screens & Component Library (import-ready prototype)
+     Source spec: docs/prompts-figma-desing.md · Copy/tokens cross-checked vs SnapFind/src (en.ts, global.css)
+     Figma target file (created, awaiting MCP quota): https://www.figma.com/design/gM6Qy2518DyvaNgpGAHXp1
+     Import: html_to_figma on this file (self-contained, no external assets), or open in a browser and toggle Dark/Light. -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>SnapFind — Settings Hub &amp; Component Library</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --font:'Inter','Segoe UI Variable',system-ui,-apple-system,sans-serif;
+    --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+    --settings-canvas:#181818; --library-canvas:#0F111A;
+    --card:#242424; --card-lib:#1A1D29; --hover:#2C2C2C; --border:#333333;
+    --text:#F3F4F6; --muted:#9CA3AF; --accent:#78B3F2; --accent-on:#0F172A;
+    --indigo:#5B61F6; --indigo2:#6366F1;
+    --mint-bg:#D6F3E0; --mint-tx:#134E2A; --amber-bg:#F5E6C4; --amber-tx:#5C4312;
+    --success:#4ADE80; --danger:#F28B82; --danger-tx:#3F1311;
+    --field:#1B1B1B; --btn:#2C2C2C; --btn-hover:#383838; --amber-warn:#F5B544;
+  }
+  [data-theme="light"]{
+    --settings-canvas:#F8FAFC; --library-canvas:#F8FAFC;
+    --card:#FFFFFF; --card-lib:#FFFFFF; --hover:#F1F5F9; --border:#E2E8F0;
+    --text:#0F172A; --muted:#475569; --accent:#2563EB; --accent-on:#FFFFFF;
+    --indigo:#4F46E5; --indigo2:#4F46E5;
+    --success:#16A34A; --danger:#DC2626; --danger-tx:#FFFFFF;
+    --field:#FFFFFF; --btn:#F1F5F9; --btn-hover:#E2E8F0; --amber-warn:#B45309;
+  }
+  body{font-family:var(--font);background:#3A3A3A;color:var(--text);padding-bottom:80px}
+  .toolbar{position:sticky;top:0;z-index:50;display:flex;gap:16px;align-items:center;flex-wrap:wrap;
+    background:#141414;color:#fff;padding:14px 24px;border-bottom:1px solid #333}
+  .toolbar b{font-size:16px}.toolbar span{font-size:13px;color:#9CA3AF}
+  .toolbar a{color:#78B3F2;font-size:13px;text-decoration:none}
+  .toolbar button{margin-left:auto;background:#78B3F2;color:#0F172A;border:0;border-radius:8px;
+    padding:9px 16px;font:600 13px var(--font);cursor:pointer}
+  .sheet-label{max-width:1440px;margin:56px auto 0;padding:0 8px;color:#fff}
+  .sheet-label h2{font-size:22px}.sheet-label p{font-size:13px;color:#C7CCD6;margin-top:4px;max-width:90ch;line-height:1.5}
+  .frame{margin:16px auto 0;background:var(--settings-canvas);border:1px solid #000;border-radius:4px;overflow:hidden;position:relative}
+  .f-desktop{width:1440px;max-width:calc(100vw - 16px)} .f-tablet{width:768px;max-width:calc(100vw - 16px)} .f-mobile{width:390px;max-width:calc(100vw - 16px)}
+  .wrap{max-width:960px;margin:0 auto;padding:0 40px 64px}
+  .wrap-narrow{max-width:none;padding:0 16px 32px}
+  /* headers */
+  .winbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--card-lib);border-bottom:1px solid var(--border);color:var(--muted);font-size:12px}
+  .winbar .dots{margin-left:auto;display:flex;gap:14px;font-size:13px}
+  .apphead{display:flex;align-items:center;gap:12px;padding:20px 40px 0;max-width:960px;margin:0 auto}
+  .logo{width:40px;height:40px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+  .logo svg{width:26px;height:26px}
+  .apphead .t{font-size:18px;font-weight:600}
+  .backlink{margin-left:auto;font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
+  .backbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text);display:flex;align-items:center;justify-content:center;flex:none}
+  h1.page{font-size:32px;font-weight:700;line-height:1.15;margin-top:28px}
+  .subtitle{font-size:14px;line-height:1.45;color:var(--muted);margin-top:8px;max-width:72ch}
+  .overline{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .grouphint{font-size:13px;line-height:1.45;color:var(--muted);margin-top:4px}
+  .group{margin-top:32px;display:flex;flex-direction:column;gap:16px}
+  .intro{font-size:15px;line-height:1.55;color:var(--muted);margin-top:16px;max-width:80ch}
+  /* cards / rows */
+  .card{display:flex;align-items:flex-start;gap:12px;width:100%;border:1px solid var(--border);background:var(--card);
+    border-radius:12px;padding:16px 20px;text-align:left;color:var(--text)}
+  .card .ic{flex:none;color:var(--muted);margin-top:2px}
+  .card .body{flex:1;min-width:0}
+  .card .ttl{font-size:15px;font-weight:600;line-height:1.35}
+  .card .desc{font-size:13px;line-height:1.45;color:var(--muted);margin-top:4px}
+  .card .foot{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5}
+  a.card:hover,button.card:hover{background:var(--hover)}
+  .chev{flex:none;color:var(--muted);align-self:center}
+  .badge{flex:none;white-space:nowrap;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:600}
+  .badge-local{background:var(--mint-bg);color:var(--mint-tx)}
+  .badge-optional{background:var(--amber-bg);color:var(--amber-tx)}
+  .rail-cluster{display:flex;align-items:center;gap:10px;flex:none;margin-left:auto}
+  .summary{margin-top:32px;border:1px solid var(--border);background:var(--card);border-radius:12px;padding:16px 20px;font-size:14px;color:var(--muted)}
+  /* controls */
+  .togwrap{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none;margin-left:auto}
+  .tog{width:44px;height:24px;border-radius:999px;background:var(--btn);border:1px solid var(--border);position:relative;flex:none}
+  .tog::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#9CA3AF}
+  .tog.on{background:var(--accent);border-color:transparent}
+  .tog.on::after{left:22px;background:var(--accent-on)}
+  .tog.indigo.on{background:var(--indigo)} .tog.indigo.on::after{background:#fff}
+  .toglab{font-size:11px;font-weight:500;color:var(--muted)}
+  .btn{display:inline-flex;align-items:center;gap:8px;border-radius:8px;padding:9px 16px;font:500 14px var(--font);
+    border:1px solid transparent;cursor:pointer;white-space:nowrap}
+  .btn-accent{background:var(--accent);color:var(--accent-on)} .btn-accent:hover{background:var(--btn-hover);color:var(--accent)}
+  .btn-ind{ background:var(--indigo);color:#fff}
+  .btn-sec{background:var(--btn);color:var(--text);border-color:var(--border)} .btn-sec:hover{background:var(--btn-hover)}
+  .btn-ghost{background:transparent;color:var(--muted)} .btn-ghost:hover{background:var(--btn);color:var(--text)}
+  .btn-danger{background:var(--danger);color:var(--danger-tx);font-weight:600}
+  .btn[disabled]{opacity:.45}
+  .seg{display:inline-flex;background:var(--field);border:1px solid var(--border);border-radius:12px;padding:4px;gap:4px}
+  .seg span{padding:6px 12px;border-radius:8px;font-size:12px;font-weight:500;color:var(--muted)}
+  .seg .sel{background:var(--accent);color:var(--accent-on)}
+  .slider{flex:1;height:6px;border-radius:999px;background:var(--border);position:relative;min-width:140px}
+  .slider i{position:absolute;inset:0 auto 0 0;border-radius:999px;background:var(--accent)}
+  .slider b{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid var(--accent);transform:translate(-50%,-50%)}
+  .sliderrow{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:10px}
+  .readout{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .stepper{display:flex;flex-direction:column;align-items:flex-end;gap:4px;margin-left:auto;flex:none}
+  .stepbox{display:flex;align-items:stretch;border:1px solid var(--border);background:var(--field);border-radius:8px;overflow:hidden}
+  .stepbox .v{width:48px;display:flex;align-items:center;justify-content:center;font-size:14px;padding:8px 0}
+  .stepbox .arrows{display:flex;flex-direction:column;border-left:1px solid var(--border)}
+  .stepbox .arrows span{flex:1;display:flex;align-items:center;justify-content:center;padding:0 8px;color:var(--muted);font-size:9px}
+  .keycap{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 14px;border-radius:8px;
+    border:1px solid var(--border);background:var(--btn);font:500 14px var(--mono);color:var(--text)}
+  .keycap.on{background:var(--accent);color:var(--accent-on);border-color:transparent}
+  .keyplus{font-family:var(--mono);color:var(--muted);padding:0 2px}
+  .keys{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
+  .green{color:var(--success);font-size:13px}
+  .warn{color:var(--amber-warn);font-size:12px;font-weight:500}
+  .progress{height:6px;border-radius:999px;background:var(--border);overflow:hidden;max-width:520px}
+  .progress i{display:block;height:100%;background:var(--accent)}
+  .progress.indigo i{background:var(--indigo)}
+  .field{border:1px solid var(--border);background:var(--field);color:var(--text);border-radius:8px;padding:9px 12px;font:400 14px var(--font)}
+  .field.mono{font-family:var(--mono)}
+  .link{color:#67E8F9;text-decoration:none} [data-theme="light"] .link{color:#2563EB}
+  .chk{width:20px;height:20px;border-radius:4px;background:var(--accent);color:var(--accent-on);display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+  /* library */
+  .lib{background:var(--library-canvas)}
+  .libhead{display:flex;align-items:center;gap:12px;padding:18px 28px 12px;flex-wrap:wrap}
+  .libhead .t{font-size:20px;font-weight:700}
+  .libhead .count{font-size:13px;color:var(--muted)}
+  .iconbtn{width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--card-lib);color:var(--muted);
+    display:inline-flex;align-items:center;justify-content:center;flex:none}
+  .tools{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .searchbar{display:flex;align-items:center;gap:10px;border:1px solid var(--border);background:var(--card-lib);border-radius:12px;padding:13px 16px;color:var(--muted)}
+  .searchbar .ph{flex:1;font-size:15px}
+  kbd{font:600 11px var(--mono);border:1px solid var(--border);border-bottom-width:2px;border-radius:6px;padding:2px 7px;background:var(--btn);color:var(--muted)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border-radius:999px;border:1px solid var(--border);background:var(--card-lib);color:var(--muted);padding:8px 16px;font:500 13px var(--font)}
+  .chip.sel{background:var(--indigo);border-color:transparent;color:#fff}
+  .filterrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .dd{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--border);background:var(--card-lib);border-radius:8px;padding:9px 12px;font-size:13px;color:var(--text)}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .grid.mob{grid-template-columns:repeat(2,1fr)}
+  .photo{border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--card-lib);position:relative}
+  .thumb{aspect-ratio:4/3;position:relative}
+  .thumb .selck{position:absolute;top:8px;left:8px;width:22px;height:22px;border-radius:6px;border:1px solid #fff8;background:#0007;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px}
+  .thumb .selck.on{background:var(--indigo);border-color:transparent}
+  .thumb .sim{position:absolute;right:8px;top:8px;background:#000B;color:#fff;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:600}
+  .thumb .ocr{position:absolute;left:8px;right:8px;bottom:8px;background:#000B;color:#E5E7EB;border-radius:6px;padding:5px 8px;font:400 11px/1.4 var(--mono)}
+  .thumb .ocr em{font-style:normal;background:#FDE68A;color:#451A03;border-radius:2px;padding:0 2px}
+  .photo .meta{display:flex;justify-content:space-between;padding:9px 12px;font-size:12px;color:var(--muted)}
+  .photo .meta b{color:var(--text);font-weight:600}
+  .g1{background:linear-gradient(135deg,#312E81,#0EA5E9)} .g2{background:linear-gradient(135deg,#7C2D12,#F59E0B)}
+  .g3{background:linear-gradient(135deg,#064E3B,#34D399)} .g4{background:linear-gradient(135deg,#500724,#F472B6)}
+  .g5{background:linear-gradient(135deg,#1E3A8A,#818CF8)} .g6{background:linear-gradient(135deg,#713F12,#FACC15)}
+  .g7{background:linear-gradient(135deg,#111827,#64748B)} .g8{background:linear-gradient(135deg,#4A044E,#C084FC)}
+  .queue{border-top:1px solid var(--border);background:var(--card-lib);padding:14px 20px}
+  .queue .r1{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  .queue .err{color:var(--amber-warn);font-size:12px;margin-top:8px;font-family:var(--mono)}
+  .sidebar{width:260px;flex:none;border-right:1px solid var(--border);background:var(--library-canvas);padding:18px 14px;display:flex;flex-direction:column;gap:4px}
+  .sideitem{display:flex;gap:10px;align-items:center;border-radius:10px;padding:11px 12px;font-size:14px;color:var(--muted)}
+  .sideitem.sel{background:var(--card-lib);color:var(--text);font-weight:600;border:1px solid var(--border)}
+  .bottomnav{display:flex;border-top:1px solid var(--border);background:var(--library-canvas)}
+  .bottomnav div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 0 14px;font-size:11px;color:var(--muted)}
+  .bottomnav .sel{color:var(--indigo);font-weight:600}
+  /* tablet rail */
+  .rail{width:240px;flex:none;border-right:1px solid var(--border);background:var(--settings-canvas);padding:18px 12px}
+  .railitem{display:flex;gap:9px;align-items:center;border-radius:10px;padding:10px 12px;font-size:13px;color:var(--muted)}
+  .railitem.sel{background:var(--card);color:var(--text);font-weight:600;border:1px solid var(--border)}
+  /* folder rows */
+  .frowbtns{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
+  .subchk{display:inline-flex;gap:8px;align-items:center;font-size:14px;min-height:36px}
+  .footerbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;border:1px solid var(--border);
+    background:var(--card);border-radius:14px;padding:16px 20px;margin-top:12px}
+  .swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .sw{border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--card)}
+  .sw i{display:block;height:44px}.sw span{display:block;padding:8px 10px;font-size:11px;color:var(--muted);font-family:var(--mono)}
+  .showcase{display:flex;flex-direction:column;gap:16px}
+  .radio{display:flex;gap:12px;align-items:center;border:1px solid var(--border);background:var(--card);border-radius:12px;padding:14px 16px}
+  .ring{width:20px;height:20px;border-radius:50%;border:2px solid var(--border);flex:none;position:relative}
+  .ring.on{border-color:var(--accent)} .ring.on::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--accent)}
+  select.field{appearance:none}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--border);border-radius:20px 20px 0 0;padding:14px 20px 28px}
+  .grab{width:44px;height:5px;border-radius:99px;background:var(--muted);margin:0 auto 16px}
+  .stack{display:flex;flex-direction:column;gap:12px}
+  .mobpad{padding:0 16px}
+  .fullbtn{width:100%;justify-content:center}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <b>SnapFind</b><span>Settings Hub · Sub-Screens · Component Library — Dark (primary) / Light tokens · 1440 / 768 / 390</span>
+  <a href="#library">Main library</a><a href="#tablet">Tablet</a><a href="#mobile">Mobile</a>
+  <button id="themeBtn" type="button">☀ Light mode</button>
+</div>
+
+<!-- ============ 00 FOUNDATIONS & COMPONENTS ============ -->
+<div class="sheet-label"><h2>00 · Foundations, tokens &amp; component library</h2>
+<p>Dark settings canvas #181818, library canvas #0F111A, cards #242424 / #1A1D29, border #333333, accent sky #78B3F2 (settings) + indigo #5B61F6 (library). Light: canvas #F8FAFC, card #FFFFFF, border #E2E8F0, text #0F172A, accent #2563EB. Radii 12 cards / 8 inputs+buttons / 999 pills. Type: Inter (titles 28–32/700, overlines 11–12/600 +0.08em, card 15–16/600, helper 13/1.45), JetBrains Mono for OCR/keys/paths. Use the toolbar button to flip every frame to Light.</p></div>
+<section class="frame f-desktop lib"><div class="wrap showcase" style="padding-top:28px">
+  <div class="swatches">
+    <div class="sw"><i style="background:#181818"></i><span>settings canvas #181818</span></div>
+    <div class="sw"><i style="background:#0F111A"></i><span>library canvas #0F111A</span></div>
+    <div class="sw"><i style="background:#242424"></i><span>card #242424 · border #333</span></div>
+    <div class="sw"><i style="background:#78B3F2"></i><span>accent #78B3F2 / #5B61F6</span></div>
+    <div class="sw"><i style="background:#D6F3E0"></i><span>local badge #D6F3E0/#134E2A</span></div>
+    <div class="sw"><i style="background:#F5E6C4"></i><span>optional #F5E6C4/#5C4312</span></div>
+    <div class="sw"><i style="background:#4ADE80"></i><span>success #4ADE80</span></div>
+    <div class="sw"><i style="background:#F28B82"></i><span>danger #F28B82/#3F1311</span></div>
+  </div>
+
+  <div class="card"><span class="ic">◉</span><div class="body"><div class="ttl">Setting control card — toggle</div>
+    <div class="desc">44×24 pill, state word centred underneath (never colour alone).</div></div>
+    <span class="togwrap"><span class="tog on"></span><span class="toglab">On</span></span></div>
+
+  <div class="card"><span class="ic">▦</span><div class="body"><div class="ttl">Slider + action</div><div class="desc">Higher means fewer, more certain groups. Currently 80%.</div>
+    <div class="sliderrow"><div class="slider"><i style="width:80%"></i><b style="left:80%"></b></div><span class="readout">80%</span><button class="btn btn-accent" type="button">Group look-alike photos</button></div></div></div>
+
+  <div class="card"><span class="ic">☾</span><div class="body"><div class="ttl">Appearance</div><div class="desc">Dark, light, or follow Windows.</div></div>
+    <span class="seg"><span>System</span><span>Light</span><span class="sel">Dark</span></span></div>
+
+  <div class="card"><span class="ic">≣</span><div class="body"><div class="ttl">Parallel workers</div><div class="desc">How many images are read at once. More is faster but busier; this PC has 12 logical processors.</div></div>
+    <span class="stepper"><span class="stepbox"><span class="v">12</span><span class="arrows"><span>▲</span><span>▼</span></span></span><span class="toglab">12 workers</span></span></div>
+
+  <div class="card"><span class="ic">⌨</span><div class="body"><div class="ttl">Keyboard shortcut</div><div class="desc">Opens SnapFind from anywhere. Checked against shortcuts other apps already use.</div>
+    <div class="foot"><span class="green">Current shortcut Ctrl+Shift+F</span></div></div>
+    <span class="keys"><span class="keycap">Win</span><span class="keycap on">Ctrl</span><span class="keycap">Alt</span><span class="keycap on">Shift</span><span class="keyplus">+</span><span class="keycap">F ▾</span></span></div>
+
+  <div class="card"><span class="ic">▣</span><div class="body"><div class="ttl">Screenshots.int</div><div class="desc">2,979 images</div></div>
+    <span class="frowbtns"><input class="field" value="screenshots.int" aria-label="in:name alias">
+    <label class="subchk"><span class="chk">✓</span>Subfolders</label>
+    <button class="btn btn-sec" type="button">Open</button><button class="btn btn-ghost" type="button" aria-label="Remove folder">⌦</button></span></div>
+
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <button class="btn btn-accent" type="button">+ Add folder</button>
+    <button class="btn btn-ind" type="button">Group look-alike photos</button>
+    <button class="btn btn-sec" type="button">Re-index now</button>
+    <button class="btn btn-ghost" type="button">Cancel</button>
+    <button class="btn btn-danger" type="button">Delete face index</button>
+    <span class="badge badge-local">On this PC</span><span class="badge badge-optional">Optional</span>
+    <span><kbd>Ctrl</kbd> <kbd>K</kbd></span>
+  </div>
+
+  <div class="searchbar"><span>⌕</span><span class="ph">Search text in images… (Ctrl+K)</span><kbd>Ctrl K</kbd></div>
+  <div class="chips"><span class="chip sel">Everything</span><span class="chip">Written text</span><span class="chip">File name</span><span class="chip">Visual</span></div>
+  <div class="filterrow"><span class="dd">Date: Any time ▾</span><span class="dd">Folder: All folders ▾</span><span class="dd">Source: All sources ▾</span>
+    <span style="display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)">Confidence ≥ 0% <span class="slider" style="width:140px"><i style="width:4%"></i><b style="left:4%"></b></span></span></div>
+
+  <div class="queue" style="border:1px solid var(--border);border-radius:12px"><div class="r1"><b style="font-size:14px">Indexing queue</b>
+    <span style="font-size:13px;color:var(--muted)">5908 / 5912 processed · 4 failed · 0 queued</span>
+    <span style="margin-left:auto;display:flex;gap:8px"><button class="btn btn-sec" type="button">Start</button><button class="btn btn-sec" type="button">Retry failed</button><button class="btn btn-ghost" type="button">Copy diagnostics</button></span></div>
+    <div class="progress indigo" style="max-width:none;margin-top:12px"><i style="width:99.9%"></i></div>
+    <div class="err">Screenshot_2026_0808_090130.jpg: Text processing failed — unsupported image data</div></div>
+</div></section>
+
+<!-- ============ MAIN LIBRARY (desktop) ============ -->
+<div class="sheet-label" id="library"><h2>01 · Main library — PhotoText Search (Desktop 1440 · dark library canvas)</h2>
+<p>Header counter, icon toolbar, search + mode chips + filters, photo grid with OCR highlight, live indexing queue. Library accent is indigo #5B61F6; active chip is filled indigo.</p></div>
+<section class="frame f-desktop lib">
+  <div class="winbar"><span>SnapFind — PhotoText Search</span><span class="dots"><span>—</span><span>▢</span><span>✕</span></span></div>
+  <div style="display:flex">
+    <aside class="sidebar">
+      <div class="sideitem sel">▦ Library</div><div class="sideitem">⌕ Search</div><div class="sideitem">▣ Groups</div><div class="sideitem">◉ People</div>
+      <div class="sideitem">▤ Folders</div><div class="sideitem">⚙ Settings</div>
+      <p style="margin-top:auto;font-size:12px;line-height:1.5;color:var(--muted);padding:0 12px">Your photos stay on this device. Optional Jina ranking is off.</p>
+    </aside>
+    <div style="flex:1;min-width:0;padding:0 4px 20px">
+      <div class="libhead"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#5B61F6" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span>
+        <span><span class="t">PhotoText Search</span><br><span class="count">5,912 images · 5,908 searchable</span></span>
+        <span class="tools"><span class="iconbtn">◎</span><span class="iconbtn">＋</span><span class="iconbtn">⇥</span><span class="iconbtn">▤</span><span class="iconbtn">▦</span><span class="iconbtn">◉</span><span class="iconbtn">☾</span><span class="iconbtn">⚙</span></span></div>
+      <div style="padding:0 28px;display:flex;flex-direction:column;gap:14px">
+        <div class="searchbar"><span>⌕</span><span class="ph">Search text in images… (Ctrl+K)</span><kbd>Ctrl K</kbd></div>
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+          <div class="chips"><span class="chip sel">Everything</span><span class="chip">Written text</span><span class="chip">File name</span><span class="chip">Visual</span></div>
+          <span style="margin-left:auto" class="filterrow"><span class="dd">Date: Any time ▾</span><span class="dd">Folder: All folders ▾</span><span class="dd">Source: All sources ▾</span><span class="iconbtn" title="Visual search">◉</span></span>
+        </div>
+        <div class="grid">
+          <div class="photo"><div class="thumb g1"><span class="selck on">✓</span><span class="ocr">Invoice <em>#INV-2041</em> total due 12,400</span></div><div class="meta"><b>Screenshots</b><span>13d ago</span></div></div>
+          <div class="photo"><div class="thumb g2"><span class="selck"></span><span class="sim">96% similar</span></div><div class="meta"><b>Camera Roll</b><span>2d ago</span></div></div>
+          <div class="photo"><div class="thumb g3"><span class="selck"></span><span class="ocr">Board meeting <em>minutes</em> — Q3 plan</span></div><div class="meta"><b>Screenshots</b><span>13d ago</span></div></div>
+          <div class="photo"><div class="thumb g4"><span class="selck"></span></div><div class="meta"><b>Downloads</b><span>1w ago</span></div></div>
+          <div class="photo"><div class="thumb g5"><span class="selck"></span><span class="ocr">Network <em>diagram</em> — VLAN 20</span></div><div class="meta"><b>Screenshots.int</b><span>13d ago</span></div></div>
+          <div class="photo"><div class="thumb g6"><span class="selck"></span><span class="sim">88% similar</span></div><div class="meta"><b>Camera Roll</b><span>3d ago</span></div></div>
+          <div class="photo"><div class="thumb g7"><span class="selck"></span></div><div class="meta"><b>TELEGRAM…</b><span>5d ago</span></div></div>
+          <div class="photo"><div class="thumb g8"><span class="selck on">✓</span><span class="ocr">Sign in to <em>continue</em></span></div><div class="meta"><b>Downloads</b><span>13d ago</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="queue"><div class="r1"><b style="font-size:14px">Indexing queue</b>
+    <span style="font-size:13px;color:var(--muted)">5908 / 5912 processed · 4 failed · 0 queued</span>
+    <span style="margin-left:auto;display:flex;gap:8px"><button class="btn btn-ind" type="button">Start</button><button class="btn btn-sec" type="button">Retry failed</button><button class="btn btn-ghost" type="button">Copy diagnostics</button></span></div>
+    <div class="progress indigo" style="max-width:none;margin-top:12px"><i style="width:99.9%"></i></div>
+    <div class="err">Screenshot_2026_0808_090130.jpg: Text processing failed — unsupported image data</div></div>
+</section>
+
+<!-- ============ SETTINGS HUB ============ -->
+<div class="sheet-label"><h2>02 · Settings Hub (Desktop 1440, 960 container)</h2>
+<p>Single settings window, hash-routed sections. Badges answer “will my photos leave this PC?” at a glance: mint = on this PC, amber = optional cloud.</p></div>
+<section class="frame f-desktop">
+  <div class="winbar"><span>SnapFind Settings</span><span class="dots"><span>—</span><span>▢</span><span>✕</span></span></div>
+  <div class="apphead"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span><span class="t">SnapFind Settings</span></div>
+  <main class="wrap">
+    <h1 class="page">Settings</h1>
+    <p class="subtitle">Pick an option to configure it. Every option opens in this one window.</p>
+    <div class="group"><div><div class="overline">Search &amp; AI</div><p class="grouphint">How SnapFind understands your photos and how it searches them.</p></div>
+      <a class="card" href="#visual"><span class="ic">◉</span><span class="body"><span class="ttl">Visual search</span><span class="desc" style="display:block">Finds “network diagram” or “bar chart” even when the image contains no such words. When this is on, image previews are uploaded to Jina to build the index.</span></span><span class="rail-cluster"><span class="badge badge-local">On this PC</span><span class="chev">›</span></span></a>
+      <a class="card" href="#meaning"><span class="ic">AA</span><span class="body"><span class="ttl">Search by meaning</span><span class="desc" style="display:block">“invoice” also finds “receipt” and “factura”; “sign in” finds “log on”. Works across 100+ languages. When this is on, the text read from your images is uploaded to Jina to build the index.</span></span><span class="rail-cluster"><span class="badge badge-local">On this PC</span><span class="chev">›</span></span></a>
+      <a class="card" href="#faces"><span class="ic">◉</span><span class="body"><span class="ttl">Face search</span><span class="desc" style="display:block">Find every photo of a person. SCRFD-10G and ArcFace from InsightFace buffalo_l run locally — nothing is uploaded.</span></span><span class="rail-cluster"><span class="badge badge-local">On this PC</span><span class="chev">›</span></span></a></div>
+    <div class="group"><div><div class="overline">Library</div><p class="grouphint">Where your photos come from and how they are indexed.</p></div>
+      <a class="card" href="#folders"><span class="ic">▣</span><span class="body"><span class="ttl">Folders</span><span class="desc" style="display:block">Images in these folders are indexed and watched for new ones. The name is what in:name searches; renaming or removing a folder takes its images out of the index.</span></span><span class="chev">›</span></a>
+      <a class="card" href="#indexing"><span class="ic">≣</span><span class="body"><span class="ttl">Indexing</span><span class="desc" style="display:block">How many images are read at once. More is faster but busier; this PC has 12 logical processors.</span></span><span class="chev">›</span></a></div>
+    <div class="group"><div><div class="overline">App</div><p class="grouphint">Shortcuts, language, account and version information.</p></div>
+      <a class="card" href="#general"><span class="ic">⌨</span><span class="body"><span class="ttl">General</span><span class="desc" style="display:block">Opens SnapFind from anywhere. Checked against shortcuts other apps already use.</span></span><span class="chev">›</span></a>
+      <a class="card" href="#language"><span class="ic">◎</span><span class="body"><span class="ttl">Language &amp; region</span><span class="desc" style="display:block">Interface language, regional formats for dates, times and numbers, and text direction.</span></span><span class="chev">›</span></a>
+      <a class="card" href="#account"><span class="ic">◯</span><span class="body"><span class="ttl">Account</span><span class="desc" style="display:block">Your SnapFind account and local-only mode.</span></span><span class="chev">›</span></a>
+      <a class="card" href="#about"><span class="ic">⌕</span><span class="body"><span class="ttl">About</span><span class="desc" style="display:block">Find any screenshot or image by the text in it or by what it looks like. Your images stay on this PC; the AI ranking options send text or previews to Jina only when you enable them.</span></span><span class="chev">›</span></a></div>
+    <div class="group"><div><div class="overline">Advanced options</div><p class="grouphint">Optional cloud ranking and on-device model downloads.</p></div>
+      <a class="card" href="#advanced"><span class="ic">⬢</span><span class="body"><span class="ttl">Advanced</span><span class="desc" style="display:block">Optional cloud ranking and on-device model downloads.</span></span><span class="rail-cluster"><span class="badge badge-optional">Optional</span><span class="chev">›</span></span></a></div>
+    <footer class="summary">13 folders · 5,934 images indexed</footer>
+  </main>
+</section>
+
+<!-- ============ VISUAL ============ -->
+<div class="sheet-label" id="visual"><h2>03 · Visual search</h2><p>Sub-page header: logo + “SnapFind Settings”, back link right on desktop. Synced-toggle note appears on cards shared with Advanced.</p></div>
+<section class="frame f-desktop"><div class="apphead"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span><span class="t">SnapFind Settings</span><span class="backlink">‹ All settings</span></div>
+<main class="wrap"><h1 class="page">Visual search</h1><div class="stack" style="margin-top:28px">
+  <div class="card"><span class="ic">◉</span><div class="body"><div class="ttl">Search by what images look like</div><div class="desc">Finds “network diagram” or “bar chart” even when the image contains no such words. When this is on, image previews are uploaded to Jina to build the index.</div><div class="foot">This on/off switch also appears in Advanced — it is the same setting.</div></div><span class="togwrap"><span class="tog on"></span><span class="toglab">On</span></span></div>
+  <div class="card"><span class="ic">▣</span><div class="body"><div class="ttl">Search with an image</div><div class="desc">Pick a picture and SnapFind shows the exact match plus look-alike photos, best first. The query image is uploaded to Jina once.</div></div></div>
+  <div class="card"><span class="ic">≣</span><div class="body"><div class="ttl">Group look-alike photos</div><div class="desc">Collects photos that look the same (same person, same scene) into named folders. These folders exist only inside SnapFind — your files stay where they are.</div><div class="foot">Name groups from the Photo groups button in the main window.</div></div><span class="togwrap"><span class="tog on"></span><span class="toglab">On</span></span></div>
+  <div class="card"><span class="ic">≣</span><div class="body"><div class="ttl">How alike photos must be</div><div class="desc">Higher means fewer, more certain groups. Currently 80%.</div>
+    <div class="sliderrow"><div class="slider"><i style="width:80%"></i><b style="left:80%"></b></div><span class="readout">80%</span><button class="btn btn-accent" type="button">Group look-alike photos</button></div></div></div>
+  <div class="card"><span class="ic">⇩</span><div class="body"><div class="ttl">Model: CLIP ViT-B/16</div><div class="desc">Installed. 391 MB on this PC.</div><div class="foot"><a class="link" href="#">CLIP ViT-B/16 · MIT (OpenAI CLIP) · huggingface.co/Xenova/clip-vit-base-patch16</a></div></div></div>
+  <div class="card"><span class="ic">⬢</span><div class="body"><div class="ttl">Use the graphics card</div><div class="desc">Much faster visual indexing through DirectX 12. Falls back to the processor when no suitable GPU is found.</div></div><span class="togwrap"><span class="tog"></span><span class="toglab">Off</span></span></div>
+</div></main></section>
+
+<!-- ============ MEANING ============ -->
+<div class="sheet-label" id="meaning"><h2>04 · Search by meaning</h2></div>
+<section class="frame f-desktop"><div class="apphead"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span><span class="t">SnapFind Settings</span><span class="backlink">‹ All settings</span></div>
+<main class="wrap"><h1 class="page">Search by meaning</h1><div class="stack" style="margin-top:28px">
+  <div class="card"><span class="ic">AA</span><div class="body"><div class="ttl">Search the text in images by what it means</div><div class="desc">“invoice” also finds “receipt” and “factura”; “sign in” finds “log on”. Works across 100+ languages. When this is on, the text read from your images is uploaded to Jina to build the index.</div><div class="foot">This on/off switch also appears in Advanced — it is the same setting.</div></div><span class="togwrap"><span class="tog on"></span><span class="toglab">On</span></span></div>
+  <div class="card"><span class="ic">⇩</span><div class="body"><div class="ttl">Model: EmbeddingGemma 2 (text)</div><div class="desc">Not installed. One-time 330 MB download from Hugging Face; nothing is uploaded.</div></div><button class="btn btn-accent" type="button" style="margin-left:auto">⇩ Download</button></div>
+</div></main></section>
+
+<!-- ============ FACES ============ -->
+<div class="sheet-label" id="faces"><h2>05 · Face search</h2><p>Biometric data stays local: off by default in the app, models fetched only on explicit click, index deletable any time.</p></div>
+<section class="frame f-desktop"><div class="apphead"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span><span class="t">SnapFind Settings</span><span class="backlink">‹ All settings</span></div>
+<main class="wrap"><h1 class="page">Face search</h1><p class="subtitle">Find every photo of a person. SCRFD-10G and ArcFace from InsightFace buffalo_l run locally — nothing is uploaded.</p><div class="stack" style="margin-top:24px">
+  <div class="card"><span class="ic">◉</span><div class="body"><div class="ttl">Search photos by face</div><div class="desc">Face search is off. Turn it on to index the faces in your photos; you can delete the face index at any time.</div><div class="foot">Face templates stay in the local database on this PC. No photo or template is uploaded.</div></div><span class="togwrap"><span class="tog on"></span><span class="toglab">On</span></span></div>
+  <div class="card"><span class="ic">⬢</span><div class="body"><div class="ttl">Model engine</div><div class="desc">Two ONNX files, downloaded once and stored locally.</div><div class="foot">SCRFD-10G — face detector · Not downloaded<br>ArcFace R50 — face matching · Not downloaded<br>InsightFace buffalo_l — review upstream model and dataset terms before commercial use.</div></div><button class="btn btn-accent" type="button" style="margin-left:auto">Download models</button></div>
+  <div class="card"><span class="ic">≣</span><div class="body"><div class="ttl">Face index</div><div class="desc">5,828 of 5,938 photos analysed · 0 faces found · 110 photos left</div>
+    <div class="progress" style="margin-top:12px"><i style="width:98%"></i></div><div class="foot">Download the face models first — Settings → Face search.</div></div>
+    <span style="margin-left:auto;display:flex;gap:8px;flex:none"><button class="btn btn-sec" type="button" disabled>Analyse photos</button><button class="btn btn-sec" type="button" disabled>Re-group</button></span></div>
+  <div class="card"><span class="ic">◉</span><div class="body"><div class="ttl">Same-person strictness</div><div class="desc">Lower = more matches, higher = stricter matching. People (0)</div>
+    <div class="sliderrow"><div class="slider"><i style="width:58%"></i><b style="left:58%"></b></div><span class="readout">0.49</span><button class="btn btn-sec" type="button">Re-group</button></div></div></div>
+  <div class="card"><span class="ic">⌦</span><div class="body"><div class="ttl">Delete face index</div><div class="desc">Faces, people and names are removed. Your photos are never touched.</div></div><button class="btn btn-danger" type="button" style="margin-left:auto">Delete face index</button></div>
+</div></main></section>
+
+<!-- ============ FOLDERS ============ -->
+<div class="sheet-label" id="folders"><h2>06 · Folders</h2></div>
+<section class="frame f-desktop"><div class="apphead"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span><span class="t">SnapFind Settings</span><span class="backlink">‹ All settings</span></div>
+<main class="wrap"><h1 class="page">Folders</h1>
+<p class="intro">Images in these folders are indexed and watched for new ones. The name is what in:name searches; renaming or removing a folder takes its images out of the index.</p>
+<div class="stack" style="margin-top:20px">
+  <div class="card"><span class="ic">▣</span><div class="body"><div class="ttl">Screenshots.int</div><div class="desc">2,979 images</div></div><span class="frowbtns"><input class="field" value="screenshots.int"><label class="subchk"><span class="chk">✓</span>Subfolders</label><button class="btn btn-ghost" type="button">▤</button><button class="btn btn-ghost" type="button">⌦</button></span></div>
+  <div class="card"><span class="ic">▣</span><div class="body"><div class="ttl">new1</div><div class="desc">412 images</div></div><span class="frowbtns"><input class="field" value="new1"><label class="subchk"><span class="chk">✓</span>Subfolders</label><button class="btn btn-ghost" type="button">▤</button><button class="btn btn-ghost" type="button">⌦</button></span></div>
+  <div class="card"><span class="ic">▣</span><div class="body"><div class="ttl">SHREENSHOTS</div><div class="desc">1,204 images</div></div><span class="frowbtns"><input class="field" value="shreenshots"><label class="subchk"><span class="chk">✓</span>Subfolders</label><button class="btn btn-ghost" type="button">▤</button><button class="btn btn-ghost" type="button">⌦</button></span></div>
+  <div class="card"><span class="ic">▣</span><div class="body"><div class="ttl">Camera Roll</div><div class="desc">918 images</div></div><span class="frowbtns"><input class="field" value="camera-roll"><label class="subchk"><span class="chk">✓</span>Subfolders</label><button class="btn btn-ghost" type="button">▤</button><button class="btn btn-ghost" type="button">⌦</button></span></div>
+  <div class="card"><span class="ic">▣</span><div class="body"><div class="ttl">TELEGRAM CHANNELS AND API KEYS IMAGES</div><div class="desc">426 images</div></div><span class="frowbtns"><input class="field" value="telegram"><label class="subchk"><span class="chk">✓</span>Subfolders</label><button class="btn btn-ghost" type="button">▤</button><button class="btn btn-ghost" type="button">⌦</button></span></div>
+</div>
+<div class="footerbar"><span style="font-size:15px;color:var(--muted)">13 folders · 5,939 images indexed</span><button class="btn btn-accent" type="button">＋ Add folder</button></div>
+</main></section>
+
+<!-- ============ INDEXING ============ -->
+<div class="sheet-label" id="indexing"><h2>07 · Indexing</h2></div>
+<section class="frame f-desktop"><div class="apphead"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span><span class="t">SnapFind Settings</span><span class="backlink">‹ All settings</span></div>
+<main class="wrap"><h1 class="page">Indexing</h1><div class="stack" style="margin-top:28px">
+  <div class="card"><span class="ic">☁</span><div class="body"><div class="ttl">Include OneDrive online-only files</div><div class="desc">Downloads cloud-only images so they can be read. They then take space on this PC until OneDrive frees it.</div></div><span class="togwrap"><span class="tog"></span><span class="toglab">Off</span></span></div>
+  <div class="card"><span class="ic">≣</span><div class="body"><div class="ttl">Parallel workers</div><div class="desc">How many images are read at once. More is faster but busier; this PC has 12 logical processors.</div></div><span class="stepper"><span class="stepbox"><span class="v">12</span><span class="arrows"><span>▲</span><span>▼</span></span></span><span class="toglab">12 workers</span></span></div>
+  <div class="card"><span class="ic">≣</span><div class="body"><div class="ttl">Index</div><div class="desc">5,941 images · 5,908 with text · 113 KB on disk</div></div><span style="margin-left:auto;display:flex;gap:8px;flex:none"><button class="btn btn-sec" type="button">Re-index now</button><button class="btn btn-sec" type="button">Rebuild…</button></span></div>
+  <div class="card"><span class="ic">▣</span><div class="body"><div class="ttl">Thumbnail cache</div><div class="desc">113 KB used by 15 previews</div></div><button class="btn btn-sec" type="button" style="margin-left:auto">Clear</button></div>
+</div></main></section>
+
+<!-- ============ GENERAL ============ -->
+<div class="sheet-label" id="general"><h2>08 · General</h2></div>
+<section class="frame f-desktop"><div class="apphead"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span><span class="t">SnapFind Settings</span><span class="backlink">‹ All settings</span></div>
+<main class="wrap"><h1 class="page">General</h1><div class="stack" style="margin-top:28px">
+  <div class="card"><span class="ic">☾</span><div class="body"><div class="ttl">Appearance</div><div class="desc">Dark, light, or follow Windows.</div></div><span class="seg" style="margin-left:auto"><span>System</span><span>Light</span><span class="sel">Dark</span></span></div>
+  <div class="card"><span class="ic">⌨</span><div class="body"><div class="ttl">Keyboard shortcut</div><div class="desc">Opens SnapFind from anywhere. Checked against shortcuts other apps already use.</div><div class="foot"><span class="green">Current shortcut Ctrl+Shift+F</span></div></div>
+    <span class="keys"><span class="keycap">Win</span><span class="keycap on">Ctrl</span><span class="keycap">Alt</span><span class="keycap on">Shift</span><span class="keyplus">+</span><span class="keycap">F ▾</span></span></div>
+  <div class="card"><span class="ic">⏻</span><div class="body"><div class="ttl">Start with Windows</div><div class="desc">Starts in the tray when you sign in, ready for the shortcut.</div></div><span class="togwrap"><span class="tog"></span><span class="toglab">Off</span></span></div>
+</div></main></section>
+
+<!-- ============ LANGUAGE ============ -->
+<div class="sheet-label" id="language"><h2>09 · Language &amp; region</h2></div>
+<section class="frame f-desktop"><div class="apphead"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span><span class="t">SnapFind Settings</span><span class="backlink">‹ All settings</span></div>
+<main class="wrap"><h1 class="page">Language &amp; region</h1><p class="subtitle">Interface language, regional formats for dates, times and numbers, and text direction.</p>
+<div class="stack" style="margin-top:24px">
+  <div><div class="overline" style="margin-bottom:8px">Interface language</div><div class="stack">
+    <div class="radio"><span class="ring on"></span><span><b style="display:block;font-size:14px">English</b><span style="font-size:12px;color:var(--muted)">Left to right · en-US</span></span></div>
+    <div class="radio"><span class="ring"></span><span><b style="display:block;font-size:14px">हिन्दी</b><span style="font-size:12px;color:var(--muted)">Left to right · hi-IN</span></span></div>
+    <div class="radio"><span class="ring"></span><span><b style="display:block;font-size:14px">العربية</b><span style="font-size:12px;color:var(--muted)">Right to left · ar-EG</span></span></div>
+  </div></div>
+  <div class="card"><div class="body"><div class="ttl">Region</div><div class="desc">Date, time and number formats follow this region.</div></div><select class="field" style="margin-left:auto"><option>Match language</option><option>IN — India</option><option>US — United States</option><option>GB — United Kingdom</option></select></div>
+  <div class="card"><div class="body"><div class="ttl">OCR recognition languages</div><div class="desc">Suggested from your interface language — confirm them; nothing changes on its own.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><span class="chip sel">English</span><span class="chip sel">Hindi</span><span class="chip">Marathi</span><span class="chip">Auto-detect</span></div></div></div>
+  <div class="card"><div class="body"><div class="ttl">Text direction</div></div><span style="font-size:14px;color:var(--muted)">Left to right</span></div>
+  <div class="card"><div class="body"><div class="ttl">Preview</div></div><span style="font-size:14px;color:var(--muted)">253 · Oct 3, 2026 · 12 MB</span></div>
+</div></main></section>
+
+<!-- ============ ACCOUNT ============ -->
+<div class="sheet-label" id="account"><h2>10 · Account</h2><p>Two real states from the launch gate: unlocked session, or local-only mode.</p></div>
+<section class="frame f-desktop"><div class="apphead"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span><span class="t">SnapFind Settings</span><span class="backlink">‹ All settings</span></div>
+<main class="wrap"><h1 class="page">Account</h1><p class="subtitle">Your SnapFind account and local-only mode.</p><div class="stack" style="margin-top:24px">
+  <div class="card"><span class="ic" style="font-size:22px">◯</span><div class="body"><div class="ttl">Account status <span class="badge badge-local" style="margin-left:8px">Signed in</span></div><div class="desc">Signed in as mohit@example.com · verified</div><div class="foot">This PC · Windows · last active now <button class="btn btn-ghost" type="button" style="padding:2px 8px">Revoke</button></div></div><button class="btn btn-sec" type="button" style="margin-left:auto">Sign out</button></div>
+  <div class="card"><span class="ic">▣</span><div class="body"><div class="ttl">Local-only mode</div><div class="desc">Your library, OCR and local search work normally without an account. Sign in when you want sharing or cloud features.</div></div><span class="togwrap"><span class="tog"></span><span class="toglab">Off</span></span></div>
+  <div class="card"><span class="ic">⌦</span><div class="body"><div class="ttl">Delete account</div><div class="desc">Removes your account and shared galleries. Photos on this PC are never touched.</div></div><button class="btn btn-danger" type="button" style="margin-left:auto">Delete account</button></div>
+</div></main></section>
+
+<!-- ============ ABOUT ============ -->
+<div class="sheet-label" id="about"><h2>11 · About</h2></div>
+<section class="frame f-desktop"><div class="apphead"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span><span class="t">SnapFind Settings</span><span class="backlink">‹ All settings</span></div>
+<main class="wrap"><h1 class="page">About</h1><div class="stack" style="margin-top:28px">
+  <div class="card"><span class="logo" style="width:56px;height:56px;border-radius:16px"><svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span>
+    <div class="body"><div class="ttl" style="font-size:17px">SnapFind v1.4.2</div><div class="desc">Find any screenshot or image by the text in it or by what it looks like. Your images stay on this PC; the AI ranking options send text or previews to Jina only when you enable them.</div></div></div>
+  <div class="card"><div class="body"><div class="ttl">On this PC</div><div class="desc">Local SQLite database (plain file, no account needed). OCR, face search and indexing run on-device.</div></div></div>
+  <div class="card"><div class="body"><div class="ttl">Open-source licences</div><div class="desc">CLIP ViT-B/16 · MIT (OpenAI) &nbsp;·&nbsp; InsightFace buffalo_l · upstream terms &nbsp;·&nbsp; EmbeddingGemma 2 · Apache 2.0 (Google)</div></div></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-sec" type="button">Export diagnostic logs</button><button class="btn btn-sec" type="button">Open data folder</button><button class="btn btn-sec" type="button">Open log</button><button class="btn btn-accent" type="button" style="margin-left:auto">Check for updates</button></div>
+</div></main></section>
+
+<!-- ============ ADVANCED ============ -->
+<div class="sheet-label" id="advanced"><h2>12 · Advanced (optional cloud)</h2><p>Amber notices are the disclosure: turning a channel on uploads OCR text / thumbnails to Jina. Everything off by default.</p></div>
+<section class="frame f-desktop"><div class="apphead"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span><span class="t">SnapFind Settings</span><span class="backlink">‹ All settings</span></div>
+<main class="wrap"><h1 class="page">Advanced</h1><p class="subtitle">Optional cloud ranking and model management. Everything here is off by default; the rest of SnapFind works without it.</p>
+<div class="overline" style="margin:28px 0 10px">Optional cloud ranking (Jina) <span class="badge badge-optional" style="margin-left:8px;text-transform:none;letter-spacing:0">Optional</span></div>
+<p style="font-size:13px;line-height:1.5;color:var(--muted);max-width:72ch;margin-bottom:12px">Add a Jina API key only if you want semantic or visual ranking. The key is stored on this PC and is never required for local search. Cloud ranking sends OCR text or thumbnails to Jina only when you turn it on.</p>
+<div class="stack">
+  <div class="card"><div class="body"><div class="ttl">Jina API key</div><div class="desc">Get one at jina.ai/api-dashboard/key-manager. Stored on this PC only, never shown again after saving.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><input class="field mono" type="password" value="jina_••••••••••••" style="flex:1;min-width:220px">
+    <button class="btn btn-accent" type="button">Save key</button><button class="btn btn-sec" type="button">Test connection</button><button class="btn btn-ghost" type="button">Remove</button></div>
+    <div class="foot"><span class="green">✓ Key works (2,557 ms)</span></div></div></div>
+  <div class="card"><span class="ic">AA</span><div class="body"><div class="ttl">Search by meaning</div><div class="desc">“invoice” also finds “receipt” and “factura”.</div><div class="foot warn">The text read from your images is uploaded to Jina to build this index. Images themselves are not uploaded.</div></div><span class="togwrap"><span class="tog on"></span><span class="toglab">On</span></span></div>
+  <div class="card"><span class="ic">◉</span><div class="body"><div class="ttl">Visual search</div><div class="desc">Finds “network diagram” or “bar chart” even when the image contains no such words.</div><div class="foot warn">Small thumbnails of your images are uploaded to Jina to build the visual index.</div></div><span class="togwrap"><span class="tog"></span><span class="toglab">Off</span></span></div>
+  <div class="card"><span class="ic">≣</span><div class="body"><div class="ttl">Re-rank the top results</div><div class="desc">Sends the query and the best candidates’ text to the Jina reranker for a second opinion.</div></div><span class="togwrap"><span class="tog on"></span><span class="toglab">On</span></span></div>
+  <div class="card"><div class="body"><div class="ttl">Embedding &amp; reranker models</div><div class="foot" style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap">
+    <select class="field"><option>Text — v5 Text Nano (239M, 768d)</option><option>Text — v5 Text Small (677M)</option></select>
+    <select class="field"><option>Image — v5 Omni Nano (1.0B, 768d)</option><option>Image — v5 Omni Small (1.66B)</option></select>
+    <select class="field"><option>Reranker v3.5</option><option>Reranker v3</option></select></div></div></div>
+  <div class="card"><span class="ic">⬢</span><div class="body"><div class="ttl">On-device models</div><div class="desc">Download the visual-search and face-search models in one place. They stay on this PC; nothing is uploaded.</div><div class="foot">1 of 2 model groups installed</div></div><button class="btn btn-accent" type="button" style="margin-left:auto">Open model setup</button></div>
+  <div class="card"><span class="ic">⌦</span><div class="body"><div class="ttl">Reset all settings</div><div class="desc">Restores defaults. Your photos and index are not deleted.</div></div><button class="btn btn-danger" type="button" style="margin-left:auto">Reset all settings</button></div>
+</div></main></section>
+
+<!-- ============ TABLET ============ -->
+<div class="sheet-label" id="tablet"><h2>13 · Tablet (768 × 1024) — master–detail rail</h2><p>240px collapsible category rail + detail pane. Same card hierarchy; controls stay beside their text until space forces stacking.</p></div>
+<section class="frame f-tablet"><div style="display:flex;min-height:760px">
+  <aside class="rail"><div style="display:flex;gap:10px;align-items:center;padding:2px 8px 16px"><span class="logo" style="width:36px;height:36px"><svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span><b style="font-size:15px">Settings</b></div>
+    <div class="overline" style="padding:0 12px 6px">Search &amp; AI</div>
+    <div class="railitem sel">◉ Visual search</div><div class="railitem">AA Search by meaning</div><div class="railitem">◉ Face search</div>
+    <div class="overline" style="padding:14px 12px 6px">Library</div>
+    <div class="railitem">▣ Folders</div><div class="railitem">≣ Indexing</div>
+    <div class="overline" style="padding:14px 12px 6px">App</div>
+    <div class="railitem">⌨ General</div><div class="railitem">◎ Language &amp; region</div><div class="railitem">◯ Account</div><div class="railitem">⌕ About</div>
+    <div class="overline" style="padding:14px 12px 6px">Advanced</div><div class="railitem">⬢ Advanced</div>
+  </aside>
+  <main style="flex:1;min-width:0;padding:22px 22px 32px">
+    <h1 class="page" style="font-size:28px;margin-top:0">Visual search</h1><div class="stack" style="margin-top:20px">
+      <div class="card"><div class="body"><div class="ttl">Search by what images look like</div><div class="desc">Finds “network diagram” or “bar chart” even when the image contains no such words.</div><div class="foot">This on/off switch also appears in Advanced — it is the same setting.</div></div><span class="togwrap"><span class="tog on"></span><span class="toglab">On</span></span></div>
+      <div class="card"><div class="body"><div class="ttl">How alike photos must be</div><div class="desc">Higher means fewer, more certain groups. Currently 80%.</div>
+        <div class="sliderrow"><div class="slider"><i style="width:80%"></i><b style="left:80%"></b></div><span class="readout">80%</span><button class="btn btn-accent" type="button">Group look-alike photos</button></div></div></div>
+      <div class="card"><div class="body"><div class="ttl">Model: CLIP ViT-B/16</div><div class="desc">Installed. 391 MB on this PC.</div></div></div>
+      <div class="card"><div class="body"><div class="ttl">Use the graphics card</div><div class="desc">Much faster visual indexing through DirectX 12. Falls back to the processor when no suitable GPU is found.</div></div><span class="togwrap"><span class="tog"></span><span class="toglab">Off</span></span></div>
+    </div>
+  </main>
+</div></section>
+
+<!-- ============ MOBILE ============ -->
+<div class="sheet-label" id="mobile"><h2>14 · Mobile (390 × 844)</h2><p>16px margins, ≥44px targets, back chevron top-left (no “All settings” link), bottom nav, filters bottom sheet, full-width stacked actions. Desktop-only controls map to mobile equivalents: Start with Windows → Background indexing, DirectX GPU → On-device NPU, Ctrl+Shift+F → Quick launch &amp; share sheet.</p></div>
+
+<section class="frame f-mobile lib" style="min-height:844px;padding-bottom:78px">
+  <div style="padding:16px 16px 0;display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center;gap:10px"><span class="logo" style="width:36px;height:36px"><svg viewBox="0 0 24 24" fill="none" stroke="#5B61F6" stroke-width="2"><circle cx="10.5" cy="11" r="3.2"/><path d="M14 14l4.5 4.5"/></svg></span>
+      <span><b style="display:block;font-size:16px">PhotoText Search</b><span style="font-size:12px;color:var(--muted)">5,912 images · 5,908 searchable</span></span></div>
+    <div class="searchbar"><span>⌕</span><span class="ph">Search text in images…</span><kbd>Ctrl K</kbd></div>
+    <div class="chips"><span class="chip sel">Everything</span><span class="chip">Written text</span><span class="chip">File name</span><span class="chip">Visual</span></div>
+    <div style="display:flex;gap:8px"><button class="btn btn-sec" type="button" style="flex:1;justify-content:center;min-height:44px">▽ Filters</button><span class="iconbtn" style="width:44px;height:44px">◉</span></div>
+    <div class="grid mob">
+      <div class="photo"><div class="thumb g1"><span class="selck"></span><span class="ocr">Invoice <em>#INV-2041</em></span></div><div class="meta"><b>Screenshots</b><span>13d ago</span></div></div>
+      <div class="photo"><div class="thumb g2"><span class="selck"></span><span class="sim">96%</span></div><div class="meta"><b>Camera Roll</b><span>2d ago</span></div></div>
+      <div class="photo"><div class="thumb g3"><span class="selck"></span></div><div class="meta"><b>Screenshots</b><span>13d ago</span></div></div>
+      <div class="photo"><div class="thumb g5"><span class="selck"></span></div><div class="meta"><b>Downloads</b><span>1w ago</span></div></div>
+    </div>
+    <div class="queue" style="border:1px solid var(--border);border-radius:12px"><b style="font-size:13px">Indexing queue</b> <span style="font-size:12px;color:var(--muted)">5908 / 5912 · 4 failed</span>
+      <div class="progress indigo" style="max-width:none;margin-top:10px"><i style="width:99%"></i></div>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-ind" type="button" style="flex:1;justify-content:center;min-height:44px">Start</button><button class="btn btn-sec" type="button" style="flex:1;justify-content:center;min-height:44px">Retry failed</button></div></div>
+  </div>
+  <div class="sheet" style="position:absolute;bottom:64px"><div class="grab"></div><b style="font-size:16px">Filters</b>
+    <div class="stack" style="margin-top:14px"><span class="dd" style="justify-content:space-between">Date: Any time ▾</span><span class="dd" style="justify-content:space-between">Folder: All folders ▾</span><span class="dd" style="justify-content:space-between">Source: All sources ▾</span>
+    <span style="font-size:13px;color:var(--muted)">Confidence ≥ 0%</span><div class="slider"><i style="width:10%"></i><b style="left:10%"></b></div>
+    <button class="btn btn-ind fullbtn" type="button" style="min-height:48px">Show results</button></div></div>
+  <nav class="bottomnav" style="position:absolute;left:0;right:0;bottom:0"><div class="sel">▦<span>Library</span></div><div>⌕<span>Search</span></div><div>▣<span>Groups</span></div><div>⚙<span>Settings</span></div></nav>
+</section>
+
+<section class="frame f-mobile" style="min-height:844px;padding-bottom:96px">
+  <div class="mobpad">
+    <div style="display:flex;align-items:center;gap:12px;padding-top:18px"><span class="backbtn">‹</span><h1 class="page" style="font-size:26px;margin-top:0">Settings</h1></div>
+    <p class="grouphint" style="margin-top:10px;font-size:14px">Pick an option to configure it. Every option opens in this one window.</p>
+    <div class="overline" style="margin:22px 0 8px">Search &amp; AI</div><div class="stack">
+      <div class="card"><div class="body"><div class="ttl">Visual search</div><div class="desc">Finds “network diagram” or “bar chart” even when the image contains no such words.</div></div><span class="rail-cluster"><span class="badge badge-local">On this PC</span><span class="chev">›</span></span></div>
+      <div class="card"><div class="body"><div class="ttl">Search by meaning</div><div class="desc">“invoice” also finds “receipt” and “factura”.</div></div><span class="rail-cluster"><span class="badge badge-local">On this PC</span><span class="chev">›</span></span></div>
+      <div class="card"><div class="body"><div class="ttl">Face search</div><div class="desc">Find every photo of a person — locally, nothing uploaded.</div></div><span class="rail-cluster"><span class="badge badge-local">On this PC</span><span class="chev">›</span></span></div>
+    </div>
+    <div class="overline" style="margin:22px 0 8px">Library</div><div class="stack">
+      <div class="card"><div class="body"><div class="ttl">Folders</div><div class="desc">Indexed and watched folders; the name is what in:name searches.</div></div><span class="chev">›</span></div>
+      <div class="card"><div class="body"><div class="ttl">Indexing</div><div class="desc">This device has 12 logical processors.</div></div><span class="chev">›</span></div>
+    </div>
+    <div class="summary" style="margin-top:20px">13 folders · 5,934 images indexed</div>
+  </div>
+  <nav class="bottomnav" style="position:absolute;left:0;right:0;bottom:0"><div>▦<span>Library</span></div><div>⌕<span>Search</span></div><div>▣<span>Groups</span></div><div class="sel">⚙<span>Settings</span></div></nav>
+</section>
+
+<section class="frame f-mobile" style="padding-bottom:32px">
+  <div class="mobpad">
+    <div style="display:flex;align-items:center;gap:12px;padding-top:18px"><span class="backbtn">‹</span><h1 class="page" style="font-size:26px;margin-top:0">Visual search</h1></div>
+    <div class="stack" style="margin-top:20px">
+      <div class="card"><div class="body"><div class="ttl">Search by what images look like</div><div class="desc">When this is on, image previews are uploaded to Jina to build the index.</div><div class="foot">This on/off switch also appears in Advanced — it is the same setting.</div></div><span class="togwrap"><span class="tog on"></span><span class="toglab">On</span></span></div>
+      <div class="card"><div class="body"><div class="ttl">How alike photos must be</div><div class="desc">Currently 80%.</div>
+        <div class="sliderrow"><div class="slider"><i style="width:80%"></i><b style="left:80%"></b></div><span class="readout">80%</span></div>
+        <button class="btn btn-accent fullbtn" type="button" style="margin-top:12px;min-height:48px">Group look-alike photos</button></div></div>
+      <div class="card"><div class="body"><div class="ttl">On-device acceleration</div><div class="desc">Much faster visual indexing through the Neural Engine / NPU. Falls back to the processor when no accelerator is found.</div></div><span class="togwrap"><span class="tog"></span><span class="toglab">Off</span></span></div>
+      <div class="card"><div class="body"><div class="ttl">General — quick launch</div><div class="desc">Add SnapFind to the share sheet and Quick Tile to search from anywhere.</div><div class="foot"><span class="green">Share sheet enabled</span></div></div><span class="togwrap"><span class="tog on"></span><span class="toglab">On</span></span></div>
+      <div class="card"><div class="body"><div class="ttl">Background indexing</div><div class="desc">Keeps new photos searchable while the app is closed.</div></div><span class="togwrap"><span class="tog"></span><span class="toglab">Off</span></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="frame f-mobile" style="padding-bottom:32px">
+  <div class="mobpad">
+    <div style="display:flex;align-items:center;gap:12px;padding-top:18px"><span class="backbtn">‹</span><h1 class="page" style="font-size:26px;margin-top:0">Folders</h1></div>
+    <p class="intro" style="font-size:14px">The name is what in:name searches; renaming or removing a folder takes its images out of the index.</p>
+    <div class="stack" style="margin-top:16px">
+      <div class="card" style="flex-direction:column"><div><div class="ttl">Screenshots.int</div><div class="desc">2,979 images</div></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%"><input class="field" value="screenshots.int" style="flex:1;min-width:140px;min-height:44px"><label class="subchk"><span class="chk">✓</span>Subfolders</label><span class="iconbtn" style="width:44px;height:44px">▤</span><span class="iconbtn" style="width:44px;height:44px">⌦</span></div></div>
+      <div class="card" style="flex-direction:column"><div><div class="ttl">Camera Roll</div><div class="desc">918 images</div></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%"><input class="field" value="camera-roll" style="flex:1;min-width:140px;min-height:44px"><label class="subchk"><span class="chk">✓</span>Subfolders</label><span class="iconbtn" style="width:44px;height:44px">▤</span><span class="iconbtn" style="width:44px;height:44px">⌦</span></div></div>
+    </div>
+    <div class="footerbar"><span style="color:var(--muted);font-size:14px">13 folders · 5,939 images indexed</span><button class="btn btn-accent fullbtn" type="button" style="min-height:48px">＋ Add folder</button></div>
+  </div>
+</section>
+
+<div class="sheet-label"><h2>15 · Light mode</h2><p>Same frames with Light tokens — toggle at the top of this page (canvas #F8FAFC, cards #FFFFFF / #E2E8F0, accent #2563EB settings · #4F46E5 library, success #16A34A, danger #DC2626). Badges keep their mint/amber fills in both themes.</p></div>
+
+<script>
+  var btn = document.getElementById('themeBtn');
+  btn.addEventListener('click', function () {
+    var h = document.documentElement;
+    var light = h.getAttribute('data-theme') !== 'light';
+    h.setAttribute('data-theme', light ? 'light' : 'dark');
+    btn.textContent = light ? '☾ Dark mode' : '☀ Light mode';
+  });
+</script>
+</body>
+</html>

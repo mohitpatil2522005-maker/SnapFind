@@ -38,6 +38,28 @@ export function getAuthConfig(): Promise<AuthConfig> {
   return invoke<AuthConfig>('get_auth_config');
 }
 
+// --- Local on-device accounts (offline username/password, see commands/auth.rs) ---
+
+/** Create a local account and sign in with it. Resolves to the stored username. */
+export function localRegisterAccount(username: string, password: string): Promise<string> {
+  return invoke<string>('local_register', { username, password });
+}
+
+/** Sign in with a local account. Resolves to the stored username. */
+export function localLoginAccount(username: string, password: string): Promise<string> {
+  return invoke<string>('local_login', { username, password });
+}
+
+/** The signed-in local username, if a session exists. */
+export function localSessionAccount(): Promise<string | null> {
+  return invoke<string | null>('local_session');
+}
+
+/** Clear the local account session. */
+export function localLogoutAccount(): Promise<void> {
+  return invoke<void>('local_logout');
+}
+
 let cached: Promise<SupabaseClient> | null = null;
 
 /** Legacy: read raw Supabase URL/anon key from env (for sharing). */

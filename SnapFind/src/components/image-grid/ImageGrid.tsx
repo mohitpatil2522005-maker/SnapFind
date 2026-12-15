@@ -57,20 +57,22 @@ function Thumbnail({
   return (
     <div className="group relative">
       {onToggleSelect ? (
-        <label
-          className={cn(
-            'absolute left-2.5 top-2.5 z-10 flex size-7 cursor-pointer items-center justify-center rounded-full border shadow-sm transition-colors',
-            selected
-              ? 'border-white bg-sf-accent'
-              : 'border-white/70 bg-black/55 hover:border-white',
-          )}
-        >
+        <label className="absolute left-1 top-1 z-10 flex size-11 cursor-pointer items-center justify-center">
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute size-7 rounded-full border shadow-sm transition-colors',
+              selected
+                ? 'border-white bg-sf-accent'
+                : 'border-white/70 bg-black/55 hover:border-white',
+            )}
+          />
           <input
             type="checkbox"
             checked={selected}
             onChange={() => onToggleSelect(image.id)}
             aria-label={t('library.selection.selectOne', { name: fileName })}
-            className="size-4 cursor-pointer accent-indigo-600"
+            className="relative size-4 cursor-pointer accent-sf-accent"
           />
         </label>
       ) : null}

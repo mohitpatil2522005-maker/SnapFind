@@ -238,26 +238,26 @@ export function ImageDetail({
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-30 bg-slate-950/60" />
+        <Dialog.Overlay className="fixed inset-0 z-30 bg-black/60" />
         <Dialog.Content
           data-testid="image-detail"
           aria-label="Image detail"
-          className="fixed left-1/2 top-1/2 z-40 flex max-h-[88vh] w-full max-w-5xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900"
+          className="fixed left-1/2 top-1/2 z-40 flex max-h-[88vh] w-[calc(100%-2rem)] max-w-5xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-sf-line bg-sf-card text-sf-text shadow-2xl"
         >
-          <header className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
-            <Dialog.Title className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <header className="flex items-center justify-between border-b border-sf-line px-5 py-3">
+            <Dialog.Title className="truncate text-sm font-semibold text-sf-text">
               {image?.filePath}
             </Dialog.Title>
             <Dialog.Close
               aria-label="Close detail"
-              className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+              className="flex size-11 items-center justify-center rounded-lg text-sf-muted hover:bg-sf-card-hover hover:text-sf-text"
             >
               ✕
             </Dialog.Close>
           </header>
 
           <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[2fr_1fr]">
-            <div className="flex items-center justify-center overflow-auto bg-slate-100 p-4 dark:bg-slate-950">
+            <div className="flex items-center justify-center overflow-auto bg-sf-elevated p-4">
               <div
                 ref={imageWrapRef}
                 data-testid="region-select-layer"
@@ -277,7 +277,7 @@ export function ImageDetail({
                     draggable={false}
                   />
                 ) : (
-                  <p role="status" className="text-sm text-slate-500">
+                  <p role="status" className="text-sm text-sf-muted">
                     {error ?? 'Loading image…'}
                   </p>
                 )}
@@ -300,9 +300,9 @@ export function ImageDetail({
               </div>
             </div>
 
-            <aside className="flex min-h-0 flex-col gap-3 overflow-auto border-l border-slate-200 p-4 dark:border-slate-800">
+            <aside className="flex min-h-0 flex-col gap-3 overflow-auto border-t border-sf-line p-4 md:border-l md:border-t-0">
               <section>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-sf-muted">
                   OCR text
                 </h3>
                 {ocr?.error ? (
@@ -310,15 +310,15 @@ export function ImageDetail({
                 ) : ocr ? (
                   <p
                     data-testid="ocr-text"
-                    className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-2 text-sm text-slate-700 dark:bg-slate-800/60 dark:text-slate-200"
+                    className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-sf-field p-2 text-sm text-sf-text"
                   >
                     {ocr.fullText || '(no text found)'}
                   </p>
                 ) : (
-                  <p className="mt-1 text-sm text-slate-400">Not processed yet.</p>
+                  <p className="mt-1 text-sm text-sf-muted">Not processed yet.</p>
                 )}
                 {ocr?.blocks.length ? (
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-sf-muted">
                     Drag on the image to select and copy a text region.
                   </p>
                 ) : null}
@@ -326,10 +326,10 @@ export function ImageDetail({
 
               {image ? (
                 <section>
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-sf-muted">
                     Details
                   </h3>
-                  <dl className="mt-1 space-y-1 text-sm text-slate-600 dark:text-slate-300">
+                  <dl className="mt-1 space-y-1 text-sm text-sf-secondary">
                     <div className="flex justify-between gap-2">
                       <dt>Date</dt>
                       <dd>{formatDate(image.createdAt)}</dd>
@@ -367,11 +367,11 @@ export function ImageDetail({
 
               {image ? (
                 <section>
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-sf-muted">
                     Photo groups
                   </h3>
                   {groups.length === 0 ? (
-                    <p className="mt-1 text-sm text-slate-400">
+                    <p className="mt-1 text-sm text-sf-muted">
                       Create a group from the Photo groups button first.
                     </p>
                   ) : (
@@ -387,7 +387,7 @@ export function ImageDetail({
                           setTargetGroup(event.target.value);
                           setGroupNotice(null);
                         }}
-                        className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                        className="min-h-11 min-w-0 flex-1 rounded-lg border border-sf-line bg-sf-field px-2 py-1.5 text-sm text-sf-text"
                       >
                         <option value="">Choose a group…</option>
                         {groups.map((group) => (
@@ -413,7 +413,7 @@ export function ImageDetail({
                     </div>
                   )}
                   {groupNotice ? (
-                    <p role="status" className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    <p role="status" className="mt-1 text-xs text-sf-muted dark:text-sf-muted">
                       {groupNotice}
                     </p>
                   ) : null}

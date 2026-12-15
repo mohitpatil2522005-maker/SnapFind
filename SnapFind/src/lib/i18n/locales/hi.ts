@@ -152,6 +152,10 @@ export const hi: TypedCatalog = {
   'about.version': 'SnapFind {version}',
   'about.openData': 'डेटा फ़ोल्डर खोलें',
   'about.openLog': 'लॉग खोलें',
+  'about.localTitle': 'इस PC पर',
+  'about.localDesc':
+    'SQLite डेटाबेस, निकाला गया OCR टेक्स्ट और लोकल खोज इंडेक्स इसी PC की डेटाबेस फ़ाइल में रहते हैं। जब तक आप Jina चालू न करें, कुछ भी अपलोड नहीं होता।',
+  'about.licensesTitle': 'ओपन-सोर्स मॉडल',
 
   'language.title': 'भाषा और क्षेत्र',
   'language.desc': 'इंटरफ़ेस की भाषा, तारीख़ों, समय और संख्याओं के क्षेत्रीय प्रारूप, और टेक्स्ट की दिशा।',
@@ -163,6 +167,9 @@ export const hi: TypedCatalog = {
   'language.direction.rtl': 'दाएँ से बाएँ',
   'language.preview': 'पूर्वावलोकन',
   'language.previewValue': '{count} · {date} · {size}',
+  'language.ocr.title': 'OCR पहचान भाषाएँ',
+  'language.ocr.desc':
+    'आपकी इंटरफ़ेस भाषा के लिए सुझाई गई। SnapFind इमेज टेक्स्ट इन्हीं भाषाओं से पढ़ता है; बदलाव नए इंडेक्सिंग पर लागू होते हैं।',
 
   'unit.b': 'बाइट',
   'unit.kb': 'KB',
@@ -516,11 +523,18 @@ export const hi: TypedCatalog = {
   'auth.error.emailInvalid': 'मान्य ईमेल पता दर्ज करें।',
   'auth.gateBooting': 'SnapFind शुरू हो रहा है…',
   'auth.localBadge': 'लोकल मोड',
+  'auth.username': 'यूज़रनेम',
+  'auth.localAccountTitle': 'इस डिवाइस पर खाता',
+  'auth.localAccountDesc': 'सिर्फ़ यूज़रनेम और पासवर्ड से ऑफ़लाइन काम करता है — ईमेल या नेटवर्क ज़रूरी नहीं।',
+  'auth.error.usernameTaken': 'वह यूज़रनेम इस डिवाइस पर पहले से मौजूद है।',
+  'auth.error.invalidUsername': '3–32 अक्षर, अंक, डॉट, डैश या अंडरस्कोर इस्तेमाल करें।',
+  'auth.error.localInvalid': 'यूज़रनेम या पासवर्ड ग़लत है।',
 
   // खाता सेटिंग्स -------------------------------------------------------------
   'account.title': 'खाता',
   'account.subtitle': 'आपका SnapFind खाता और लोकल-केवल मोड।',
   'account.signedInAs': '{email} से साइन इन',
+  'account.signedInBadge': 'साइन इन है',
   'account.localOnly': 'बिना खाते के SnapFind इस्तेमाल हो रहा है',
   'account.localOnlyDesc':
     'आपकी लाइब्रेरी, OCR और लोकल खोज सामान्य रूप से काम करती हैं। शेयर या क्लाउड सुविधाओं के लिए साइन इन करें।',
@@ -544,6 +558,12 @@ export const hi: TypedCatalog = {
     'विज़ुअल-खोज और चेहरा-खोज के मॉडल एक ही जगह डाउनलोड करें। ये इसी PC पर रहते हैं; कुछ अपलोड नहीं होता।',
   'advanced.openSetup': 'मॉडल सेटअप खोलें',
   'advanced.modelsReady': '{total} में से {installed} मॉडल समूह इंस्टॉल हैं',
+  'advanced.resetTitle': 'सभी सेटिंग्स रीसेट करें',
+  'advanced.resetDesc':
+    'इस पेज की प्राथमिकताएँ उनके डिफ़ॉल्ट पर लौट आती हैं। आपकी फ़ोटो, फ़ोल्डर, चेहरे और इंडेक्स नहीं छुए जाते।',
+  'advanced.resetButton': 'रीसेट करें',
+  'search.filters.button': 'फ़िल्टर',
+  'search.filters.show': 'परिणाम दिखाएँ',
   'hub.group.advanced': 'एडवांस विकल्प',
   'hub.group.advanced.desc': 'वैकल्पिक क्लाउड रैंकिंग और ऑन-डिवाइस मॉडल डाउनलोड।',
 

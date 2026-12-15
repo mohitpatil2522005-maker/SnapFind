@@ -17,6 +17,14 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
+import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
+import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -62,6 +70,12 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
     @InvokeArg
     class ReleaseFolderArgs {
         lateinit var uri: String
+    }
+
+    @InvokeArg
+    class RecognizeTextArgs {
+        lateinit var path: String
+        var languages: ArrayList<String>? = null
     }
 
     @Command
@@ -204,6 +218,118 @@ class SnapFindPlugin(private val activity: Activity) : Plugin(activity) {
         out.put("availableBytes", availableBytes())
         invoke.resolve(out)
     }
+
+    /**
+     * ML Kit bundled OCR for one local image file.
+     *
+     * This replaces `tauri-plugin-device-ai-apis` on Android: on-device
+     * testing (2026-12-15) showed its backend failing every job with a
+     * generic "Platform error", leaving the library at 0 indexed. ML Kit's
+     * bundled models run fully offline — no Play-services model download at
+     * runtime — which keeps the local-first promise.
+     *
+     * One recognizer runs per script present in `languages` (Latin,
+     * Devanagari, Chinese, Japanese, Korean); results are merged in request
+     * order. Returns `{ text, blocks: [{text, x, y, w, h, confidence?}] }`
+     * with coordinates normalized to 0.0–1.0.
+     */
+    @Command
+    fun recognizeText(invoke: Invoke) {
+        val args = invoke.parseArgs(RecognizeTextArgs::class.java)
+        val bitmap = decodeBounded(File(args.path))
+        if (bitmap == null) {
+            invoke.reject("Could not decode image for OCR: ${args.path}")
+            return
+        }
+        val image = InputImage.fromBitmap(bitmap, 0)
+        val scripts = scriptsFor(args.languages ?: arrayListOf("en"))
+        val blocks = ArrayList<JSObject>()
+        val texts = ArrayList<String>()
+
+        fun runScript(index: Int) {
+            if (index >= scripts.size) {
+                bitmap.recycle()
+                val out = JSObject()
+                out.put("text", texts.joinToString("\n"))
+                out.put("blocks", JSArray.from(blocks.toTypedArray()))
+                invoke.resolve(out)
+                return
+            }
+            val recognizer = recognizerFor(scripts[index])
+            recognizer.process(image)
+                .addOnSuccessListener { visionText ->
+                    for (block in visionText.textBlocks) {
+                        val rect = block.boundingBox
+                        val item = JSObject()
+                        item.put("text", block.text)
+                        item.put("x", normalized(rect?.left, bitmap.width))
+                        item.put("y", normalized(rect?.top, bitmap.height))
+                        item.put("w", normalized(rect?.width(), bitmap.width))
+                        item.put("h", normalized(rect?.height(), bitmap.height))
+                        block.lines.firstOrNull()?.confidence?.let { confidence ->
+                            item.put("confidence", confidence.toDouble())
+                        }
+                        blocks.add(item)
+                    }
+                    if (visionText.text.isNotBlank()) texts.add(visionText.text)
+                    recognizer.close()
+                    runScript(index + 1)
+                }
+                .addOnFailureListener { ex ->
+                    recognizer.close()
+                    bitmap.recycle()
+                    invoke.reject(ex.message ?: "ML Kit OCR failed")
+                }
+        }
+        runScript(0)
+    }
+
+    private enum class OcrScript { LATIN, DEVANAGARI, CHINESE, JAPANESE, KOREAN }
+
+    private fun scriptsFor(languages: List<String>): List<OcrScript> {
+        val out = LinkedHashSet<OcrScript>()
+        for (tag in languages) {
+            val primary = tag.lowercase().substringBefore('-').substringBefore('_')
+            out.add(
+                when (primary) {
+                    "hi", "mr", "ne", "sa" -> OcrScript.DEVANAGARI
+                    "zh" -> OcrScript.CHINESE
+                    "ja" -> OcrScript.JAPANESE
+                    "ko" -> OcrScript.KOREAN
+                    else -> OcrScript.LATIN
+                },
+            )
+        }
+        if (out.isEmpty()) out.add(OcrScript.LATIN)
+        return out.toList()
+    }
+
+    private fun recognizerFor(script: OcrScript): TextRecognizer = when (script) {
+        OcrScript.LATIN -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        OcrScript.DEVANAGARI ->
+            TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+        OcrScript.CHINESE ->
+            TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+        OcrScript.JAPANESE ->
+            TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())
+        OcrScript.KOREAN ->
+            TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
+    }
+
+    /** Decode with bounds-aware downsampling to at most 1600px (ML Kit sweet spot). */
+    private fun decodeBounded(file: File): Bitmap? {
+        if (!file.isFile) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, 1600)
+        }
+        return BitmapFactory.decodeFile(file.absolutePath, options)
+    }
+
+    private fun normalized(value: Int?, total: Int): Double =
+        if (value == null || total <= 0) 0.0 else (value.toDouble() / total).coerceIn(0.0, 1.0)
 
     // ------------------------------------------------------------------
     // Helpers

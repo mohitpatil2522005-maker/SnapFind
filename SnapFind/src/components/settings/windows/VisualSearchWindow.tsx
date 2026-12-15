@@ -18,12 +18,13 @@ import {
 import { openSettingsWindow } from '@/tauri/settings-windows';
 import { rebuildImageGroups } from '@/tauri/commands';
 import { toAppError } from '@/lib/errors';
-import { Button } from '@/components/ui/button';
+import { SettingsButton } from '../controls/SettingsButton';
 import { ChipIcon, EyeIcon, ImageIcon, LayersIcon } from '@/components/ui/icons';
 import { useFocusRequests } from '../focus';
 import { FOCUS } from '../focusIds';
 import { SettingsWindowShell, type SectionWindowProps } from '../SettingsWindowShell';
 import { SettingRow } from '../controls/SettingRow';
+import { SliderField } from '../controls/SliderField';
 import { ToggleSwitch } from '../controls/ToggleSwitch';
 import { ModelDownloadCard } from '../controls/ModelDownloadCard';
 
@@ -35,7 +36,7 @@ function parseThreshold(value: string | undefined): number {
   return Number.isFinite(parsed) ? Math.min(0.99, Math.max(0.55, parsed)) : DEFAULT_THRESHOLD;
 }
 
-export function VisualSearchWindow({ focusId }: SectionWindowProps) {
+export function VisualSearchWindow({ focusId, embedded, embeddedOnBack }: SectionWindowProps) {
   useFocusRequests(focusId);
   const { t } = useI18n();
   const state = useSelector(() => settingsStore.get());
@@ -70,7 +71,11 @@ export function VisualSearchWindow({ focusId }: SectionWindowProps) {
   };
 
   return (
-    <SettingsWindowShell title={t('section.visual')} onBack={() => void openSettingsWindow('hub')}>
+    <SettingsWindowShell
+      title={t('section.visual')}
+      embedded={embedded}
+      onBack={embeddedOnBack ?? (() => void openSettingsWindow('hub'))}
+    >
       <div className="mt-8 space-y-3">
         <SettingRow
           as="div"
@@ -128,27 +133,22 @@ export function VisualSearchWindow({ focusId }: SectionWindowProps) {
             percent: Math.round(threshold * 100),
           })}
           footer={
-            <div className="flex flex-wrap items-center gap-3">
-              <input
-                type="range"
-                min={55}
-                max={99}
-                step={1}
-                value={Math.round(threshold * 100)}
-                aria-label={t('visual.groups.threshold.title')}
-                data-testid="group-threshold"
-                onChange={(event) =>
-                  void updateSetting(
-                    'visual_group_threshold',
-                    (Number.parseInt(event.target.value, 10) / 100).toFixed(2),
-                  )
-                }
-                className="w-56 accent-indigo-600"
-              />
-              <Button size="sm" onClick={rebuild} disabled={rebuilding}>
-                {rebuilding ? t('groups.rebuilding') : t('groups.rebuild')}
-              </Button>
-            </div>
+            <SliderField
+              label={t('visual.groups.threshold.title')}
+              value={Math.round(threshold * 100)}
+              min={55}
+              max={99}
+              testId="group-threshold"
+              formatValue={(value) => `${value}%`}
+              onChange={(value) =>
+                void updateSetting('visual_group_threshold', (value / 100).toFixed(2))
+              }
+              action={
+                <SettingsButton variant="accent" onClick={rebuild} disabled={rebuilding}>
+                  {rebuilding ? t('groups.rebuilding') : t('groups.rebuild')}
+                </SettingsButton>
+              }
+            />
           }
         />
 

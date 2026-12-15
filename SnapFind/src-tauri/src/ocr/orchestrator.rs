@@ -15,7 +15,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager};
-use tauri_plugin_device_ai_apis::{DeviceAiApisExt, ImageSource, OcrOptions};
+use tauri_plugin_device_ai_apis::{DeviceAiApisExt, ImageSource, OcrOptions, TextRecognitionResult};
 
 use crate::capture::CaptureState;
 use crate::db::DbState;
@@ -240,10 +240,7 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
         let started = std::time::Instant::now();
         let source = ocr_source_path(&app, &job.image_id, &job.file_path);
         tracing::debug!(image_id = %job.image_id, ocr_source = %source, "using OCR source");
-        let options = OcrOptions::new().with_languages(languages);
-        let result = app
-            .device_ai_apis()
-            .vision_recognize_text(ImageSource::from_path(&source), options);
+        let result = recognize(&app, &source, &languages);
 
         let record = match result {
             Ok(recognized) => {
@@ -337,6 +334,59 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
         },
     );
     tracing::info!(processed, "OCR queue drained");
+}
+
+/// Run the platform OCR engine for one prepared source image.
+///
+/// Android uses the bundled ML Kit plugin (`android_folder::recognize_text_mlkit`):
+/// `tauri-plugin-device-ai-apis` failed every job with a generic platform
+/// error on device (2026-12-15), so indexing never progressed. All other
+/// platforms keep the device-AI APIs path (Windows OCR / Apple Vision).
+fn recognize(
+    app: &AppHandle,
+    source: &str,
+    languages: &[String],
+) -> Result<TextRecognitionResult, String> {
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_device_ai_apis::{BoundingBox, TextBlock, TextLine};
+
+        let recognized =
+            tauri::async_runtime::block_on(crate::android_folder::recognize_text_mlkit(
+                app, source, languages,
+            ))?;
+        return Ok(TextRecognitionResult {
+            text: recognized.text,
+            blocks: recognized
+                .blocks
+                .into_iter()
+                .map(|b| {
+                    let bbox = BoundingBox {
+                        x: b.x as f32,
+                        y: b.y as f32,
+                        width: b.w as f32,
+                        height: b.h as f32,
+                    };
+                    TextBlock {
+                        text: b.text.clone(),
+                        bounding_box: bbox,
+                        lines: vec![TextLine {
+                            text: b.text,
+                            bounding_box: bbox,
+                        }],
+                        confidence: b.confidence.map(|c| c as f32),
+                    }
+                })
+                .collect(),
+        });
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let options = OcrOptions::new().with_languages(languages.to_vec());
+        app.device_ai_apis()
+            .vision_recognize_text(ImageSource::from_path(source), options)
+            .map_err(|err| err.to_string())
+    }
 }
 
 fn failed_count(db: &DbState) -> u32 {

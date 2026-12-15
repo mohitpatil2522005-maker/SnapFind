@@ -18,7 +18,14 @@ import {
 } from 'react';
 import type { User } from '@supabase/supabase-js';
 
-import { getAuthConfig, getSupabase } from '@/lib/supabase';
+import {
+  getAuthConfig,
+  getSupabase,
+  localLoginAccount,
+  localLogoutAccount,
+  localRegisterAccount,
+  localSessionAccount,
+} from '@/lib/supabase';
 import { getSettings, setSetting } from '@/tauri/commands';
 
 export type AuthStatus = 'booting' | 'signed_out' | 'verify_email' | 'unlocked' | 'local_only';
@@ -31,6 +38,9 @@ export type AuthErrorCode =
   | 'weak_password'
   | 'network'
   | 'email_invalid'
+  | 'username_taken'
+  | 'invalid_username'
+  | 'local_invalid'
   | 'generic';
 
 export type AuthNotice = 'resent' | 'still_unconfirmed' | null;
@@ -38,6 +48,8 @@ export type AuthNotice = 'resent' | 'still_unconfirmed' | null;
 export interface AuthState {
   status: AuthStatus;
   email: string | null;
+  /** Username when signed in with an on-device local account. */
+  localAccount: string | null;
   error: AuthErrorCode | null;
   notice: AuthNotice;
   configMissing: boolean;
@@ -47,6 +59,10 @@ export interface AuthState {
 export interface AuthContextValue extends AuthState {
   signIn(email: string, password: string): Promise<boolean>;
   signUp(email: string, password: string): Promise<boolean>;
+  /** Sign in with an on-device local account (works without any cloud config). */
+  signInLocal(username: string, password: string): Promise<boolean>;
+  /** Create an on-device local account and sign in with it. */
+  signUpLocal(username: string, password: string): Promise<boolean>;
   resendVerification(): Promise<boolean>;
   checkVerification(): Promise<void>;
   continueLocally(): Promise<void>;
@@ -61,6 +77,7 @@ export const LOCAL_ONLY_SETTING = 'auth_local_only';
 const INITIAL_STATE: AuthState = {
   status: 'booting',
   email: null,
+  localAccount: null,
   error: null,
   notice: null,
   configMissing: false,
@@ -116,6 +133,34 @@ async function readLocalOnly(): Promise<boolean> {
   }
 }
 
+/** Fire-and-forget local session clear that also survives non-Tauri previews
+ *  (where `invoke` throws synchronously instead of rejecting). */
+async function clearLocalSession(): Promise<void> {
+  try {
+    await localLogoutAccount();
+  } catch {
+    // No Tauri runtime (browser preview/tests): nothing to clear.
+  }
+}
+
+async function readLocalSession(): Promise<string | null> {
+  try {
+    const name = await localSessionAccount();
+    return name && name.length > 0 ? name : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Map a Rust local-auth error code to a stable frontend error code. */
+function mapLocalError(message: string): AuthErrorCode {
+  if (message.includes('username_taken')) return 'username_taken';
+  if (message.includes('invalid_username')) return 'invalid_username';
+  if (message.includes('weak_password')) return 'weak_password';
+  if (message.includes('invalid_credentials')) return 'local_invalid';
+  return 'generic';
+}
+
 async function persistLocalOnly(value: boolean): Promise<void> {
   try {
     await setSetting(LOCAL_ONLY_SETTING, value ? 'true' : 'false');
@@ -141,10 +186,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const applySession = useCallback((user: User) => {
+    // A cloud session supersedes any local-account session on this device.
+    void clearLocalSession();
     setState((current) => ({
       ...current,
       status: 'unlocked',
       email: emailOf(user),
+      localAccount: null,
+      error: null,
+      notice: null,
+      busy: false,
+    }));
+  }, []);
+
+  const applyLocalSession = useCallback((username: string) => {
+    setState((current) => ({
+      ...current,
+      status: 'unlocked',
+      email: null,
+      localAccount: username,
       error: null,
       notice: null,
       busy: false,
@@ -156,6 +216,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ...current,
       status: 'signed_out',
       email: null,
+      localAccount: null,
       error: null,
       notice: null,
       busy: false,
@@ -172,6 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const boot = async () => {
       setState((current) => ({ ...current, status: 'booting' }));
       const localOnly = await readLocalOnly();
+      const localName = await readLocalSession();
       let configured = false;
       try {
         const config = await getAuthConfig();
@@ -182,11 +244,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (cancelled) return;
 
       if (!configured) {
-        setState((current) => ({
-          ...current,
-          configMissing: true,
-          status: localOnly ? 'local_only' : 'signed_out',
-        }));
+        if (localName) {
+          applyLocalSession(localName);
+          setState((current) => ({ ...current, configMissing: true }));
+        } else {
+          setState((current) => ({
+            ...current,
+            configMissing: true,
+            status: localOnly ? 'local_only' : 'signed_out',
+          }));
+        }
         return;
       }
 
@@ -198,6 +265,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         if (data.session?.user) {
           applySession(data.session.user);
+        } else if (localName) {
+          applyLocalSession(localName);
         } else {
           setState((current) => ({
             ...current,
@@ -216,6 +285,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) unsubscribe();
       } catch {
         if (cancelled) return;
+        if (localName) {
+          applyLocalSession(localName);
+          return;
+        }
         setState((current) => ({
           ...current,
           status: localOnly ? 'local_only' : 'signed_out',
@@ -229,7 +302,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       unsubscribe?.();
     };
-  }, [applySession, resetToSignedOut]);
+  }, [applySession, applyLocalSession, resetToSignedOut]);
 
   const signIn = useCallback(
     async (email: string, password: string): Promise<boolean> => {
@@ -362,6 +435,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [applySession]);
 
+  const signInLocal = useCallback(
+    async (username: string, password: string): Promise<boolean> => {
+      setState((current) => ({ ...current, busy: true, error: null, notice: null }));
+      try {
+        const name = await localLoginAccount(username.trim(), password);
+        await persistLocalOnly(false);
+        if (!mounted.current) return true;
+        applyLocalSession(name);
+        return true;
+      } catch (err) {
+        if (!mounted.current) return false;
+        const message = err instanceof Error ? err.message : String(err);
+        setState((current) => ({ ...current, busy: false, error: mapLocalError(message) }));
+        return false;
+      }
+    },
+    [applyLocalSession],
+  );
+
+  const signUpLocal = useCallback(
+    async (username: string, password: string): Promise<boolean> => {
+      setState((current) => ({ ...current, busy: true, error: null, notice: null }));
+      try {
+        const name = await localRegisterAccount(username.trim(), password);
+        await persistLocalOnly(false);
+        if (!mounted.current) return true;
+        applyLocalSession(name);
+        return true;
+      } catch (err) {
+        if (!mounted.current) return false;
+        const message = err instanceof Error ? err.message : String(err);
+        setState((current) => ({ ...current, busy: false, error: mapLocalError(message) }));
+        return false;
+      }
+    },
+    [applyLocalSession],
+  );
+
   const continueLocally = useCallback(async (): Promise<void> => {
     await persistLocalOnly(true);
     if (!mounted.current) return;
@@ -381,6 +492,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // A failed remote sign-out must still clear the local gate.
     }
+    await clearLocalSession();
     await persistLocalOnly(false);
     if (mounted.current) resetToSignedOut();
   }, [resetToSignedOut]);
@@ -401,6 +513,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ...state,
       signIn,
       signUp,
+      signInLocal,
+      signUpLocal,
       resendVerification,
       checkVerification,
       continueLocally,
@@ -413,6 +527,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       state,
       signIn,
       signUp,
+      signInLocal,
+      signUpLocal,
       resendVerification,
       checkVerification,
       continueLocally,

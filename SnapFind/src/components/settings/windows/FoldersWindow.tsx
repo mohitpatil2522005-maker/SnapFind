@@ -48,7 +48,7 @@ function defaultName(path: string, taken: ReadonlySet<string>): string {
   return name;
 }
 
-export function FoldersWindow({ focusId }: SectionWindowProps) {
+export function FoldersWindow({ focusId, embedded, embeddedOnBack }: SectionWindowProps) {
   useFocusRequests(focusId);
   const { t } = useI18n();
   const stored = useSelector(() => settingsStore.folder_options.get());
@@ -98,7 +98,11 @@ export function FoldersWindow({ focusId }: SectionWindowProps) {
   );
 
   return (
-    <SettingsWindowShell title={t('section.folders')} onBack={() => void openSettingsWindow('hub')}>
+    <SettingsWindowShell
+      title={t('section.folders')}
+      embedded={embedded}
+      onBack={embeddedOnBack ?? (() => void openSettingsWindow('hub'))}
+    >
       <p className="mt-4 max-w-[80ch] text-[15px] leading-relaxed text-sf-muted">
         {t('folders.intro')}
       </p>
@@ -168,6 +172,7 @@ export function FoldersWindow({ focusId }: SectionWindowProps) {
         <span className="text-[15px] text-sf-muted">{summary}</span>
         <SettingsButton
           variant="accent"
+          className="w-full sm:w-auto"
           icon={<PlusIcon className="size-4" />}
           onClick={() => void onAddFolder()}
         >

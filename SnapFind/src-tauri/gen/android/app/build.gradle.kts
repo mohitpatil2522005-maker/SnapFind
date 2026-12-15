@@ -14,9 +14,28 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Release signing is opt-in via environment so no keystore or password ever
+// lives in the repo. Set SNAPFIND_KEYSTORE (path), SNAPFIND_KEYSTORE_PASSWORD,
+// SNAPFIND_KEY_ALIAS (default "snapfind") and SNAPFIND_KEY_PASSWORD (defaults
+// to the store password) to sign release builds.
+val snapfindKeystorePath = System.getenv("SNAPFIND_KEYSTORE")
+val snapfindKeystorePassword = System.getenv("SNAPFIND_KEYSTORE_PASSWORD")
+val snapfindKeyAlias = System.getenv("SNAPFIND_KEY_ALIAS") ?: "snapfind"
+val snapfindKeyPassword = System.getenv("SNAPFIND_KEY_PASSWORD") ?: snapfindKeystorePassword
+
 android {
     compileSdk = 37
     namespace = "com.mohit.snapfind"
+    if (snapfindKeystorePath != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(snapfindKeystorePath)
+                storePassword = snapfindKeystorePassword
+                keyAlias = snapfindKeyAlias
+                keyPassword = snapfindKeyPassword
+            }
+        }
+    }
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "com.mohit.snapfind"
@@ -39,6 +58,9 @@ android {
             }
         }
         getByName("release") {
+            if (snapfindKeystorePath != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                enable = true
             }
@@ -70,6 +92,13 @@ rust {
 }
 
 dependencies {
+    // ML Kit bundled OCR (on-device, no Play-services download at runtime):
+    // Latin + the script-specific models the OCR language setting can select.
+    implementation("com.google.mlkit:text-recognition:16.0.0")
+    implementation("com.google.mlkit:text-recognition-devanagari:16.0.0")
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.0")
+    implementation("com.google.mlkit:text-recognition-japanese:16.0.0")
+    implementation("com.google.mlkit:text-recognition-korean:16.0.0")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.10.1")

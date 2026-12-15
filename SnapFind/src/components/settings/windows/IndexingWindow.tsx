@@ -19,7 +19,7 @@ import { NumberStepper } from '../controls/NumberStepper';
 import { SettingsButton } from '../controls/SettingsButton';
 import { useSettingsData } from '../useSettingsData';
 
-export function IndexingWindow({ focusId }: SectionWindowProps) {
+export function IndexingWindow({ focusId, embedded, embeddedOnBack }: SectionWindowProps) {
   useFocusRequests(focusId);
   const { t, fmt } = useI18n();
   const state = useSelector(() => settingsStore.get());
@@ -77,7 +77,8 @@ export function IndexingWindow({ focusId }: SectionWindowProps) {
   return (
     <SettingsWindowShell
       title={t('section.indexing')}
-      onBack={() => void openSettingsWindow('hub')}
+      embedded={embedded}
+      onBack={embeddedOnBack ?? (() => void openSettingsWindow('hub'))}
     >
       {error ? (
         <p role="alert" className="mt-4 text-sm text-sf-danger">

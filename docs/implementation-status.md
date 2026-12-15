@@ -111,6 +111,20 @@ implementation), **Doc-only** (the document itself is the deliverable),
 
 16. **Session 2 (same day, follow-up pass):** Export-My-Data JSONL + transactional restore; proper `~` visual-only and `like:<id>` search semantics; DB maintenance at startup (ANALYZE/VACUUM/30-day retention); OneDrive placeholder skipping (name-only, never hydrated) + recursive watcher + excluded paths; reindex modes (`metadata|search-index|ocr|full`); OCR worker count wired to real threads (default 1); login-autostart plugin wiring; PDF text-layer import (`lopdf`, scanned PDFs name-only); OAuth deep-link return path (plugin + Android intent + PKCE handling; dashboard allowlist remains the owner's step); account deletion (Edge Function + local command + UI); OS-keychain session storage with localStorage migration; opt-in local telemetry + crash capture; i18n sweep (capture/detail/share/library surfaces) completing main-window coverage; `es/fr/de/ja/zh/he` catalogs + bundled Devanagari font + placeholder/pseudo-locale parity tests; compact onboarding flow with replay; smart collections (saved live searches, backend + panel UI); SQLCipher behind `--features encrypted`; release workflow; real-browser axe (contrast) e2e; on-device CLIP index (migration 009, webview inference, Rust cosine search, Visual settings card).
 
+17. **Real-model CLIP verification (final pass):** downloaded the actual
+    `Xenova/clip-vit-base-patch16` `onnx/model.onnx` (599,173,903 bytes) and
+    ran `src/lib/clip/engine-verify.test.ts` against it. The opt-in test
+    caught a real bug the mocked suites could not: the full CLIPModel graph
+    requires `pixel_values`, `input_ids` **and** `attention_mask` on every
+    run, so single-tower embeds failed. `engine.ts` now feeds dummy tensors
+    for the unused tower plus a mask derived from the tokenizer's zero
+    padding; the verify test mirrors that and asserts finite 512-dim
+    `text_embeds`/`image_embeds`. The model registry sizes in
+    `commands/models.rs` and `src/state/model-downloads.ts` were corrected
+    from 391,000,000 to the exact 599,173,903 (the installed check is
+    `downloaded >= total_bytes`, so the old value marked partial downloads
+    installed).
+
 ## Blocked on owner credentials / external setup
 
 Exact items needed, in the order features unlock:

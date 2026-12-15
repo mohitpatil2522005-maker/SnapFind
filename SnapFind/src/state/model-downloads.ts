@@ -57,9 +57,10 @@ export const MODEL_REGISTRY: readonly ModelDescriptor[] = [
     // Verified by the backend registry (commands/models.rs).
     downloadUrl: 'https://huggingface.co/Xenova/clip-vit-base-patch16/resolve/main/onnx/model.onnx',
     downloadAvailable: true,
+    // Exact size of the verified onnx/model.onnx (see commands/models.rs).
     // Model hubs list sizes in decimal megabytes — render with 1000-based
-    // steps so the reference cue "391 MB" holds.
-    fallbackTotalBytes: 391_000_000,
+    // steps so the reference cue "599 MB" holds.
+    fallbackTotalBytes: 599_173_903,
   },
   {
     id: 'embeddinggemma-2-text',

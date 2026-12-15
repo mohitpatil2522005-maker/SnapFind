@@ -63,19 +63,52 @@ export function loadClipEngine(): Promise<ClipEngine> {
       session.inputNames.find((name) => name.includes('input_ids')) ??
       session.inputNames.find((name) => name !== imageInput) ??
       session.inputNames[0];
+    // The full CLIPModel graph requires ALL of its inputs on every run
+    // (verified against the real model: a text-only run fails with
+    // "input 'pixel_values' is missing in 'feeds'", and with both towers fed
+    // it next demands 'attention_mask'). The unused tower gets dummy
+    // tensors; its outputs are simply ignored.
+    const needsBoth = session.inputNames.length >= 2 && imageInput !== textInput;
+    const attentionInput = session.inputNames.find((name) =>
+      name.includes('attention_mask'),
+    );
+    /** int64 mask over the tokenizer's zero padding (1 = real token). */
+    const maskFor = (ids: number[]): ort.Tensor =>
+      new ort.Tensor(
+        'int64',
+        BigInt64Array.from(ids, (id) => (id === 0 ? 0n : 1n)),
+        [1, ids.length],
+      );
+    const dummyPixels = (): ort.Tensor =>
+      new ort.Tensor(
+        'float32',
+        new Float32Array(3 * CLIP_IMAGE_SIZE * CLIP_IMAGE_SIZE),
+        [1, 3, CLIP_IMAGE_SIZE, CLIP_IMAGE_SIZE],
+      );
+    const dummyIds = (): number[] => tokenizer.encode('');
 
     return {
       async embedImage(dataUrl: string): Promise<Float32Array> {
         const image = await loadImageData(dataUrl);
         const pixels = clipTensorFromImage(image, CLIP_IMAGE_SIZE);
-        const outputs = await session.run({
+        const feeds: Record<string, ort.Tensor> = {
           [imageInput]: new ort.Tensor('float32', pixels, [
             1,
             3,
             CLIP_IMAGE_SIZE,
             CLIP_IMAGE_SIZE,
           ]),
-        });
+        };
+        if (needsBoth) {
+          const ids = dummyIds();
+          feeds[textInput] = new ort.Tensor(
+            'int64',
+            BigInt64Array.from(ids, (id) => BigInt(id)),
+            [1, ids.length],
+          );
+          if (attentionInput) feeds[attentionInput] = maskFor(ids);
+        }
+        const outputs = await session.run(feeds);
         return normalized(pickOutput(outputs, ['image_embeds']));
       },
       async embedText(text: string): Promise<Float32Array> {
@@ -85,7 +118,10 @@ export function loadClipEngine(): Promise<ClipEngine> {
           BigInt64Array.from(ids, (id) => BigInt(id)),
           [1, ids.length],
         );
-        const outputs = await session.run({ [textInput]: input });
+        const feeds: Record<string, ort.Tensor> = { [textInput]: input };
+        if (attentionInput) feeds[attentionInput] = maskFor(ids);
+        if (needsBoth) feeds[imageInput] = dummyPixels();
+        const outputs = await session.run(feeds);
         return normalized(pickOutput(outputs, ['text_embeds']));
       },
       dispose(): void {

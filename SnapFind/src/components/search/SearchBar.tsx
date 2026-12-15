@@ -7,7 +7,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import type { ReactNode } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils/cn';
-import { ImageIcon, TrashIcon } from '@/components/ui/icons';
+import { ImageIcon } from '@/components/ui/icons';
 import type { SearchMode } from '@/lib/db/types';
 
 export interface SearchBarProps {
@@ -113,21 +113,6 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
               aria-label={t('search.searching')}
               className="h-4 w-4 animate-spin rounded-full border-2 border-sf-accent border-t-transparent"
             />
-          ) : null}
-          {recent.length > 0 && onClearRecent ? (
-            <button
-              type="button"
-              aria-label={t('search.clearHistory')}
-              title={t('search.clearHistory')}
-              data-testid="search-clear-history"
-              onClick={() => {
-                onClearRecent?.();
-                setShowRecent(false);
-              }}
-              className="flex size-11 items-center justify-center rounded-lg text-sf-muted hover:text-sf-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sf-focus/40 md:size-8"
-            >
-              <TrashIcon className="size-4" />
-            </button>
           ) : null}
           {value ? (
             <button
@@ -255,6 +240,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
         {/* Filters sit next to the channel selector (e.g. "Visual"). */}
         {children}
       </div>
+      <p className="text-[11px] leading-snug text-sf-muted">{t(`search.mode.hint.${mode}`)}</p>
     </div>
   );
 });

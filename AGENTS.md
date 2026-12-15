@@ -116,9 +116,10 @@ Migrations: `001_core.sql`, `002_tags.sql`, `003_sync.sql`, `004_semantic.sql`,
 `005_visual_groups.sql`, `006_faces.sql`, `007_trigram.sql` (fuzzy-search
 companion index, applied behind a capability guard — a SQLite build without
 the trigram tokenizer skips it and fuzzy search stays off),
-`008_privacy_defaults.sql` (crash reporting defaults to opt-in);
-`CURRENT_VERSION = 8` (`src-tauri/src/db/migrations.rs`). The next migration
-is `009_*.sql`.
+`008_privacy_defaults.sql` (crash reporting defaults to opt-in),
+`009_local_clip.sql` (on-device CLIP embeddings);
+`CURRENT_VERSION = 9` (`src-tauri/src/db/migrations.rs`). The next migration
+is `010_*.sql`.
 
 Implemented Tauri commands: `face_models_status`, `download_face_models`,
 `read_face_model`, `get_face_status`, `set_face_search_enabled`,
@@ -152,6 +153,18 @@ meaning, **faces**, **advanced**, **account**, indexing, language, about — see
 `ai` route is a legacy alias. The launch sign-in/sign-up gate and the first-run
 model dialog are documented in
 `docs/first-run-auth-and-model-setup-plan.md`.
+
+Also implemented: tags CRUD (`list_tags`, `create_tag`, `update_tag`,
+`delete_tag`, `tag_image`, `untag_image`, `get_image_tags`), smart collections
+(`list_smart_collections`, `create_smart_collection`, `update_smart_collection`,
+`delete_smart_collection`, `get_smart_collection_images`), library backup
+(`export_library_jsonl`, `import_library_backup`), `reindex_library`
+(modes `metadata|search-index|ocr|full`), local CLIP (`local_clip_status`,
+`save_local_embedding`, `search_local_clip`, `clear_local_clip_index`,
+`list_unindexed_for_clip`, `read_model_bytes`, `fetch_clip_tokenizer`),
+telemetry (`record_telemetry_event`, `record_crash_report`), sync readiness
+(`get_sync_status`), diagnostics export (`export_diagnostics`), keychain
+session storage (`auth_token_get/set_delete`), `delete_local_account`.
 
 Settings-window commands: `set_search_hotkey`, `get_supported_locales`,
 `get_ocr_language_suggestions`, `list_models`, `get_model_status`,
@@ -344,14 +357,14 @@ against their APIs without asking.
 
 | Item                                     | Actual state                                                                                                                                                                                                                                                                                                                                                                                                        | Plan / contract                                 |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Local DB encryption                      | `rusqlite` with the `bundled` feature — **no SQLCipher**; the DB file is plain SQLite                                                                                                                                                                                                                                                                                                                               | `plan.md` lists SQLCipher encryption as missing |
+| Local DB encryption                      | Default builds are plain SQLite. SQLCipher is wired behind `--features encrypted` (`SNAPFIND_DB_PASSPHRASE` env; vendored OpenSSL needs Perl to build)                                                                                                                                                                                                                                                                                                                               | `plan.md` lists SQLCipher encryption as missing |
 | Cloud sync                               | Migration `003_sync.sql` is metadata only; a behind-config `get_sync_status` readiness command exists, but no PowerSync sync client/protocol. Supabase JS/migrations serve the separate gallery-sharing feature, not library sync                                                                                                                                                                                                                                                   | `docs/sync.md`                                  |
 | Billing / Stripe                         | No Stripe. Razorpay billing is implemented (Supabase Edge Functions + in-app upgrade dialog + soft Free tier with 1000-image limit); live payments need Razorpay keys set as Supabase function secrets                                                                                                                                                                                                                                                                                                                                                                                            | `docs/billing-plan.md` (deferred)               |
 | E2E (Playwright / Appium)                | `test:e2e` is a Playwright web-build smoke test (`SnapFind/e2e/`); `test:mobile` is still a stub that exits 1; no desktop-shell driver e2e exists                                                                                                                                                                                                                                                                                                                                           | `docs/testing-plan.md`                          |
 | Crash reporting / telemetry              | No Sentry/analytics pipeline; opt-in scrubbed diagnostics export exists (Settings → Advanced), logs rotate (5MB×3), crash reporting defaults to opt-in/off (migration 008)                                                                                                                                                                                                                                                                                                                                                                                                    | `docs/observability-plan.md`                    |
 | Auto-updater                             | No updater plugin configured in `tauri.conf.json`                                                                                                                                                                                                                                                                                                                                                                   | `docs/deployment-plan.md`                       |
-| i18n                                     | A renderer i18n layer exists (`src/lib/i18n/**`: typed catalogs for `en`, `hi`, `ar`, `Intl`-based date/number/byte formatting, `dir` handling, plural forms). Integration covers the settings windows, auth screens, and the main window's search bar, channel selector, filters, results, gallery controls and copy dialog; other main-window surfaces still show English copy, and catalogs for `es`/`fr`/`de`/`ja`/`zh`/`he` do not exist yet | `docs/i18n-plan.md`                             |
-| Local/offline semantic or visual ranking | Not implemented (no local EmbeddingGemma/CLIP embedding pipeline; `onnxruntime-web` is used by the separate face-search feature). The opt-in Jina cloud path (embeddings + rerank, RRF fusion, migration `004_semantic.sql`) is implemented — see `docs/semantic-search-jina.md`                                                                                                                                    | `plan.md`                                       |
+| i18n                                     | A renderer i18n layer exists (`src/lib/i18n/**`: typed catalogs for `en`, `hi`, `ar`, `Intl`-based date/number/byte formatting, `dir` handling, plural forms). Integration covers the settings windows, auth and onboarding screens, and the main window (search bar, channel selector, filters, results, gallery controls, copy dialog, capture/detail/share/library surfaces and the empty-library state); catalogs exist for all 9 locales (machine-assisted; native-speaker review pending) | `docs/i18n-plan.md`                             |
+| Local/offline semantic or visual ranking | Local CLIP shipped (webview inference + migration 009 cosine search, Visual settings card); EmbeddingGemma still missing (unverified repo URL in `commands/models.rs`). The opt-in Jina cloud path (embeddings + rerank, RRF fusion, migration `004_semantic.sql`) is also implemented — see `docs/semantic-search-jina.md`                                                                                                                                    | `plan.md`                                       |
 | Mobile clients                           | Deferred                                                                                                                                                                                                                                                                                                                                                                                                            | `plan.md`                                       |
 
 An earlier version of this file stated "MSRV 1.77". Rust edition 2024 requires a newer toolchain

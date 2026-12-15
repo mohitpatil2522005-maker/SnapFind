@@ -57,7 +57,10 @@ pub const MODEL_REGISTRY: &[ModelSpec] = &[
     ModelSpec {
         id: "clip-vit-base-patch16",
         display_name: "CLIP ViT-B/16",
-        total_bytes: 391_000_000,
+        // Exact size of Xenova/clip-vit-base-patch16 onnx/model.onnx
+        // (verified by download). Must stay exact: `status_for` treats
+        // `downloaded >= total_bytes` as installed.
+        total_bytes: 599_173_903,
         license: "MIT (OpenAI CLIP)",
         repo: Some("Xenova/clip-vit-base-patch16"),
         download_path: "onnx/model.onnx",

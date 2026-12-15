@@ -43,7 +43,7 @@ describe('model downloads store', () => {
     invokeMock.mockResolvedValue({
       id: CLIP,
       displayName: 'CLIP ViT-B/16',
-      totalBytes: 391_000_000,
+      totalBytes: 599_173_903,
       downloadedBytes: 137_000_000,
       installed: false,
       sourceUrl: 'https://huggingface.co/Xenova/clip-vit-base-patch16',
@@ -58,7 +58,7 @@ describe('model downloads store', () => {
     });
     expect(modelState(CLIP)).toMatchObject({
       status: 'not-installed',
-      totalBytes: 391_000_000,
+      totalBytes: 599_173_903,
       downloadedBytes: 137_000_000,
       downloadAvailable: true,
     });

@@ -655,19 +655,6 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setSettingsSection('hub');
-                  goNav('settings');
-                }}
-                aria-label={t('header.settings')}
-                title={t('header.settings')}
-                data-testid="open-settings"
-                className="flex size-11 items-center justify-center rounded-[10px] border border-sf-line bg-sf-card text-sf-secondary hover:bg-sf-card-hover hover:text-sf-text"
-              >
-                <GearIcon className="size-4" />
-              </button>
-              <button
-                type="button"
                 onClick={() => setShowImportSheet(true)}
                 aria-label="Import or Capture"
                 className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-sf-accent px-3.5 text-xs font-medium text-sf-on-accent hover:bg-sf-accent-strong"

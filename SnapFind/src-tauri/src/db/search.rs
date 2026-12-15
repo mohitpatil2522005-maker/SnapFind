@@ -183,9 +183,12 @@ pub fn parse_query(input: &str, mut filters: SearchFilters) -> (String, SearchFi
     (text.join(" "), filters)
 }
 
+/// Parse `YYYY-MM-DD`, or month-only `YYYY-MM` (the first day for `after:`,
+/// the last day for `before:`) into epoch milliseconds.
 fn parse_date(value: &str, end_of_day: bool) -> Option<i64> {
     let mut parts = value.split('-').map(|p| p.parse::<i64>().ok());
-    let (year, month, day) = (parts.next()??, parts.next()??, parts.next()??);
+    let (year, month) = (parts.next()??, parts.next()??);
+    let day_part = parts.next();
     if parts.next().is_some() {
         return None;
     }
@@ -205,6 +208,13 @@ fn parse_date(value: &str, end_of_day: bool) -> Option<i64> {
             }
         }
         _ => return None,
+    };
+    // Month-only input resolves to the month's first (or last) day.
+    let day = match day_part {
+        Some(Some(day)) => day,
+        Some(None) => return None,
+        None if end_of_day => max_day,
+        None => 1,
     };
     if !(1..=max_day).contains(&day) {
         return None;
@@ -254,6 +264,15 @@ pub fn search_with(
     };
     let lexical_ranks: Vec<String> = lexical.iter().map(|(id, _)| id.clone()).collect();
 
+    // Fuzzy substring/typo recall over the trigram index. Quoted phrases are
+    // exact-only intent, so fuzzy term matching must not second-guess them.
+    let fuzzy_ranks = if mode.uses_text() && !parts.is_empty() && exact_phrase(&search_text).is_none()
+    {
+        fuzzy_channel(conn, &terms, &parsed_filters)
+    } else {
+        Vec::new()
+    };
+
     // File-name matches work for photos that were never OCR'd, so they are a
     // channel of their own rather than part of the FTS query.
     let filename_ranks = if mode.uses_filename() {
@@ -279,6 +298,7 @@ pub fn search_with(
         text: text_ranks,
         visual: visual_ranks,
         filename: filename_ranks,
+        fuzzy: fuzzy_ranks,
     };
     if ranks.is_empty() {
         return Ok(SearchPage {
@@ -454,6 +474,200 @@ fn lexical_channel(
         out.push(row?);
     }
     Ok(out)
+}
+
+/// Whether migration 007 created the trigram companion table. Builds whose
+/// SQLite lacks the trigram tokenizer skip 007 (see migrations.rs) and the
+/// fuzzy channel stays off instead of failing every search.
+fn trigram_available(conn: &Connection) -> bool {
+    conn.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'image_search_trigram'",
+        [],
+        |row| row.get::<_, i64>(0),
+    )
+    .map(|count| count > 0)
+    .unwrap_or(false)
+}
+
+/// Per-word verification for one query term. Terms of 1-2 characters keep the
+/// lexical prefix rule (a word must *start* with the term), so `or` cannot
+/// substring-match inside `password`; terms of 3+ characters may match as a
+/// substring or within the typo budget from `hybrid::term_word_distance`.
+fn fuzzy_term_distance(word_lower: &str, term_lower: &str) -> Option<usize> {
+    if term_lower.chars().count() < 3 {
+        return word_lower.starts_with(term_lower).then_some(0);
+    }
+    hybrid::term_word_distance(word_lower, term_lower)
+}
+
+/// Trigram candidate rows for one term: distinct character trigrams OR-ed,
+/// so a typo'd term still retrieves documents sharing most of its trigrams.
+/// The caller verifies every candidate word before trusting it — this query
+/// is recall only.
+const TRIGRAM_SQL: &str = r#"
+    SELECT t.image_id AS image_id, o.full_text AS full_text, bm25(image_search_trigram) AS relevance
+    FROM image_search_trigram AS t
+    JOIN ocr_results AS o ON o.image_id = t.image_id
+    JOIN images AS i ON i.id = t.image_id
+    WHERE t.full_text MATCH :match_query
+      AND i.is_deleted = 0
+      AND (:date_from IS NULL OR i.created_at >= :date_from)
+      AND (:date_to IS NULL OR i.created_at <= :date_to)
+      AND (:folder IS NULL OR i.folder = :folder)
+      AND (:confidence_min IS NULL OR o.confidence_avg >= :confidence_min)
+      AND (:source IS NULL OR i.source = :source)
+    LIMIT 500
+"#;
+
+#[derive(Default)]
+struct FuzzyAcc {
+    satisfied: usize,
+    total_distance: usize,
+    relevance_sum: f64,
+}
+
+/// Fuzzy substring/typo channel over the trigram index. Every query term
+/// must verify against some OCR word of the image (implicit AND, like the
+/// lexical channel); results rank by total edit distance, then trigram
+/// relevance. Never fails the search: any problem just yields no channel,
+/// matching the semantic channels' degrade-to-lexical contract.
+fn fuzzy_channel(conn: &Connection, terms: &[String], filters: &SearchFilters) -> Vec<String> {
+    if !trigram_available(conn) {
+        return Vec::new();
+    }
+    // Short terms still gate the AND (see fuzzy_term_distance) but cannot
+    // seed trigram candidates on their own.
+    let seed_terms: Vec<&String> = terms
+        .iter()
+        .filter(|term| term.chars().count() >= 3)
+        .collect();
+    if seed_terms.is_empty() {
+        return Vec::new();
+    }
+
+    let mut accs: HashMap<String, FuzzyAcc> = HashMap::new();
+    for term in &seed_terms {
+        let trigrams: Vec<String> = term
+            .chars()
+            .collect::<Vec<_>>()
+            .windows(3)
+            .filter_map(|window| {
+                let tri: String = window.iter().collect();
+                (!tri.is_empty()).then_some(tri)
+            })
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .map(|tri| format!("\"{}\"", tri.replace('"', "\"\"")))
+            .collect();
+        if trigrams.is_empty() {
+            continue;
+        }
+        let match_query = trigrams.join(" OR ");
+
+        let mut stmt = match conn.prepare(TRIGRAM_SQL) {
+            Ok(stmt) => stmt,
+            Err(err) => {
+                tracing::warn!("fuzzy channel unavailable: {err}");
+                return Vec::new();
+            }
+        };
+        let rows = stmt.query_map(
+            named_params! {
+                ":match_query": match_query.as_str(),
+                ":date_from": filters.date_from,
+                ":date_to": filters.date_to,
+                ":folder": filters.folder.as_deref(),
+                ":confidence_min": filters.confidence_min,
+                ":source": filters.source.as_deref(),
+            },
+            |row| {
+                Ok((
+                    row.get::<_, String>("image_id")?,
+                    row.get::<_, String>("full_text")?,
+                    row.get::<_, f64>("relevance")?,
+                ))
+            },
+        );
+        let rows = match rows {
+            Ok(rows) => rows,
+            Err(err) => {
+                tracing::warn!("fuzzy channel query failed: {err}");
+                return Vec::new();
+            }
+        };
+
+        for row in rows {
+            let (image_id, full_text, relevance) = match row {
+                Ok(row) => row,
+                Err(err) => {
+                    tracing::warn!("fuzzy channel row failed: {err}");
+                    continue;
+                }
+            };
+            let words: Vec<String> = full_text
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|word| !word.is_empty())
+                .map(|word| word.to_lowercase())
+                .collect();
+            if let Some(distance) = words
+                .iter()
+                .filter_map(|word| fuzzy_term_distance(word, term))
+                .min()
+            {
+                let acc = accs.entry(image_id).or_default();
+                acc.satisfied += 1;
+                acc.total_distance += distance;
+                acc.relevance_sum += relevance;
+            }
+        }
+    }
+
+    // Short (1-2 char) terms cannot seed candidates, but they still gate:
+    // keep only images whose OCR text also satisfies them under the prefix
+    // rule. Their full text comes from the lexical tables in one lookup.
+    let short_terms: Vec<&String> = terms
+        .iter()
+        .filter(|term| term.chars().count() < 3)
+        .collect();
+    if !short_terms.is_empty() {
+        let mut stmt = match conn.prepare("SELECT full_text FROM ocr_results WHERE image_id = ?1") {
+            Ok(stmt) => stmt,
+            Err(_) => return Vec::new(),
+        };
+        accs.retain(|image_id, _| {
+            let full_text: Option<String> = stmt.query_row([image_id], |row| row.get(0)).ok();
+            let Some(full_text) = full_text else {
+                return false;
+            };
+            let words: Vec<String> = full_text
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|word| !word.is_empty())
+                .map(|word| word.to_lowercase())
+                .collect();
+            short_terms.iter().all(|term| {
+                words
+                    .iter()
+                    .any(|word| fuzzy_term_distance(word, term).is_some())
+            })
+        });
+    }
+
+    let mut ranked: Vec<(String, FuzzyAcc)> = accs
+        .into_iter()
+        .filter(|(_, acc)| acc.satisfied == seed_terms.len())
+        .collect();
+    ranked.sort_by(|a, b| {
+        a.1.total_distance
+            .cmp(&b.1.total_distance)
+            .then_with(|| {
+                a.1.relevance_sum
+                    .partial_cmp(&b.1.relevance_sum)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .then_with(|| a.0.cmp(&b.0))
+    });
+    ranked.truncate(CHANNEL_WINDOW);
+    ranked.into_iter().map(|(id, _)| id).collect()
 }
 
 /// The image path with every word separator turned into a space.
@@ -954,6 +1168,12 @@ pub fn rebuild_index(conn: &Connection) -> Result<(), SearchError> {
         "INSERT INTO image_search(image_search) VALUES('rebuild')",
         [],
     )?;
+    if trigram_available(conn) {
+        conn.execute(
+            "INSERT INTO image_search_trigram(image_search_trigram) VALUES('rebuild')",
+            [],
+        )?;
+    }
     Ok(())
 }
 
@@ -1226,6 +1446,128 @@ mod tests {
         let page = search(&conn, &query("wifi OR password")).unwrap();
         assert!(page.results.is_empty());
         assert_eq!(page.query, "\"wifi\"* AND \"OR\"* AND \"password\"*");
+    }
+
+    fn insert_image(conn: &Connection, id: &str, text: &str) {
+        conn.execute(
+            "INSERT INTO images (
+                id, device_id, file_hash, file_path, width, height,
+                mime_type, file_size, created_at, modified_at, source, folder
+             ) VALUES (?1, 'dev1', ?2, ?3, 100, 100, 'image/png', 1000, 1700000000000, 1700000000000, 'import', 'Notes')",
+            rusqlite::params![id, format!("hash_{}", id), format!("{}.png", id)],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO ocr_results (
+                image_id, engine, full_text, blocks, languages,
+                processing_time_ms, confidence_avg, confidence_min,
+                word_count, line_count
+             ) VALUES (?1, 'tesseract', ?2, '[]', '[\"en\"]', 10, 0.9, 0.5, 5, 1)",
+            rusqlite::params![id, text],
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn fuzzy_finds_substring_inside_a_word() {
+        let conn = db();
+        insert_image(&conn, "img_fuzzy", "visit donutsmp.net for deals");
+        // Lexical prefix search cannot find "nutsmp" (not a word prefix);
+        // the trigram channel must.
+        let page = search(&conn, &query("nutsmp")).unwrap();
+        assert_eq!(page.results.len(), 1);
+        assert_eq!(page.results[0].image_id, "img_fuzzy");
+    }
+
+    #[test]
+    fn fuzzy_finds_a_one_typo_word() {
+        let conn = db();
+        let page = search(&conn, &query("invoise")).unwrap();
+        assert!(
+            page.results.iter().any(|r| r.image_id == "img2"),
+            "invoise should fuzzy-match img2's Invoice: {:?}",
+            page.results.iter().map(|r| &r.image_id).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn fuzzy_requires_every_term_to_verify() {
+        let conn = db();
+        // img3 has "wifi" but no "hunter2"; only img1 satisfies both terms.
+        let page = search(&conn, &query("wifo hunter2")).unwrap();
+        let ids: Vec<&str> = page.results.iter().map(|r| r.image_id.as_str()).collect();
+        assert_eq!(ids, vec!["img1"]);
+    }
+
+    #[test]
+    fn fuzzy_short_terms_keep_prefix_semantics() {
+        let conn = db();
+        // "or" is a literal term: it must not substring-match inside
+        // "password" via the fuzzy channel.
+        let page = search(&conn, &query("wifi or password")).unwrap();
+        assert!(page.results.is_empty());
+        // A 2-char query alone never seeds the fuzzy channel.
+        let page = search(&conn, &query("or")).unwrap();
+        assert!(page.results.is_empty());
+    }
+
+    #[test]
+    fn fuzzy_triggers_stay_in_sync_with_ocr_results() {
+        let conn = db();
+        conn.execute(
+            "UPDATE ocr_results SET full_text = 'completely different words' WHERE image_id = 'img2'",
+            [],
+        )
+        .unwrap();
+        let page = search(&conn, &query("invoise")).unwrap();
+        assert!(page.results.is_empty(), "stale trigram row must be gone");
+        let page = search(&conn, &query("diferent")).unwrap();
+        assert!(page.results.iter().any(|r| r.image_id == "img2"));
+    }
+
+    #[test]
+    fn fuzzy_respects_filters() {
+        let conn = db();
+        let mut q = query("invoise");
+        q.filters.folder = Some("Screenshots".to_string());
+        let page = search(&conn, &q).unwrap();
+        assert!(
+            page.results.iter().all(|r| r.image_id != "img2"),
+            "img2 lives in Receipts, so the folder filter must exclude it"
+        );
+    }
+
+    #[test]
+    fn crash_reporting_defaults_to_opt_in() {
+        let conn = db();
+        let value: String = conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'crash_reporting_enabled'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(value, "false", "migration 008 flips the 002 seed to opt-in");
+        let version: i32 = conn
+            .query_row("SELECT COALESCE(MAX(version), 0) FROM schema_version", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(version, crate::db::migrations::CURRENT_VERSION);
+    }
+
+    #[test]
+    fn month_only_dates_resolve_to_month_bounds() {
+        // after:YYYY-MM is the first of the month; before:YYYY-MM is the
+        // month's last day (2024 is a leap year, so Feb ends on the 29th).
+        assert_eq!(parse_date("2024-01", false), parse_date("2024-01-01", false));
+        assert_eq!(parse_date("2024-02", true), parse_date("2024-02-29", true));
+        assert_eq!(parse_date("2024-13", false), None);
+        assert_eq!(parse_date("2024-00", true), None);
+        assert_eq!(parse_date("2024-02-x", false), None);
+        let (_, filters) = parse_query("invoice after:2024-01 before:2024-02", SearchFilters::default());
+        assert_eq!(filters.date_from, parse_date("2024-01-01", false));
+        assert_eq!(filters.date_to, parse_date("2024-02-29", true));
     }
 
     #[test]

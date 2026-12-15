@@ -44,7 +44,7 @@ INSERT INTO settings (key, value) VALUES
     ('ocr_confidence_threshold', '0.7'),
     ('screenshot_folder_auto_detect', 'true'),
     ('telemetry_enabled', 'false'),
-    ('crash_reporting_enabled', 'true'),
+    ('crash_reporting_enabled', 'false'),
     ('sync_enabled', 'false'),
     ('sync_mode', 'manual'),
     ('max_thumbnail_size', '256');

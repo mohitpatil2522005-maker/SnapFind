@@ -306,6 +306,15 @@ export function openLog(): Promise<void> {
   return invoke('open_log');
 }
 
+/**
+ * Build the opt-in diagnostics bundle (counts, redacted settings, scrubbed
+ * log tail) as a JSON string. Generated locally; the caller decides whether
+ * to save/share it (docs/support-plan.md).
+ */
+export function exportDiagnostics(): Promise<string> {
+  return invoke<string>('export_diagnostics');
+}
+
 export function getOcrLanguageSuggestions(uiLocale: string): Promise<string[]> {
   return invoke<string[]>('get_ocr_language_suggestions', { uiLocale });
 }

@@ -6,7 +6,18 @@ last_updated: 2026-11-21
 tags: [billing, stripe, entitlements, monetization, deferred]
 ---
 
-> **Status: DEFERRED** — Billing/auth/payment is boundary-guarded per `AGENTS.md` and is **not implemented**. No billing/auth/payment code may be changed without an explicit task. This document is a design record, not an implementation. Prices and tiers come from `design-plan.md` and `ad-copy.md`. Checklists below are intentionally unchecked.
+> **Status: IMPLEMENTED (owner-requested, 2026-12-15)** — The owner lifted the
+> boundary for this work. Tiers/prices/entitlements below follow
+> `design-plan.md`/`ad-copy.md`; the payment rail is **Razorpay** (UPI-first,
+> India) instead of Stripe — one-time orders, not a hosted subscription.
+> Implemented: `profiles` billing columns (migration `0005_billing.sql`),
+> `create-payment-order` + `verify-payment` Edge Functions (HMAC + order
+> re-check, service-role profile update), `src/lib/billing.ts` entitlement
+> logic (trial = Plus-equivalent, then Free), upgrade dialog, Free-tier
+> import/sharing gates in the app, plan card in Settings → Account.
+> Live charging still needs the owner's Razorpay `RAZORPAY_KEY_ID` /
+> `RAZORPAY_KEY_SECRET` function secrets; without them the UI reports
+> "payments not configured" and everything else keeps working.
 
 ## Table of contents
 

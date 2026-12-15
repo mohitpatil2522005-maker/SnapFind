@@ -38,6 +38,7 @@ const PLURAL_KEYS = [
   'library.photoCount',
   'qr.filesReady',
   'qr.downloaded',
+  'account.planTrial',
 ] as const;
 
 const AR_CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'] as const;

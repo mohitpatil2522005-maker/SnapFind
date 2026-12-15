@@ -1,0 +1,22 @@
+# Weekly dependency updates for the surfaces CI already audits.
+# npm audit runs in ci.yml; this keeps the lockfiles from drifting again
+# (see docs/improvement-plan.md defect #1/#2).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /SnapFind
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: cargo
+    directory: /SnapFind/src-tauri
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3

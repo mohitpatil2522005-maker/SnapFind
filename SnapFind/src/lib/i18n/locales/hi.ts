@@ -513,6 +513,13 @@ export const hi: TypedCatalog = {
   'auth.backToSignIn': 'साइन इन पर वापस',
   'auth.busy': 'कृपया प्रतीक्षा करें…',
   'auth.offlineHint': 'नेटवर्क नहीं है? आप SnapFind लोकल रूप से इस्तेमाल कर सकते हैं।',
+  'auth.forgotPassword': 'पासवर्ड भूल गए?',
+  'auth.resetSent': 'यदि इस ईमेल के लिए खाता है, तो पासवर्ड रीसेट लिंक रास्ते में है।',
+  'auth.recoveryTitle': 'नया पासवर्ड सेट करें',
+  'auth.recoveryDesc':
+    'आप पासवर्ड रीसेट ईमेल से आए हैं। साइन-इन पूरा करने के लिए नया पासवर्ड चुनें।',
+  'auth.newPassword': 'नया पासवर्ड',
+  'auth.submitNewPassword': 'नया पासवर्ड सेट करें',
   'auth.error.invalid': 'ईमेल या पासवर्ड गलत है।',
   'auth.error.emailNotConfirmed': 'पहले अपना ईमेल पता पुष्टि करें।',
   'auth.error.emailTaken': 'यह ईमेल पहले से पंजीकृत है। इसके बजाय साइन इन करें।',
@@ -541,6 +548,34 @@ export const hi: TypedCatalog = {
   'account.signIn': 'साइन इन करें या खाता बनाएँ',
   'account.signOut': 'साइन आउट',
   'account.configMissing': 'इस बिल्ड में क्लाउड साइन-इन कॉन्फ़िगर नहीं है। SnapFind लोकल रूप से काम करता है।',
+  'account.plan': 'प्लान',
+  'account.planTrial': {
+    one: 'फ़्री ट्रायल · {days} दिन बाकी',
+    other: 'फ़्री ट्रायल · {days} दिन बाकी',
+  },
+  'account.planActive': '{date} तक {plan} सक्रिय',
+  'account.planFree': 'फ़्री प्लान · 1,000 तस्वीरें',
+  'account.upgrade': 'अपग्रेड करें',
+  'billing.title': 'SnapFind अपग्रेड करें',
+  'billing.desc':
+    'आपकी लोकल फ़ोटो और खोज हमेशा काम करती रहेंगी। 1,000-इमेज फ़्री सीमा हटाने और गैलरी शेयरिंग अनलॉक करने के लिए अपग्रेड करें।',
+  'billing.plan.plusMonthly': 'Plus · ₹299/महीना',
+  'billing.plan.plusYearly': 'Plus · ₹2,499/वर्ष',
+  'billing.plan.proMonthly': 'Professional · ₹899/महीना',
+  'billing.tier.plus': 'Plus',
+  'billing.tier.pro': 'Professional',
+  'billing.feature.unlimited': 'असीमित तस्वीरें',
+  'billing.feature.languages': 'हिंदी + 5 और OCR भाषाएँ',
+  'billing.feature.collections': 'स्मार्ट कलेक्शन और गैलरी शेयरिंग',
+  'billing.subscribe': 'सब्सक्राइब करें',
+  'billing.processing': 'पेमेंट खुल रहा है…',
+  'billing.failed': 'पेमेंट पूरा नहीं हो सका। कृपया फिर प्रयास करें।',
+  'billing.notConfigured': 'पेमेंट अभी सेट नहीं है। कृपया बाद में प्रयास करें।',
+  'billing.localNote':
+    'पेमेंट के लिए क्लाउड खाता चाहिए। पहले मुफ़्त ईमेल खाता बनाओ — साइनअप पर 3-दिन का ट्रायल शुरू होता है।',
+  'billing.createCloudAccount': 'ईमेल खाता बनाओ',
+  'billing.freeLimit':
+    'फ़्री प्लान सीमा पूरी (1,000 तस्वीरें)। और इंडेक्स करने के लिए अपग्रेड करें या पुरानी तस्वीरें हटाएँ।',
   'account.status': 'खाता स्थिति',
 
   // एडवांस सेटिंग्स -----------------------------------------------------------
@@ -562,6 +597,12 @@ export const hi: TypedCatalog = {
   'advanced.resetDesc':
     'इस पेज की प्राथमिकताएँ उनके डिफ़ॉल्ट पर लौट आती हैं। आपकी फ़ोटो, फ़ोल्डर, चेहरे और इंडेक्स नहीं छुए जाते।',
   'advanced.resetButton': 'रीसेट करें',
+  'advanced.diagTitle': 'डायग्नोस्टिक्स बंडल निर्यात करें',
+  'advanced.diagDesc':
+    'सपोर्ट के साथ साझा करने के लिए ऐप संस्करण, लाइब्रेरी गिनती, गैर-गोपनीय सेटिंग्स और साफ़ किया गया लॉग वाला JSON फ़ाइल। इसमें कोई पथ, इमेज टेक्स्ट या क्रेडेंशियल शामिल नहीं हैं।',
+  'advanced.diagButton': 'डायग्नोस्टिक्स निर्यात करें',
+  'advanced.diagDone': 'डायग्नोस्टिक्स फ़ाइल डाउनलोड हो गई।',
+  'advanced.diagError': 'डायग्नोस्टिक्स फ़ाइल नहीं बन सकी।',
   'search.filters.button': 'फ़िल्टर',
   'search.filters.show': 'परिणाम दिखाएँ',
   'hub.group.advanced': 'एडवांस विकल्प',

@@ -1,13 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window and the settings window",
+  "description": "Capability for the main window and the settings window. shell:allow-execute was removed: no webview code uses plugin-shell (the QR sidecar is spawned from Rust via std::process::Command in qr/sidecar.rs). fs grants stay because src/lib/android-import.ts reads picker URIs and writes staged copies under appdata (fs:scope-appdata-recursive still gates every path).",
   "windows": ["main", "settings*"],
   "permissions": [
     "core:default",
     "opener:default",
     "dialog:default",
-    "shell:allow-execute",
     "fs:default",
     "fs:allow-read-file",
     "fs:allow-write-file",

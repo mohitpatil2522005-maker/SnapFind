@@ -12,6 +12,7 @@ import { currentSettingsKind } from '@/tauri/settings-windows';
 import { SettingsWindowHost } from '@/components/settings/SettingsWindowHost';
 import { AuthProvider } from '@/components/auth/AuthProvider';
 import { AuthGate } from '@/components/auth/AuthGate';
+import { UpgradeDialog } from '@/components/billing/UpgradeDialog';
 import './styles/global.css';
 
 function Root() {
@@ -33,6 +34,7 @@ function Root() {
     >
       <AuthProvider>
         <AuthGate>{settingsKind !== null ? <SettingsWindowHost /> : <App />}</AuthGate>
+        <UpgradeDialog />
       </AuthProvider>
     </I18nProvider>
   );

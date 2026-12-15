@@ -50,6 +50,41 @@ pub fn extract_metadata(path: &Path) -> serde_json::Value {
     serde_json::Value::Object(meta)
 }
 
+/// EXIF orientation tag (1-8), or 1 ("as stored") when absent/unreadable.
+pub fn orientation(path: &Path) -> u16 {
+    let Ok(file) = std::fs::File::open(path) else {
+        return 1;
+    };
+    let mut reader = std::io::BufReader::new(file);
+    let Ok(exif) = exif::Reader::new().read_from_container(&mut reader) else {
+        return 1;
+    };
+    exif.get_field(Tag::Orientation, In::PRIMARY)
+        .and_then(|field| field.value.get_uint(0))
+        .and_then(|value| u16::try_from(value).ok())
+        .filter(|value| (1..=8).contains(value))
+        .unwrap_or(1)
+}
+
+/// Rotate/flip decoded pixels so they display as the camera intended.
+/// EXIF orientation values describe where stored row 0 / column 0 belong
+/// visually; the compositions below are the standard corrections:
+/// 5 = transpose (x,y)→(y,x), 6 = 90° CW, 7 = anti-transpose, 8 = 90° CCW.
+pub fn apply_orientation(img: ::image::DynamicImage, orientation: u16) -> ::image::DynamicImage {
+    use ::image::DynamicImage;
+    match orientation {
+        1 => img,
+        2 => img.fliph(),
+        3 => img.rotate180(),
+        4 => img.flipv(),
+        5 => img.rotate90().fliph(),
+        6 => img.rotate90(),
+        7 => img.rotate90().flipv(),
+        8 => img.rotate270(),
+        _ => img,
+    }
+}
+
 /// Best creation timestamp (Unix ms): EXIF DateTimeOriginal → file creation
 /// → file modified.
 pub fn created_at_ms(path: &Path) -> i64 {
@@ -164,6 +199,57 @@ mod tests {
             parse_exif_datetime("2024:01:02 03:04:05"),
             Some(1_704_164_645_000)
         );
+    }
+
+    fn pattern_image() -> ::image::DynamicImage {
+        // 3x2, every pixel distinct: row0 = 1,2,3 ; row1 = 11,12,13.
+        let mut img = ::image::RgbImage::new(3, 2);
+        for y in 0..2u32 {
+            for x in 0..3u32 {
+                let v = (y * 10 + x + 1) as u8;
+                img.put_pixel(x, y, ::image::Rgb([v, v, v]));
+            }
+        }
+        ::image::DynamicImage::ImageRgb8(img)
+    }
+
+    fn rows(img: &::image::DynamicImage) -> Vec<Vec<u8>> {
+        let rgb = img.to_rgb8();
+        (0..rgb.height())
+            .map(|y| (0..rgb.width()).map(|x| rgb.get_pixel(x, y)[0]).collect())
+            .collect()
+    }
+
+    #[test]
+    fn apply_orientation_matches_the_exif_table() {
+        let src = pattern_image();
+        assert_eq!(rows(&apply_orientation(src.clone(), 1)), vec![vec![1, 2, 3], vec![11, 12, 13]]);
+        assert_eq!(rows(&apply_orientation(src.clone(), 2)), vec![vec![3, 2, 1], vec![13, 12, 11]]);
+        assert_eq!(rows(&apply_orientation(src.clone(), 3)), vec![vec![13, 12, 11], vec![3, 2, 1]]);
+        assert_eq!(rows(&apply_orientation(src.clone(), 4)), vec![vec![11, 12, 13], vec![1, 2, 3]]);
+        // 5: transpose — (x, y) -> (y, x), dimensions swap.
+        assert_eq!(
+            rows(&apply_orientation(src.clone(), 5)),
+            vec![vec![1, 11], vec![2, 12], vec![3, 13]]
+        );
+        // 6: rotate 90° CW.
+        assert_eq!(
+            rows(&apply_orientation(src.clone(), 6)),
+            vec![vec![11, 1], vec![12, 2], vec![13, 3]]
+        );
+        // 7: anti-transpose — (x, y) -> (H-1-y, W-1-x).
+        assert_eq!(
+            rows(&apply_orientation(src.clone(), 7)),
+            vec![vec![13, 3], vec![12, 2], vec![11, 1]]
+        );
+        // 8: rotate 90° CCW.
+        assert_eq!(
+            rows(&apply_orientation(src.clone(), 8)),
+            vec![vec![3, 13], vec![2, 12], vec![1, 11]]
+        );
+        // Out-of-range values are identity, never a panic.
+        assert_eq!(rows(&apply_orientation(src.clone(), 0)), vec![vec![1, 2, 3], vec![11, 12, 13]]);
+        assert_eq!(rows(&apply_orientation(src, 9)), vec![vec![1, 2, 3], vec![11, 12, 13]]);
     }
 
     #[test]

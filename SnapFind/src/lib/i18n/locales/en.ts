@@ -535,6 +535,13 @@ export const en = {
   'auth.backToSignIn': 'Back to sign in',
   'auth.busy': 'Please wait…',
   'auth.offlineHint': 'No network? You can still use SnapFind locally.',
+  'auth.forgotPassword': 'Forgot password?',
+  'auth.resetSent': 'If an account exists for this email, a password reset link is on its way.',
+  'auth.recoveryTitle': 'Set a new password',
+  'auth.recoveryDesc':
+    'You arrived from a password reset email. Choose a new password to finish signing in.',
+  'auth.newPassword': 'New password',
+  'auth.submitNewPassword': 'Set new password',
   'auth.error.invalid': 'Email or password is incorrect.',
   'auth.error.emailNotConfirmed': 'Confirm your email address first.',
   'auth.error.emailTaken': 'That email is already registered. Sign in instead.',
@@ -566,6 +573,34 @@ export const en = {
   'account.signOut': 'Sign out',
   'account.configMissing':
     'Cloud sign-in is not configured in this build. SnapFind still works locally.',
+  'account.plan': 'Plan',
+  'account.planTrial': {
+    one: 'Free trial · {days} day left',
+    other: 'Free trial · {days} days left',
+  },
+  'account.planActive': '{plan} active until {date}',
+  'account.planFree': 'Free plan · 1,000 images',
+  'account.upgrade': 'Upgrade',
+  'billing.title': 'Upgrade SnapFind',
+  'billing.desc':
+    'Your local photos and search always keep working. Upgrade to remove the 1,000-image free limit and unlock gallery sharing.',
+  'billing.plan.plusMonthly': 'Plus · ₹299/month',
+  'billing.plan.plusYearly': 'Plus · ₹2,499/year',
+  'billing.plan.proMonthly': 'Professional · ₹899/month',
+  'billing.tier.plus': 'Plus',
+  'billing.tier.pro': 'Professional',
+  'billing.feature.unlimited': 'Unlimited images',
+  'billing.feature.languages': 'Hindi + 5 more OCR languages',
+  'billing.feature.collections': 'Smart collections & gallery sharing',
+  'billing.subscribe': 'Subscribe',
+  'billing.processing': 'Opening payment…',
+  'billing.failed': 'Payment could not be completed. Please try again.',
+  'billing.notConfigured': 'Payments are not configured yet. Please try again later.',
+  'billing.localNote':
+    'Payments need a cloud account. Create a free email account first — your 3-day trial starts on signup.',
+  'billing.createCloudAccount': 'Create email account',
+  'billing.freeLimit':
+    'Free plan limit reached (1,000 images). Upgrade or delete old photos to index more.',
   'account.status': 'Account status',
 
   // Advanced settings ----------------------------------------------------------
@@ -588,6 +623,12 @@ export const en = {
   'advanced.resetDesc':
     'Restores the preferences on this page to their defaults. Your photos, folders, faces and index are not touched.',
   'advanced.resetButton': 'Reset settings',
+  'advanced.diagTitle': 'Export diagnostics bundle',
+  'advanced.diagDesc':
+    'A JSON file with app version, library counts, non-secret settings and a scrubbed log tail — for sharing with support. No paths, image text or credentials are included.',
+  'advanced.diagButton': 'Export diagnostics',
+  'advanced.diagDone': 'Diagnostics file downloaded.',
+  'advanced.diagError': 'Could not build the diagnostics file.',
   'search.filters.button': 'Filters',
   'search.filters.show': 'Show results',
   'hub.group.advanced': 'Advanced options',

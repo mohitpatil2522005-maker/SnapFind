@@ -36,6 +36,8 @@ export interface SettingsStore {
   visual_grouping_enabled: string;
   /** Cosine similarity threshold for grouping, 0.55–0.99. */
   visual_group_threshold: string;
+  /** ISO timestamp when the on-device 3-day trial ends (local accounts). */
+  local_trial_ends_at: string;
 }
 
 const DEFAULTS: SettingsStore = {
@@ -64,6 +66,7 @@ const DEFAULTS: SettingsStore = {
   meaning_search_enabled: 'false',
   visual_grouping_enabled: 'false',
   visual_group_threshold: '0.8',
+  local_trial_ends_at: '',
 };
 
 export const settings = observable<SettingsStore>(DEFAULTS);

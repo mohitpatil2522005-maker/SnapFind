@@ -22,6 +22,8 @@ const supabaseMock = vi.hoisted(() => ({
     refreshSession: vi.fn(),
     getUser: vi.fn(),
     signOut: vi.fn(),
+    resetPasswordForEmail: vi.fn(),
+    updateUser: vi.fn(),
   },
 }));
 
@@ -161,5 +163,60 @@ describe('AuthGate', () => {
 
     expect(await screen.findByText('Check your email')).toBeInTheDocument();
     expect(screen.getByText(/new@example\.com/)).toBeInTheDocument();
+  });
+
+  it('sends a password reset email and shows the anti-enumeration notice', async () => {
+    supabaseMock.auth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
+    renderGate();
+
+    await screen.findByText('Welcome to SnapFind');
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'user@example.com' },
+    });
+    fireEvent.click(screen.getByTestId('auth-forgot-password'));
+
+    expect(
+      await screen.findByText(/If an account exists for this email/),
+    ).toBeInTheDocument();
+    expect(supabaseMock.auth.resetPasswordForEmail).toHaveBeenCalledWith('user@example.com');
+    expect(screen.queryByText('library-content')).not.toBeInTheDocument();
+  });
+
+  it('rejects forgot-password with an invalid email before calling Supabase', async () => {
+    renderGate();
+
+    await screen.findByText('Welcome to SnapFind');
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'nope' } });
+    fireEvent.click(screen.getByTestId('auth-forgot-password'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/valid email address/i);
+    expect(supabaseMock.auth.resetPasswordForEmail).not.toHaveBeenCalled();
+  });
+
+  it('parks a PASSWORD_RECOVERY session on the set-new-password screen, then unlocks', async () => {
+    supabaseMock.auth.onAuthStateChange.mockImplementation(
+      (callback: (event: string, session: unknown) => void) => {
+        callback('PASSWORD_RECOVERY', {
+          user: { id: 'user-1', email: 'user@example.com' },
+        });
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
+      },
+    );
+    supabaseMock.auth.updateUser.mockResolvedValue({
+      data: { user: { id: 'user-1', email: 'user@example.com' } },
+      error: null,
+    });
+    renderGate();
+
+    expect(await screen.findByText('Set a new password')).toBeInTheDocument();
+    expect(screen.queryByText('library-content')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('New password'), {
+      target: { value: 'brand-new-secret' },
+    });
+    fireEvent.click(screen.getByTestId('auth-recovery-submit'));
+
+    expect(await screen.findByText('library-content')).toBeInTheDocument();
+    expect(supabaseMock.auth.updateUser).toHaveBeenCalledWith({ password: 'brand-new-secret' });
   });
 });

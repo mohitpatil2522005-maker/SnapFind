@@ -298,6 +298,17 @@ pub fn get_sidecar(app: &AppHandle) -> Result<Sidecar, AppError> {
     Ok(guard.clone())
 }
 
+/// Terminate the sidecar child if one was spawned. Called from the Tauri
+/// `ExitRequested` handler in lib.rs so the Node process never outlives the
+/// app (docs/qr-sharing-integration.md §9.2). Safe when nothing was spawned.
+pub fn shutdown_sidecar() {
+    let Some(existing) = registry().get() else {
+        return;
+    };
+    registry().clear();
+    existing.lock().unwrap().shutdown();
+}
+
 /// Resolve the sidecar executable: bundled external binary in release, with a
 /// repo-relative `sidecar/dist/index.js` run through `node` as the debug
 /// fallback.

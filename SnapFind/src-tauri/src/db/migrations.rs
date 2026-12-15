@@ -1,7 +1,7 @@
 use rusqlite::{Connection, Result};
 
 /// Highest schema version this binary knows how to apply.
-pub const CURRENT_VERSION: i32 = 6;
+pub const CURRENT_VERSION: i32 = 8;
 
 /// Bring a connection up to CURRENT_VERSION. Each SQL file records its own
 /// version row, so no extra inserts are needed here. Forward-only.
@@ -49,6 +49,12 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         if current < 6 {
             conn.execute_batch(include_str!("migrations/006_faces.sql"))?;
         }
+        if current < 7 {
+            apply_trigram_migration(conn)?;
+        }
+        if current < 8 {
+            conn.execute_batch(include_str!("migrations/008_privacy_defaults.sql"))?;
+        }
         Ok(())
     })();
     match result {
@@ -59,4 +65,30 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Apply 007_trigram.sql behind a nested savepoint. Builds whose bundled
+/// SQLite lacks the FTS5 trigram tokenizer must not fail startup: the fuzzy
+/// channel simply stays off (db/search.rs checks for the table) and exact
+/// search keeps working. The version row is still recorded so the migration
+/// is not retried on every launch.
+fn apply_trigram_migration(conn: &Connection) -> Result<()> {
+    conn.execute_batch("SAVEPOINT snapfind_trigram")?;
+    match conn.execute_batch(include_str!("migrations/007_trigram.sql")) {
+        Ok(()) => conn.execute_batch("RELEASE SAVEPOINT snapfind_trigram"),
+        Err(err) => {
+            tracing::warn!(
+                "trigram index unavailable in this SQLite build, fuzzy search disabled: {err}"
+            );
+            conn.execute_batch("ROLLBACK TO SAVEPOINT snapfind_trigram")?;
+            conn.execute_batch("RELEASE SAVEPOINT snapfind_trigram")?;
+            conn.execute(
+                "INSERT INTO schema_version (version, description) VALUES (7, ?1)",
+                rusqlite::params![
+                    "Trigram index skipped: tokenizer unavailable in this SQLite build"
+                ],
+            )
+            .map(|_| ())
+        }
+    }
 }

@@ -6,16 +6,29 @@
 //! third "signed out" form (the gate does that).
 
 import { useI18n } from '@/lib/i18n';
+import { daysRemaining } from '@/lib/billing';
 import { openSettingsWindow } from '@/tauri/settings-windows';
-import { CloudIcon, UserIcon } from '@/components/ui/icons';
+import { openUpgradeDialog } from '@/state/upgrade';
+import { CloudIcon, LayersIcon, UserIcon } from '@/components/ui/icons';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { SettingsWindowShell, type SectionWindowProps } from '../SettingsWindowShell';
 import { SettingRow } from '../controls/SettingRow';
 import { SettingsButton } from '../controls/SettingsButton';
 
 export function AccountWindow({ embedded, embeddedOnBack }: SectionWindowProps) {
-  const { t } = useI18n();
+  const { t, fmt } = useI18n();
   const auth = useAuth();
+  const tier = auth.tier ?? 'free';
+  const trialDays = daysRemaining(auth.entitlement?.trialEndsAt ?? auth.localTrialEndsAt ?? null);
+  const planDescription =
+    tier !== 'free' && auth.entitlement?.currentPeriodEnd
+      ? t('account.planActive', {
+          plan: t(tier === 'pro' ? 'billing.tier.pro' : 'billing.tier.plus'),
+          date: fmt.date(new Date(auth.entitlement.currentPeriodEnd)),
+        })
+      : trialDays !== null && trialDays > 0
+        ? t('account.planTrial', { days: trialDays })
+        : t('account.planFree');
   const signedIn =
     auth.status === 'unlocked' && (auth.email !== null || (auth.localAccount ?? null) !== null);
   const displayName = auth.localAccount ?? auth.email ?? '';
@@ -72,6 +85,20 @@ export function AccountWindow({ embedded, embeddedOnBack }: SectionWindowProps) 
             }
           />
         )}
+
+        <SettingRow
+          as="div"
+          icon={<LayersIcon />}
+          title={t('account.plan')}
+          description={planDescription}
+          trailing={
+            tier === 'free' ? (
+              <SettingsButton variant="accent" onClick={() => openUpgradeDialog()}>
+                {t('account.upgrade')}
+              </SettingsButton>
+            ) : undefined
+          }
+        />
 
         {auth.configMissing ? (
           <SettingRow

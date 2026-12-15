@@ -61,6 +61,9 @@ import {
 import { QrSharingView } from '@/components/qr/QrSharingView';
 import { useTheme } from '@/lib/use-theme';
 import { useI18n } from '@/lib/i18n';
+import { useAuth } from '@/components/auth/AuthProvider';
+import { canImportMore } from '@/lib/billing';
+import { openUpgradeDialog } from '@/state/upgrade';
 import { SearchBar } from '@/components/search/SearchBar';
 import { SearchFiltersPanel } from '@/components/search/SearchFilters';
 import { SearchResults } from '@/components/search/SearchResults';
@@ -116,6 +119,7 @@ export default function App() {
   const capture = useCapture();
   const { resolved, toggleTheme } = useTheme();
   const { t } = useI18n();
+  const auth = useAuth();
   const firstRunSetup = useFirstRunSetup();
 
   const [selected, setSelected] = useState<ImageRecord | null>(null);
@@ -133,6 +137,15 @@ export default function App() {
   const faceSearchEnabled = useSelector(() => faces$.enabled.get());
   const [folders, setFolders] = useState<FolderInfo[]>([]);
   const [stats, setStats] = useState<LibraryStats | null>(null);
+
+  // Billing gates (docs/billing-plan.md): Free tier stops *new* indexing at
+  // 1,000 images and gallery sharing needs a trial/paid tier. Local photos
+  // and search are never blocked. While a cloud entitlement is still
+  // loading, don't gate yet (avoids a false block right after login).
+  const tierLoaded = !auth.userId || auth.entitlementLoaded;
+  const importBlocked =
+    tierLoaded && !canImportMore(auth.tier ?? 'free', stats?.totalImages ?? items.length);
+  const sharingBlocked = tierLoaded && (auth.tier ?? 'free') === 'free';
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -230,6 +243,11 @@ export default function App() {
   }, [ocr.failures]);
 
   const chooseFolder = useCallback(async () => {
+    if (importBlocked) {
+      openUpgradeDialog();
+      setLibraryError(t('billing.freeLimit'));
+      return;
+    }
     if (isAndroid()) {
       images$.importing.set(true);
       images$.error.set(null);
@@ -295,9 +313,14 @@ export default function App() {
       images$.error.set(toAppError(err).userMessage);
       throw err;
     }
-  }, [importFolder, importFiles, t]);
+  }, [importFolder, importFiles, importBlocked, t]);
 
   const choosePhotos = useCallback(async () => {
+    if (importBlocked) {
+      openUpgradeDialog();
+      setLibraryError(t('billing.freeLimit'));
+      return;
+    }
     let picked: string | string[] | null = null;
     try {
       picked = await openDialog({
@@ -328,11 +351,15 @@ export default function App() {
     } catch {
       // Error surfaced via library store.
     }
-  }, [importFiles, t]);
+  }, [importFiles, importBlocked, t]);
 
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
 
   const shareSelected = useCallback(() => {
+    if (sharingBlocked) {
+      openUpgradeDialog();
+      return;
+    }
     const paths = [...selectedIds]
       .map((id) => items.find((image) => image.id === id)?.filePath)
       .filter((path): path is string => Boolean(path));
@@ -340,9 +367,13 @@ export default function App() {
     setSharePaths(paths);
     setShowShare(true);
     clearSelection();
-  }, [selectedIds, items, clearSelection]);
+  }, [selectedIds, items, clearSelection, sharingBlocked]);
 
   const shareFolder = useCallback(async () => {
+    if (sharingBlocked) {
+      openUpgradeDialog();
+      return;
+    }
     let picked: string | null = null;
     try {
       picked = await openDialog({
@@ -367,7 +398,7 @@ export default function App() {
     } catch (err) {
       setLibraryError(toAppError(err).userMessage);
     }
-  }, [t]);
+  }, [t, sharingBlocked]);
 
   useEffect(() => {
     if (!showShare) setSharePaths([]);

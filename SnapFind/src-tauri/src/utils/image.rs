@@ -36,7 +36,13 @@ fn probe_dimensions(path: &Path) -> Result<(u32, u32), AppError> {
         .with_guessed_format()
         .map_err(AppError::from)?;
     let (width, height) = reader.into_dimensions()?;
-    Ok((width, height))
+    // Display dimensions honour EXIF orientation: values 5-8 transpose the
+    // image, swapping width and height.
+    if (5..=8).contains(&crate::utils::exif::orientation(path)) {
+        Ok((height, width))
+    } else {
+        Ok((width, height))
+    }
 }
 
 /// Write a JPEG thumbnail (max dimension `max_dim`, aspect preserved).
@@ -46,6 +52,9 @@ pub fn generate_thumbnail(path: &Path, dest: &Path, max_dim: u32) -> Result<(), 
         .with_guessed_format()
         .map_err(AppError::from)?;
     let img = reader.decode()?;
+    // Phone photos store pixels sideways with an EXIF orientation tag;
+    // thumbnails must apply it or the library grid shows rotated photos.
+    let img = crate::utils::exif::apply_orientation(img, crate::utils::exif::orientation(path));
     let thumb = img.thumbnail(max_dim, max_dim);
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent)?;
@@ -146,6 +155,56 @@ mod tests {
             assert_eq!((width, height), (8, 6), "wrong dimensions for .{ext}");
             assert!(size > 0, "wrong file size for .{ext}");
         }
+    }
+
+    /// Build a JPEG whose EXIF orientation tag says 6 (rotate 90° CW to
+    /// display). The image crate ignores APP1 segments, so inserting one
+    /// after SOI yields a stored-sideways photo like a phone camera writes.
+    fn jpeg_with_orientation(path: &Path, orientation: u16, width: u32, height: u32) {
+        let mut jpeg = Vec::new();
+        RgbImage::from_fn(width, height, |_, _| Rgb([10, 20, 30]))
+            .write_to(&mut std::io::Cursor::new(&mut jpeg), ImageFormat::Jpeg)
+            .unwrap();
+        assert_eq!(&jpeg[0..2], &[0xFF, 0xD8], "expected SOI");
+        let mut app1: Vec<u8> = Vec::new();
+        app1.extend_from_slice(b"Exif\0\0");
+        app1.extend_from_slice(&[0x49, 0x49, 0x2A, 0x00]); // II, magic 42
+        app1.extend_from_slice(&8u32.to_le_bytes()); // IFD offset
+        app1.extend_from_slice(&1u16.to_le_bytes()); // one entry
+        app1.extend_from_slice(&0x0112u16.to_le_bytes()); // Orientation tag
+        app1.extend_from_slice(&3u16.to_le_bytes()); // SHORT
+        app1.extend_from_slice(&1u32.to_le_bytes()); // count
+        app1.extend_from_slice(&orientation.to_le_bytes());
+        app1.extend_from_slice(&[0, 0]); // value padding
+        app1.extend_from_slice(&0u32.to_le_bytes()); // next IFD
+        let seg_len = (app1.len() + 2) as u16;
+        let mut out = Vec::new();
+        out.extend_from_slice(&jpeg[0..2]);
+        out.extend_from_slice(&[0xFF, 0xE1]);
+        out.extend_from_slice(&seg_len.to_be_bytes());
+        out.extend_from_slice(&app1);
+        out.extend_from_slice(&jpeg[2..]);
+        std::fs::write(path, out).unwrap();
+    }
+
+    #[test]
+    fn exif_orientation_applies_to_thumbnail_and_probe() {
+        let dir = temp_dir();
+        let src = dir.join("sideways.jpg");
+        jpeg_with_orientation(&src, 6, 200, 100);
+        assert_eq!(crate::utils::exif::orientation(&src), 6);
+
+        // Stored 200x100 rotated 90° CW displays as 100x200.
+        let (w, h, _) = probe(&src).unwrap();
+        assert_eq!((w, h), (100, 200));
+
+        let dest = dir.join("sideways-thumb.jpg");
+        generate_thumbnail(&src, &dest, THUMBNAIL_MAX_DIM).unwrap();
+        let (tw, th) = ::image::image_dimensions(&dest).unwrap();
+        assert_eq!((tw, th), (100, 200), "thumbnail must be display-oriented");
+
+        std::fs::remove_file(&src).ok();
+        std::fs::remove_file(&dest).ok();
     }
 
     /// A file whose extension lies about its content must still be usable:

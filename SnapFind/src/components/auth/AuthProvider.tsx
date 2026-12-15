@@ -27,8 +27,22 @@ import {
   localSessionAccount,
 } from '@/lib/supabase';
 import { getSettings, setSetting } from '@/tauri/commands';
+import {
+  effectiveTier,
+  fetchEntitlement,
+  localEntitlement,
+  TRIAL_DAYS,
+  type Entitlement,
+  type Tier,
+} from '@/lib/billing';
 
-export type AuthStatus = 'booting' | 'signed_out' | 'verify_email' | 'unlocked' | 'local_only';
+export type AuthStatus =
+  | 'booting'
+  | 'signed_out'
+  | 'verify_email'
+  | 'password_recovery'
+  | 'unlocked'
+  | 'local_only';
 
 export type AuthErrorCode =
   | 'invalid_credentials'
@@ -48,8 +62,14 @@ export type AuthNotice = 'resent' | 'still_unconfirmed' | null;
 export interface AuthState {
   status: AuthStatus;
   email: string | null;
+  userId: string | null;
   /** Username when signed in with an on-device local account. */
   localAccount: string | null;
+  /** Cloud subscription/trial row (null until loaded or when not cloud-signed-in). */
+  entitlement: Entitlement | null;
+  entitlementLoaded: boolean;
+  /** On-device trial end (ISO) for local accounts / local-only mode. */
+  localTrialEndsAt: string | null;
   error: AuthErrorCode | null;
   notice: AuthNotice;
   configMissing: boolean;
@@ -63,7 +83,16 @@ export interface AuthContextValue extends AuthState {
   signInLocal(username: string, password: string): Promise<boolean>;
   /** Create an on-device local account and sign in with it. */
   signUpLocal(username: string, password: string): Promise<boolean>;
+  /** Effective tier right now ('free' | 'plus' | 'pro'; trial counts as plus). */
+  tier: Tier;
+  /** Re-read the cloud entitlement row (after a purchase completes). */
+  refreshEntitlement(): Promise<void>;
   resendVerification(): Promise<boolean>;
+  /** Send a password-reset email. Resolves true when Supabase accepted the
+   *  request (it answers success for unknown emails too — no enumeration). */
+  resetPassword(email: string): Promise<boolean>;
+  /** Finish a PASSWORD_RECOVERY session by setting a new password. */
+  completePasswordRecovery(newPassword: string): Promise<boolean>;
   checkVerification(): Promise<void>;
   continueLocally(): Promise<void>;
   signOut(): Promise<void>;
@@ -77,7 +106,11 @@ export const LOCAL_ONLY_SETTING = 'auth_local_only';
 const INITIAL_STATE: AuthState = {
   status: 'booting',
   email: null,
+  userId: null,
   localAccount: null,
+  entitlement: null,
+  entitlementLoaded: false,
+  localTrialEndsAt: null,
   error: null,
   notice: null,
   configMissing: false,
@@ -143,6 +176,22 @@ async function clearLocalSession(): Promise<void> {
   }
 }
 
+const LOCAL_TRIAL_END_SETTING = 'local_trial_ends_at';
+
+/** Read (creating on first use) the on-device trial end timestamp. */
+async function ensureLocalTrialStart(): Promise<string> {
+  try {
+    const settings = await getSettings();
+    const existing = settings[LOCAL_TRIAL_END_SETTING];
+    if (existing) return existing;
+    const endsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    await setSetting(LOCAL_TRIAL_END_SETTING, endsAt);
+    return endsAt;
+  } catch {
+    return new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  }
+}
+
 async function readLocalSession(): Promise<string | null> {
   try {
     const name = await localSessionAccount();
@@ -177,6 +226,10 @@ function emailOf(user: User | null | undefined): string | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>(INITIAL_STATE);
   const mounted = useRef(true);
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  });
 
   useEffect(() => {
     mounted.current = true;
@@ -185,30 +238,55 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const applySession = useCallback((user: User) => {
-    // A cloud session supersedes any local-account session on this device.
-    void clearLocalSession();
-    setState((current) => ({
-      ...current,
-      status: 'unlocked',
-      email: emailOf(user),
-      localAccount: null,
-      error: null,
-      notice: null,
-      busy: false,
-    }));
+  const loadEntitlementFor = useCallback((userId: string) => {
+    void fetchEntitlement(userId).then((entitlement) => {
+      if (!mounted.current) return;
+      setState((current) =>
+        current.userId === userId ? { ...current, entitlement, entitlementLoaded: true } : current,
+      );
+    });
   }, []);
+
+  const applySession = useCallback(
+    (user: User) => {
+      // A cloud session supersedes any local-account session on this device.
+      void clearLocalSession();
+      setState((current) => ({
+        ...current,
+        status: 'unlocked',
+        email: emailOf(user),
+        userId: user.id,
+        localAccount: null,
+        entitlement: null,
+        entitlementLoaded: false,
+        error: null,
+        notice: null,
+        busy: false,
+      }));
+      loadEntitlementFor(user.id);
+    },
+    [loadEntitlementFor],
+  );
 
   const applyLocalSession = useCallback((username: string) => {
     setState((current) => ({
       ...current,
       status: 'unlocked',
       email: null,
+      userId: null,
       localAccount: username,
+      entitlement: null,
+      entitlementLoaded: true,
       error: null,
       notice: null,
       busy: false,
     }));
+    void ensureLocalTrialStart().then((endsAt) => {
+      if (!mounted.current) return;
+      setState((current) =>
+        current.localAccount === username ? { ...current, localTrialEndsAt: endsAt } : current,
+      );
+    });
   }, []);
 
   const resetToSignedOut = useCallback(() => {
@@ -216,11 +294,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ...current,
       status: 'signed_out',
       email: null,
+      userId: null,
       localAccount: null,
+      entitlement: null,
+      entitlementLoaded: false,
       error: null,
       notice: null,
       busy: false,
     }));
+  }, []);
+
+  const refreshEntitlement = useCallback(async (): Promise<void> => {
+    const userId = stateRef.current.userId;
+    if (!userId) return;
+    const entitlement = await fetchEntitlement(userId);
+    if (!mounted.current) return;
+    setState((current) =>
+      current.userId === userId ? { ...current, entitlement, entitlementLoaded: true } : current,
+    );
   }, []);
 
   // Boot once per webview. StrictMode's mount/unmount/mount cycle is handled by
@@ -277,6 +368,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (cancelled) return;
           if (event === 'SIGNED_OUT') {
             resetToSignedOut();
+            return;
+          }
+          if (event === 'PASSWORD_RECOVERY' && session?.user) {
+            // Recovery session: park the gate on the set-new-password
+            // screen instead of unlocking with the old credentials.
+            setState((current) => ({
+              ...current,
+              status: 'password_recovery',
+              email: emailOf(session.user),
+              userId: session.user.id,
+              busy: false,
+              error: null,
+            }));
             return;
           }
           if (session?.user) applySession(session.user);
@@ -410,6 +514,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [state.email]);
 
+  const resetPassword = useCallback(
+    async (email: string): Promise<boolean> => {
+      setState((current) => ({ ...current, busy: true, error: null, notice: null }));
+      try {
+        const sb = await getSupabase();
+        // No redirectTo: the deep-link return path still needs the Supabase
+        // dashboard allowlist (docs/login-signup-resolution-plan.md Phase 4),
+        // so Supabase falls back to the project's Site URL for now. The
+        // recovery *session* handling below is ready for that wiring.
+        const { error } = await sb.auth.resetPasswordForEmail(email.trim());
+        if (!mounted.current) return false;
+        setState((current) => ({
+          ...current,
+          busy: false,
+          error: error ? mapAuthError(error.message) : null,
+        }));
+        return !error;
+      } catch {
+        if (!mounted.current) return false;
+        setState((current) => ({ ...current, busy: false, error: 'network' }));
+        return false;
+      }
+    },
+    [],
+  );
+
+  const completePasswordRecovery = useCallback(
+    async (newPassword: string): Promise<boolean> => {
+      setState((current) => ({ ...current, busy: true, error: null, notice: null }));
+      try {
+        const sb = await getSupabase();
+        const { data, error } = await sb.auth.updateUser({ password: newPassword });
+        if (error) {
+          if (!mounted.current) return false;
+          setState((current) => ({
+            ...current,
+            busy: false,
+            error: mapAuthError(error.message),
+          }));
+          return false;
+        }
+        await persistLocalOnly(false);
+        if (!mounted.current) return false;
+        if (data.user) applySession(data.user);
+        return true;
+      } catch {
+        if (!mounted.current) return false;
+        setState((current) => ({ ...current, busy: false, error: 'network' }));
+        return false;
+      }
+    },
+    [applySession],
+  );
+
   const checkVerification = useCallback(async (): Promise<void> => {
     setState((current) => ({ ...current, busy: true, error: null, notice: null }));
     try {
@@ -474,11 +632,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const continueLocally = useCallback(async (): Promise<void> => {
+    const endsAt = await ensureLocalTrialStart();
     await persistLocalOnly(true);
     if (!mounted.current) return;
     setState((current) => ({
       ...current,
       status: 'local_only',
+      userId: null,
+      localAccount: null,
+      entitlement: null,
+      entitlementLoaded: true,
+      localTrialEndsAt: endsAt,
       error: null,
       notice: null,
       busy: false,
@@ -508,36 +672,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState((current) => ({ ...current, error: null, notice: null }));
   }, []);
 
-  const value = useMemo<AuthContextValue>(
-    () => ({
+  const value = useMemo<AuthContextValue>(() => {
+    const tier: Tier = state.userId
+      ? effectiveTier(state.entitlement)
+      : effectiveTier(localEntitlement(state.localTrialEndsAt));
+    return {
       ...state,
+      tier,
+      refreshEntitlement,
       signIn,
       signUp,
       signInLocal,
       signUpLocal,
       resendVerification,
+      resetPassword,
+      completePasswordRecovery,
       checkVerification,
       continueLocally,
       signOut,
       exitLocalOnly,
       backToSignIn,
       clearError,
-    }),
-    [
-      state,
-      signIn,
-      signUp,
-      signInLocal,
-      signUpLocal,
-      resendVerification,
-      checkVerification,
-      continueLocally,
-      signOut,
-      exitLocalOnly,
-      backToSignIn,
-      clearError,
-    ],
-  );
+    };
+  }, [
+    state,
+    refreshEntitlement,
+    signIn,
+    signUp,
+    signInLocal,
+    signUpLocal,
+    resendVerification,
+    resetPassword,
+    completePasswordRecovery,
+    checkVerification,
+    continueLocally,
+    signOut,
+    exitLocalOnly,
+    backToSignIn,
+    clearError,
+  ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

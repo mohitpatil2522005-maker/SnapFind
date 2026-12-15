@@ -60,6 +60,8 @@ export function AuthScreen() {
   const [showLocal, setShowLocal] = useState(false);
   const [localError, setLocalError] = useState<AuthErrorCode | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const [resetNotice, setResetNotice] = useState(false);
+  const [resetCooldown, setResetCooldown] = useState(0);
 
   useEffect(() => {
     if (auth.email && auth.status === 'verify_email') setEmail(auth.email);
@@ -70,6 +72,15 @@ export function AuthScreen() {
     const timer = window.setTimeout(() => setCooldown((value) => Math.max(0, value - 1)), 1000);
     return () => window.clearTimeout(timer);
   }, [cooldown]);
+
+  useEffect(() => {
+    if (resetCooldown <= 0) return;
+    const timer = window.setTimeout(
+      () => setResetCooldown((value) => Math.max(0, value - 1)),
+      1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [resetCooldown]);
 
   const errorCode = localError ?? auth.error;
   const errorText = errorCode ? t(ERROR_KEYS[errorCode]) : null;
@@ -102,6 +113,23 @@ export function AuthScreen() {
     if (ok) setCooldown(RESEND_COOLDOWN_SECONDS);
   };
 
+  // Anti-enumeration: the notice is identical whether or not the email has
+  // an account (Supabase answers success either way), and the 30s cooldown
+  // matches the resend-verification discipline above.
+  const forgotPassword = async () => {
+    const trimmed = email.trim();
+    if (!isValidEmail(trimmed)) {
+      setLocalError('email_invalid');
+      return;
+    }
+    setResetNotice(false);
+    const ok = await auth.resetPassword(trimmed);
+    if (ok) {
+      setResetNotice(true);
+      setResetCooldown(RESEND_COOLDOWN_SECONDS);
+    }
+  };
+
   const backToSignIn = () => {
     setMode('sign_in');
     setPassword('');
@@ -125,6 +153,8 @@ export function AuthScreen() {
         <div className="rounded-2xl border border-sf-line bg-sf-card p-6 shadow-sm">
           {auth.configMissing ? (
             <ConfigMissingPanel />
+          ) : auth.status === 'password_recovery' ? (
+            <RecoveryPanel />
           ) : auth.status === 'verify_email' ? (
             <VerifyPanel
               email={auth.email ?? email}
@@ -143,6 +173,7 @@ export function AuthScreen() {
                   onClick={() => {
                     setMode('sign_in');
                     setLocalError(null);
+                    setResetNotice(false);
                     auth.clearError();
                   }}
                   className={
@@ -159,6 +190,7 @@ export function AuthScreen() {
                   onClick={() => {
                     setMode('sign_up');
                     setLocalError(null);
+                    setResetNotice(false);
                     auth.clearError();
                   }}
                   className={
@@ -232,6 +264,30 @@ export function AuthScreen() {
                   ) : null}
                 </label>
 
+                {mode === 'sign_in' ? (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      data-testid="auth-forgot-password"
+                      onClick={() => void forgotPassword()}
+                      disabled={auth.busy || resetCooldown > 0}
+                      className="min-h-11 rounded-lg px-2 text-sm font-medium text-sf-accent hover:underline focus-visible:outline-2 focus-visible:outline-sf-focus disabled:cursor-not-allowed disabled:text-sf-disabled-text disabled:no-underline"
+                    >
+                      {t('auth.forgotPassword')}
+                      {resetCooldown > 0 ? ` (${resetCooldown})` : ''}
+                    </button>
+                  </div>
+                ) : null}
+
+                {resetNotice ? (
+                  <div
+                    role="status"
+                    className="rounded-xl border border-sf-line bg-sf-elevated/60 px-3.5 py-2.5 text-sm text-sf-text"
+                  >
+                    {t('auth.resetSent')}
+                  </div>
+                ) : null}
+
                 {errorText ? (
                   <div
                     role="alert"
@@ -301,6 +357,71 @@ export function AuthScreen() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Set-new-password step after a PASSWORD_RECOVERY session arrives (the
+ * reset-email link returning into the app). Success unlocks via the
+ * provider; the gate stays locked until then.
+ */
+function RecoveryPanel() {
+  const { t } = useI18n();
+  const auth = useAuth();
+  const [newPassword, setNewPassword] = useState('');
+  const [localError, setLocalError] = useState<AuthErrorCode | null>(null);
+
+  const errorCode = localError ?? auth.error;
+  const errorText = errorCode ? t(ERROR_KEYS[errorCode]) : null;
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLocalError(null);
+    auth.clearError();
+    if (newPassword.length < 8) {
+      setLocalError('weak_password');
+      return;
+    }
+    await auth.completePasswordRecovery(newPassword);
+  };
+
+  return (
+    <form className="space-y-4" onSubmit={(event) => void submit(event)} noValidate>
+      <div className="space-y-1">
+        <h2 className="text-base font-semibold text-sf-text">{t('auth.recoveryTitle')}</h2>
+        <p className="text-sm leading-relaxed text-sf-muted">{t('auth.recoveryDesc')}</p>
+      </div>
+      <label className="block space-y-1.5">
+        <span className="block text-xs font-medium text-sf-secondary">{t('auth.newPassword')}</span>
+        <span className="relative block">
+          <LockIcon className="pointer-events-none absolute inset-y-0 start-3.5 my-auto size-4 text-sf-muted" />
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={newPassword}
+            onChange={(event) => {
+              setNewPassword(event.target.value);
+              setLocalError(null);
+            }}
+            disabled={auth.busy}
+            className={`${FIELD_CLASS} ps-10`}
+          />
+        </span>
+      </label>
+      <span className="block text-xs text-sf-muted">{t('auth.passwordHint')}</span>
+      {errorText ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-sf-danger/45 bg-sf-danger/14 px-3.5 py-2.5 text-sm text-sf-danger"
+        >
+          <ShieldIcon className="mt-0.5 size-4 shrink-0" />
+          <span>{errorText}</span>
+        </div>
+      ) : null}
+      <button type="submit" data-testid="auth-recovery-submit" disabled={auth.busy} className={PRIMARY_BUTTON}>
+        {t('auth.submitNewPassword')}
+      </button>
+    </form>
   );
 }
 

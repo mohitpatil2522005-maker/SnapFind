@@ -276,6 +276,7 @@ pub fn run() {
             commands::app::open_data_folder,
             commands::app::open_log,
             commands::app::get_app_paths,
+            commands::app::export_diagnostics,
             commands::models::list_models,
             commands::models::get_model_status,
             commands::models::save_model_chunk,
@@ -350,6 +351,13 @@ pub fn run() {
             commands::android_library::remember_android_folder,
             commands::android_library::forget_android_folder,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app, event| {
+            // The QR sidecar is a child `node` process: without this hook it
+            // is orphaned (holding its DHT sessions) after the app exits.
+            if matches!(event, tauri::RunEvent::ExitRequested { .. }) {
+                crate::qr::sidecar::shutdown_sidecar();
+            }
+        });
 }

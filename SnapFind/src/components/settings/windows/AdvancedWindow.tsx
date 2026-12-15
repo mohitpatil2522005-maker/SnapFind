@@ -14,8 +14,8 @@ import { openSettingsWindow } from '@/tauri/settings-windows';
 import { MODEL_REGISTRY, modelDownloads, refreshModel } from '@/state/model-downloads';
 import { faces$, refreshFaceModels } from '@/state/faces';
 import { resetSettingsToDefaults, settings as settingsStore } from '@/state/settings';
-import { setSearchHotkey, setSetting } from '@/tauri/commands';
-import { KeyIcon, ModelIcon, TrashIcon } from '@/components/ui/icons';
+import { exportDiagnostics, setSearchHotkey, setSetting } from '@/tauri/commands';
+import { ActivityIcon, KeyIcon, ModelIcon, TrashIcon } from '@/components/ui/icons';
 import { ModelSetupDialog } from '@/components/setup/ModelSetupDialog';
 import { JinaRankingSettings } from '../JinaRankingSettings';
 import {
@@ -32,6 +32,26 @@ export function AdvancedWindow({ embedded, embeddedOnBack }: SectionWindowProps)
   const { t } = useI18n();
   const [setupOpen, setSetupOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [diagState, setDiagState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+
+  // The bundle is built on-device (Rust scrubs secrets/paths) and saved as a
+  // download the user can attach to a support request (docs/support-plan.md).
+  const downloadDiagnostics = async (): Promise<void> => {
+    setDiagState('busy');
+    try {
+      const json = await exportDiagnostics();
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'snapfind-diagnostics.json';
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setDiagState('done');
+    } catch {
+      setDiagState('error');
+    }
+  };
 
   // Two-step confirm (Tauri webviews have no window.confirm) must expire,
   // same pattern as Face search's Delete face index.
@@ -96,6 +116,36 @@ export function AdvancedWindow({ embedded, embeddedOnBack }: SectionWindowProps)
           trailing={
             <SettingsButton variant="accent" onClick={() => setSetupOpen(true)}>
               {t('advanced.openSetup')}
+            </SettingsButton>
+          }
+        />
+      </div>
+
+      <div className="mt-3">
+        <SettingRow
+          as="div"
+          icon={<ActivityIcon />}
+          title={t('advanced.diagTitle')}
+          description={t('advanced.diagDesc')}
+          footer={
+            diagState === 'done' || diagState === 'error' ? (
+              <span
+                className="block text-xs text-sf-muted"
+                role="status"
+                data-testid="advanced-diag-status"
+              >
+                {diagState === 'done' ? t('advanced.diagDone') : t('advanced.diagError')}
+              </span>
+            ) : undefined
+          }
+          trailing={
+            <SettingsButton
+              variant="accent"
+              data-testid="advanced-export-diagnostics"
+              disabled={diagState === 'busy'}
+              onClick={() => void downloadDiagnostics()}
+            >
+              {t('advanced.diagButton')}
             </SettingsButton>
           }
         />

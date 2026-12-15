@@ -5,6 +5,7 @@ pub mod file_state;
 pub mod hash;
 pub mod image;
 pub mod logging;
+pub mod pdf;
 
 use std::path::Path;
 
@@ -30,6 +31,20 @@ pub fn is_supported_image(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// PDFs index through their text layer (`utils/pdf.rs`), not the image
+/// codecs, so they are deliberately absent from `SUPPORTED_EXTENSIONS`.
+pub fn is_pdf(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| ext.eq_ignore_ascii_case("pdf"))
+        .unwrap_or(false)
+}
+
+/// Everything folder/file import accepts: decodable images plus PDFs.
+pub fn is_importable_file(path: &Path) -> bool {
+    is_supported_image(path) || is_pdf(path)
+}
+
 pub fn mime_type(path: &Path) -> &'static str {
     match path
         .extension()
@@ -44,6 +59,7 @@ pub fn mime_type(path: &Path) -> &'static str {
         "gif" => "image/gif",
         "bmp" => "image/bmp",
         "tif" | "tiff" => "image/tiff",
+        "pdf" => "application/pdf",
         _ => "application/octet-stream",
     }
 }

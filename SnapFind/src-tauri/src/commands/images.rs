@@ -17,18 +17,20 @@ use uuid::Uuid;
 use walkdir::WalkDir;
 
 use crate::db::DbState;
-use crate::db::models::{ImageRecord, ImportReport, IndexProgress, LibraryStats, OcrRecord};
+use crate::db::models::{
+    ImageRecord, ImportReport, IndexProgress, LibraryStats, OcrBlock, OcrRecord,
+};
 use crate::db::queries::{
     enqueue_ocr, ensure_device, get_image as get_image_q, get_ocr, get_setting, image_id_for_hash,
     insert_image, library_stats, list_images as list_images_q, now_ms, set_thumbnail_path,
-    soft_delete_image,
+    soft_delete_image, upsert_ocr,
 };
 use crate::error::AppError;
 use crate::ocr::OcrControl;
 use crate::utils::exif::{created_at_ms, extract_metadata};
 use crate::utils::hash::sha256_file;
 use crate::utils::image::{THUMBNAIL_MAX_DIM, generate_thumbnail, probe};
-use crate::utils::{classify_source, is_supported_image, mime_type};
+use crate::utils::{classify_source, is_importable_file, is_pdf, is_supported_image, mime_type};
 
 /// Event emitted with [`IndexProgress`] while a folder import runs.
 pub const INDEX_PROGRESS_EVENT: &str = "index-progress";
@@ -87,7 +89,7 @@ fn import_folder_blocking(
     for entry in WalkDir::new(&root).follow_links(false) {
         match entry {
             Ok(e) => {
-                if e.file_type().is_file() && is_supported_image(e.path()) {
+                if e.file_type().is_file() && is_importable_file(e.path()) {
                     files.push(e.path().to_path_buf());
                 }
             }
@@ -142,7 +144,7 @@ fn import_files_blocking(
     for raw in &paths {
         let path = PathBuf::from(raw);
         if path.is_file() {
-            if is_supported_image(&path) {
+            if is_importable_file(&path) {
                 push(&path, &mut files);
             }
         } else if path.is_dir() {
@@ -151,7 +153,7 @@ fn import_files_blocking(
                 .into_iter()
                 .flatten()
             {
-                if entry.file_type().is_file() && is_supported_image(entry.path()) {
+                if entry.file_type().is_file() && is_importable_file(entry.path()) {
                     push(entry.path(), &mut files);
                 }
             }
@@ -237,7 +239,7 @@ fn run_import(
     // the Indexing toggle is on; otherwise they are skipped untouched.
     // Excluded paths (settings `excluded_paths`, JSON array) are skipped
     // before any hashing — Workstream B exclusion controls.
-    let (index_placeholders, excluded_paths) = {
+    let (index_placeholders, excluded_paths, pdf_languages) = {
         let conn = db.lock()?;
         let placeholders = get_setting(&conn, "one_drive_placeholders_enabled")
             .ok()
@@ -252,7 +254,13 @@ fn run_import(
             .iter()
             .map(|p| PathBuf::from(p).canonicalize().unwrap_or_else(|_| PathBuf::from(p)))
             .collect();
-        (placeholders, excluded)
+        let languages: Vec<String> = get_setting(&conn, "ocr_languages")
+            .ok()
+            .flatten()
+            .and_then(|raw| serde_json::from_str::<Vec<String>>(&raw).ok())
+            .filter(|list| !list.is_empty())
+            .unwrap_or_else(|| vec!["en".to_string()]);
+        (placeholders, excluded, languages)
     };
     let thumb_dir = thumbnail_dir(app)?;
 
@@ -280,6 +288,31 @@ fn run_import(
                     .push(format!("{}: excluded by settings", file.display()));
                 continue;
             }
+        }
+
+        // PDFs index through their text layer, never the OCR queue. Cloud
+        // placeholders keep the name-only path below (prepare_record checks
+        // placeholder state before any content read).
+        if is_pdf(file) && !crate::utils::file_state::is_cloud_placeholder(file) {
+            let outcome = prepare_pdf(file, &device_id, folder_override).and_then(|prepared| {
+                let conn = db.lock()?;
+                persist_prepared_pdf(&conn, prepared, &pdf_languages)
+            });
+            match outcome {
+                Ok(true) => {
+                    report.added += 1;
+                    if throttle.ready() {
+                        emit_progress(app, "thumbnail", processed, total, Some(current));
+                    }
+                }
+                Ok(false) => report.duplicates += 1,
+                Err(err) => {
+                    tracing::warn!("skipping unreadable PDF {}: {err}", file.display());
+                    report.skipped += 1;
+                    report.errors.push(format!("{}: {err}", file.display()));
+                }
+            }
+            continue;
         }
 
         // Hashing/probing run outside the DB lock so a large scan does not
@@ -511,6 +544,119 @@ fn persist_record(
         crate::db::semantic_models::EmbeddingKind::Image,
     )?;
     enqueue_ocr(conn, &stored_id, 0)?;
+    Ok(true)
+}
+
+/// A PDF ready to persist: the image row plus its extracted text layer.
+#[derive(Clone)]
+struct PreparedPdf {
+    record: ImageRecord,
+    pages: Vec<String>,
+    text_extracted: bool,
+}
+
+/// Hash + text extraction for one PDF: pure file work, outside the DB lock.
+fn prepare_pdf(
+    file: &Path,
+    device_id: &str,
+    folder_override: Option<&str>,
+) -> Result<PreparedPdf, AppError> {
+    let hash = sha256_file(file)?;
+    let extracted = crate::utils::pdf::extract_pdf_text(file)?;
+    let size = std::fs::metadata(file)?.len();
+    let full_text = extracted.full_text();
+    let text_extracted = !full_text.trim().is_empty();
+    let metadata = serde_json::json!({
+        "pdf": true,
+        "pages": extracted.total_pages,
+        "textExtracted": text_extracted,
+        "placeholder": false,
+    })
+    .to_string();
+    let folder = folder_override.map(str::to_string).or_else(|| {
+        file.parent()
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+    });
+    Ok(PreparedPdf {
+        record: ImageRecord {
+            id: Uuid::new_v4().to_string(),
+            device_id: device_id.to_string(),
+            file_hash: hash,
+            file_path: file.to_string_lossy().into_owned(),
+            thumbnail_path: None,
+            width: 0,
+            height: 0,
+            mime_type: "application/pdf".to_string(),
+            file_size: size as i64,
+            created_at: created_at_ms(file),
+            modified_at: now_ms(),
+            imported_at: now_ms(),
+            source: classify_source(file).to_string(),
+            folder,
+            metadata: Some(metadata),
+            is_deleted: false,
+            deleted_at: None,
+        },
+        pages: extracted.pages,
+        text_extracted,
+    })
+}
+
+/// Insert a prepared PDF and write its text layer as an OCR-equivalent row
+/// (engine `pdf_text`). Returns `false` for a live duplicate.
+fn persist_prepared_pdf(
+    conn: &rusqlite::Connection,
+    prepared: PreparedPdf,
+    languages: &[String],
+) -> Result<bool, AppError> {
+    if !insert_image(conn, &prepared.record)? {
+        return Ok(false);
+    }
+    let stored_id = image_id_for_hash(conn, &prepared.record.device_id, &prepared.record.file_hash)?
+        .unwrap_or_else(|| prepared.record.id.clone());
+    if prepared.text_extracted {
+        let full_text = prepared
+            .pages
+            .iter()
+            .filter(|page| !page.trim().is_empty())
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        let blocks: Vec<OcrBlock> = prepared
+            .pages
+            .iter()
+            .filter(|page| !page.trim().is_empty())
+            .enumerate()
+            .map(|(index, page)| OcrBlock {
+                text: page.clone(),
+                bbox: [0.0, 0.0, 1.0, 1.0],
+                confidence: 1.0,
+                language: None,
+                reading_order: index as u32,
+            })
+            .collect();
+        upsert_ocr(
+            conn,
+            &OcrRecord {
+                image_id: stored_id,
+                engine: "pdf_text".to_string(),
+                engine_version: None,
+                full_text: full_text.clone(),
+                blocks,
+                languages: languages.to_vec(),
+                processed_at: now_ms(),
+                processing_time_ms: 0,
+                confidence_avg: 1.0,
+                confidence_min: 1.0,
+                word_count: full_text.split_whitespace().count() as i64,
+                line_count: full_text.lines().count() as i64,
+                is_handwriting: false,
+                is_structured: false,
+                error: None,
+            },
+        )?;
+    }
     Ok(true)
 }
 
@@ -1312,6 +1458,59 @@ mod tests {
             Path::new("/home/me/Pictures")
         };
         assert_eq!(restricted_destination(user), None);
+    }
+
+    #[test]
+    fn pdf_import_indexes_text_layer_and_dedupes() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::db::configure(&conn).unwrap();
+        crate::db::migrations::migrate(&conn).unwrap();
+        let device =
+            crate::db::queries::ensure_device(&conn, "Test", "windows").unwrap();
+        let dir = std::env::temp_dir()
+            .join(format!("snapfind-pdf-import-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("invoice.pdf");
+        std::fs::write(
+            &path,
+            crate::utils::pdf::fixture_pdf_bytes(&["Invoice total 42"]),
+        )
+        .unwrap();
+
+        let prepared = prepare_pdf(&path, &device, None).unwrap();
+        assert!(prepared.text_extracted);
+        assert!(persist_prepared_pdf(&conn, prepared.clone(), &["en".into()]).unwrap());
+        // Second import of the same bytes is a duplicate, not a new row.
+        let prepared_again = prepare_pdf(&path, &device, None).unwrap();
+        assert!(!persist_prepared_pdf(&conn, prepared_again, &["en".into()]).unwrap());
+
+        let stored: (String, String, String) = conn
+            .query_row(
+                "SELECT i.mime_type, o.engine, o.full_text FROM images i \
+                 JOIN ocr_results o ON o.image_id = i.id",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(stored.0, "application/pdf");
+        assert_eq!(stored.1, "pdf_text");
+        assert!(stored.2.contains("Invoice total 42"), "got: {}", stored.2);
+
+        // Searchable through the normal FTS path.
+        let page = crate::db::search::search(
+            &conn,
+            &crate::db::search_models::SearchQuery {
+                text: "invoice".into(),
+                filters: Default::default(),
+                mode: crate::db::search_models::SearchMode::All,
+                limit: 10,
+                cursor: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(page.results.len(), 1);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

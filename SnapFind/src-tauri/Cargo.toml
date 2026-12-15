@@ -34,6 +34,9 @@ exif = { version = "0.6", package = "kamadak-exif" }
 # and aborted the entire import ("This image could not be processed").
 # `every_supported_extension_is_decodable` in `src/utils/image.rs` guards this.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "tiff"] }
+# PDF text-layer extraction for import (utils/pdf.rs). Pure Rust; PDFs are
+# deliberately NOT in SUPPORTED_EXTENSIONS (the image crate cannot decode them).
+lopdf = "0.34"
 notify = "8"
 # Jina AI cloud ranking (semantic text + multimodal image embeddings and
 # reranking). `rustls-tls` uses pure-Rust TLS so cross-compilation for Android

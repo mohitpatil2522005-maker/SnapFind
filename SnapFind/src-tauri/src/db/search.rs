@@ -140,11 +140,38 @@ fn now_ms() -> i64 {
         .as_millis() as i64
 }
 
+/// Result of parsing the desktop search language (docs/plan.md Workstream H
+/// parser contract).
+#[derive(Debug, Clone)]
+pub struct ParsedQuery {
+    /// Remaining lexical text (operators stripped).
+    pub text: String,
+    pub filters: SearchFilters,
+    /// A `~` operator was present: visual channel(s) only, no text ranking.
+    pub visual_only: bool,
+    /// A `like:<id>` operator with a plausible image id: rank by similarity
+    /// to that image's stored visual embedding.
+    pub like_image_id: Option<String>,
+}
+
+/// `like:` values that look like image ids (uuids in production, short
+/// fixture ids in tests): no whitespace, at least four word characters.
+fn is_like_image_id(value: &str) -> bool {
+    value.len() >= 4
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
 /// Parse the desktop search language without allowing filter syntax to leak
-/// into FTS. Unsupported visual/semantic operators intentionally fall back to
-/// lexical search until an optional local model provider is available.
-pub fn parse_query(input: &str, mut filters: SearchFilters) -> (String, SearchFilters) {
+/// into FTS. `~term` marks the query visual-only; `like:<id>` selects
+/// more-like-this by stored embedding. A `like:` value that is not a
+/// plausible id (e.g. `like:"total amount"`) falls back to lexical text,
+/// matching the pre-existing behaviour for quoted phrases.
+pub fn parse_query(input: &str, mut filters: SearchFilters) -> ParsedQuery {
     let mut text = Vec::new();
+    let mut visual_only = false;
+    let mut like_image_id: Option<String> = None;
     for token in tokenize(input) {
         let raw = match token {
             Token::Phrase(value) => {
@@ -170,17 +197,25 @@ pub fn parse_query(input: &str, mut filters: SearchFilters) -> (String, SearchFi
                 filters.date_to = Some(date);
             }
         } else if lower.starts_with("like:") {
-            let value = raw[5..].trim_matches('"').trim();
-            if !value.is_empty() {
+            let value = raw[5..].trim().trim_matches('"').trim();
+            if is_like_image_id(value) {
+                like_image_id = Some(value.to_string());
+            } else if !value.is_empty() {
                 text.push(value.to_string());
             }
         } else if raw.starts_with('~') && raw.len() > 1 {
+            visual_only = true;
             text.push(raw[1..].to_string());
         } else {
             text.push(raw.to_string());
         }
     }
-    (text.join(" "), filters)
+    ParsedQuery {
+        text: text.join(" "),
+        filters,
+        visual_only,
+        like_image_id,
+    }
 }
 
 /// Parse `YYYY-MM-DD`, or month-only `YYYY-MM` (the first day for `after:`,
@@ -251,13 +286,19 @@ pub fn search_with(
     query: &SearchQuery,
     semantic: Option<&SemanticContext<'_>>,
 ) -> Result<SearchPage, SearchError> {
-    let (search_text, parsed_filters) = parse_query(&query.text, query.filters.clone());
+    let parsed = parse_query(&query.text, query.filters.clone());
+    let search_text = parsed.text.clone();
+    let parsed_filters = parsed.filters.clone();
     let parts = match_parts(&search_text);
     let terms = hybrid::query_terms(&search_text);
     let limit = query.limit.clamp(1, 200);
     let mode = query.mode;
+    // `~` (or the Visual mode) suppresses every text ranking channel;
+    // `like:<id>` ranks by the source image's stored visual embedding.
+    let effective_visual_only = parsed.visual_only || mode.visual_only();
+    let like_image_id = parsed.like_image_id.as_deref();
 
-    let lexical = if mode.uses_text() && !parts.is_empty() {
+    let lexical = if mode.uses_text() && !parts.is_empty() && !parsed.visual_only {
         lexical_channel(conn, &parts, &search_text, &parsed_filters)?
     } else {
         Vec::new()
@@ -266,28 +307,36 @@ pub fn search_with(
 
     // Fuzzy substring/typo recall over the trigram index. Quoted phrases are
     // exact-only intent, so fuzzy term matching must not second-guess them.
-    let fuzzy_ranks =
-        if mode.uses_text() && !parts.is_empty() && exact_phrase(&search_text).is_none() {
-            fuzzy_channel(conn, &terms, &parsed_filters)
-        } else {
-            Vec::new()
-        };
+    let fuzzy_ranks = if mode.uses_text()
+        && !parts.is_empty()
+        && !parsed.visual_only
+        && exact_phrase(&search_text).is_none()
+    {
+        fuzzy_channel(conn, &terms, &parsed_filters)
+    } else {
+        Vec::new()
+    };
 
     // File-name matches work for photos that were never OCR'd, so they are a
     // channel of their own rather than part of the FTS query.
-    let filename_ranks = if mode.uses_filename() {
+    let filename_ranks = if mode.uses_filename() && !parsed.visual_only && like_image_id.is_none() {
         filename_channel(conn, &terms, &parsed_filters)?
     } else {
         Vec::new()
     };
 
-    let (text_ranks, visual_ranks, semantic_used, visual_used) = if mode.uses_semantic() {
+    // Semantic channels run for the modes that allow them, and whenever the
+    // query text itself asks for visual ranking (`~` / `like:<id>`).
+    let wants_semantic =
+        mode.uses_semantic() || parsed.visual_only || like_image_id.is_some();
+    let (text_ranks, visual_ranks, semantic_used, visual_used) = if wants_semantic {
         semantic_channels(
             conn,
             &search_text,
             &parsed_filters,
             semantic,
-            mode.visual_only(),
+            effective_visual_only,
+            like_image_id,
         )
     } else {
         (Vec::new(), Vec::new(), false, false)
@@ -801,24 +850,27 @@ fn semantic_channels(
     filters: &SearchFilters,
     semantic: Option<&SemanticContext<'_>>,
     visual_only: bool,
+    like_image_id: Option<&str>,
 ) -> (Vec<String>, Vec<String>, bool, bool) {
     let Some(ctx) = semantic else {
         return (Vec::new(), Vec::new(), false, false);
     };
-    if search_text.trim().is_empty() {
+    if search_text.trim().is_empty() && like_image_id.is_none() {
         // Filters-only query: nothing to embed, and an empty query vector would
-        // match arbitrary images.
+        // match arbitrary images. (`like:<id>` needs no query text.)
         return (Vec::new(), Vec::new(), false, false);
     }
     // Visual-only mode must find photos that have never had OCR text, so the
     // allowed universe comes from `images` instead of the OCR join.
-    let text_on = ctx.config.text_channel_on() && !visual_only;
+    let text_on =
+        ctx.config.text_channel_on() && !visual_only && like_image_id.is_none();
     let visual_on = ctx.config.visual_channel_on();
     if !text_on && !visual_on {
         return (Vec::new(), Vec::new(), false, false);
     }
 
-    let allowed = match allowed_ids(conn, filters, !visual_only) {
+    // `like:` searches the visual universe too: look-alikes may lack OCR.
+    let allowed = match allowed_ids(conn, filters, !visual_only && like_image_id.is_none()) {
         Ok(allowed) => allowed,
         Err(err) => {
             tracing::warn!("semantic filters failed: {err}");
@@ -851,7 +903,22 @@ fn semantic_channels(
     let mut visual_ids = Vec::new();
     let mut visual_ok = false;
     if visual_on {
-        if let Some(vector) = query_vector(ctx, EmbeddingKind::Image, search_text) {
+        // `like:<id>` ranks against the source image's own stored vector;
+        // otherwise the query text is embedded in the image space.
+        let vector = match like_image_id {
+            Some(source_id) => {
+                if let Err(err) = ctx.cache.ensure_loaded(conn, EmbeddingKind::Image) {
+                    tracing::warn!("visual embedding cache: {err}");
+                    None
+                } else {
+                    ctx.cache
+                        .get_vector(EmbeddingKind::Image, source_id)
+                        .map(|stored| (*stored).clone())
+                }
+            }
+            None => query_vector(ctx, EmbeddingKind::Image, search_text),
+        };
+        if let Some(vector) = vector {
             if let Err(err) = ctx.cache.ensure_loaded(conn, EmbeddingKind::Image) {
                 tracing::warn!("visual embedding cache: {err}");
             } else {
@@ -862,6 +929,8 @@ fn semantic_channels(
                     .into_iter()
                     .map(|(id, _)| id)
                     .filter(|id| allowed.contains(id))
+                    // The source image is not its own look-alike.
+                    .filter(|id| Some(id.as_str()) != like_image_id)
                     .collect();
             }
         }
@@ -1283,15 +1352,35 @@ mod tests {
     }
 
     #[test]
-    fn parser_extracts_desktop_filters_and_keeps_lexical_fallback() {
-        let (text, filters) = parse_query(
+    fn parser_extracts_desktop_filters_and_visual_operator() {
+        let parsed = parse_query(
             "invoice in:Receipts after:2024-01-02 before:2024-01-03 ~scan",
             SearchFilters::default(),
         );
-        assert_eq!(text, "invoice scan");
-        assert_eq!(filters.folder.as_deref(), Some("Receipts"));
-        assert!(filters.date_from.is_some());
-        assert!(filters.date_to.unwrap() > filters.date_from.unwrap());
+        assert_eq!(parsed.text, "invoice scan");
+        assert_eq!(parsed.filters.folder.as_deref(), Some("Receipts"));
+        assert!(parsed.filters.date_from.is_some());
+        assert!(parsed.filters.date_to.unwrap() > parsed.filters.date_from.unwrap());
+        assert!(parsed.visual_only, "`~scan` marks the query visual-only");
+        assert_eq!(parsed.like_image_id, None);
+    }
+
+    #[test]
+    fn parser_like_operator_extracts_ids_but_not_phrases() {
+        let parsed = parse_query(
+            "like:550e8400-e29b-b41d-a4d4-446655440000",
+            SearchFilters::default(),
+        );
+        assert_eq!(
+            parsed.like_image_id.as_deref(),
+            Some("550e8400-e29b-b41d-a4d4-446655440000")
+        );
+        assert_eq!(parsed.text, "");
+        assert!(!parsed.visual_only);
+
+        let quoted = parse_query(r#"like:"total amount""#, SearchFilters::default());
+        assert_eq!(quoted.like_image_id, None);
+        assert_eq!(quoted.text, "total amount");
     }
 
     #[test]
@@ -1570,12 +1659,12 @@ mod tests {
         assert_eq!(parse_date("2024-13", false), None);
         assert_eq!(parse_date("2024-00", true), None);
         assert_eq!(parse_date("2024-02-x", false), None);
-        let (_, filters) = parse_query(
+        let parsed = parse_query(
             "invoice after:2024-01 before:2024-02",
             SearchFilters::default(),
         );
-        assert_eq!(filters.date_from, parse_date("2024-01-01", false));
-        assert_eq!(filters.date_to, parse_date("2024-02-29", true));
+        assert_eq!(parsed.filters.date_from, parse_date("2024-01-01", false));
+        assert_eq!(parsed.filters.date_to, parse_date("2024-02-29", true));
     }
 
     #[test]
@@ -1642,18 +1731,20 @@ mod tests {
 
     #[test]
     fn parser_handles_quoted_filters_and_malformed_dates() {
-        let (text, filters) = parse_query(
+        let parsed = parse_query(
             r#"invoice in:"Tax Receipts" after:2024-02-30 before:2024-13-01 like:"total amount""#,
             SearchFilters::default(),
         );
-        assert_eq!(text, "invoice total amount");
-        assert_eq!(filters.folder.as_deref(), Some("Tax Receipts"));
-        assert!(filters.date_from.is_none());
-        assert!(filters.date_to.is_none());
+        assert_eq!(parsed.text, "invoice total amount");
+        assert_eq!(parsed.filters.folder.as_deref(), Some("Tax Receipts"));
+        assert!(parsed.filters.date_from.is_none());
+        assert!(parsed.filters.date_to.is_none());
+        assert_eq!(parsed.like_image_id, None, "phrases are not image ids");
 
-        let (text, filters) = parse_query("~scan after:2024-02-29", SearchFilters::default());
-        assert_eq!(text, "scan");
-        assert!(filters.date_from.is_some());
+        let parsed = parse_query("~scan after:2024-02-29", SearchFilters::default());
+        assert_eq!(parsed.text, "scan");
+        assert!(parsed.visual_only);
+        assert!(parsed.filters.date_from.is_some());
     }
 
     /// Semantic-only recall: the query word is absent from the image text but
@@ -1856,6 +1947,83 @@ mod tests {
         assert_eq!(page.results.len(), 1);
         assert_eq!(page.results[0].image_id, "img_photo");
         assert!(page.semantic, "the visual channel ran");
+    }
+
+    fn visual_ctx<'a>(
+        cache: &'a EmbeddingCache,
+        config: &'a JinaConfig,
+    ) -> SemanticContext<'a> {
+        SemanticContext { config, cache }
+    }
+
+    fn seed_image_vector(
+        conn: &Connection,
+        config: &JinaConfig,
+        image_id: &str,
+        axis: usize,
+    ) {
+        let mut vector = vec![0.0f32; IMAGE_DIMENSIONS];
+        vector[axis] = 1.0;
+        upsert_embedding(
+            conn,
+            image_id,
+            EmbeddingKind::Image,
+            &config.omni_model,
+            "h",
+            &vector,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn like_operator_ranks_by_source_embedding_and_excludes_source() {
+        let conn = db();
+        let config = JinaConfig {
+            api_key: "jina_test".into(),
+            visual_enabled: true,
+            meaning_enabled: false,
+            rerank_enabled: false,
+            ..JinaConfig::default()
+        };
+        let cache = EmbeddingCache::new();
+        seed_image_vector(&conn, &config, "img3", 0);
+        seed_image_vector(&conn, &config, "img1", 0);
+        // img2 is orthogonal: present in the table but not a look-alike.
+        seed_image_vector(&conn, &config, "img2", 1);
+
+        let ctx = visual_ctx(&cache, &config);
+        let page = search_with(&conn, &query("like:img1"), Some(&ctx)).unwrap();
+        let ids: Vec<&str> = page.results.iter().map(|r| r.image_id.as_str()).collect();
+        assert!(ids.contains(&"img3"), "img3 shares img1's axis: {ids:?}");
+        assert!(!ids.contains(&"img1"), "source must be excluded: {ids:?}");
+        assert!(page.semantic, "visual channel ran for like:");
+    }
+
+    #[test]
+    fn tilde_operator_suppresses_lexical_ranking() {
+        let conn = db();
+        let config = JinaConfig {
+            api_key: "jina_test".into(),
+            visual_enabled: true,
+            meaning_enabled: false,
+            rerank_enabled: false,
+            ..JinaConfig::default()
+        };
+        let cache = EmbeddingCache::new();
+        seed_image_vector(&conn, &config, "img3", 0);
+        let mut query_vector = vec![0.0f32; IMAGE_DIMENSIONS];
+        query_vector[0] = 1.0;
+        cache.store_query_embedding(
+            format!("Image|{}|invoice", config.omni_model),
+            query_vector,
+        );
+
+        let ctx = visual_ctx(&cache, &config);
+        // "invoice" appears verbatim in img2's OCR text, but `~` is
+        // visual-only: img2 must not surface through the text channels.
+        let page = search_with(&conn, &query("~invoice"), Some(&ctx)).unwrap();
+        let ids: Vec<&str> = page.results.iter().map(|r| r.image_id.as_str()).collect();
+        assert_eq!(ids, vec!["img3"]);
     }
 
     #[test]

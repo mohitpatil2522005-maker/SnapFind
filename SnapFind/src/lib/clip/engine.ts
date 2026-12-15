@@ -26,10 +26,7 @@ export interface ClipEngine {
 
 let cached: Promise<ClipEngine> | null = null;
 
-function pickOutput(
-  outputs: Record<string, ort.Tensor>,
-  preferred: string[],
-): ort.Tensor {
+function pickOutput(outputs: Record<string, ort.Tensor>, preferred: string[]): ort.Tensor {
   for (const name of preferred) {
     if (outputs[name]) return outputs[name];
   }
@@ -69,9 +66,7 @@ export function loadClipEngine(): Promise<ClipEngine> {
     // it next demands 'attention_mask'). The unused tower gets dummy
     // tensors; its outputs are simply ignored.
     const needsBoth = session.inputNames.length >= 2 && imageInput !== textInput;
-    const attentionInput = session.inputNames.find((name) =>
-      name.includes('attention_mask'),
-    );
+    const attentionInput = session.inputNames.find((name) => name.includes('attention_mask'));
     /** int64 mask over the tokenizer's zero padding (1 = real token). */
     const maskFor = (ids: number[]): ort.Tensor =>
       new ort.Tensor(
@@ -80,11 +75,12 @@ export function loadClipEngine(): Promise<ClipEngine> {
         [1, ids.length],
       );
     const dummyPixels = (): ort.Tensor =>
-      new ort.Tensor(
-        'float32',
-        new Float32Array(3 * CLIP_IMAGE_SIZE * CLIP_IMAGE_SIZE),
-        [1, 3, CLIP_IMAGE_SIZE, CLIP_IMAGE_SIZE],
-      );
+      new ort.Tensor('float32', new Float32Array(3 * CLIP_IMAGE_SIZE * CLIP_IMAGE_SIZE), [
+        1,
+        3,
+        CLIP_IMAGE_SIZE,
+        CLIP_IMAGE_SIZE,
+      ]);
     const dummyIds = (): number[] => tokenizer.encode('');
 
     return {
@@ -92,12 +88,7 @@ export function loadClipEngine(): Promise<ClipEngine> {
         const image = await loadImageData(dataUrl);
         const pixels = clipTensorFromImage(image, CLIP_IMAGE_SIZE);
         const feeds: Record<string, ort.Tensor> = {
-          [imageInput]: new ort.Tensor('float32', pixels, [
-            1,
-            3,
-            CLIP_IMAGE_SIZE,
-            CLIP_IMAGE_SIZE,
-          ]),
+          [imageInput]: new ort.Tensor('float32', pixels, [1, 3, CLIP_IMAGE_SIZE, CLIP_IMAGE_SIZE]),
         };
         if (needsBoth) {
           const ids = dummyIds();

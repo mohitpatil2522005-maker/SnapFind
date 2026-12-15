@@ -359,10 +359,12 @@ mod tests {
     }
 
     #[test]
-    fn sizes_match_the_reference_material() {
+    fn sizes_match_the_verified_downloads() {
+        // CLIP: exact byte length of Xenova/clip-vit-base-patch16
+        // onnx/model.onnx, verified by downloading it.
         assert_eq!(
             spec("clip-vit-base-patch16").unwrap().total_bytes,
-            391_000_000
+            599_173_903
         );
         assert_eq!(
             spec("embeddinggemma-2-text").unwrap().total_bytes,

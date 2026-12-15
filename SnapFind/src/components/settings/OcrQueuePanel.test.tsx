@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import type { OcrFailure, QueueStatus } from '@/lib/db/types';
+import { I18nProvider } from '@/lib/i18n';
 import { OcrQueuePanel } from './OcrQueuePanel';
 
 const queue: QueueStatus = {
@@ -23,26 +24,9 @@ const failures: OcrFailure[] = [
   },
 ];
 
-describe('OcrQueuePanel', () => {
-  it('shows the engine error for failed jobs', () => {
-    render(
-      <OcrQueuePanel
-        progress={null}
-        queue={queue}
-        failures={failures}
-        onStart={vi.fn()}
-        onPause={vi.fn()}
-        onResume={vi.fn()}
-        onRetryFailed={vi.fn()}
-        onCopyDiagnostics={vi.fn()}
-      />,
-    );
-    expect(screen.getByTestId('ocr-failure').textContent).toContain('Failed to load image');
-  });
-
-  it('offers Copy diagnostics when failures exist', () => {
-    const onCopyDiagnostics = vi.fn();
-    render(
+function renderPanel(onCopyDiagnostics: () => void = vi.fn()) {
+  return render(
+    <I18nProvider locale="en">
       <OcrQueuePanel
         progress={null}
         queue={queue}
@@ -52,8 +36,20 @@ describe('OcrQueuePanel', () => {
         onResume={vi.fn()}
         onRetryFailed={vi.fn()}
         onCopyDiagnostics={onCopyDiagnostics}
-      />,
-    );
+      />
+    </I18nProvider>,
+  );
+}
+
+describe('OcrQueuePanel', () => {
+  it('shows the engine error for failed jobs', () => {
+    renderPanel();
+    expect(screen.getByTestId('ocr-failure').textContent).toContain('Failed to load image');
+  });
+
+  it('offers Copy diagnostics when failures exist', () => {
+    const onCopyDiagnostics = vi.fn();
+    renderPanel(onCopyDiagnostics);
     fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }));
     expect(onCopyDiagnostics).toHaveBeenCalledOnce();
   });

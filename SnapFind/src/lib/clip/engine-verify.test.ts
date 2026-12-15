@@ -18,7 +18,9 @@ import type { RgbaImage } from '@/lib/faces/align';
 
 const MODEL_PATH = process.env.SNAPFIND_CLIP_MODEL;
 const TOKENIZER_PATH = process.env.SNAPFIND_CLIP_TOKENIZER;
-const hasModel = Boolean(MODEL_PATH && TOKENIZER_PATH && existsSync(MODEL_PATH) && existsSync(TOKENIZER_PATH));
+const hasModel = Boolean(
+  MODEL_PATH && TOKENIZER_PATH && existsSync(MODEL_PATH) && existsSync(TOKENIZER_PATH),
+);
 
 describe.skipIf(!hasModel)('local CLIP real model (opt-in)', () => {
   it('embeds text and image into the shared 512-dim space', async () => {
@@ -35,8 +37,8 @@ describe.skipIf(!hasModel)('local CLIP real model (opt-in)', () => {
       { executionProviders: ['wasm'] },
     );
     try {
-      const textInput = session.inputNames.find((n) => n.includes('input_ids')) ??
-        session.inputNames[0];
+      const textInput =
+        session.inputNames.find((n) => n.includes('input_ids')) ?? session.inputNames[0];
       const imageInput =
         session.inputNames.find((n) => n.includes('pixel')) ?? session.inputNames[0];
       // The full CLIPModel graph requires all inputs in one run (a

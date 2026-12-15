@@ -15,7 +15,9 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager};
-use tauri_plugin_device_ai_apis::{DeviceAiApisExt, ImageSource, OcrOptions, TextRecognitionResult};
+use tauri_plugin_device_ai_apis::{
+    DeviceAiApisExt, ImageSource, OcrOptions, TextRecognitionResult,
+};
 
 use crate::capture::CaptureState;
 use crate::db::DbState;
@@ -242,12 +244,27 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
         tracing::debug!(image_id = %job.image_id, ocr_source = %source, "using OCR source");
         let result = recognize(&app, &source, &languages);
 
+        // Cloud fallback: only after a local failure, only when the user
+        // opted in and configured an endpoint (docs/ocr.md). A cloud
+        // failure surfaces the original local error, not the cloud one.
+        let (result, engine) = match result {
+            Ok(recognized) => (Ok(recognized), platform_engine()),
+            Err(local_err) => match cloud_fallback(&app, &source, &languages) {
+                Some(Ok(recognized)) => (Ok(recognized), crate::ocr::cloud::CLOUD_ENGINE),
+                Some(Err(cloud_err)) => {
+                    tracing::warn!(image_id = %job.image_id, "cloud OCR fallback failed: {cloud_err}");
+                    (Err(local_err), platform_engine())
+                }
+                None => (Err(local_err), platform_engine()),
+            },
+        };
+
         let record = match result {
             Ok(recognized) => {
                 let (full_text, blocks) = normalize_result(&recognized);
                 build_record(
                     &job.image_id,
-                    platform_engine(),
+                    engine,
                     full_text,
                     blocks,
                     job.languages.clone(),
@@ -259,7 +276,7 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
                 tracing::warn!(image_id = %job.image_id, "OCR failed: {err}");
                 build_record(
                     &job.image_id,
-                    platform_engine(),
+                    engine,
                     String::new(),
                     Vec::new(),
                     job.languages.clone(),
@@ -336,6 +353,24 @@ fn run_queue(app: AppHandle, db: DbState, control: Arc<OcrControl>, capture_stat
     tracing::info!(processed, "OCR queue drained");
 }
 
+/// Try the opt-in cloud OCR endpoint for one image. `None` when cloud OCR
+/// is disabled or unconfigured — the common case, and the default.
+fn cloud_fallback(
+    app: &AppHandle,
+    source: &str,
+    languages: &[String],
+) -> Option<Result<TextRecognitionResult, String>> {
+    use tauri::Manager as _;
+
+    let db = app.state::<DbState>();
+    let conn = db.lock().ok()?;
+    let config = crate::ocr::cloud::config_from_conn(&conn);
+    drop(conn);
+    config
+        .is_configured()
+        .then(|| crate::ocr::cloud::recognize_cloud(source, languages, &config.endpoint))
+}
+
 /// Run the platform OCR engine for one prepared source image.
 ///
 /// Android uses the bundled ML Kit plugin (`android_folder::recognize_text_mlkit`):
@@ -351,10 +386,9 @@ fn recognize(
     {
         use tauri_plugin_device_ai_apis::{BoundingBox, TextBlock, TextLine};
 
-        let recognized =
-            tauri::async_runtime::block_on(crate::android_folder::recognize_text_mlkit(
-                app, source, languages,
-            ))?;
+        let recognized = tauri::async_runtime::block_on(
+            crate::android_folder::recognize_text_mlkit(app, source, languages),
+        )?;
         return Ok(TextRecognitionResult {
             text: recognized.text,
             blocks: recognized
@@ -382,6 +416,12 @@ fn recognize(
     }
     #[cfg(not(target_os = "android"))]
     {
+        // The device-AI plugin has no Linux backend: run the external
+        // `tesseract` binary instead (docs/ocr.md). Runtime cfg! keeps the
+        // adapter compiled on every platform so CI type-checks it.
+        if cfg!(target_os = "linux") {
+            return super::on_device::recognize_with_tesseract(source, languages);
+        }
         let options = OcrOptions::new().with_languages(languages.to_vec());
         app.device_ai_apis()
             .vision_recognize_text(ImageSource::from_path(source), options)

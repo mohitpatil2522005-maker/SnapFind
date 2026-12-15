@@ -270,7 +270,8 @@ fn nearest_word_hit(text: &str, terms: &[String]) -> Option<(usize, usize)> {
             if let Some(distance) = term_word_distance(&word, term) {
                 let better = match best {
                     Some((best_distance, best_start, _)) => {
-                        distance < best_distance || (distance == best_distance && start < best_start)
+                        distance < best_distance
+                            || (distance == best_distance && start < best_start)
                     }
                     None => true,
                 };
@@ -506,7 +507,10 @@ mod tests {
             fuzzy: vec!["fuzzy".into(), "exact".into()],
         };
         let fused = fuse(&ranks);
-        assert_eq!(fused[0].image_id, "exact", "lexical must outrank fuzzy-only");
+        assert_eq!(
+            fused[0].image_id, "exact",
+            "lexical must outrank fuzzy-only"
+        );
         let fuzzy = fused.iter().find(|c| c.image_id == "fuzzy").unwrap();
         assert_eq!(fuzzy.fuzzy_rank, Some(1));
         assert_eq!(fuzzy.lexical_rank, None);
@@ -515,10 +519,7 @@ mod tests {
     #[test]
     fn best_snippet_marks_the_nearest_word_for_typo_hits() {
         let snippet = best_snippet("Invoise total due", &["invoice".to_string()], 40);
-        assert!(
-            snippet.contains("<mark>Invoise</mark>"),
-            "got: {snippet}"
-        );
+        assert!(snippet.contains("<mark>Invoise</mark>"), "got: {snippet}");
         // Short terms never mark a look-alike word.
         let snippet = best_snippet("the cat sat", &["bat".to_string()], 40);
         assert!(!snippet.contains("<mark>"), "got: {snippet}");

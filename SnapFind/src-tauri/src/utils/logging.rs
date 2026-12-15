@@ -83,7 +83,11 @@ impl TeeWriter {
         }
         *guard = None;
         rotate_log_files(&self.path);
-        if let Ok(file) = OpenOptions::new().create(true).append(true).open(&self.path) {
+        if let Ok(file) = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)
+        {
             *guard = Some(file);
         }
     }
@@ -150,7 +154,10 @@ pub fn init_logging(data_dir: &Path) -> Option<PathBuf> {
         }
     }
     // Start clean when a previous run left an oversized log behind.
-    if std::fs::metadata(&path).map(|m| m.len() > MAX_LOG_BYTES).unwrap_or(false) {
+    if std::fs::metadata(&path)
+        .map(|m| m.len() > MAX_LOG_BYTES)
+        .unwrap_or(false)
+    {
         rotate_log_files(&path);
     }
     let file = match OpenOptions::new().create(true).append(true).open(&path) {
@@ -224,7 +231,10 @@ mod tests {
         let rotated = rotated_path(&path, 1);
         assert!(rotated.exists(), "expected a rotated log at {rotated:?}");
         let rotated_len = std::fs::metadata(&rotated).unwrap().len();
-        assert!(rotated_len >= 1024, "rotated file holds the overflow: {rotated_len}");
+        assert!(
+            rotated_len >= 1024,
+            "rotated file holds the overflow: {rotated_len}"
+        );
         let current_len = std::fs::metadata(&path).unwrap().len();
         assert!(
             current_len < 1024 + 256,
@@ -243,9 +253,18 @@ mod tests {
             std::fs::write(&path, format!("generation-{generation}")).unwrap();
             rotate_log_files(&path);
         }
-        assert_eq!(std::fs::read_to_string(rotated_path(&path, 1)).unwrap(), "generation-4");
-        assert_eq!(std::fs::read_to_string(rotated_path(&path, 2)).unwrap(), "generation-3");
-        assert_eq!(std::fs::read_to_string(rotated_path(&path, 3)).unwrap(), "generation-2");
+        assert_eq!(
+            std::fs::read_to_string(rotated_path(&path, 1)).unwrap(),
+            "generation-4"
+        );
+        assert_eq!(
+            std::fs::read_to_string(rotated_path(&path, 2)).unwrap(),
+            "generation-3"
+        );
+        assert_eq!(
+            std::fs::read_to_string(rotated_path(&path, 3)).unwrap(),
+            "generation-2"
+        );
         assert!(!rotated_path(&path, 4).exists());
         let _ = std::fs::remove_dir_all(&dir);
     }

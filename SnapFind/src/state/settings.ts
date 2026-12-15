@@ -38,6 +38,10 @@ export interface SettingsStore {
   visual_group_threshold: string;
   /** ISO timestamp when the on-device 3-day trial ends (local accounts). */
   local_trial_ends_at: string;
+  /** Opt-in cloud OCR fallback (off unless the user configures an endpoint). */
+  cloud_ocr_enabled: string;
+  /** User's own OCR Edge Function URL for the cloud fallback. */
+  cloud_ocr_endpoint: string;
 }
 
 const DEFAULTS: SettingsStore = {
@@ -67,6 +71,8 @@ const DEFAULTS: SettingsStore = {
   visual_grouping_enabled: 'false',
   visual_group_threshold: '0.8',
   local_trial_ends_at: '',
+  cloud_ocr_enabled: 'false',
+  cloud_ocr_endpoint: '',
 };
 
 export const settings = observable<SettingsStore>(DEFAULTS);
@@ -103,6 +109,7 @@ export const RESET_SETTING_KEYS: ReadonlyArray<keyof SettingsStore> = [
   'start_with_windows',
   'ocr_confidence_threshold',
   'screenshot_folder_auto_detect',
+  'cloud_ocr_enabled',
 ];
 
 /** Restore RESET_SETTING_KEYS to DEFAULTS in the store and the backend. */

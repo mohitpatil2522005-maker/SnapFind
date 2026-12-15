@@ -62,6 +62,8 @@ tags: [index, documentation, project]
 | `support-plan.md`                   | FAQ, ticket taxonomy/SLAs, diagnostics bundle, escalation                                                         | Support, Product                 |
 | `billing-plan.md`                   | Tiers, Stripe products/webhooks, entitlements, upgrade UX (design only)                                           | Product, Legal, Backend          |
 | `legal-plan.md`                     | Privacy policy outline, compliance mapping, store disclosures, launch gates                                       | Legal, Product, Release          |
+| `implementation-status.md`          | 2026-12-15 audit: every plan in this folder checked against code, what shipped in response, what stays blocked   | All                              |
+| `PRIVACY.md` / `TERMS.md`           | Draft privacy policy + terms from the real architecture (counsel review pending)                                  | Legal, Product, Release          |
 
 ---
 

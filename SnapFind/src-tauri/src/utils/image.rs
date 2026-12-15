@@ -201,7 +201,9 @@ mod tests {
         let dest = dir.join("sideways-thumb.jpg");
         generate_thumbnail(&src, &dest, THUMBNAIL_MAX_DIM).unwrap();
         let (tw, th) = ::image::image_dimensions(&dest).unwrap();
-        assert_eq!((tw, th), (100, 200), "thumbnail must be display-oriented");
+        // thumbnail() scales the long edge to 256 preserving aspect:
+        // oriented 100x200 -> 128x256 (stored-sideways would be 256x128).
+        assert_eq!((tw, th), (128, 256), "thumbnail must be display-oriented");
 
         std::fs::remove_file(&src).ok();
         std::fs::remove_file(&dest).ok();

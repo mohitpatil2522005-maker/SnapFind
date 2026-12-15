@@ -315,6 +315,58 @@ export function exportDiagnostics(): Promise<string> {
   return invoke<string>('export_diagnostics');
 }
 
+/** Device-sync readiness (docs/sync.md). The token itself is never returned. */
+export interface SyncStatus {
+  enabled: boolean;
+  mode: string;
+  endpointConfigured: boolean;
+  tokenConfigured: boolean;
+  configured: boolean;
+}
+
+export function getSyncStatus(): Promise<SyncStatus> {
+  return invoke<SyncStatus>('get_sync_status');
+}
+
+// ---------------------------------------------------------------------------
+// Tags
+// ---------------------------------------------------------------------------
+
+export interface TagInfo {
+  id: string;
+  name: string;
+  color: string | null;
+  imageCount: number;
+}
+
+export function listTags(): Promise<TagInfo[]> {
+  return invoke<TagInfo[]>('list_tags');
+}
+
+export function createTag(name: string, color: string | null = null): Promise<TagInfo> {
+  return invoke<TagInfo>('create_tag', { name, color });
+}
+
+export function updateTag(id: string, name: string, color: string | null = null): Promise<TagInfo> {
+  return invoke<TagInfo>('update_tag', { id, name, color });
+}
+
+export function deleteTag(id: string): Promise<boolean> {
+  return invoke<boolean>('delete_tag', { id });
+}
+
+export function tagImage(imageId: string, tagId: string): Promise<void> {
+  return invoke('tag_image', { imageId, tagId });
+}
+
+export function untagImage(imageId: string, tagId: string): Promise<void> {
+  return invoke('untag_image', { imageId, tagId });
+}
+
+export function getImageTags(imageId: string): Promise<TagInfo[]> {
+  return invoke<TagInfo[]>('get_image_tags', { imageId });
+}
+
 export function getOcrLanguageSuggestions(uiLocale: string): Promise<string[]> {
   return invoke<string[]>('get_ocr_language_suggestions', { uiLocale });
 }

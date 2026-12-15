@@ -1,0 +1,145 @@
+---
+title: "SnapFind implementation status — docs vs code audit"
+description: "Every plan in docs/ checked against source on 2026-12-15, with what was implemented in response and what remains blocked or deferred."
+status: reference
+last_updated: 2026-12-15
+tags: [audit, status, roadmap]
+---
+
+# Implementation Status — docs vs code audit (2026-12-15)
+
+Method: each document in `docs/` (41 files) was read in full and its
+concrete requirements checked against source code (`SnapFind/` app,
+`SnapFind/src-tauri/`, `supabase/`). Code wins over doc labels
+(`AGENTS.md` C5) — several plans' own status snapshots were stale in both
+directions. Verdicts: **Implemented** (wired into the app),
+**Partial** (usable path exists, gaps remain), **Missing** (no working
+implementation), **Doc-only** (the document itself is the deliverable),
+**Blocked** (needs owner accounts/keys/certs to complete).
+
+## Per-document verdicts
+
+| Doc | Verdict | Implemented (evidence) | Remaining gap |
+| --- | --- | --- | --- |
+| `plan.md` | Reference | Desktop core, search, OCR queue, faces, visual groups, Jina, sharing, capture all real | Its §3 labels predate trigram/CSP/cloud-OCR items below |
+| `accessibility-plan.md` | Partial → improved | Radix focus, Ctrl+K, Enter/Esc, Ctrl+C copy, `role=status` regions | **This session:** arrow-key grid nav, polite result-count live region, slider `aria-valuetext`, reduced-motion CSS, axe-core gate test. Still missing: manual NVDA/VoiceOver/TalkBack passes, contrast audit |
+| `ad-copy.md` | Doc-only (marketing) | Core claims true (local search, highlights, filters, dedupe) | HEIC/PDF unsupported; testimonials/landing absent by design |
+| `architecture.md` | Implemented | Tauri/React/Rust/SQLite layers, IPC registry, queue recovery (`recover_interrupted_ocr_jobs`) | Event name is `index-progress`, not `import-progress` (doc fix pending trivial) |
+| `auth-gate-plan.md` | Partial (superseded) | Gate, email sign-in/up, verify/resend, local-only + local accounts | **This session:** password reset + recovery state. Still missing: OAuth deep-link, keychain session storage, suspended/offline states, delete-account |
+| `billing-plan.md` | Partial (provider changed) | Razorpay (not Stripe): plans, Edge Functions, 3-day trial, upgrade dialog mounted, Free 1000-image limit enforced, Account plan row | **This session:** Supabase 0006 trigger stops clients writing their own tier. Blocked: Razorpay keys in Supabase secrets. No webhook/cancel/subscription portal |
+| `contributing.md` | Partial | Conventions/scripts accurate | Stale: Rust 1.77 claim (edition 2024 needs ≥1.85), omits `stage:sidecar-stub` |
+| `database-plan.md` | Historical | 001–006 schema, FTS5 triggers, dedupe | Tags tables had no commands (**implemented this session backend**); no backup/restore, retention/maintenance jobs, SQLCipher, PowerSync schema |
+| `database.md` | Implemented | Matches code 001–006 (now 001–008), FTS gotchas | `page_size` pragma added this session; 007/008 rows pending doc refresh |
+| `deployment-plan.md` | Partial | Local Windows NSIS/portable + Android APK builds; CI checks | No release workflow, signing/notarization, updater, store pipelines (Blocked: certs/keys) |
+| `design-plan.md` | Historical proposal | Core promise shipped (import → OCR → highlighted search) | HEIC/PDF, mobile MVP, sync, benchmarks all absent/deferred |
+| `face-search.md` | Implemented | SCRFD-10G + ArcFace local pipeline, People clustering, 18 IPC commands, opt-in default off | Model licence review is a legal task; perf unverified at scale |
+| `feature-screenshot-suggestions.md` | Implemented | 3-suggestion name-before-save, watcher, background upgrade | Linux Wayland capture; perf targets unmeasured |
+| `features.md` | Reference-only | Competitor research (Glimpse = external inspiration, not copied) | `after:` month-only dates **implemented this session**; `~`/`like:` remain lexical fallbacks; trigram **implemented this session** |
+| `first-run-auth-and-model-setup-plan.md` | Implemented | Gate + model dialog + Advanced Jina relocation + honest Gemma-unavailable state | EmbeddingGemma local inference absent |
+| `i18n-plan.md` | Partial | Custom en/hi/ar layer, Intl formatting, OCR-language suggestions | **This session:** search filters/results/cards + auth leftovers localized. Still: es/fr/de/ja/zh/he catalogs, Devanagari font, pseudo-locale, native review; memory of react-i18next in plan not used |
+| `implementation-plan.md` | Historical | Weeks 1–9 desktop core shipped | iOS, SQLCipher, PowerSync, load tests, beta infra absent |
+| `improvement-plan.md` | Partially executed | Phase 0 done; sidecar CI job exists; ImportReport errors surfaced | **This session:** Phase 3 CSP set, `shell:allow-execute` removed, About plaintext disclosure, log rotation. Still: sidecar needs user Node, `exhaustive-deps` warn-level, bundle still requires Node |
+| `jina-semantic-search.md` | Implemented | Channels, RRF, rerank, consent gates, key filtering | Token-bucket/circuit-breaker absent; live round-trip blocked on user key; nDCG unmeasured |
+| `legal-plan.md` | Partial → improved | Privacy-first architecture true | **This session:** `docs/PRIVACY.md` + `docs/TERMS.md` drafts written from real architecture. Still: counsel review, publication, DPIA, store labels |
+| `login-signup-plan.md` | Partial (superseded) | Email auth, verify/resend, `get_auth_config` | **This session:** password reset. Still: OAuth deep-link (plugin + dashboard allowlist — Blocked), share LoginScreen trial copy |
+| `login-signup-resolution-plan.md` | Partial | `get_auth_config`, AuthScreen flow, error codes | Same OAuth/reset residuals; **reset implemented this session** |
+| `monetization-plan-hinglish.md` | Partial | Razorpay code + trial model per doc §§3/5/7 (soft Free tier chosen over hard paywall) | Blocked: Razorpay keys; hard-paywall decision contradicts doc default |
+| `observability-plan.md` | Partial → improved | Local file logging, telemetry/crash settings | **This session:** 5MB×3 log rotation, crash default flipped to opt-in (migration 008), scrubbed diagnostics export. Still: no Sentry/Plausible (Blocked: DSN/accounts), metrics/alerts absent |
+| `ocr.md` | Partial → improved | Win/macOS/Android engines, queue, recovery | **This session:** Linux Tesseract adapter (external binary), EXIF orientation applied to thumbnails/probe, 50MP guard on Tesseract path. Still: Azure behind-config **implemented this session** (user endpoint); accuracy unmeasured; PDF absent |
+| `onboarding-plan.md` | Partial (substituted) | Principles met via auth gate + model setup dialog | Screens 1–6 flow, `onboarding_*` keys, replay-setup: not built (deferred, see below) |
+| `photo-management.md` | Implemented | Upload, modes, gallery paging, copy/groups, external browsing, history | Capability surface narrowed this session (shell removed) |
+| `qr-sharing-integration.md` | Implemented | Vendored AlterSend sidecar, NDJSON bridge, 7 commands, bundle wiring | **This session:** sidecar killed on app exit (`ExitRequested`). Still: requires user-installed Node 20+; two-instance live transfer unverified |
+| `research-summary.md` | Reference | MVP scope validated by shipped core | Business model enforcement = billing item; quality targets unmeasured |
+| `search-subsystem.md` | Implemented | Commands, FTS channels, hybrid RRF, cursor paging | Trigram channel **added this session** (migration 007) |
+| `security-plan.md` | Partial → improved | Local-first boundary, opt-in network features, RLS gallery | **This session:** CSP set, shell capability removed, Android `allowBackup=false`, entitlement-integrity trigger (0006), Dependabot added. Still: SQLCipher (deferred decision), cert pinning, cargo-audit/gitleaks absent, 50MB/500-char input validators absent |
+| `semantic-search-jina.md` | Implemented | As `jina-semantic-search.md` | Doc's `CURRENT_VERSION=4` stale (now 8) |
+| `settings-contract.md` | Partial | One routed window, all sections, IPC table | Persist-only toggles: autostart, GPU, OneDrive, workers (honestly labelled); **cloud OCR toggle+endpoint added this session** |
+| `settings-windows-plan.md` | Implemented | Hash routing, hub, model state machine, typed i18n | Same persist-only residuals as contract |
+| `support-plan.md` | Partial → improved | FAQ content defined | **This session:** Settings → Advanced diagnostics export (scrubbed). Still: support channels/tracker not configured (owner task) |
+| `sync.md` | Missing (by design) | `003_sync.sql` metadata only | **This session:** behind-config readiness command (`get_sync_status`) + secret-key filtering. Blocked: user's PowerSync instance; no client ships yet |
+| `testing-plan.md` | Partial → improved | 398 TS + 215 Rust unit tests, CI fmt/check/test/audit | **This session:** axe gate test, Playwright web smoke replaces the `test:e2e` stub. Still: desktop Tauri-driver e2e, Appium, perf benches, coverage gates |
+| `visual-groups-and-image-search.md` | Implemented | Jina visual search, groups CRUD/clustering, header split | Offline CLIP absent (Jina remote only) |
+| `README.md` (root) / `BUILD_GUIDE.md` | Mostly accurate | Roadmap table honest; build scripts real | Face model names in README stale (SCRFD/ArcFace, not YuNet/SFace) |
+| `MASTER_PROMPT.md` | Degraded copy | — | Empty sections; `AGENTS.md` is authoritative (per its own header) |
+| `prompts-figma-desing.md` | Reference | Design prompt; most components exist | Prompt overstates unbuilt surfaces (Revoke/Delete/Check-for-Updates) |
+| `supabase-setup-hinglish.md` | Guide | Setup steps vs code largely accurate | Blocked: creating the actual Supabase project (owner) |
+| `figma/` | Reference | Design assets folder | `docs/prompts-figma-desing.md` is the prompt source |
+
+## Implemented in the 2026-12-15 session (one by one)
+
+1. **Razorpay billing completed** (parallel WIP verified/finished): checkout
+   dialog mounted, Free-tier 1000-image import limit enforced, billing
+   tests; plus new Supabase migration `0006_entitlement_integrity.sql`
+   (service-role-only tier writes) and pull-request template + Dependabot.
+2. **Trigram fuzzy search** (migration `007_trigram.sql`, capability-guarded):
+   substring + typo-tolerant channel verified by edit distance, fused via
+   RRF at weight 0.6; quoted-phrase queries stay exact; month-only
+   `after:`/`before:` dates. 7 new Rust tests.
+3. **Privacy defaults + DB hygiene:** crash reporting defaults to opt-in
+   everywhere (seed fix + migration `008_privacy_defaults.sql`), `page_size`
+   pragma, 5 MB × 3 log rotation.
+4. **QR sidecar lifecycle:** killed on `ExitRequested` (was orphaned).
+5. **Security hardening:** strict CSP in `tauri.conf.json`;
+   `shell:allow-execute` capability removed (unused by webview);
+   Android `allowBackup=false`; About window discloses unencrypted DB.
+6. **Diagnostics export:** Settings → Advanced builds a scrubbed,
+   secret-free JSON bundle (support-plan/observability-plan).
+7. **Password reset:** forgot-password flow with anti-enumeration notice
+   and 30 s cooldown, `PASSWORD_RECOVERY` gate state, set-new-password
+   screen (3 new tests). Deep-link return path remains blocked on the
+   Supabase dashboard allowlist.
+8. **EXIF orientation:** applied to thumbnails and probe dimensions
+   (all 8 values pixel-tested) — phone photos no longer render sideways.
+9. **Linux OCR:** Tesseract binary adapter with EXIF-oriented decode,
+   50 MP guard, TSV word-box parsing, clear missing-binary error.
+10. **Cloud OCR behind config:** opt-in fallback to the user's own Edge
+    Function endpoint (`cloud_ocr_enabled`/`cloud_ocr_endpoint`),
+    documented wire contract, Settings UI; local error stays authoritative.
+11. **Device sync behind config:** `get_sync_status` readiness command +
+    secret-filtered token setting. No client until an owner PowerSync
+    instance exists (see `docs/sync.md`).
+12. **Search/accessibility:** arrow-key card navigation, polite
+    result-count live region, localized filters/results/cards,
+    slider `aria-valuetext`, card focus rings + correct button semantics
+    (axe nested-interactive fixed), reduced-motion CSS, axe-core test gate.
+13. **Tags backend:** full CRUD/attach/detach commands over the 002 schema
+    (UI and search-by-tag filter remain follow-ups).
+14. **Legal drafts:** `docs/PRIVACY.md`, `docs/TERMS.md` from the real
+    architecture (counsel review still required).
+15. **E2E smoke:** Playwright web-build smoke replaces the exit-1 stub
+    (`npm run test:e2e`), plus a CI `e2e` job.
+
+## Blocked on owner credentials / external setup
+
+Exact items needed, in the order features unlock:
+
+1. **Supabase project** (URL + anon key baked via env): cloud auth
+   round-trip, gallery sharing, billing Edge Functions deploy,
+   OAuth redirect allowlist, password-reset email return path.
+2. **Razorpay keys** (`RAZORPAY_KEY_ID/SECRET` in Supabase secrets):
+   live payments (`payments_not_configured` until then).
+3. **Jina API key** (in-app setting): semantic/visual ranking live use.
+4. **PowerSync instance** (endpoint + token): device sync client work.
+5. **Azure** via the user's own Edge Function: cloud OCR live use
+   (client + UI shipped; endpoint is the user's to deploy).
+6. **Code-signing certs / Apple+Google developer accounts**: signed
+   releases, notarization, store submission, auto-updater keys.
+
+## Deferred by explicit decision (not silently dropped)
+
+- **Full onboarding screens 1–6** (`onboarding-plan.md`): auth gate +
+  first-run model dialog already cover first-run; building a second
+  guided flow now would duplicate them.
+- **SQLCipher**: needs a key-management design (passphrase UX, backup/
+  recovery) before swapping the storage engine; plaintext exposure is
+  disclosed in-app meanwhile.
+- **Local EmbeddingGemma/CLIP inference + GPU selection**: model/licence/
+  ONNX-runtime evaluation is its own workstream; Jina remote ranking is
+  the shipped path and is labelled as such everywhere.
+- **Desktop (tauri-driver) e2e + Appium**: web smoke shipped; native
+  driver e2e needs WebView2 driver setup per-OS.
+- **Hard paywall** (`monetization-plan-hinglish.md` default): shipped
+  behaviour is the soft Free tier (1,000-image limit, search keeps working).
+- **HEIC/PDF/video ingestion, `~` visual-only and `like:` syntax**:
+  `~`/`like:` currently degrade to lexical text search in `parse_query`;
+  visual search exists as explicit UI commands instead.

@@ -8,6 +8,7 @@ pub mod search;
 pub mod search_models;
 pub mod semantic;
 pub mod semantic_models;
+pub mod tags;
 
 use std::sync::{Arc, Mutex, MutexGuard};
 

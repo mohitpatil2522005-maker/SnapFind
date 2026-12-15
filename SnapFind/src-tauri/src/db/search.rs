@@ -266,12 +266,12 @@ pub fn search_with(
 
     // Fuzzy substring/typo recall over the trigram index. Quoted phrases are
     // exact-only intent, so fuzzy term matching must not second-guess them.
-    let fuzzy_ranks = if mode.uses_text() && !parts.is_empty() && exact_phrase(&search_text).is_none()
-    {
-        fuzzy_channel(conn, &terms, &parsed_filters)
-    } else {
-        Vec::new()
-    };
+    let fuzzy_ranks =
+        if mode.uses_text() && !parts.is_empty() && exact_phrase(&search_text).is_none() {
+            fuzzy_channel(conn, &terms, &parsed_filters)
+        } else {
+            Vec::new()
+        };
 
     // File-name matches work for photos that were never OCR'd, so they are a
     // channel of their own rather than part of the FTS query.
@@ -1549,9 +1549,11 @@ mod tests {
             .unwrap();
         assert_eq!(value, "false", "migration 008 flips the 002 seed to opt-in");
         let version: i32 = conn
-            .query_row("SELECT COALESCE(MAX(version), 0) FROM schema_version", [], |row| {
-                row.get(0)
-            })
+            .query_row(
+                "SELECT COALESCE(MAX(version), 0) FROM schema_version",
+                [],
+                |row| row.get(0),
+            )
             .unwrap();
         assert_eq!(version, crate::db::migrations::CURRENT_VERSION);
     }
@@ -1560,12 +1562,18 @@ mod tests {
     fn month_only_dates_resolve_to_month_bounds() {
         // after:YYYY-MM is the first of the month; before:YYYY-MM is the
         // month's last day (2024 is a leap year, so Feb ends on the 29th).
-        assert_eq!(parse_date("2024-01", false), parse_date("2024-01-01", false));
+        assert_eq!(
+            parse_date("2024-01", false),
+            parse_date("2024-01-01", false)
+        );
         assert_eq!(parse_date("2024-02", true), parse_date("2024-02-29", true));
         assert_eq!(parse_date("2024-13", false), None);
         assert_eq!(parse_date("2024-00", true), None);
         assert_eq!(parse_date("2024-02-x", false), None);
-        let (_, filters) = parse_query("invoice after:2024-01 before:2024-02", SearchFilters::default());
+        let (_, filters) = parse_query(
+            "invoice after:2024-01 before:2024-02",
+            SearchFilters::default(),
+        );
         assert_eq!(filters.date_from, parse_date("2024-01-01", false));
         assert_eq!(filters.date_to, parse_date("2024-02-29", true));
     }

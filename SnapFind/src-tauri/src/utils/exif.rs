@@ -223,10 +223,22 @@ mod tests {
     #[test]
     fn apply_orientation_matches_the_exif_table() {
         let src = pattern_image();
-        assert_eq!(rows(&apply_orientation(src.clone(), 1)), vec![vec![1, 2, 3], vec![11, 12, 13]]);
-        assert_eq!(rows(&apply_orientation(src.clone(), 2)), vec![vec![3, 2, 1], vec![13, 12, 11]]);
-        assert_eq!(rows(&apply_orientation(src.clone(), 3)), vec![vec![13, 12, 11], vec![3, 2, 1]]);
-        assert_eq!(rows(&apply_orientation(src.clone(), 4)), vec![vec![11, 12, 13], vec![1, 2, 3]]);
+        assert_eq!(
+            rows(&apply_orientation(src.clone(), 1)),
+            vec![vec![1, 2, 3], vec![11, 12, 13]]
+        );
+        assert_eq!(
+            rows(&apply_orientation(src.clone(), 2)),
+            vec![vec![3, 2, 1], vec![13, 12, 11]]
+        );
+        assert_eq!(
+            rows(&apply_orientation(src.clone(), 3)),
+            vec![vec![13, 12, 11], vec![3, 2, 1]]
+        );
+        assert_eq!(
+            rows(&apply_orientation(src.clone(), 4)),
+            vec![vec![11, 12, 13], vec![1, 2, 3]]
+        );
         // 5: transpose — (x, y) -> (y, x), dimensions swap.
         assert_eq!(
             rows(&apply_orientation(src.clone(), 5)),
@@ -248,8 +260,14 @@ mod tests {
             vec![vec![3, 13], vec![2, 12], vec![1, 11]]
         );
         // Out-of-range values are identity, never a panic.
-        assert_eq!(rows(&apply_orientation(src.clone(), 0)), vec![vec![1, 2, 3], vec![11, 12, 13]]);
-        assert_eq!(rows(&apply_orientation(src, 9)), vec![vec![1, 2, 3], vec![11, 12, 13]]);
+        assert_eq!(
+            rows(&apply_orientation(src.clone(), 0)),
+            vec![vec![1, 2, 3], vec![11, 12, 13]]
+        );
+        assert_eq!(
+            rows(&apply_orientation(src, 9)),
+            vec![vec![1, 2, 3], vec![11, 12, 13]]
+        );
     }
 
     #[test]

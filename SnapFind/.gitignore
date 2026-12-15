@@ -37,6 +37,10 @@ errors.txt
 .env.*
 !.env.example
 
+# Playwright output (e2e/smoke.spec.ts).
+test-results/
+playwright-report/
+
 # Generated sidecar staging area (scripts/build-sidecar.mjs output).
 # Rebuilt by `npm run build:sidecar` before a Tauri bundle; never commit it.
 src-tauri/binaries/

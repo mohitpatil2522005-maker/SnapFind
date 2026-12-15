@@ -53,6 +53,51 @@ jobs:
       - name: Build
         run: npm run build
 
+  e2e:
+    name: Web smoke test (Playwright)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: SnapFind
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: SnapFind/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('SnapFind/package-lock.json') }}-chromium
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      # Web-build smoke (e2e/smoke.spec.ts): production bundle boots and the
+      # auth gate renders its no-config fallback. Desktop Tauri-driver e2e
+      # is separate future work (docs/testing-plan.md).
+      - name: Run Playwright smoke test
+        run: npm run test:e2e
+
+      - name: Upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: SnapFind/test-results/
+          retention-days: 7
+
   sidecar:
     name: QR sidecar checks
     runs-on: ubuntu-24.04

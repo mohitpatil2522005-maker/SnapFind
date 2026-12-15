@@ -9,8 +9,8 @@ use rusqlite::Connection;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::db::queries::SECRET_SETTING_KEYS;
 use crate::db::DbState;
+use crate::db::queries::SECRET_SETTING_KEYS;
 use crate::error::AppError;
 use crate::utils::logging;
 
@@ -241,10 +241,18 @@ mod tests {
         let scrubbed = scrub_log_line(line);
         assert!(!scrubbed.contains("C:\\Users"), "got: {scrubbed}");
         assert!(!scrubbed.contains("sk-secret-123"), "got: {scrubbed}");
-        assert!(!scrubbed.contains("9f86d081884c7d659a2feaa0c55ad015"), "got: {scrubbed}");
-        assert!(scrubbed.contains("done"), "ordinary words survive: {scrubbed}");
+        assert!(
+            !scrubbed.contains("9f86d081884c7d659a2feaa0c55ad015"),
+            "got: {scrubbed}"
+        );
+        assert!(
+            scrubbed.contains("done"),
+            "ordinary words survive: {scrubbed}"
+        );
 
-        let jwt = scrub_log_line("auth eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.signature failed");
+        let jwt = scrub_log_line(
+            "auth eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.signature failed",
+        );
         assert!(!jwt.contains("eyJ"), "got: {jwt}");
 
         let unix = scrub_log_line("read /home/mohit/Pictures/a.jpg ok");
@@ -269,7 +277,10 @@ mod tests {
         }
         let json = build_diagnostics_json(&conn, Path::new("does-not-exist.log"));
         assert!(!json.contains("SECRETVALUE"), "secret leaked: {json}");
-        assert!(json.contains("\"theme\":\"dark\""), "public setting kept: {json}");
+        assert!(
+            json.contains("\"theme\":\"dark\""),
+            "public setting kept: {json}"
+        );
         assert!(json.contains("\"images\":0"), "counts present: {json}");
     }
 

@@ -237,7 +237,7 @@ export function AuthScreen() {
                     <input
                       type={showPassword ? 'text' : 'password'}
                       autoComplete={mode === 'sign_up' ? 'new-password' : 'current-password'}
-                      placeholder="Enter your password"
+                      placeholder={t('auth.passwordPlaceholder')}
                       value={password}
                       onChange={(event) => {
                         setPassword(event.target.value);
@@ -249,7 +249,7 @@ export function AuthScreen() {
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
                       className="absolute inset-y-0 end-1 my-auto flex size-10 items-center justify-center rounded-lg text-sf-muted hover:text-sf-text focus-visible:outline-2 focus-visible:outline-sf-focus"
                     >
                       {showPassword ? (
@@ -314,7 +314,7 @@ export function AuthScreen() {
 
               <div className="mt-4 flex items-center gap-2 rounded-xl border border-sf-line bg-sf-elevated/60 px-3 py-2 text-xs text-sf-muted">
                 <ShieldIcon className="size-4 shrink-0 text-sf-positive" />
-                <span>Your photos &amp; OCR index stay on your device.</span>
+                <span>{t('auth.localAssurance')}</span>
               </div>
 
               <div className="my-5 flex items-center gap-3">
@@ -418,7 +418,12 @@ function RecoveryPanel() {
           <span>{errorText}</span>
         </div>
       ) : null}
-      <button type="submit" data-testid="auth-recovery-submit" disabled={auth.busy} className={PRIMARY_BUTTON}>
+      <button
+        type="submit"
+        data-testid="auth-recovery-submit"
+        disabled={auth.busy}
+        className={PRIMARY_BUTTON}
+      >
         {t('auth.submitNewPassword')}
       </button>
     </form>

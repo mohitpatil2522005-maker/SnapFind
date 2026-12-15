@@ -18,6 +18,7 @@ import { exportDiagnostics, setSearchHotkey, setSetting } from '@/tauri/commands
 import { ActivityIcon, KeyIcon, ModelIcon, TrashIcon } from '@/components/ui/icons';
 import { ModelSetupDialog } from '@/components/setup/ModelSetupDialog';
 import { JinaRankingSettings } from '../JinaRankingSettings';
+import { CloudOcrSettings } from '../CloudOcrSettings';
 import {
   SettingsSectionHeading,
   SettingsWindowShell,
@@ -101,6 +102,10 @@ export function AdvancedWindow({ embedded, embeddedOnBack }: SectionWindowProps)
         {t('advanced.jinaNote')}
       </p>
       <JinaRankingSettings />
+
+      <div className="mt-3">
+        <CloudOcrSettings />
+      </div>
 
       <div className="mt-8">
         <SettingRow

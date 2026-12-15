@@ -18,8 +18,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "vitest run",
-    "test:e2e": "node -e \"console.error('Playwright e2e not set up yet \u2014 see docs/testing-plan.md'); process.exit(1)\"",
-    "test:mobile": "node -e \"console.error('Appium mobile e2e not set up yet \u2014 see docs/testing-plan.md'); process.exit(1)\"",
+    "test:e2e": "playwright test",
+    "test:mobile": "node -e \"console.error('Appium mobile e2e not set up yet — see docs/testing-plan.md'); process.exit(1)\"",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "stage:sidecar-stub": "node scripts/build-sidecar.mjs --stub"
@@ -44,6 +44,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4",
     "@tauri-apps/cli": "^2",
     "@testing-library/dom": "^10",
@@ -53,6 +54,7 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.0.2",
+    "axe-core": "^4.14.1",
     "eslint": "^9",
     "eslint-config-prettier": "^10",
     "eslint-plugin-react-hooks": "^5",

@@ -528,7 +528,7 @@ pub fn get_all_settings(
 }
 
 /// Setting keys whose value must never cross the IPC boundary or be logged.
-pub const SECRET_SETTING_KEYS: &[&str] = &["jina_api_key"];
+pub const SECRET_SETTING_KEYS: &[&str] = &["jina_api_key", "powersync_token"];
 
 pub fn library_stats(conn: &Connection) -> Result<LibraryStats, AppError> {
     let total_images = count_images(conn)?;

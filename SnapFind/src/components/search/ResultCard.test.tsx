@@ -6,7 +6,14 @@ vi.mock('@/tauri/commands', () => ({
   getThumbnail: vi.fn().mockResolvedValue(null),
 }));
 
+import type { ReactNode } from 'react';
+
+import { I18nProvider } from '@/lib/i18n';
 import { ResultCard } from './ResultCard';
+
+function renderCard(ui: ReactNode) {
+  return render(<I18nProvider locale="en">{ui}</I18nProvider>);
+}
 
 const result: SearchResult = {
   imageId: 'img-1',
@@ -24,7 +31,7 @@ const result: SearchResult = {
 
 describe('ResultCard', () => {
   it('renders snippet with highlights and badges', () => {
-    render(<ResultCard result={result} />);
+    renderCard(<ResultCard result={result} />);
     expect(screen.getByRole('button', { name: /open image/i })).toBeInTheDocument();
     expect(screen.getByText('wifi').tagName).toBe('MARK');
     expect(screen.getByText('Screenshots')).toBeInTheDocument();
@@ -37,14 +44,14 @@ describe('ResultCard', () => {
       value: { writeText },
       configurable: true,
     });
-    render(<ResultCard result={result} />);
+    renderCard(<ResultCard result={result} />);
     fireEvent.click(screen.getByRole('button', { name: /copy text/i }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('the wifi password is hunter2'));
   });
 
   it('invokes onSelect when the card is clicked', () => {
     const onSelect = vi.fn();
-    render(<ResultCard result={result} onSelect={onSelect} />);
+    renderCard(<ResultCard result={result} onSelect={onSelect} />);
     fireEvent.click(screen.getByRole('button', { name: /open image/i }));
     expect(onSelect).toHaveBeenCalledWith(result);
   });

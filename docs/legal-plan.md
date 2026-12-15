@@ -31,13 +31,13 @@ tags: [legal, compliance, gdpr, ccpa, privacy, launch]
 
 | Artifact | Owner | Status | Notes |
 |----------|-------|--------|-------|
-| Privacy Policy | Product + counsel | ⬜ | local-first, opt-in sync, no content collection |
-| Terms of Service | Counsel | ⬜ | freemium tiers, acceptable use |
+| Privacy Policy | Product + counsel | 📐 Draft in `docs/PRIVACY.md` | counsel review + stable-URL publication pending |
+| Terms of Service | Counsel | 📐 Draft in `docs/TERMS.md` | counsel review + publication pending |
 | Cookie policy | Product | ⬜ | website only; app uses no cookies |
 | App Store privacy nutrition labels | Release owner | ⬜ | see `deployment-plan.md` |
 | Play Data Safety form | Release owner | ⬜ | "no data collected" by default |
 | DPIA | Security owner | ⬜ | see `security-plan.md` §DPIA |
-| Subprocessor list | Product | ⬜ | Supabase, Azure (opt-in), Stripe, Sentry, Plausible |
+| Subprocessor list | Product | 📐 In `docs/PRIVACY.md` §6 (draft) | actuals: Supabase, Jina, Razorpay; Azure only via the user's own endpoint |
 
 ---
 
@@ -103,10 +103,10 @@ Exact labels are in `deployment-plan.md` §Launch Checklist.
 | Item | State | Notes |
 |------|-------|-------|
 | Privacy-first architecture | ✅ | by design; see `security-plan.md` |
-| Privacy Policy / ToS | ⬜ | not written |
+| Privacy Policy / ToS | 📐 | drafts in `docs/PRIVACY.md` / `docs/TERMS.md`; counsel review + publication pending |
 | DPIA | 📐 structure in `security-plan.md` | not completed |
 | Store disclosures | 📐 checklist in `deployment-plan.md` | not submitted |
-| Subprocessor list | ⬜ | not published |
+| Subprocessor list | 📐 | listed in draft Privacy Policy §6; publication pending |
 
 Legend: ✅ present · 📐 designed only · ⬜ not started.
 

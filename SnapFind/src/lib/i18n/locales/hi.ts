@@ -728,4 +728,27 @@ export const hi: TypedCatalog = {
   'qr.noFiles': 'अभी कोई फ़ाइल शेयर नहीं हुई।',
   'qr.scanHint': 'कोई कोड नहीं मिला — कैमरा QR कोड की ओर करें।',
   'qr.cameraUnavailable': 'कैमरा उपलब्ध नहीं। कोड हाथ से दर्ज करें।',
+  'onboarding.welcome.title': 'SnapFind में आपका स्वागत है',
+  'onboarding.welcome.desc':
+    'अपनी फ़ोटो — स्क्रीनशॉट, रसीदें, नोट्स — के अंदर का टेक्स्ट इसी PC पर खोजें।',
+  'onboarding.privacy.title': 'डिफ़ॉल्ट रूप से निजी',
+  'onboarding.privacy.desc':
+    'आपकी लाइब्रेरी, निकाला गया टेक्स्ट और खोज इंडेक्स इसी PC के स्थानीय डेटाबेस में रहते हैं (असुरक्षित रूप से संग्रहीत)। जब तक आप AI रैंकिंग या गैलरी शेयरिंग जैसी वैकल्पिक सुविधाएँ चालू न करें, कुछ भी अपलोड नहीं होता।',
+  'onboarding.folders.title': 'अपनी फ़ोटो जोड़ें',
+  'onboarding.folders.desc':
+    'SnapFind को किसी फ़ोल्डर की ओर इशारा करें। ओरिजिनल कभी नहीं हटाए जाते — केवल उसी जगह इंडेक्स होते हैं।',
+  'onboarding.folders.add': 'फ़ोल्डर जोड़ें',
+  'onboarding.folders.added': '{count} फ़ोटो इंडेक्स हो गईं',
+  'onboarding.folders.error': 'वह फ़ोल्डर नहीं जोड़ा जा सका। कृपया पुनः प्रयास करें।',
+  'onboarding.search.title': 'अपनी पहली खोज आज़माएँ',
+  'onboarding.search.desc': 'अपनी छवियों के अंदर का टेक्स्ट खोजें। एक उदाहरण आज़माएँ:',
+  'onboarding.search.example': 'password',
+  'onboarding.done.title': 'आप तैयार हैं',
+  'onboarding.done.desc':
+    'सब कुछ स्थानीय रूप से चलता है। आप किसी भी समय लाइब्रेरी या सेटिंग्स से और फ़ोल्डर आयात कर सकते हैं।',
+  'onboarding.next': 'आगे',
+  'onboarding.back': 'पीछे',
+  'onboarding.skip': 'सेटअप छोड़ें',
+  'onboarding.finish': 'समाप्त करें',
+  'onboarding.replay': 'सेटअप फिर चलाएँ',
 };

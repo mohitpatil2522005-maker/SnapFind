@@ -3,15 +3,18 @@
 //! everywhere (keeps `<html lang dir>` in sync and persists locale changes
 //! cross-window) and routes settings windows through `SettingsWindowHost`.
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { I18nProvider } from '@/lib/i18n';
 import { usePersistedLocale } from '@/state/i18n';
 import { currentSettingsKind } from '@/tauri/settings-windows';
 import { SettingsWindowHost } from '@/components/settings/SettingsWindowHost';
-import { AuthProvider } from '@/components/auth/AuthProvider';
+import { AuthProvider, useAuth } from '@/components/auth/AuthProvider';
 import { AuthGate } from '@/components/auth/AuthGate';
+import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
+import { getSettings } from '@/tauri/commands';
+import { settings as settingsStore } from '@/state/settings';
 import { UpgradeDialog } from '@/components/billing/UpgradeDialog';
 import { initCrashReporting, track } from '@/lib/telemetry';
 import './styles/global.css';
@@ -20,6 +23,41 @@ import './styles/global.css';
 // disabled, which is the default).
 initCrashReporting();
 track('app_started');
+
+/**
+ * First-run onboarding overlay (main window only, after the auth gate
+ * unlocks). Completion lives in the settings table; the store subscription
+ * lets Settings → About replay it without a restart.
+ */
+function OnboardingGate({ enabled }: { enabled: boolean }) {
+  const { status } = useAuth();
+  const storeCompleted = settingsStore.onboarding_completed.get();
+  const [storedCompleted, setStoredCompleted] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!enabled || (status !== 'unlocked' && status !== 'local_only')) return;
+    let alive = true;
+    void getSettings()
+      .then((saved) => {
+        if (alive) setStoredCompleted(saved['onboarding_completed'] === 'true');
+      })
+      .catch(() => {
+        if (alive) setStoredCompleted(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [enabled, status]);
+
+  useEffect(() => {
+    if (storeCompleted === 'true') setStoredCompleted(true);
+    if (storeCompleted === 'false') setStoredCompleted(false);
+  }, [storeCompleted]);
+
+  if (!enabled || storedCompleted !== false) return null;
+  if (status !== 'unlocked' && status !== 'local_only') return null;
+  return <OnboardingFlow onCompleted={() => setStoredCompleted(true)} />;
+}
 
 function Root() {
   const persisted = usePersistedLocale();
@@ -41,6 +79,7 @@ function Root() {
       <AuthProvider>
         <AuthGate>{settingsKind !== null ? <SettingsWindowHost /> : <App />}</AuthGate>
         <UpgradeDialog />
+        <OnboardingGate enabled={settingsKind === null} />
       </AuthProvider>
     </I18nProvider>
   );

@@ -46,6 +46,10 @@ export interface SettingsStore {
   watch_recursive: string;
   /** JSON array of folder/file paths the watcher and import scans skip. */
   excluded_paths: string;
+  /** First-run onboarding completion flag ("true" once finished/skipped). */
+  onboarding_completed: string;
+  /** Resume position inside onboarding (step index as string). */
+  onboarding_step: string;
 }
 
 const DEFAULTS: SettingsStore = {
@@ -79,6 +83,8 @@ const DEFAULTS: SettingsStore = {
   cloud_ocr_endpoint: '',
   watch_recursive: 'false',
   excluded_paths: '[]',
+  onboarding_completed: '',
+  onboarding_step: '0',
 };
 
 export const settings = observable<SettingsStore>(DEFAULTS);

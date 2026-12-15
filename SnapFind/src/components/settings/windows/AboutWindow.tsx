@@ -14,6 +14,7 @@ import {
 } from '@/tauri/commands';
 import { openSettingsWindow } from '@/tauri/settings-windows';
 import { MODEL_REGISTRY } from '@/state/model-downloads';
+import { updateSetting } from '@/state/settings';
 import { AppLogo, LayersIcon, ShieldIcon } from '@/components/ui/icons';
 import { useFocusRequests } from '../focus';
 import { FOCUS } from '../focusIds';
@@ -109,6 +110,15 @@ export function AboutWindow({ focusId, embedded, embeddedOnBack }: SectionWindow
             {t('about.openData')}
           </SettingsButton>
           <SettingsButton onClick={() => void openLog()}>{t('about.openLog')}</SettingsButton>
+          <SettingsButton
+            data-testid="about-replay-onboarding"
+            onClick={() => {
+              updateSetting('onboarding_completed', 'false');
+              updateSetting('onboarding_step', '0');
+            }}
+          >
+            {t('onboarding.replay')}
+          </SettingsButton>
           <SettingsButton data-testid="about-export-backup" onClick={() => void exportBackup()}>
             {t('about.exportBackup')}
           </SettingsButton>

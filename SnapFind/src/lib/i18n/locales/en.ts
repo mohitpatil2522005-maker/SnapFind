@@ -750,6 +750,31 @@ export const en = {
   'qr.noFiles': 'No files shared yet.',
   'qr.scanHint': 'No code found — point the camera at a QR code.',
   'qr.cameraUnavailable': 'Camera unavailable. Enter the code manually.',
+
+  // First-run onboarding ----------------------------------------------------------
+  'onboarding.welcome.title': 'Welcome to SnapFind',
+  'onboarding.welcome.desc':
+    'Find text inside your photos — screenshots, receipts, notes — right on this PC.',
+  'onboarding.privacy.title': 'Private by default',
+  'onboarding.privacy.desc':
+    'Your library, extracted text and search index stay in a local database on this PC (stored unencrypted). Nothing is uploaded unless you turn on optional features like AI ranking or gallery sharing.',
+  'onboarding.folders.title': 'Add your photos',
+  'onboarding.folders.desc':
+    'Point SnapFind at a folder. Originals are never moved — only indexed in place.',
+  'onboarding.folders.add': 'Add a folder',
+  'onboarding.folders.added': '{count} photos indexed',
+  'onboarding.folders.error': 'Could not add that folder. Please try again.',
+  'onboarding.search.title': 'Try your first search',
+  'onboarding.search.desc': 'Search the text inside your images. Try an example:',
+  'onboarding.search.example': 'password',
+  'onboarding.done.title': 'You are all set',
+  'onboarding.done.desc':
+    'Everything runs locally. You can import more folders any time from the library or Settings.',
+  'onboarding.next': 'Next',
+  'onboarding.back': 'Back',
+  'onboarding.skip': 'Skip setup',
+  'onboarding.finish': 'Finish',
+  'onboarding.replay': 'Replay setup',
 } satisfies Catalog;
 
 export type MessageKey = keyof typeof en;

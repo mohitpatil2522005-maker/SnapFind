@@ -751,4 +751,27 @@ export const fr: TypedCatalog = {
   'qr.noFiles': 'Aucun fichier partagé pour l’instant.',
   'qr.scanHint': 'Aucun code trouvé — pointez la caméra vers un QR code.',
   'qr.cameraUnavailable': 'Caméra indisponible. Saisissez le code manuellement.',
+  'onboarding.welcome.title': 'Bienvenue dans SnapFind',
+  'onboarding.welcome.desc':
+    'Trouvez du texte dans vos photos —captures d’écran, reçus, notes— directement sur ce PC.',
+  'onboarding.privacy.title': 'Privé par défaut',
+  'onboarding.privacy.desc':
+    'Votre bibliothèque, le texte extrait et l’index de recherche restent dans une base de données locale sur ce PC (stockée non chiffrée). Rien n’est envoyé sauf si vous activez des fonctions optionnelles comme le classement IA ou le partage de galeries.',
+  'onboarding.folders.title': 'Ajoutez vos photos',
+  'onboarding.folders.desc':
+    'Pointez SnapFind vers un dossier. Les originaux ne sont jamais déplacés — ils sont seulement indexés sur place.',
+  'onboarding.folders.add': 'Ajouter un dossier',
+  'onboarding.folders.added': '{count} photos indexées',
+  'onboarding.folders.error': 'Impossible d’ajouter ce dossier. Veuillez réessayer.',
+  'onboarding.search.title': 'Essayez votre première recherche',
+  'onboarding.search.desc': 'Recherchez le texte dans vos images. Essayez un exemple :',
+  'onboarding.search.example': 'password',
+  'onboarding.done.title': 'Tout est prêt',
+  'onboarding.done.desc':
+    'Tout fonctionne localement. Vous pouvez importer plus de dossiers à tout moment depuis la bibliothèque ou les Paramètres.',
+  'onboarding.next': 'Suivant',
+  'onboarding.back': 'Retour',
+  'onboarding.skip': 'Ignorer la configuration',
+  'onboarding.finish': 'Terminer',
+  'onboarding.replay': 'Rejouer la configuration',
 };

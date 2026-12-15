@@ -751,4 +751,27 @@ export const de: TypedCatalog = {
   'qr.noFiles': 'Noch keine Dateien geteilt.',
   'qr.scanHint': 'Kein Code gefunden — richten Sie die Kamera auf einen QR-Code.',
   'qr.cameraUnavailable': 'Kamera nicht verfügbar. Geben Sie den Code manuell ein.',
+  'onboarding.welcome.title': 'Willkommen bei SnapFind',
+  'onboarding.welcome.desc':
+    'Finden Sie Text in Ihren Fotos — Screenshots, Belege, Notizen — direkt auf diesem PC.',
+  'onboarding.privacy.title': 'Standardmäßig privat',
+  'onboarding.privacy.desc':
+    'Ihre Bibliothek, der extrahierte Text und der Suchindex bleiben in einer lokalen Datenbank auf diesem PC (unverschlüsselt gespeichert). Nichts wird hochgeladen, es sei denn, Sie aktivieren optionale Funktionen wie KI-Ranking oder Galerie-Teilen.',
+  'onboarding.folders.title': 'Fügen Sie Ihre Fotos hinzu',
+  'onboarding.folders.desc':
+    'Zeigen Sie mit SnapFind auf einen Ordner. Originale werden nie verschoben — nur vor Ort indiziert.',
+  'onboarding.folders.add': 'Ordner hinzufügen',
+  'onboarding.folders.added': '{count} Fotos indiziert',
+  'onboarding.folders.error': 'Dieser Ordner konnte nicht hinzugefügt werden. Bitte erneut versuchen.',
+  'onboarding.search.title': 'Probieren Sie Ihre erste Suche',
+  'onboarding.search.desc': 'Durchsuchen Sie den Text in Ihren Bildern. Versuchen Sie ein Beispiel:',
+  'onboarding.search.example': 'password',
+  'onboarding.done.title': 'Alles bereit',
+  'onboarding.done.desc':
+    'Alles läuft lokal. Sie können jederzeit weitere Ordner aus der Bibliothek oder den Einstellungen importieren.',
+  'onboarding.next': 'Weiter',
+  'onboarding.back': 'Zurück',
+  'onboarding.skip': 'Einrichtung überspringen',
+  'onboarding.finish': 'Fertigstellen',
+  'onboarding.replay': 'Einrichtung erneut abspielen',
 };

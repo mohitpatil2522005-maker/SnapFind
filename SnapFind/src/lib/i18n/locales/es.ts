@@ -751,4 +751,27 @@ export const es: TypedCatalog = {
   'qr.noFiles': 'Aún no se comparte ningún archivo.',
   'qr.scanHint': 'No se encontró código: apunta la cámara a un código QR.',
   'qr.cameraUnavailable': 'Cámara no disponible. Introduce el código manualmente.',
+  'onboarding.welcome.title': 'Bienvenido a SnapFind',
+  'onboarding.welcome.desc':
+    'Encuentra texto dentro de tus fotos —capturas, recibos, notas— directamente en este PC.',
+  'onboarding.privacy.title': 'Privado por defecto',
+  'onboarding.privacy.desc':
+    'Tu biblioteca, el texto extraído y el índice de búsqueda permanecen en una base de datos local en este PC (almacenada sin cifrar). No se sube nada salvo que actives funciones opcionales como la clasificación con IA o el uso compartido de galerías.',
+  'onboarding.folders.title': 'Añade tus fotos',
+  'onboarding.folders.desc':
+    'Apunta SnapFind a una carpeta. Los originales nunca se mueven: solo se indexan en su sitio.',
+  'onboarding.folders.add': 'Añadir una carpeta',
+  'onboarding.folders.added': '{count} fotos indexadas',
+  'onboarding.folders.error': 'No se pudo añadir esa carpeta. Inténtalo de nuevo.',
+  'onboarding.search.title': 'Prueba tu primera búsqueda',
+  'onboarding.search.desc': 'Busca el texto dentro de tus imágenes. Prueba un ejemplo:',
+  'onboarding.search.example': 'password',
+  'onboarding.done.title': 'Ya estás listo',
+  'onboarding.done.desc':
+    'Todo funciona localmente. Puedes importar más carpetas cuando quieras desde la biblioteca o Ajustes.',
+  'onboarding.next': 'Siguiente',
+  'onboarding.back': 'Atrás',
+  'onboarding.skip': 'Omitir configuración',
+  'onboarding.finish': 'Terminar',
+  'onboarding.replay': 'Repetir configuración',
 };

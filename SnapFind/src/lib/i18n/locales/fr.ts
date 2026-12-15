@@ -123,6 +123,16 @@ export const fr: TypedCatalog = {
   'visual.toggle.desc':
     'Trouve « schéma réseau » ou « graphique en barres » même quand l’image ne contient pas ces mots. Quand il est activé, les aperçus d’images sont envoyés à Jina pour créer l’index.',
   'visual.gpu.title': 'Utiliser la carte graphique',
+  'visual.localclip.title': 'Index visuel local (CLIP sur l’appareil)',
+  'visual.localclip.desc': '{indexed} photos sur {total} indexées sur cet appareil. Rien ne quitte le PC.',
+  'visual.localclip.needModel': 'Téléchargez le modèle CLIP ci-dessus, puis créez l’index local. Entièrement hors ligne — aucune clé Jina requise.',
+  'visual.localclip.build': 'Créer l’index local',
+  'visual.localclip.building': 'Indexation… {processed} terminées',
+  'visual.localclip.stop': 'Arrêter',
+  'visual.localclip.clear': 'Effacer l’index local',
+  'visual.localclip.searchPlaceholder': 'Recherchez vos photos par description…',
+  'visual.localclip.search': 'Rechercher localement',
+  'visual.localclip.noMatches': 'Pas encore de correspondances locales — créez d’abord l’index.',
   'visual.gpu.desc':
     'Indexation visuelle bien plus rapide via DirectX 12. Repli sur le processeur quand aucun GPU adapté n’est trouvé.',
 

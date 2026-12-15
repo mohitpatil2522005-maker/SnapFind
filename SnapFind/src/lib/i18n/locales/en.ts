@@ -122,6 +122,16 @@ export const en = {
   'visual.toggle.desc':
     'Finds “network diagram” or “bar chart” even when the image contains no such words. When this is on, image previews are uploaded to Jina to build the index.',
   'visual.gpu.title': 'Use the graphics card',
+  'visual.localclip.title': 'Local visual index (on-device CLIP)',
+  'visual.localclip.desc': '{indexed} of {total} photos indexed on this device. Nothing leaves the PC.',
+  'visual.localclip.needModel': 'Download the CLIP model above, then build the local index. Fully offline — no Jina key needed.',
+  'visual.localclip.build': 'Build local index',
+  'visual.localclip.building': 'Indexing… {processed} done',
+  'visual.localclip.stop': 'Stop',
+  'visual.localclip.clear': 'Clear local index',
+  'visual.localclip.searchPlaceholder': 'Search your photos by description…',
+  'visual.localclip.search': 'Search locally',
+  'visual.localclip.noMatches': 'No local matches yet — build the index first.',
   'visual.gpu.desc':
     'Much faster visual indexing through DirectX 12. Falls back to the processor when no suitable GPU is found.',
 

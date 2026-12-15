@@ -3,10 +3,20 @@
 //! look-alike photos into named SnapFind-only folders), the CLIP model row and
 //! the GPU toggle.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSelector } from '@legendapp/state/react';
 
 import { useI18n } from '@/lib/i18n';
+import { loadThumbnail } from '@/lib/thumbnail-cache';
+import {
+  buildLocalIndex,
+  clearLocalIndex,
+  localClip$,
+  refreshLocalClipStatus,
+  searchLocalByText,
+  stopLocalClipIndexing,
+} from '@/state/local-clip';
+import type { LocalClipMatch } from '@/tauri/commands';
 import { settings as settingsStore, updateSetting } from '@/state/settings';
 import {
   MODEL_REGISTRY,
@@ -29,6 +39,136 @@ import { ToggleSwitch } from '../controls/ToggleSwitch';
 import { ModelDownloadCard } from '../controls/ModelDownloadCard';
 
 const CLIP_MODEL_ID = MODEL_REGISTRY[0].id;
+
+function ClipThumb({ imageId }: { imageId: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void loadThumbnail(imageId).then((dataUrl) => {
+      if (alive) setUrl(dataUrl);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [imageId]);
+  return url ? (
+    <img src={url} alt="" className="h-16 w-16 rounded-lg object-cover" />
+  ) : (
+    <span className="block h-16 w-16 rounded-lg bg-sf-elevated" aria-hidden="true" />
+  );
+}
+
+/**
+ * On-device CLIP index (webview inference, Rust cosine ranking): the
+ * offline counterpart to the Jina visual channel above. The model file
+ * comes from the download card; embeddings stay in local_embeddings.
+ */
+function LocalClipRow() {
+  const { t } = useI18n();
+  const clip = useSelector(() => localClip$.get());
+  const [query, setQuery] = useState('');
+  const [matches, setMatches] = useState<LocalClipMatch[] | null>(null);
+  const [searchBusy, setSearchBusy] = useState(false);
+
+  useEffect(() => {
+    void refreshLocalClipStatus();
+  }, []);
+
+  const status = clip.status;
+  const indexing = clip.phase === 'indexing' || clip.phase === 'loading';
+  const description = status?.modelInstalled
+    ? t('visual.localclip.desc', {
+        indexed: status.indexed,
+        total: status.total,
+      })
+    : t('visual.localclip.needModel');
+
+  const runSearch = (): void => {
+    if (!query.trim()) return;
+    setSearchBusy(true);
+    void searchLocalByText(query.trim())
+      .then(setMatches)
+      .catch(() => setMatches([]))
+      .finally(() => setSearchBusy(false));
+  };
+
+  return (
+    <SettingRow
+      as="div"
+      icon={<EyeIcon />}
+      testId="visual-local-clip"
+      title={t('visual.localclip.title')}
+      description={description}
+      footer={
+        <span className="flex w-full flex-col gap-2">
+          {clip.error ? (
+            <span role="alert" className="text-xs text-sf-danger">
+              {clip.error}
+            </span>
+          ) : null}
+          {indexing ? (
+            <span role="status" className="text-xs text-sf-muted">
+              {t('visual.localclip.building', { processed: clip.processed })}
+            </span>
+          ) : null}
+          <span className="flex flex-wrap items-center gap-2">
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') runSearch();
+              }}
+              placeholder={t('visual.localclip.searchPlaceholder')}
+              aria-label={t('visual.localclip.searchPlaceholder')}
+              disabled={!status?.modelInstalled || indexing}
+              className="min-h-11 min-w-0 flex-1 rounded-lg border border-sf-line bg-sf-field px-3 py-2 text-sm text-sf-text placeholder:text-sf-disabled-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sf-accent"
+            />
+            <SettingsButton
+              variant="accent"
+              disabled={!status?.modelInstalled || indexing || searchBusy || !query.trim()}
+              onClick={runSearch}
+            >
+              {t('visual.localclip.search')}
+            </SettingsButton>
+          </span>
+          {matches ? (
+            matches.length > 0 ? (
+              <span className="flex flex-wrap gap-2" data-testid="local-clip-results">
+                {matches.map((match) => (
+                  <ClipThumb key={match.imageId} imageId={match.imageId} />
+                ))}
+              </span>
+            ) : (
+              <span className="text-xs text-sf-muted">{t('visual.localclip.noMatches')}</span>
+            )
+          ) : null}
+        </span>
+      }
+    >
+      {indexing ? (
+        <SettingsButton variant="danger" onClick={() => stopLocalClipIndexing()}>
+          {t('visual.localclip.stop')}
+        </SettingsButton>
+      ) : (
+        <span className="flex items-center gap-2">
+          <SettingsButton
+            variant="accent"
+            data-testid="local-clip-build"
+            disabled={!status?.modelInstalled}
+            onClick={() => void buildLocalIndex()}
+          >
+            {t('visual.localclip.build')}
+          </SettingsButton>
+          {(status?.indexed ?? 0) > 0 ? (
+            <SettingsButton variant="ghost" onClick={() => void clearLocalIndex()}>
+              {t('visual.localclip.clear')}
+            </SettingsButton>
+          ) : null}
+        </span>
+      )}
+    </SettingRow>
+  );
+}
 const DEFAULT_THRESHOLD = 0.8;
 
 function parseThreshold(value: string | undefined): number {
@@ -169,6 +309,8 @@ export function VisualSearchWindow({ focusId, embedded, embeddedOnBack }: Sectio
           onDownload={() => void startModelDownload(CLIP_MODEL_ID)}
           onCancel={() => cancelModelDownload(CLIP_MODEL_ID)}
         />
+
+        <LocalClipRow />
 
         <SettingRow
           as="div"

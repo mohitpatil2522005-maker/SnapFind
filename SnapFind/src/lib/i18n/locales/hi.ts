@@ -112,6 +112,16 @@ export const hi: TypedCatalog = {
   'visual.toggle.desc':
     '"नेटवर्क आरेख" या "बार चार्ट" ढूँढता है, भले ही छवि में ऐसे शब्द न हों। यह चालू होने पर इंडेक्स बनाने के लिए छवि प्रीव्यू Jina को भेजे जाते हैं।',
   'visual.gpu.title': 'ग्राफ़िक्स कार्ड का उपयोग करें',
+  'visual.localclip.title': 'लोकल विज़ुअल इंडेक्स (ऑन-डिवाइस CLIP)',
+  'visual.localclip.desc': 'इस डिवाइस पर {total} में से {indexed} फ़ोटो इंडेक्स हैं। कुछ भी PC से बाहर नहीं जाता।',
+  'visual.localclip.needModel': 'ऊपर CLIP मॉडल डाउनलोड करें, फिर लोकल इंडेक्स बनाएँ। पूरी तरह ऑफ़लाइन — Jina key की ज़रूरत नहीं।',
+  'visual.localclip.build': 'लोकल इंडेक्स बनाएँ',
+  'visual.localclip.building': 'इंडेक्स हो रहा है… {processed} पूर्ण',
+  'visual.localclip.stop': 'रोकें',
+  'visual.localclip.clear': 'लोकल इंडेक्स साफ़ करें',
+  'visual.localclip.searchPlaceholder': 'विवरण द्वारा अपनी फ़ोटो खोजें…',
+  'visual.localclip.search': 'लोकल खोजें',
+  'visual.localclip.noMatches': 'अभी कोई लोकल मेल नहीं — पहले इंडेक्स बनाएँ।',
   'visual.gpu.desc': 'DirectX 12 से कहीं तेज़ विज़ुअल इंडेक्सिंग। उपयुक्त GPU न मिलने पर प्रोसेसर पर चलता है।',
 
   'meaning.toggle.title': 'छवियों के टेक्स्ट को अर्थ से खोजें',

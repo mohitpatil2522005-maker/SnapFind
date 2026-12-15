@@ -4,6 +4,7 @@
 pub mod android_library;
 pub mod backup;
 pub mod collections;
+pub mod local_clip;
 pub mod app;
 pub mod auth;
 pub mod capture;

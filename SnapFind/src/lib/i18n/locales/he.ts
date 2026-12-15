@@ -123,6 +123,16 @@ export const he: TypedCatalog = {
   'visual.toggle.desc':
     'מוצא "תרשים רשת" או "תרשים עמודות" גם כשהתמונה לא מכילה מילים כאלה. כשהוא פעיל, תצוגות מקדימות מועלות ל-Jina כדי לבנות את האינדקס.',
   'visual.gpu.title': 'השתמש בכרטיס המסך',
+  'visual.localclip.title': 'אינדקס חזותי מקומי (CLIP במכשיר)',
+  'visual.localclip.desc': '{indexed} מתוך {total} תמונות מאופרנות במכשיר זה. דבר לא עוזב את המחשב.',
+  'visual.localclip.needModel': 'הורידו את מודל CLIP למעלה, ואז בנו את האינדקס המקומי. אופליין מלא — לא נדרש מפתח Jina.',
+  'visual.localclip.build': 'בנה אינדקס מקומי',
+  'visual.localclip.building': 'ממפתח… {processed} הסתיימו',
+  'visual.localclip.stop': 'עצור',
+  'visual.localclip.clear': 'נקה אינדקס מקומי',
+  'visual.localclip.searchPlaceholder': 'חפשו את התמונות שלכם לפי תיאור…',
+  'visual.localclip.search': 'חיפוש מקומי',
+  'visual.localclip.noMatches': 'אין עדיין התאמות מקומיות — בנו תחילה את האינדקס.',
   'visual.gpu.desc':
     'מיפתוח חזותי מהיר בהרבה דרך DirectX 12. חוזר למעבד כשלא נמצא GPU מתאים.',
 

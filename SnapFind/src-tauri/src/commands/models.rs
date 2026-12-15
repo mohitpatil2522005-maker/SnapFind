@@ -24,6 +24,7 @@ use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
+use tauri::ipc::Response;
 use tauri::{AppHandle, Manager};
 
 use crate::error::AppError;
@@ -174,6 +175,70 @@ pub fn get_model_status(model_id: String, app: AppHandle) -> Result<ModelStatus,
         spec(&model_id).ok_or_else(|| AppError::NotFound(format!("unknown model {model_id}")))?;
     let root = models_root(&app)?;
     Ok(status_for(&root, spec))
+}
+
+/// Raw bytes of a downloaded registry model, for webview inference engines
+/// (CLIP in `src/lib/clip/`; faces use their own `read_face_model`).
+#[tauri::command]
+pub fn read_model_bytes(model_id: String, app: AppHandle) -> Result<Response, AppError> {
+    let spec =
+        spec(&model_id).ok_or_else(|| AppError::NotFound(format!("unknown model {model_id}")))?;
+    let path = model_file(&models_root(&app)?, spec);
+    let bytes = fs::read(&path).map_err(|_| {
+        AppError::NotFound(format!("model {model_id} is not downloaded yet"))
+    })?;
+    Ok(Response::new(bytes))
+}
+
+/// Fixed tokenizer.json source for the CLIP model (same verified repo as
+/// the registry entry). Fetched once, then cached beside the model file.
+const CLIP_TOKENIZER_URL: &str =
+    "https://huggingface.co/Xenova/clip-vit-base-patch16/resolve/main/tokenizer.json";
+const MAX_TOKENIZER_BYTES: usize = 5 * 1024 * 1024;
+
+/// CLIP tokenizer.json text, from the on-disk cache when present.
+/// The download runs on the blocking pool; only the pinned URL above is
+/// ever fetched.
+#[tauri::command]
+pub async fn fetch_clip_tokenizer(app: AppHandle) -> Result<String, AppError> {
+    let root = models_root(&app)?;
+    let cache_path = model_dir(&root, "clip-vit-base-patch16").join("tokenizer.json");
+    if let Ok(text) = fs::read_to_string(&cache_path) {
+        if !text.is_empty() {
+            return Ok(text);
+        }
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let client = reqwest::blocking::Client::builder()
+            .timeout(std::time::Duration::from_secs(60))
+            .build()
+            .map_err(|err| AppError::Io(format!("could not build tokenizer client: {err}")))?;
+        let response = client
+            .get(CLIP_TOKENIZER_URL)
+            .send()
+            .map_err(|err| AppError::Io(format!("tokenizer download failed: {err}")))?;
+        if !response.status().is_success() {
+            return Err(AppError::Io(format!(
+                "tokenizer download failed: HTTP {}",
+                response.status()
+            )));
+        }
+        let text = response
+            .text()
+            .map_err(|err| AppError::Io(format!("tokenizer download failed: {err}")))?;
+        if text.len() > MAX_TOKENIZER_BYTES {
+            return Err(AppError::InvalidInput(
+                "tokenizer.json exceeds the 5 MB limit".into(),
+            ));
+        }
+        if let Some(parent) = cache_path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = fs::write(&cache_path, &text); // cache is best-effort
+        Ok(text)
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("tokenizer task failed: {err}")))?
 }
 
 /// Append `bytes` to the model file at `offset`, creating the folder if

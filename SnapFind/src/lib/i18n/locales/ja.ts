@@ -122,6 +122,16 @@ export const ja: TypedCatalog = {
   'visual.toggle.desc':
     '画像にその言葉が含まれていなくても「ネットワーク図」や「棒グラフ」を見つけます。有効にすると、インデックス作成のために画像プレビューが Jina にアップロードされます。',
   'visual.gpu.title': 'グラフィックスカードを使う',
+  'visual.localclip.title': 'ローカルビジュアルインデックス（オンデバイス CLIP）',
+  'visual.localclip.desc': 'このデバイス上に {total} 枚中 {indexed} 枚をインデックス化済み。PC の外に何も出ません。',
+  'visual.localclip.needModel': '上の CLIP モデルをダウンロードしてから、ローカルインデックスを作成してください。完全オフラインで、Jina キーは不要です。',
+  'visual.localclip.build': 'ローカルインデックスを作成',
+  'visual.localclip.building': 'インデックス中… {processed} 件完了',
+  'visual.localclip.stop': '停止',
+  'visual.localclip.clear': 'ローカルインデックスをクリア',
+  'visual.localclip.searchPlaceholder': '説明で写真を検索…',
+  'visual.localclip.search': 'ローカル検索',
+  'visual.localclip.noMatches': 'ローカルマッチはまだありません — まずインデックスを作成してください。',
   'visual.gpu.desc':
     'DirectX 12 による高速なビジュアルインデックス作成。適切な GPU が見つからない場合はプロセッサにフォールバックします。',
 

@@ -122,6 +122,16 @@ export const zh: TypedCatalog = {
   'visual.toggle.desc':
     '即使图片中没有这些词，也能找到“网络图”或“柱状图”。启用后，图片预览会上传到 Jina 以构建索引。',
   'visual.gpu.title': '使用显卡',
+  'visual.localclip.title': '本地视觉索引（设备端 CLIP）',
+  'visual.localclip.desc': '本机已索引 {total} 张中的 {indexed} 张。任何内容都不会离开电脑。',
+  'visual.localclip.needModel': '请先下载上方的 CLIP 模型，然后构建本地索引。完全离线——无需 Jina 密钥。',
+  'visual.localclip.build': '构建本地索引',
+  'visual.localclip.building': '正在索引…已完成 {processed} 张',
+  'visual.localclip.stop': '停止',
+  'visual.localclip.clear': '清除本地索引',
+  'visual.localclip.searchPlaceholder': '按描述搜索您的照片…',
+  'visual.localclip.search': '本地搜索',
+  'visual.localclip.noMatches': '尚无本地匹配——请先构建索引。',
   'visual.gpu.desc':
     '通过 DirectX 12 实现更快的视觉索引。找不到合适的 GPU 时回退到处理器。',
 

@@ -454,6 +454,56 @@ export function getSmartCollectionImages(id: string): Promise<string[]> {
   return invoke<string[]>('get_smart_collection_images', { id });
 }
 
+// ---------------------------------------------------------------------------
+// Local CLIP (on-device embeddings, src/lib/clip/)
+// ---------------------------------------------------------------------------
+
+export function readModelBytes(modelId: string): Promise<ArrayBuffer> {
+  return invoke<ArrayBuffer>('read_model_bytes', { modelId });
+}
+
+export function fetchClipTokenizer(): Promise<string> {
+  return invoke<string>('fetch_clip_tokenizer');
+}
+
+export interface LocalClipStatus {
+  modelInstalled: boolean;
+  indexed: number;
+  total: number;
+}
+
+export interface LocalClipMatch {
+  imageId: string;
+  score: number;
+}
+
+export function localClipStatus(): Promise<LocalClipStatus> {
+  return invoke<LocalClipStatus>('local_clip_status');
+}
+
+export function saveLocalEmbedding(
+  imageId: string,
+  embedding: Uint8Array,
+  contentSha256: string,
+): Promise<void> {
+  return invoke('save_local_embedding', { imageId, embedding, contentSha256 });
+}
+
+export function searchLocalClip(
+  queryEmbedding: Uint8Array,
+  limit = 24,
+): Promise<LocalClipMatch[]> {
+  return invoke<LocalClipMatch[]>('search_local_clip', { queryEmbedding, limit });
+}
+
+export function clearLocalClipIndex(): Promise<number> {
+  return invoke<number>('clear_local_clip_index');
+}
+
+export function listUnindexedForClip(): Promise<string[]> {
+  return invoke<string[]>('list_unindexed_for_clip');
+}
+
 export function getOcrLanguageSuggestions(uiLocale: string): Promise<string[]> {
   return invoke<string[]>('get_ocr_language_suggestions', { uiLocale });
 }

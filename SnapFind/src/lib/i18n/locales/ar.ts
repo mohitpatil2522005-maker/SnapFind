@@ -133,6 +133,16 @@ export const ar: TypedCatalog = {
   'visual.toggle.desc':
     'يجد "مخططًا شبكيًا" أو "مخططًا أعمدة" حتى عندما لا تحتوي الصورة على هذه الكلمات. عند تفعيله، يتم رفع معاينات الصور إلى Jina لبناء الفهرس.',
   'visual.gpu.title': 'استخدام بطاقة الرسومات',
+  'visual.localclip.title': 'فهرس بصري محلي (CLIP على الجهاز)',
+  'visual.localclip.desc': 'تمت فهرسة {indexed} من {total} صورة على هذا الجهاز. لا يغادر شيء الجهاز.',
+  'visual.localclip.needModel': 'نزّل نموذج CLIP أعلاه، ثم ابنِ الفهرس المحلي. يعمل دون اتصال بالكامل — لا حاجة لمفتاح Jina.',
+  'visual.localclip.build': 'ابنِ الفهرس المحلي',
+  'visual.localclip.building': 'جارٍ الفهرسة… اكتمل {processed}',
+  'visual.localclip.stop': 'إيقاف',
+  'visual.localclip.clear': 'مسح الفهرس المحلي',
+  'visual.localclip.searchPlaceholder': 'ابحث في صورك بالوصف…',
+  'visual.localclip.search': 'بحث محلي',
+  'visual.localclip.noMatches': 'لا مطابقات محلية بعد — ابنِ الفهرس أولاً.',
   'visual.gpu.desc':
     'فهرسة بصرية أسرع بكثير عبر DirectX 12. يتم الرجوع إلى المعالج عند عدم العثور على معالج رسومات مناسب.',
 

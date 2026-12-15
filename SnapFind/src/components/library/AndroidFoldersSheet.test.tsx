@@ -15,7 +15,16 @@ vi.mock('@/tauri/commands', () => ({
   rescanAndroidFolder: (...a: unknown[]) => rescanAndroidFolder(...a),
 }));
 
+import { I18nProvider } from '@/lib/i18n';
 import { AndroidFoldersSheet } from './AndroidFoldersSheet';
+
+function renderSheet(onClose: () => void, onChanged?: () => void) {
+  return render(
+    <I18nProvider locale="en">
+      <AndroidFoldersSheet onClose={onClose} onChanged={onChanged} />
+    </I18nProvider>,
+  );
+}
 
 function setAndroid(android: boolean): void {
   Object.defineProperty(navigator, 'userAgent', {
@@ -43,19 +52,19 @@ beforeEach(() => {
 describe('AndroidFoldersSheet', () => {
   it('is hidden outside Android', () => {
     setAndroid(false);
-    render(<AndroidFoldersSheet onClose={vi.fn()} />);
+    renderSheet(vi.fn());
     expect(screen.queryByTestId('android-folders-sheet')).toBeNull();
   });
 
   it('lists folders with counts', async () => {
-    render(<AndroidFoldersSheet onClose={vi.fn()} />);
+    renderSheet(vi.fn());
     expect(await screen.findByText('Camera')).toBeTruthy();
     expect(screen.getByText('12 photos')).toBeTruthy();
   });
 
   it('rescans using the stored staging folder, not the display name', async () => {
     const onChanged = vi.fn();
-    render(<AndroidFoldersSheet onClose={vi.fn()} onChanged={onChanged} />);
+    renderSheet(vi.fn(), onChanged);
     fireEvent.click(await screen.findByRole('button', { name: 'Rescan' }));
     await waitFor(() => {
       expect(rescanAndroidFolder).toHaveBeenCalledWith('content://tree/camera', 'Camera');
@@ -65,7 +74,7 @@ describe('AndroidFoldersSheet', () => {
 
   it('removes a folder, forgets it and refreshes', async () => {
     const onChanged = vi.fn();
-    render(<AndroidFoldersSheet onClose={vi.fn()} onChanged={onChanged} />);
+    renderSheet(vi.fn(), onChanged);
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     await waitFor(() => {
       expect(removeLibraryFolder).toHaveBeenCalledWith('Camera', 'content://tree/camera');

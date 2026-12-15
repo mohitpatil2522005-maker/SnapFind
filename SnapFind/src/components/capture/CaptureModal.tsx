@@ -3,11 +3,13 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useState } from 'react';
 import { useSelector } from '@legendapp/state/react';
+import { useI18n } from '@/lib/i18n';
 import { capture$, discardSmart, saveSmart } from '@/state/capture';
 import { SuggestionCard } from '@/components/capture/SuggestionCard';
 import { Button } from '@/components/ui/button';
 
 export function CaptureModal() {
+  const { t } = useI18n();
   const smart = useSelector(() => capture$.smart.get());
   const [customName, setCustomName] = useState('');
 
@@ -30,15 +32,15 @@ export function CaptureModal() {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-30 bg-slate-950/60" />
         <Dialog.Content
-          aria-label="Name your screenshot"
+          aria-label={t('capture.nameTitle')}
           className="fixed left-1/2 top-1/2 z-40 flex max-h-[90vh] w-full max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900"
         >
           <header className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
             <Dialog.Title className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Name your screenshot
+              {t('capture.nameTitle')}
             </Dialog.Title>
             <Dialog.Close
-              aria-label="Close"
+              aria-label={t('common.close')}
               className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
             >
               ✕
@@ -50,19 +52,19 @@ export function CaptureModal() {
               {smart.previewDataUrl ? (
                 <img
                   src={smart.previewDataUrl}
-                  alt="Captured screenshot preview"
+                  alt={t('capture.previewAlt')}
                   className="max-h-64 max-w-full object-contain"
                 />
               ) : (
                 <div className="flex h-32 items-center justify-center text-slate-400">
-                  Preview unavailable
+                  {t('capture.previewUnavailable')}
                 </div>
               )}
             </div>
 
             <div className="mb-4">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Suggested names
+                {t('capture.suggestedNames')}
               </h3>
               <div className="mt-2 flex flex-col gap-2">
                 {smart.suggestions.slice(0, 3).map((suggestion, index) => (
@@ -76,11 +78,11 @@ export function CaptureModal() {
               </div>
               {smart.analysisStatus === 'pending' ? (
                 <p role="status" className="mt-2 text-xs text-indigo-500 dark:text-indigo-400">
-                  Analyzing screenshot text — suggestions will update in place…
+                  {t('capture.analysingInPlace')}
                 </p>
               ) : smart.analysisStatus === 'failed' ? (
                 <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
-                  Text analysis unavailable — showing date-based names.
+                  {t('capture.analysisUnavailable')}
                 </p>
               ) : null}
             </div>
@@ -94,35 +96,36 @@ export function CaptureModal() {
               className="mb-6 flex flex-col gap-2"
             >
               <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Custom name
+                {t('capture.customName')}
               </label>
               <div className="flex gap-2">
                 <input
                   autoFocus
                   className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-indigo-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500"
-                  placeholder="e.g. receipt-starbucks-2026-11-20"
+                  placeholder={t('capture.customPlaceholder')}
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value)}
                 />
                 <Button type="submit" variant="secondary" size="sm">
-                  Use this name
+                  {t('capture.useThisName')}
                 </Button>
               </div>
             </form>
 
             {smart.ocrText ? (
               <p className="mb-4 text-xs italic text-slate-400 dark:text-slate-500">
-                Detected text: “{smart.ocrText.slice(0, 80)}
-                {smart.ocrText.length > 80 ? '…' : ''}”
+                {t('capture.detectedText', {
+                  text: `${smart.ocrText.slice(0, 80)}${smart.ocrText.length > 80 ? '…' : ''}`,
+                })}
               </p>
             ) : null}
 
             <div className="mt-auto flex items-center justify-between gap-2">
               <Button variant="secondary" size="sm" onClick={discard}>
-                Discard capture
+                {t('capture.discard')}
               </Button>
               <span className="text-xs text-slate-400 dark:text-slate-500">
-                File is not saved until you choose a name
+                {t('capture.notSavedYet')}
               </span>
             </div>
           </div>

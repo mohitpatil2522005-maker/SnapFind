@@ -4,11 +4,13 @@
 //! finishes (same request id, stronger suggestions).
 
 import { useSelector } from '@legendapp/state/react';
+import { useI18n } from '@/lib/i18n';
 import { apply, capture$, clearError, dismiss } from '@/state/capture';
 import { SuggestionCard } from '@/components/capture/SuggestionCard';
 import { Button } from '@/components/ui/button';
 
 export function SuggestionToast() {
+  const { t } = useI18n();
   const pending = useSelector(() => capture$.pending.get());
   const error = useSelector(() => capture$.error.get());
 
@@ -32,7 +34,7 @@ export function SuggestionToast() {
             variant="ghost"
             size="sm"
             onClick={() => clearError()}
-            aria-label="Dismiss capture error"
+            aria-label={t('capture.dismissError')}
           >
             ✕
           </Button>
@@ -47,7 +49,7 @@ export function SuggestionToast() {
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Screenshot detected
+                {t('capture.screenshotDetected')}
               </h3>
               <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                 {request.imagePath ?? request.source}
@@ -57,7 +59,7 @@ export function SuggestionToast() {
               variant="ghost"
               size="sm"
               onClick={() => void dismiss(request.id)}
-              aria-label="Dismiss suggestions"
+              aria-label={t('capture.dismissSuggestions')}
             >
               ✕
             </Button>
@@ -74,7 +76,7 @@ export function SuggestionToast() {
           </div>
           {request.analysisStatus === 'pending' ? (
             <p role="status" className="mt-2 text-xs text-indigo-500 dark:text-indigo-400">
-              Analyzing screenshot text — suggestions will update…
+              {t('capture.analysing')}
             </p>
           ) : null}
         </section>

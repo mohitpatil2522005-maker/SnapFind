@@ -18,6 +18,7 @@ import type { ImageRecord, OcrRecord, VisualGroup } from '@/lib/db/types';
 import { formatBytes, formatConfidence, formatDate } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 import { normalizeRect, selectionText } from '@/lib/utils/selection';
+import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { ImageIcon } from '@/components/ui/icons';
 import { FaceChips } from '@/components/faces/FaceChips';
@@ -49,6 +50,7 @@ export function ImageDetail({
   faceSearchEnabled = false,
   onSearchFace,
 }: ImageDetailProps) {
+  const { t } = useI18n();
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [ocr, setOcr] = useState<OcrRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -241,7 +243,7 @@ export function ImageDetail({
         <Dialog.Overlay className="fixed inset-0 z-30 bg-black/60" />
         <Dialog.Content
           data-testid="image-detail"
-          aria-label="Image detail"
+          aria-label={t('detail.ariaLabel')}
           className="fixed left-1/2 top-1/2 z-40 flex max-h-[88vh] w-[calc(100%-2rem)] max-w-5xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-sf-line bg-sf-card text-sf-text shadow-2xl"
         >
           <header className="flex items-center justify-between border-b border-sf-line px-5 py-3">
@@ -249,7 +251,7 @@ export function ImageDetail({
               {image?.filePath}
             </Dialog.Title>
             <Dialog.Close
-              aria-label="Close detail"
+              aria-label={t('detail.close')}
               className="flex size-11 items-center justify-center rounded-lg text-sf-muted hover:bg-sf-card-hover hover:text-sf-text"
             >
               ✕
@@ -272,13 +274,13 @@ export function ImageDetail({
                 {dataUrl ? (
                   <img
                     src={dataUrl}
-                    alt={`Full-size view of ${image?.filePath}`}
+                    alt={t('detail.fullViewAlt', { path: image?.filePath ?? '' })}
                     className="pointer-events-none max-h-[60vh] w-auto max-w-full select-none object-contain"
                     draggable={false}
                   />
                 ) : (
                   <p role="status" className="text-sm text-sf-muted">
-                    {error ?? 'Loading image…'}
+                    {error ?? t('detail.loading')}
                   </p>
                 )}
                 {drag ? (
@@ -303,7 +305,7 @@ export function ImageDetail({
             <aside className="flex min-h-0 flex-col gap-3 overflow-auto border-t border-sf-line p-4 md:border-l md:border-t-0">
               <section>
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-sf-muted">
-                  OCR text
+                  {t('detail.ocrText')}
                 </h3>
                 {ocr?.error ? (
                   <p className="mt-1 text-sm text-rose-600 dark:text-rose-400">{ocr.error}</p>
@@ -312,41 +314,39 @@ export function ImageDetail({
                     data-testid="ocr-text"
                     className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-sf-field p-2 text-sm text-sf-text"
                   >
-                    {ocr.fullText || '(no text found)'}
+                    {ocr.fullText || t('detail.noTextFound')}
                   </p>
                 ) : (
-                  <p className="mt-1 text-sm text-sf-muted">Not processed yet.</p>
+                  <p className="mt-1 text-sm text-sf-muted">{t('detail.notProcessed')}</p>
                 )}
                 {ocr?.blocks.length ? (
-                  <p className="mt-1 text-xs text-sf-muted">
-                    Drag on the image to select and copy a text region.
-                  </p>
+                  <p className="mt-1 text-xs text-sf-muted">{t('detail.dragHint')}</p>
                 ) : null}
               </section>
 
               {image ? (
                 <section>
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-sf-muted">
-                    Details
+                    {t('detail.details')}
                   </h3>
                   <dl className="mt-1 space-y-1 text-sm text-sf-secondary">
                     <div className="flex justify-between gap-2">
-                      <dt>Date</dt>
+                      <dt>{t('detail.date')}</dt>
                       <dd>{formatDate(image.createdAt)}</dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt>Size</dt>
+                      <dt>{t('detail.size')}</dt>
                       <dd>
                         {image.width}×{image.height} · {formatBytes(image.fileSize)}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt>Folder</dt>
-                      <dd className="truncate">{image.folder ?? '(root)'}</dd>
+                      <dt>{t('detail.folder')}</dt>
+                      <dd className="truncate">{image.folder ?? t('detail.root')}</dd>
                     </div>
                     {ocr ? (
                       <div className="flex justify-between gap-2">
-                        <dt>OCR</dt>
+                        <dt>{t('detail.ocr')}</dt>
                         <dd>
                           {ocr.engine} · {formatConfidence(ocr.confidenceAvg)}
                         </dd>
@@ -368,16 +368,16 @@ export function ImageDetail({
               {image ? (
                 <section>
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-sf-muted">
-                    Photo groups
+                    {t('detail.photoGroups')}
                   </h3>
                   {groups.length === 0 ? (
                     <p className="mt-1 text-sm text-sf-muted">
-                      Create a group from the Photo groups button first.
+                      {t('detail.noGroups')}
                     </p>
                   ) : (
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       <label htmlFor="detail-group-select" className="sr-only">
-                        Choose a photo group
+                        {t('detail.chooseGroup')}
                       </label>
                       <select
                         id="detail-group-select"
@@ -389,7 +389,7 @@ export function ImageDetail({
                         }}
                         className="min-h-11 min-w-0 flex-1 rounded-lg border border-sf-line bg-sf-field px-2 py-1.5 text-sm text-sf-text"
                       >
-                        <option value="">Choose a group…</option>
+                        <option value="">{t('detail.chooseGroupPlaceholder')}</option>
                         {groups.map((group) => (
                           <option key={group.id} value={group.id}>
                             {group.name}
@@ -403,12 +403,12 @@ export function ImageDetail({
                           void addImageToGroup(targetGroup, image.id)
                             .then(() => {
                               const name = groups.find((group) => group.id === targetGroup)?.name;
-                              setGroupNotice(`Added to ${name ?? 'the group'}.`);
+                              setGroupNotice(t('detail.addedTo', { name: name ?? '?' }));
                             })
-                            .catch(() => setGroupNotice('Could not add the photo to that group.'));
+                            .catch(() => setGroupNotice(t('detail.addFailed')));
                         }}
                       >
-                        Add
+                        {t('detail.add')}
                       </Button>
                     </div>
                   )}
@@ -427,7 +427,7 @@ export function ImageDetail({
                   onClick={() => void copyRegion()}
                   disabled={!hasSelection}
                 >
-                  {copiedRegion ? 'Copied ✓' : 'Copy selection'}
+                  {copiedRegion ? t('result.copied') : t('detail.copySelection')}
                 </Button>
                 <Button
                   variant="secondary"
@@ -435,7 +435,7 @@ export function ImageDetail({
                   onClick={() => void copyText()}
                   disabled={!ocr?.fullText}
                 >
-                  {copied ? 'Copied ✓' : 'Copy text'}
+                  {copied ? t('result.copied') : t('result.copyText')}
                 </Button>
                 {image && onFindSimilar ? (
                   <Button
@@ -445,7 +445,7 @@ export function ImageDetail({
                     onClick={() => onFindSimilar(image)}
                   >
                     <ImageIcon className="size-4" />
-                    Find similar
+                    {t('image.findSimilar')}
                   </Button>
                 ) : null}
                 {image ? (
@@ -458,10 +458,10 @@ export function ImageDetail({
                           onDeleted(image.id);
                           onClose();
                         })
-                        .catch(() => setError('Could not delete the image.'));
+                        .catch(() => setError(t('detail.deleteFailed')));
                     }}
                   >
-                    Delete
+                    {t('detail.delete')}
                   </Button>
                 ) : null}
               </div>

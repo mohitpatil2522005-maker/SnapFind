@@ -40,6 +40,8 @@ const PLURAL_KEYS = [
   'qr.downloaded',
   'account.planTrial',
   'smart.matches',
+  'android.photosCount',
+  'share.photosReady',
 ] as const;
 
 const AR_CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'] as const;

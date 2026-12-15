@@ -1,3 +1,4 @@
+import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, it, vi, expect, beforeEach } from 'vitest';
 
@@ -13,7 +14,12 @@ vi.mock('@/lib/supabase', () => ({
   }),
 }));
 
+import { I18nProvider } from '@/lib/i18n';
 import { GalleryUpload } from './GalleryUpload';
+
+function renderUpload(ui: React.ReactNode) {
+  return render(<I18nProvider locale="en">{ui}</I18nProvider>);
+}
 
 describe('GalleryUpload', () => {
   beforeEach(() => {
@@ -26,7 +32,7 @@ describe('GalleryUpload', () => {
   // the same files again, indefinitely. Assert exactly one call after the
   // upload settles.
   it('uploads a pre-selected path list exactly once', async () => {
-    render(<GalleryUpload galleryId="g1" accessToken="tok" paths={['/a.jpg', '/b.jpg']} />);
+    renderUpload(<GalleryUpload galleryId="g1" accessToken="tok" paths={['/a.jpg', '/b.jpg']} />);
 
     await waitFor(() => expect(uploadGalleryPhotos).toHaveBeenCalledTimes(1));
     expect(uploadGalleryPhotos).toHaveBeenCalledWith('g1', 'tok', ['/a.jpg', '/b.jpg']);
@@ -37,7 +43,7 @@ describe('GalleryUpload', () => {
   });
 
   it('does not upload when no paths are pre-selected', async () => {
-    render(<GalleryUpload galleryId="g1" accessToken="tok" />);
+    renderUpload(<GalleryUpload galleryId="g1" accessToken="tok" />);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(uploadGalleryPhotos).not.toHaveBeenCalled();
     expect(screen.getByText('Upload photos')).toBeInTheDocument();

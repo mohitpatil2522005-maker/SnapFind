@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
+import { useI18n } from '@/lib/i18n';
 import { getSupabase } from '@/lib/supabase';
 import type { UploadReport } from '@/tauri/share';
 import { uploadGalleryPhotos } from '@/tauri/share';
@@ -15,6 +16,7 @@ export function GalleryUpload({
    *  a file picker opens so the user chooses files themselves. */
   paths?: string[];
 }) {
+  const { t } = useI18n();
   const [progress, setProgress] = useState(0);
   const [failures, setFailures] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -79,16 +81,15 @@ export function GalleryUpload({
           onClick={() => void pick()}
           disabled={busy}
         >
-          {busy ? 'Uploading…' : 'Upload photos'}
+          {busy ? t('share.uploading') : t('share.uploadPhotos')}
         </button>
       )}
       {preSelectedPaths && (
         <p className="text-sm">
-          {preSelectedPaths.length} photo{preSelectedPaths.length !== 1 ? 's' : ''}
-          ready to upload
+          {t('share.photosReady', { count: preSelectedPaths.length })}
         </p>
       )}
-      <p className="text-sm">Progress: {progress}%</p>
+      <p className="text-sm">{t('share.progress', { percent: progress })}</p>
       {failures.length > 0 && (
         <ul className="text-sm text-red-600">
           {failures.map((f, i) => (

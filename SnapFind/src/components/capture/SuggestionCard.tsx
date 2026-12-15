@@ -1,5 +1,6 @@
 //! `SuggestionCard` — one filename suggestion button (name + reason + confidence).
 
+import { useI18n } from '@/lib/i18n';
 import type { FilenameSuggestion } from '@/lib/db/types';
 
 function confidenceColor(score: number): string {
@@ -21,13 +22,17 @@ export function SuggestionCard({
   onSelect,
   disabled = false,
 }: SuggestionCardProps) {
+  const { t } = useI18n();
   const pct = Math.max(0, Math.min(1, suggestion.score)) * 100;
   return (
     <button
       type="button"
       onClick={() => onSelect(suggestion.name)}
       disabled={disabled}
-      aria-label={`Use filename ${suggestion.name}, ${Math.round(pct)} percent confidence`}
+      aria-label={t('capture.useFilename', {
+        name: suggestion.name,
+        pct: Math.round(pct),
+      })}
       className="group flex w-full flex-col gap-1 rounded-lg border border-slate-200 bg-slate-50 p-2 text-left transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
     >
       <div className="flex items-center justify-between gap-2">
@@ -44,7 +49,7 @@ export function SuggestionCard({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(pct)}
-        aria-label={`Suggestion ${index + 1} confidence`}
+        aria-label={t('capture.suggestionConfidence', { index: index + 1 })}
         className="h-1 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
       >
         <div

@@ -1,5 +1,6 @@
 //! OCR queue panel: progress + pause / resume / retry controls.
 
+import { useI18n } from '@/lib/i18n';
 import type { OcrFailure, OcrProgress, QueueStatus } from '@/lib/db/types';
 import { Button } from '@/components/ui/button';
 
@@ -25,6 +26,7 @@ export function OcrQueuePanel({
   failures = [],
   onCopyDiagnostics,
 }: OcrQueuePanelProps) {
+  const { t } = useI18n();
   if (
     !queue ||
     (queue.pending === 0 && queue.processing === 0 && queue.failed === 0 && queue.done === 0)
@@ -39,13 +41,13 @@ export function OcrQueuePanel({
 
   return (
     <section
-      aria-label="OCR indexing progress"
+      aria-label={t('ocr.progressLabel')}
       className="rounded-xl border border-sf-line bg-sf-card p-3"
     >
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm text-sf-text">
-            {active ? 'Reading text…' : queue.isPaused ? 'Indexing paused' : 'Indexing queue'}
+            {active ? t('ocr.reading') : queue.isPaused ? t('ocr.paused') : t('ocr.queueTitle')}
             {progress?.currentFile ? ` — ${progress.currentFile.split(/[\\/]/).pop()}` : ''}
           </p>
           <div
@@ -61,7 +63,12 @@ export function OcrQueuePanel({
             />
           </div>
           <p className="mt-1 text-xs text-sf-muted">
-            {processed} / {total} processed · {queue.failed} failed · {queue.pending} queued
+            {t('ocr.counts', {
+              processed,
+              total,
+              failed: queue.failed,
+              queued: queue.pending,
+            })}
           </p>
           {failures.length > 0 ? (
             <p
@@ -77,21 +84,21 @@ export function OcrQueuePanel({
         <div className="flex gap-2">
           {active ? (
             <Button variant="secondary" size="sm" onClick={onPause}>
-              Pause
+              {t('ocr.pause')}
             </Button>
           ) : (
             <Button variant="secondary" size="sm" onClick={queue.pending > 0 ? onResume : onStart}>
-              {queue.isPaused ? 'Resume' : 'Start'}
+              {queue.isPaused ? t('ocr.resume') : t('ocr.start')}
             </Button>
           )}
           {queue.failed > 0 ? (
             <Button variant="ghost" size="sm" onClick={onRetryFailed}>
-              Retry failed
+              {t('ocr.retryFailed')}
             </Button>
           ) : null}
           {queue.failed > 0 && onCopyDiagnostics ? (
             <Button variant="ghost" size="sm" onClick={onCopyDiagnostics}>
-              Copy diagnostics
+              {t('ocr.copyDiagnostics')}
             </Button>
           ) : null}
         </div>

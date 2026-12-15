@@ -263,6 +263,84 @@ pub async fn delete_local_account(app: tauri::AppHandle) -> Result<(), String> {
     .map_err(|err| err.to_string())?
 }
 
+/// OS-keychain session storage for the Supabase client (desktop).
+///
+/// The webview storage adapter in `src/lib/supabase.ts` prefers these
+/// commands and falls back to localStorage when they are unavailable
+/// (mobile, browser preview, or a headless Linux box with no secret
+/// service). Values are session tokens — they must never be logged.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn keychain_entry(key: &str) -> Result<keyring::Entry, String> {
+    if key.is_empty() || key.len() > 256 {
+        return Err("invalid_storage_key".to_string());
+    }
+    keyring::Entry::new("com.mohit.snapfind.auth", key).map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+pub async fn auth_token_get(key: String) -> Result<Option<String>, String> {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        tauri::async_runtime::spawn_blocking(move || match keychain_entry(&key) {
+            Ok(entry) => match entry.get_password() {
+                Ok(value) => Ok(Some(value)),
+                Err(keyring::Error::NoEntry) => Ok(None),
+                Err(err) => Err(err.to_string()),
+            },
+            Err(err) => Err(err),
+        })
+        .await
+        .map_err(|err| err.to_string())?
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = key;
+        Ok(None)
+    }
+}
+
+#[tauri::command]
+pub async fn auth_token_set(key: String, value: String) -> Result<(), String> {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        if value.len() > 64 * 1024 {
+            return Err("value_too_large".to_string());
+        }
+        tauri::async_runtime::spawn_blocking(move || {
+            keychain_entry(&key)?.set_password(&value).map_err(|err| err.to_string())
+        })
+        .await
+        .map_err(|err| err.to_string())?
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = (key, value);
+        Err("keychain_unavailable".to_string())
+    }
+}
+
+#[tauri::command]
+pub async fn auth_token_delete(key: String) -> Result<(), String> {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        tauri::async_runtime::spawn_blocking(move || match keychain_entry(&key) {
+            Ok(entry) => match entry.delete_credential() {
+                Ok(()) => Ok(()),
+                Err(keyring::Error::NoEntry) => Ok(()),
+                Err(err) => Err(err.to_string()),
+            },
+            Err(err) => Err(err),
+        })
+        .await
+        .map_err(|err| err.to_string())?
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = key;
+        Ok(())
+    }
+}
+
 /// Clear the local account session (sign out).
 #[tauri::command]
 pub async fn local_logout(app: tauri::AppHandle) -> Result<(), String> {

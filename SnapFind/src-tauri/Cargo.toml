@@ -83,6 +83,9 @@ screenshots = "0.8"
 # Login autostart ("start with Windows" toggle) is desktop-only.
 [target.'cfg(all(not(target_os = "android"), not(target_os = "ios")))'.dependencies]
 tauri-plugin-autostart = "2"
+# OS keychain for the Supabase session token (desktop Credential Manager /
+# Keychain / Secret Service). Mobile keeps webview storage.
+keyring = "3"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

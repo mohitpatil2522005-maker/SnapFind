@@ -75,6 +75,89 @@ export function getSupabaseConfig(): Promise<SupabaseConfig> {
   return invoke<SupabaseConfig>('get_supabase_config');
 }
 
+function hasTauriRuntime(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
+async function keychainGet(key: string): Promise<string | null> {
+  try {
+    return await invoke<string | null>('auth_token_get', { key });
+  } catch {
+    return null;
+  }
+}
+
+async function keychainSet(key: string, value: string): Promise<boolean> {
+  try {
+    await invoke('auth_token_set', { key, value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function keychainDelete(key: string): Promise<void> {
+  try {
+    await invoke('auth_token_delete', { key });
+  } catch {
+    // Mobile/browser: nothing stored in a keychain to delete.
+  }
+}
+
+/**
+ * Supabase auth storage backed by the OS keychain (desktop), migrating
+ * any legacy localStorage session on first read. Falls back to
+ * localStorage whenever the keychain is unavailable, so sign-in never
+ * depends on a secret service being present.
+ */
+export const authStorage = {
+  async getItem(key: string): Promise<string | null> {
+    const fromKeychain = await keychainGet(key);
+    if (fromKeychain !== null) return fromKeychain;
+    try {
+      const legacy = window.localStorage.getItem(key);
+      if (legacy !== null) {
+        void keychainSet(key, legacy).then((stored) => {
+          if (stored) {
+            try {
+              window.localStorage.removeItem(key);
+            } catch {
+              // Private-mode storage: keep the legacy copy.
+            }
+          }
+        });
+        return legacy;
+      }
+    } catch {
+      // localStorage unavailable (private mode): treat as no session.
+    }
+    return null;
+  },
+  async setItem(key: string, value: string): Promise<void> {
+    if (await keychainSet(key, value)) {
+      try {
+        window.localStorage.removeItem(key);
+      } catch {
+        // Non-fatal: keychain value wins on read.
+      }
+      return;
+    }
+    try {
+      window.localStorage.setItem(key, value);
+    } catch {
+      // Storage full/unavailable: session simply won't persist.
+    }
+  },
+  async removeItem(key: string): Promise<void> {
+    await keychainDelete(key);
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // Nothing else to clean up.
+    }
+  },
+};
+
 /** Create a Supabase client; throws `AuthNotConfiguredError` when the
  *  build lacks cloud sign-in credentials. */
 export function getSupabase(): Promise<SupabaseClient> {
@@ -89,6 +172,9 @@ export function getSupabase(): Promise<SupabaseClient> {
           autoRefreshToken: true,
           detectSessionInUrl: true,
           flowType: 'pkce',
+          // OS keychain on desktop (with localStorage migration/fallback);
+          // default webview storage elsewhere.
+          ...(hasTauriRuntime() ? { storage: authStorage } : {}),
         },
       });
     });

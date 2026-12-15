@@ -327,8 +327,7 @@ pub fn search_with(
 
     // Semantic channels run for the modes that allow them, and whenever the
     // query text itself asks for visual ranking (`~` / `like:<id>`).
-    let wants_semantic =
-        mode.uses_semantic() || parsed.visual_only || like_image_id.is_some();
+    let wants_semantic = mode.uses_semantic() || parsed.visual_only || like_image_id.is_some();
     let (text_ranks, visual_ranks, semantic_used, visual_used) = if wants_semantic {
         semantic_channels(
             conn,
@@ -862,8 +861,7 @@ fn semantic_channels(
     }
     // Visual-only mode must find photos that have never had OCR text, so the
     // allowed universe comes from `images` instead of the OCR join.
-    let text_on =
-        ctx.config.text_channel_on() && !visual_only && like_image_id.is_none();
+    let text_on = ctx.config.text_channel_on() && !visual_only && like_image_id.is_none();
     let visual_on = ctx.config.visual_channel_on();
     if !text_on && !visual_on {
         return (Vec::new(), Vec::new(), false, false);
@@ -1949,19 +1947,11 @@ mod tests {
         assert!(page.semantic, "the visual channel ran");
     }
 
-    fn visual_ctx<'a>(
-        cache: &'a EmbeddingCache,
-        config: &'a JinaConfig,
-    ) -> SemanticContext<'a> {
+    fn visual_ctx<'a>(cache: &'a EmbeddingCache, config: &'a JinaConfig) -> SemanticContext<'a> {
         SemanticContext { config, cache }
     }
 
-    fn seed_image_vector(
-        conn: &Connection,
-        config: &JinaConfig,
-        image_id: &str,
-        axis: usize,
-    ) {
+    fn seed_image_vector(conn: &Connection, config: &JinaConfig, image_id: &str, axis: usize) {
         let mut vector = vec![0.0f32; IMAGE_DIMENSIONS];
         vector[axis] = 1.0;
         upsert_embedding(
@@ -2013,10 +2003,7 @@ mod tests {
         seed_image_vector(&conn, &config, "img3", 0);
         let mut query_vector = vec![0.0f32; IMAGE_DIMENSIONS];
         query_vector[0] = 1.0;
-        cache.store_query_embedding(
-            format!("Image|{}|invoice", config.omni_model),
-            query_vector,
-        );
+        cache.store_query_embedding(format!("Image|{}|invoice", config.omni_model), query_vector);
 
         let ctx = visual_ctx(&cache, &config);
         // "invoice" appears verbatim in img2's OCR text, but `~` is

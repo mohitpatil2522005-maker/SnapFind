@@ -109,9 +109,7 @@ fn reindex_blocking(
              AND (metadata IS NULL OR metadata NOT LIKE '%onedrive_placeholder%')",
         )?;
         let rows: Vec<(String, String, Option<String>)> = stmt
-            .query_map([], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
-            })?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
             .collect::<Result<Vec<_>, _>>()?;
         drop(stmt);
         for (id, file_path, thumbnail_path) in rows {
@@ -216,7 +214,10 @@ mod tests {
         let first = reindex_blocking(&conn, "ocr", &dir).unwrap();
         assert_eq!(first.ocr_enqueued, 1);
         let second = reindex_blocking(&conn, "ocr", &dir).unwrap();
-        assert_eq!(second.ocr_enqueued, 0, "already pending: enqueue is idempotent");
+        assert_eq!(
+            second.ocr_enqueued, 0,
+            "already pending: enqueue is idempotent"
+        );
     }
 
     #[test]
@@ -235,7 +236,8 @@ mod tests {
     #[test]
     fn metadata_mode_regenerates_only_missing_thumbnails() {
         let conn = test_conn();
-        let dir = std::env::temp_dir().join(format!("snapfind-reindex-meta-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("snapfind-reindex-meta-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         // Point img1 at a real tiny PNG so thumbnail generation can succeed.
         let src = dir.join("a.png");
@@ -259,4 +261,3 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
-

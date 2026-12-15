@@ -6,7 +6,7 @@ use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
 use crate::db::queries::now_ms;
-use crate::db::search::{search_with, SemanticContext};
+use crate::db::search::{SemanticContext, search_with};
 use crate::db::search_models::{SearchFilters, SearchMode, SearchQuery};
 use crate::error::AppError;
 
@@ -39,7 +39,9 @@ pub struct SmartCollectionInfo {
 fn clean_name(name: &str) -> Result<String, AppError> {
     let trimmed = name.trim();
     if trimmed.is_empty() {
-        return Err(AppError::InvalidInput("collection name cannot be empty".into()));
+        return Err(AppError::InvalidInput(
+            "collection name cannot be empty".into(),
+        ));
     }
     if trimmed.chars().count() > 64 {
         return Err(AppError::InvalidInput(
@@ -49,12 +51,7 @@ fn clean_name(name: &str) -> Result<String, AppError> {
     Ok(trimmed.to_string())
 }
 
-fn name_taken(
-    conn: &Connection,
-    device_id: &str,
-    name: &str,
-    except_id: Option<&str>,
-) -> bool {
+fn name_taken(conn: &Connection, device_id: &str, name: &str, except_id: Option<&str>) -> bool {
     conn.query_row(
         "SELECT COUNT(*) FROM smart_collections \
          WHERE device_id = ?1 AND name = ?2 AND (?3 IS NULL OR id != ?3)",
@@ -85,9 +82,8 @@ pub fn evaluate_query(
         .unwrap_or(false);
 
     if !has_text {
-        let mut sql = String::from(
-            "SELECT i.id FROM images i WHERE i.is_deleted = 0 AND i.device_id = ?1",
-        );
+        let mut sql =
+            String::from("SELECT i.id FROM images i WHERE i.is_deleted = 0 AND i.device_id = ?1");
         let mut values: Vec<Box<dyn rusqlite::ToSql>> = vec![Box::new(device_id.to_string())];
         if let Some(from) = query.date_from {
             sql.push_str(" AND i.created_at >= ?");
@@ -162,12 +158,18 @@ pub fn evaluate_query(
     )
     .map_err(|err| AppError::Database(err.to_string()))?;
 
-    let mut ids: Vec<String> = page.results.into_iter().map(|result| result.image_id).collect();
+    let mut ids: Vec<String> = page
+        .results
+        .into_iter()
+        .map(|result| result.image_id)
+        .collect();
     if !query.sources.is_empty() && query.sources.len() > 1 {
         ids.retain(|id| {
-            conn.query_row("SELECT source FROM images WHERE id = ?1", params![id], |row| {
-                row.get::<_, String>(0)
-            })
+            conn.query_row(
+                "SELECT source FROM images WHERE id = ?1",
+                params![id],
+                |row| row.get::<_, String>(0),
+            )
             .map(|source| query.sources.contains(&source))
             .unwrap_or(false)
         });
@@ -295,11 +297,7 @@ pub fn update_collection(
 }
 
 /// Delete a collection. Returns whether it existed.
-pub fn delete_collection(
-    conn: &Connection,
-    device_id: &str,
-    id: &str,
-) -> Result<bool, AppError> {
+pub fn delete_collection(conn: &Connection, device_id: &str, id: &str) -> Result<bool, AppError> {
     let deleted = conn.execute(
         "DELETE FROM smart_collections WHERE id = ?1 AND device_id = ?2",
         params![id, device_id],
@@ -324,8 +322,8 @@ pub fn collection_images(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::queries::{ensure_device, upsert_ocr};
     use crate::db::models::OcrRecord;
+    use crate::db::queries::{ensure_device, upsert_ocr};
 
     fn test_conn() -> (Connection, String) {
         let conn = Connection::open_in_memory().unwrap();
@@ -377,7 +375,10 @@ mod tests {
             date_from: Some(1500),
             ..Default::default()
         };
-        assert_eq!(evaluate_query(&conn, &device, &query).unwrap(), vec!["img2"]);
+        assert_eq!(
+            evaluate_query(&conn, &device, &query).unwrap(),
+            vec!["img2"]
+        );
     }
 
     #[test]
@@ -390,7 +391,10 @@ mod tests {
             tags: vec!["Bills".into()],
             ..Default::default()
         };
-        assert_eq!(evaluate_query(&conn, &device, &query).unwrap(), vec!["img1"]);
+        assert_eq!(
+            evaluate_query(&conn, &device, &query).unwrap(),
+            vec!["img1"]
+        );
     }
 
     #[test]
@@ -412,8 +416,7 @@ mod tests {
             text: Some("sunset".into()),
             ..Default::default()
         };
-        let updated =
-            update_collection(&conn, &device, &created.id, "Beach", &query).unwrap();
+        let updated = update_collection(&conn, &device, &created.id, "Beach", &query).unwrap();
         assert_eq!(updated.match_count, 1);
         assert_eq!(
             collection_images(&conn, &device, &created.id).unwrap(),

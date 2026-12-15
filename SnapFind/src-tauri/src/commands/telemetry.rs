@@ -120,8 +120,12 @@ mod tests {
         let conn = Connection::open_in_memory().unwrap();
         crate::db::configure(&conn).unwrap();
         crate::db::migrations::migrate(&conn).unwrap();
-        crate::db::queries::set_setting(&conn, "telemetry_enabled", if telemetry { "true" } else { "false" })
-            .unwrap();
+        crate::db::queries::set_setting(
+            &conn,
+            "telemetry_enabled",
+            if telemetry { "true" } else { "false" },
+        )
+        .unwrap();
         crate::db::queries::set_setting(
             &conn,
             "crash_reporting_enabled",
@@ -132,7 +136,8 @@ mod tests {
     }
 
     fn temp_logs(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("snapfind-telemetry-{tag}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("snapfind-telemetry-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir
     }
@@ -148,7 +153,10 @@ mod tests {
         assert!(!record_event(&on, &dir, "made_up_event").unwrap());
         assert!(record_event(&on, &dir, "search_performed").unwrap());
         let content = std::fs::read_to_string(dir.join("telemetry.jsonl")).unwrap();
-        assert!(content.contains("\"event\":\"search_performed\""), "got: {content}");
+        assert!(
+            content.contains("\"event\":\"search_performed\""),
+            "got: {content}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -161,7 +169,10 @@ mod tests {
         let on = test_conn(true, true);
         assert!(record_crash(&on, &dir, "boom at C:\\Users\\me\\photo.jpg").unwrap());
         let content = std::fs::read_to_string(dir.join("crashes.log")).unwrap();
-        assert!(!content.contains("C:\\Users"), "paths must be scrubbed: {content}");
+        assert!(
+            !content.contains("C:\\Users"),
+            "paths must be scrubbed: {content}"
+        );
         assert!(content.contains("<path>"), "got: {content}");
         let _ = std::fs::remove_dir_all(&dir);
     }

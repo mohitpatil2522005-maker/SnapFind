@@ -2,15 +2,15 @@
 //! frontend wrappers — keep the two in sync.
 
 pub mod android_library;
-pub mod backup;
-pub mod collections;
-pub mod local_clip;
 pub mod app;
 pub mod auth;
+pub mod backup;
 pub mod capture;
+pub mod collections;
 pub mod external;
 pub mod faces;
 pub mod images;
+pub mod local_clip;
 pub mod models;
 pub mod ocr;
 pub mod qr;

@@ -50,9 +50,7 @@ pub fn extract_pdf_text(path: &Path) -> Result<PdfText, AppError> {
     let mut pages = Vec::new();
     for page_number in page_numbers.iter().take(MAX_PDF_PAGES) {
         // One unreadable page must not sink the document: record it empty.
-        let text = doc
-            .extract_text(&[*page_number])
-            .unwrap_or_default();
+        let text = doc.extract_text(&[*page_number]).unwrap_or_default();
         pages.push(text);
     }
     Ok(PdfText { pages, total_pages })
@@ -116,8 +114,8 @@ mod tests {
 
     #[test]
     fn extracts_embedded_text_layer() {
-        let path = std::env::temp_dir()
-            .join(format!("snapfind-pdf-test-{}.pdf", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("snapfind-pdf-test-{}.pdf", std::process::id()));
         fixture_pdf(&path, &["Invoice total", "Due 2026"]);
         let extracted = extract_pdf_text(&path).unwrap();
         assert_eq!(extracted.total_pages, 1);
@@ -129,8 +127,8 @@ mod tests {
 
     #[test]
     fn garbage_is_a_clean_error_not_a_panic() {
-        let path = std::env::temp_dir()
-            .join(format!("snapfind-pdf-garbage-{}.pdf", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("snapfind-pdf-garbage-{}.pdf", std::process::id()));
         std::fs::write(&path, b"not a pdf at all").unwrap();
         assert!(extract_pdf_text(&path).is_err());
         std::fs::remove_file(&path).ok();

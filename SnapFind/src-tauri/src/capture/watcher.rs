@@ -483,10 +483,7 @@ mod tests {
         assert!(is_excluded(&nested_file, &excludes));
         assert!(is_excluded(&nested, &excludes));
         assert!(!is_excluded(&direct_file, &excludes));
-        assert!(!is_excluded(
-            &root.join("nested-other.png"),
-            &excludes
-        ));
+        assert!(!is_excluded(&root.join("nested-other.png"), &excludes));
         assert!(!is_excluded(&direct_file, &[]));
         let _ = PathBuf::from("/unused"); // keep PathBuf import honest on all cfgs
 

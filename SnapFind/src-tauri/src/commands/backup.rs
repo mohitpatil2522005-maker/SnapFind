@@ -135,7 +135,9 @@ fn restore_line(
     let image = value
         .get("image")
         .ok_or_else(|| "missing image object".to_string())?;
-    let id = str_field(image, "id").filter(|s| !s.is_empty()).ok_or("missing image id")?;
+    let id = str_field(image, "id")
+        .filter(|s| !s.is_empty())
+        .ok_or("missing image id")?;
     let file_hash = str_field(image, "fileHash")
         .filter(|s| !s.is_empty())
         .ok_or("missing fileHash")?;
@@ -149,7 +151,9 @@ fn restore_line(
         thumbnail_path: None,
         width: i64_field(image, "width", 0),
         height: i64_field(image, "height", 0),
-        mime_type: str_field(image, "mimeType").unwrap_or("image/jpeg").to_string(),
+        mime_type: str_field(image, "mimeType")
+            .unwrap_or("image/jpeg")
+            .to_string(),
         file_size: i64_field(image, "fileSize", 0),
         created_at: i64_field(image, "createdAt", now_ms()),
         modified_at: i64_field(image, "modifiedAt", now_ms()),
@@ -182,9 +186,12 @@ fn restore_line(
         let blocks: Vec<crate::db::models::OcrBlock> =
             serde_json::from_value(ocr.get("blocks").cloned().unwrap_or(serde_json::json!([])))
                 .unwrap_or_default();
-        let languages: Vec<String> =
-            serde_json::from_value(ocr.get("languages").cloned().unwrap_or(serde_json::json!([])))
-                .unwrap_or_default();
+        let languages: Vec<String> = serde_json::from_value(
+            ocr.get("languages")
+                .cloned()
+                .unwrap_or(serde_json::json!([])),
+        )
+        .unwrap_or_default();
         let ocr_record = OcrRecord {
             image_id: stored_id.clone(),
             engine: str_field(ocr, "engine").unwrap_or("restore").to_string(),
@@ -204,8 +211,14 @@ fn restore_line(
                 .unwrap_or(0.0),
             word_count: i64_field(ocr, "wordCount", 0),
             line_count: i64_field(ocr, "lineCount", 0),
-            is_handwriting: ocr.get("isHandwriting").and_then(|v| v.as_bool()).unwrap_or(false),
-            is_structured: ocr.get("isStructured").and_then(|v| v.as_bool()).unwrap_or(false),
+            is_handwriting: ocr
+                .get("isHandwriting")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
+            is_structured: ocr
+                .get("isStructured")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
             error: str_field(ocr, "error").map(str::to_string),
         };
         upsert_ocr(conn, &ocr_record).map_err(|err| format!("ocr for {id}: {err}"))?;
@@ -244,7 +257,11 @@ fn restore_line(
 
 /// Restore a whole backup payload inside one savepoint, then rebuild the
 /// search indexes so restored OCR text is findable immediately.
-fn restore_jsonl(conn: &Connection, device_id: &str, payload: &str) -> Result<BackupReport, AppError> {
+fn restore_jsonl(
+    conn: &Connection,
+    device_id: &str,
+    payload: &str,
+) -> Result<BackupReport, AppError> {
     let mut report = BackupReport {
         images_restored: 0,
         ocr_restored: 0,
@@ -260,13 +277,19 @@ fn restore_jsonl(conn: &Connection, device_id: &str, payload: &str) -> Result<Ba
                 continue;
             }
             if line.len() > MAX_BACKUP_LINE_BYTES {
-                note_error(&mut report, format!("line {}: exceeds per-line limit", index + 1));
+                note_error(
+                    &mut report,
+                    format!("line {}: exceeds per-line limit", index + 1),
+                );
                 continue;
             }
             let value: serde_json::Value = match serde_json::from_str(line) {
                 Ok(value) => value,
                 Err(err) => {
-                    note_error(&mut report, format!("line {}: invalid JSON ({err})", index + 1));
+                    note_error(
+                        &mut report,
+                        format!("line {}: invalid JSON ({err})", index + 1),
+                    );
                     continue;
                 }
             };
@@ -411,7 +434,8 @@ mod tests {
     fn malformed_lines_are_skipped_not_fatal() {
         let conn = fresh_conn();
         let device = ensure_device(&conn, "Test", "windows").unwrap();
-        let payload = "not json\n{\"image\":{}}\n\n{\"v\":1,\"image\":{\"id\":\"x\",\"fileHash\":\"h\"}}\n";
+        let payload =
+            "not json\n{\"image\":{}}\n\n{\"v\":1,\"image\":{\"id\":\"x\",\"fileHash\":\"h\"}}\n";
         let report = restore_jsonl(&conn, &device, payload).unwrap();
         assert_eq!(report.images_restored, 1);
         assert_eq!(report.skipped, 2);

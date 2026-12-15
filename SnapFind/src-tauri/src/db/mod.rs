@@ -1,6 +1,6 @@
+pub mod collections;
 pub mod faces;
 pub mod groups;
-pub mod collections;
 pub mod hybrid;
 pub mod local_clip;
 pub mod maintenance;
@@ -121,10 +121,8 @@ mod tests {
     #[cfg(feature = "encrypted")]
     #[test]
     fn encrypted_database_round_trips_and_rejects_wrong_passphrase() {
-        let path = std::env::temp_dir().join(format!(
-            "snapfind-sqlcipher-test-{}.db",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("snapfind-sqlcipher-test-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
 
         // Create + populate under the right passphrase.

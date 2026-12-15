@@ -89,9 +89,7 @@ pub async fn search_local_clip(
 
 /// Ids of live images that have no local embedding yet (indexing queue).
 #[tauri::command]
-pub async fn list_unindexed_for_clip(
-    state: State<'_, DbState>,
-) -> Result<Vec<String>, AppError> {
+pub async fn list_unindexed_for_clip(state: State<'_, DbState>) -> Result<Vec<String>, AppError> {
     let db = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let conn = db.lock()?;
@@ -114,9 +112,7 @@ pub async fn list_unindexed_for_clip(
 
 /// Delete every local embedding.
 #[tauri::command]
-pub async fn clear_local_clip_index(
-    state: State<'_, DbState>,
-) -> Result<i64, AppError> {
+pub async fn clear_local_clip_index(state: State<'_, DbState>) -> Result<i64, AppError> {
     let db = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let conn = db.lock()?;

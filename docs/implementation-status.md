@@ -21,16 +21,16 @@ implementation), **Doc-only** (the document itself is the deliverable),
 
 | Doc | Verdict | Implemented (evidence) | Remaining gap |
 | --- | --- | --- | --- |
-| `plan.md` | Reference | Desktop core, search, OCR queue, faces, visual groups, Jina, sharing, capture all real | Its §3 labels predate trigram/CSP/cloud-OCR items below |
+| `plan.md` | Reference | Desktop core, search, OCR queue, faces, visual groups, Jina, sharing, capture all real | §3 labels updated for trigram, advanced syntax, billing, Azure, e2e/axe (2026-12-15) |
 | `accessibility-plan.md` | Partial → improved | Radix focus, Ctrl+K, Enter/Esc, Ctrl+C copy, `role=status` regions | **This session:** arrow-key grid nav, polite result-count live region, slider `aria-valuetext`, reduced-motion CSS, axe-core gate test. Still missing: manual NVDA/VoiceOver/TalkBack passes, contrast audit |
 | `ad-copy.md` | Doc-only (marketing) | Core claims true (local search, highlights, filters, dedupe) | HEIC/PDF unsupported; testimonials/landing absent by design |
 | `architecture.md` | Implemented | Tauri/React/Rust/SQLite layers, IPC registry, queue recovery (`recover_interrupted_ocr_jobs`) | Event name is `index-progress`, not `import-progress` (doc fix pending trivial) |
-| `auth-gate-plan.md` | Partial (superseded) | Gate, email sign-in/up, verify/resend, local-only + local accounts | **This session:** password reset + recovery state. Still missing: OAuth deep-link, keychain session storage, suspended/offline states, delete-account |
+| `auth-gate-plan.md` | Partial (superseded) | Gate, email sign-in/up, verify/resend, local-only + local accounts | **This session:** password reset + recovery state. OAuth deep link + keychain storage + delete-account code shipped in session 2 (dashboard allowlist + Edge Function deploy remain owner steps); suspended/offline states still absent |
 | `billing-plan.md` | Partial (provider changed) | Razorpay (not Stripe): plans, Edge Functions, 3-day trial, upgrade dialog mounted, Free 1000-image limit enforced, Account plan row | **This session:** Supabase 0006 trigger stops clients writing their own tier. Blocked: Razorpay keys in Supabase secrets. No webhook/cancel/subscription portal |
 | `contributing.md` | Partial | Conventions/scripts accurate | Stale: Rust 1.77 claim (edition 2024 needs ≥1.85), omits `stage:sidecar-stub` |
-| `database-plan.md` | Historical | 001–006 schema, FTS5 triggers, dedupe | Tags tables had no commands (**implemented this session backend**); no backup/restore, retention/maintenance jobs, SQLCipher, PowerSync schema |
+| `database-plan.md` | Historical | 001–006 schema, FTS5 triggers, dedupe | Tags commands + backup/restore JSONL + maintenance (ANALYZE/VACUUM/retention) + SQLCipher feature shipped across sessions; PowerSync schema still absent |
 | `database.md` | Implemented | Matches code 001–006 (now 001–008), FTS gotchas | `page_size` pragma added this session; 007/008 rows pending doc refresh |
-| `deployment-plan.md` | Partial | Local Windows NSIS/portable + Android APK builds; CI checks | No release workflow, signing/notarization, updater, store pipelines (Blocked: certs/keys) |
+| `deployment-plan.md` | Partial | Local Windows NSIS/portable + Android APK builds; CI checks | Release workflow added (tag/manual Windows+APK, signing secret-gated); updater + signing still Blocked on owner keypair/certs |
 | `design-plan.md` | Historical proposal | Core promise shipped (import → OCR → highlighted search) | HEIC/PDF, mobile MVP, sync, benchmarks all absent/deferred |
 | `face-search.md` | Implemented | SCRFD-10G + ArcFace local pipeline, People clustering, 18 IPC commands, opt-in default off | Model licence review is a legal task; perf unverified at scale |
 | `feature-screenshot-suggestions.md` | Implemented | 3-suggestion name-before-save, watcher, background upgrade | Linux Wayland capture; perf targets unmeasured |
@@ -44,21 +44,21 @@ implementation), **Doc-only** (the document itself is the deliverable),
 | `login-signup-plan.md` | Partial (superseded) | Email auth, verify/resend, `get_auth_config` | **This session:** password reset. Still: OAuth deep-link (plugin + dashboard allowlist — Blocked), share LoginScreen trial copy |
 | `login-signup-resolution-plan.md` | Partial | `get_auth_config`, AuthScreen flow, error codes | Same OAuth/reset residuals; **reset implemented this session** |
 | `monetization-plan-hinglish.md` | Partial | Razorpay code + trial model per doc §§3/5/7 (soft Free tier chosen over hard paywall) | Blocked: Razorpay keys; hard-paywall decision contradicts doc default |
-| `observability-plan.md` | Partial → improved | Local file logging, telemetry/crash settings | **This session:** 5MB×3 log rotation, crash default flipped to opt-in (migration 008), scrubbed diagnostics export. Still: no Sentry/Plausible (Blocked: DSN/accounts), metrics/alerts absent |
-| `ocr.md` | Partial → improved | Win/macOS/Android engines, queue, recovery | **This session:** Linux Tesseract adapter (external binary), EXIF orientation applied to thumbnails/probe, 50MP guard on Tesseract path. Still: Azure behind-config **implemented this session** (user endpoint); accuracy unmeasured; PDF absent |
-| `onboarding-plan.md` | Partial (substituted) | Principles met via auth gate + model setup dialog | Screens 1–6 flow, `onboarding_*` keys, replay-setup: not built (deferred, see below) |
+| `observability-plan.md` | Partial → improved further | Local file logging, telemetry/crash settings | **Session 2:** local telemetry (`record_telemetry_event`, allow-listed, settings-gated) + crash capture (scrubbed) shipped. Still: no Sentry/Plausible uplink (Blocked: DSN/accounts), metrics/alerts absent |
+| `ocr.md` | Partial → improved | Win/macOS/Android engines, queue, recovery | **This session:** Linux Tesseract adapter (external binary), EXIF orientation applied to thumbnails/probe, 50MP guard on Tesseract path. Still: accuracy unmeasured; scanned-image PDFs index name-only (no rasterizer) |
+| `onboarding-plan.md` | Implemented (compact) | 5-screen flow in `components/onboarding/` (Welcome→Privacy→Folders→First search→Done), resumable via `onboarding_step`, replay from About; folder step runs a real import, search step a real query | Activation metrics unmeasured (telemetry is local-only, see observability row) |
 | `photo-management.md` | Implemented | Upload, modes, gallery paging, copy/groups, external browsing, history | Capability surface narrowed this session (shell removed) |
 | `qr-sharing-integration.md` | Implemented | Vendored AlterSend sidecar, NDJSON bridge, 7 commands, bundle wiring | **This session:** sidecar killed on app exit (`ExitRequested`). Still: requires user-installed Node 20+; two-instance live transfer unverified |
 | `research-summary.md` | Reference | MVP scope validated by shipped core | Business model enforcement = billing item; quality targets unmeasured |
 | `search-subsystem.md` | Implemented | Commands, FTS channels, hybrid RRF, cursor paging | Trigram channel **added this session** (migration 007) |
-| `security-plan.md` | Partial → improved | Local-first boundary, opt-in network features, RLS gallery | **This session:** CSP set, shell capability removed, Android `allowBackup=false`, entitlement-integrity trigger (0006), Dependabot added. Still: SQLCipher (deferred decision), cert pinning, cargo-audit/gitleaks absent, 50MB/500-char input validators absent |
+| `security-plan.md` | Partial → improved | Local-first boundary, opt-in network features, RLS gallery | **This session:** CSP set, shell capability removed, Android `allowBackup=false`, entitlement-integrity trigger (0006), Dependabot added. Still: SQLCipher shipped behind `--features encrypted` (vendored OpenSSL needs Perl to build; passphrase via env) — default builds remain plaintext by design; cert pinning, cargo-audit/gitleaks absent, 50MB/500-char input validators absent |
 | `semantic-search-jina.md` | Implemented | As `jina-semantic-search.md` | Doc's `CURRENT_VERSION=4` stale (now 8) |
-| `settings-contract.md` | Partial | One routed window, all sections, IPC table | Persist-only toggles: autostart, GPU, OneDrive, workers (honestly labelled); **cloud OCR toggle+endpoint added this session** |
+| `settings-contract.md` | Partial | One routed window, all sections, IPC table | Autostart, OneDrive name-only indexing, parallel workers and cloud OCR toggle+endpoint are now wired to real behavior; GPU toggle remains labelled intent-only (no GPU inference path exists) |
 | `settings-windows-plan.md` | Implemented | Hash routing, hub, model state machine, typed i18n | Same persist-only residuals as contract |
 | `support-plan.md` | Partial → improved | FAQ content defined | **This session:** Settings → Advanced diagnostics export (scrubbed). Still: support channels/tracker not configured (owner task) |
 | `sync.md` | Missing (by design) | `003_sync.sql` metadata only | **This session:** behind-config readiness command (`get_sync_status`) + secret-key filtering. Blocked: user's PowerSync instance; no client ships yet |
 | `testing-plan.md` | Partial → improved | 398 TS + 215 Rust unit tests, CI fmt/check/test/audit | **This session:** axe gate test, Playwright web smoke replaces the `test:e2e` stub. Still: desktop Tauri-driver e2e, Appium, perf benches, coverage gates |
-| `visual-groups-and-image-search.md` | Implemented | Jina visual search, groups CRUD/clustering, header split | Offline CLIP absent (Jina remote only) |
+| `visual-groups-and-image-search.md` | Implemented | Jina visual search, groups CRUD/clustering, header split | On-device CLIP index shipped in session 2 (webview inference + Rust cosine search, migration 009) as the offline counterpart; Jina visual search remains the default remote path |
 | `README.md` (root) / `BUILD_GUIDE.md` | Mostly accurate | Roadmap table honest; build scripts real | Face model names in README stale (SCRFD/ArcFace, not YuNet/SFace) |
 | `MASTER_PROMPT.md` | Degraded copy | — | Empty sections; `AGENTS.md` is authoritative (per its own header) |
 | `prompts-figma-desing.md` | Reference | Design prompt; most components exist | Prompt overstates unbuilt surfaces (Revoke/Delete/Check-for-Updates) |
@@ -109,6 +109,8 @@ implementation), **Doc-only** (the document itself is the deliverable),
 15. **E2E smoke:** Playwright web-build smoke replaces the exit-1 stub
     (`npm run test:e2e`), plus a CI `e2e` job.
 
+16. **Session 2 (same day, follow-up pass):** Export-My-Data JSONL + transactional restore; proper `~` visual-only and `like:<id>` search semantics; DB maintenance at startup (ANALYZE/VACUUM/30-day retention); OneDrive placeholder skipping (name-only, never hydrated) + recursive watcher + excluded paths; reindex modes (`metadata|search-index|ocr|full`); OCR worker count wired to real threads (default 1); login-autostart plugin wiring; PDF text-layer import (`lopdf`, scanned PDFs name-only); OAuth deep-link return path (plugin + Android intent + PKCE handling; dashboard allowlist remains the owner's step); account deletion (Edge Function + local command + UI); OS-keychain session storage with localStorage migration; opt-in local telemetry + crash capture; i18n sweep (capture/detail/share/library surfaces) completing main-window coverage; `es/fr/de/ja/zh/he` catalogs + bundled Devanagari font + placeholder/pseudo-locale parity tests; compact onboarding flow with replay; smart collections (saved live searches, backend + panel UI); SQLCipher behind `--features encrypted`; release workflow; real-browser axe (contrast) e2e; on-device CLIP index (migration 009, webview inference, Rust cosine search, Visual settings card).
+
 ## Blocked on owner credentials / external setup
 
 Exact items needed, in the order features unlock:
@@ -127,19 +129,15 @@ Exact items needed, in the order features unlock:
 
 ## Deferred by explicit decision (not silently dropped)
 
-- **Full onboarding screens 1–6** (`onboarding-plan.md`): auth gate +
-  first-run model dialog already cover first-run; building a second
-  guided flow now would duplicate them.
-- **SQLCipher**: needs a key-management design (passphrase UX, backup/
-  recovery) before swapping the storage engine; plaintext exposure is
-  disclosed in-app meanwhile.
-- **Local EmbeddingGemma/CLIP inference + GPU selection**: model/licence/
-  ONNX-runtime evaluation is its own workstream; Jina remote ranking is
-  the shipped path and is labelled as such everywhere.
+- **SQLCipher passphrase UX**: engine + env-var passphrase shipped behind
+  `--features encrypted`; a user-facing passphrase prompt is future work.
+- **Local EmbeddingGemma inference**: CLIP shipped (above); EmbeddingGemma
+  remains blocked on a verified repository URL (registry honestly reports
+  `download_available: false`). GPU selection likewise has no inference
+  path to select for and remains a labelled persist-only toggle.
 - **Desktop (tauri-driver) e2e + Appium**: web smoke shipped; native
   driver e2e needs WebView2 driver setup per-OS.
 - **Hard paywall** (`monetization-plan-hinglish.md` default): shipped
   behaviour is the soft Free tier (1,000-image limit, search keeps working).
-- **HEIC/PDF/video ingestion, `~` visual-only and `like:` syntax**:
-  `~`/`like:` currently degrade to lexical text search in `parse_query`;
-  visual search exists as explicit UI commands instead.
+- **HEIC/video ingestion**: no pure-Rust HEIC decoder exists and libheif
+  is a native dependency decision; PDF text-layer import shipped instead.

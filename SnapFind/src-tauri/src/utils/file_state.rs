@@ -64,7 +64,10 @@ mod tests {
             ));
         }
         assert!(!placeholder_attrs(0));
-        assert!(!placeholder_attrs(0x1000), "OFFLINE alone (pinned stub) is resident");
+        assert!(
+            !placeholder_attrs(0x1000),
+            "OFFLINE alone (pinned stub) is resident"
+        );
         assert!(!placeholder_attrs(0x20), "ARCHIVE is an ordinary file");
     }
 

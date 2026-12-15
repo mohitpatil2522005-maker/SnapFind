@@ -59,7 +59,11 @@ pub fn run_due_maintenance(conn: &Connection) -> MaintenanceReport {
     let now = now_ms();
     let mut report = MaintenanceReport::default();
 
-    if due(setting_ms(conn, LAST_MAINTENANCE_SETTING), ANALYZE_INTERVAL_MS, now) {
+    if due(
+        setting_ms(conn, LAST_MAINTENANCE_SETTING),
+        ANALYZE_INTERVAL_MS,
+        now,
+    ) {
         match conn.execute_batch("ANALYZE") {
             Ok(()) => {
                 report.analyzed = true;
@@ -74,7 +78,11 @@ pub fn run_due_maintenance(conn: &Connection) -> MaintenanceReport {
         Err(err) => tracing::warn!("soft-delete purge failed (continuing): {err}"),
     }
 
-    if due(setting_ms(conn, LAST_VACUUM_SETTING), VACUUM_INTERVAL_MS, now) {
+    if due(
+        setting_ms(conn, LAST_VACUUM_SETTING),
+        VACUUM_INTERVAL_MS,
+        now,
+    ) {
         // VACUUM cannot run inside a transaction; startup calls this on a
         // fresh connection before serving queries, so that holds.
         match conn.execute_batch("VACUUM") {
@@ -123,9 +131,15 @@ mod tests {
         let (conn, _device) = test_conn();
         let first = run_due_maintenance(&conn);
         assert!(first.analyzed, "fresh DB has no stamp: ANALYZE is due");
-        assert!(first.vacuumed, "fresh DB has no vacuum stamp: VACUUM is due");
+        assert!(
+            first.vacuumed,
+            "fresh DB has no vacuum stamp: VACUUM is due"
+        );
         let second = run_due_maintenance(&conn);
-        assert!(!second.analyzed && !second.vacuumed, "stamps make run 2 a no-op");
+        assert!(
+            !second.analyzed && !second.vacuumed,
+            "stamps make run 2 a no-op"
+        );
     }
 
     #[test]
@@ -143,7 +157,12 @@ mod tests {
     fn purge_removes_only_expired_soft_deletes() {
         let (conn, device) = test_conn();
         let now = now_ms();
-        insert_image(&conn, &device, "old", Some(now - SOFT_DELETE_RETENTION_MS - 1000));
+        insert_image(
+            &conn,
+            &device,
+            "old",
+            Some(now - SOFT_DELETE_RETENTION_MS - 1000),
+        );
         insert_image(&conn, &device, "recent", Some(now - 1000));
         insert_image(&conn, &device, "live", None);
         let purged = purge_soft_deleted(&conn, now).unwrap();

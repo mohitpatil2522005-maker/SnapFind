@@ -252,7 +252,11 @@ fn run_import(
             .and_then(|raw| serde_json::from_str::<Vec<String>>(&raw).ok())
             .unwrap_or_default()
             .iter()
-            .map(|p| PathBuf::from(p).canonicalize().unwrap_or_else(|_| PathBuf::from(p)))
+            .map(|p| {
+                PathBuf::from(p)
+                    .canonicalize()
+                    .unwrap_or_else(|_| PathBuf::from(p))
+            })
             .collect();
         let languages: Vec<String> = get_setting(&conn, "ocr_languages")
             .ok()
@@ -325,17 +329,17 @@ fn run_import(
         // it. The file is skipped and the reason is reported instead.
         let (record, is_placeholder) =
             match prepare_record(file, &device_id, folder_override, index_placeholders) {
-            Ok(record) => record,
-            Err(err) => {
-                tracing::warn!("skipping unreadable image {}: {err}", file.display());
-                report.skipped += 1;
-                report.errors.push(format!("{}: {err}", file.display()));
-                if throttle.ready() {
-                    emit_progress(app, "skipped", processed, total, Some(current));
+                Ok(record) => record,
+                Err(err) => {
+                    tracing::warn!("skipping unreadable image {}: {err}", file.display());
+                    report.skipped += 1;
+                    report.errors.push(format!("{}: {err}", file.display()));
+                    if throttle.ready() {
+                        emit_progress(app, "skipped", processed, total, Some(current));
+                    }
+                    continue;
                 }
-                continue;
-            }
-        };
+            };
 
         // Cloud placeholders stop here: name-only row, no thumbnail, no OCR
         // or embedding queue — reading the bytes would download them.
@@ -476,23 +480,23 @@ fn prepare_record(
 
     Ok((
         ImageRecord {
-        id,
-        device_id: device_id.to_string(),
-        file_hash: hash,
-        file_path: file.to_string_lossy().into_owned(),
-        thumbnail_path: None,
-        width: width as i64,
-        height: height as i64,
-        mime_type: mime_type(file).to_string(),
-        file_size: size as i64,
-        created_at,
-        modified_at: now_ms(),
-        imported_at: now_ms(),
-        source: source.to_string(),
-        folder,
-        metadata: Some(metadata.to_string()),
-        is_deleted: false,
-        deleted_at: None,
+            id,
+            device_id: device_id.to_string(),
+            file_hash: hash,
+            file_path: file.to_string_lossy().into_owned(),
+            thumbnail_path: None,
+            width: width as i64,
+            height: height as i64,
+            mime_type: mime_type(file).to_string(),
+            file_size: size as i64,
+            created_at,
+            modified_at: now_ms(),
+            imported_at: now_ms(),
+            source: source.to_string(),
+            folder,
+            metadata: Some(metadata.to_string()),
+            is_deleted: false,
+            deleted_at: None,
         },
         false,
     ))
@@ -613,8 +617,9 @@ fn persist_prepared_pdf(
     if !insert_image(conn, &prepared.record)? {
         return Ok(false);
     }
-    let stored_id = image_id_for_hash(conn, &prepared.record.device_id, &prepared.record.file_hash)?
-        .unwrap_or_else(|| prepared.record.id.clone());
+    let stored_id =
+        image_id_for_hash(conn, &prepared.record.device_id, &prepared.record.file_hash)?
+            .unwrap_or_else(|| prepared.record.id.clone());
     if prepared.text_extracted {
         let full_text = prepared
             .pages
@@ -1465,10 +1470,8 @@ mod tests {
         let conn = rusqlite::Connection::open_in_memory().unwrap();
         crate::db::configure(&conn).unwrap();
         crate::db::migrations::migrate(&conn).unwrap();
-        let device =
-            crate::db::queries::ensure_device(&conn, "Test", "windows").unwrap();
-        let dir = std::env::temp_dir()
-            .join(format!("snapfind-pdf-import-{}", std::process::id()));
+        let device = crate::db::queries::ensure_device(&conn, "Test", "windows").unwrap();
+        let dir = std::env::temp_dir().join(format!("snapfind-pdf-import-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("invoice.pdf");
         std::fs::write(

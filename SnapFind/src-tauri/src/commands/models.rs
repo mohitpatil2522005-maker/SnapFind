@@ -184,9 +184,8 @@ pub fn read_model_bytes(model_id: String, app: AppHandle) -> Result<Response, Ap
     let spec =
         spec(&model_id).ok_or_else(|| AppError::NotFound(format!("unknown model {model_id}")))?;
     let path = model_file(&models_root(&app)?, spec);
-    let bytes = fs::read(&path).map_err(|_| {
-        AppError::NotFound(format!("model {model_id} is not downloaded yet"))
-    })?;
+    let bytes = fs::read(&path)
+        .map_err(|_| AppError::NotFound(format!("model {model_id} is not downloaded yet")))?;
     Ok(Response::new(bytes))
 }
 

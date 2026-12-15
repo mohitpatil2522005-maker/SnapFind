@@ -61,7 +61,9 @@ pub fn save_embedding(
     }
     let mut normalized = embedding.to_vec();
     if normalize(&mut normalized) == 0.0 {
-        return Err(AppError::InvalidInput("embedding vector is all zeros".into()));
+        return Err(AppError::InvalidInput(
+            "embedding vector is all zeros".into(),
+        ));
     }
     conn.execute(
         "INSERT INTO local_embeddings (image_id, model_id, dimensions, embedding, content_sha256, updated_at) \
@@ -172,7 +174,8 @@ mod tests {
         save_embedding(&conn, "a", "clip", &[1.0, 0.0], "ha").unwrap();
         save_embedding(&conn, "b", "clip", &[0.0, 5.0], "hb").unwrap(); // normalized on write
         save_embedding(&conn, "c", "clip", &[0.71, 0.71], "hc").unwrap();
-        conn.execute("UPDATE images SET is_deleted = 1 WHERE id = 'b'", []).unwrap();
+        conn.execute("UPDATE images SET is_deleted = 1 WHERE id = 'b'", [])
+            .unwrap();
 
         let hits = search_by_embedding(&conn, &[2.0, 0.0], 10).unwrap();
         let ids: Vec<&str> = hits.iter().map(|hit| hit.image_id.as_str()).collect();
@@ -186,7 +189,11 @@ mod tests {
         let conn = test_conn();
         save_embedding(&conn, "a", "clip", &[1.0, 0.0, 0.0], "ha").unwrap();
         // Query in a different dimension space never matches.
-        assert!(search_by_embedding(&conn, &[1.0, 0.0], 10).unwrap().is_empty());
+        assert!(
+            search_by_embedding(&conn, &[1.0, 0.0], 10)
+                .unwrap()
+                .is_empty()
+        );
         assert!(save_embedding(&conn, "a", "clip", &[0.0, 0.0], "h").is_err());
         assert!(save_embedding(&conn, "a", "clip", &[], "h").is_err());
     }

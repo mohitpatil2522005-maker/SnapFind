@@ -174,6 +174,18 @@ pub fn run() {
 
             let db_path = data_dir.join("snapfind.db");
             let conn = open(&db_path, None)?;
+            // Weekly/monthly maintenance (ANALYZE/VACUUM/retention) runs on
+            // this connection before the search connection opens; it is
+            // best-effort and never blocks startup on failure.
+            let maintenance = crate::db::maintenance::run_due_maintenance(&conn);
+            if maintenance.analyzed || maintenance.vacuumed || maintenance.purged_soft_deleted > 0 {
+                tracing::info!(
+                    analyzed = maintenance.analyzed,
+                    vacuumed = maintenance.vacuumed,
+                    purged = maintenance.purged_soft_deleted,
+                    "database maintenance ran"
+                );
+            }
             let db = DbState(Arc::new(std::sync::Mutex::new(conn)));
 
             // Search uses its own connection so a slow semantic query (query

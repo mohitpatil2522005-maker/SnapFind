@@ -185,6 +185,11 @@ export const ar: TypedCatalog = {
   'about.version': 'SnapFind {version}',
   'about.openData': 'فتح مجلد البيانات',
   'about.openLog': 'فتح السجل',
+  'about.exportBackup': 'تصدير بياناتي (.jsonl)',
+  'about.restoreBackup': 'استعادة النسخة الاحتياطية…',
+  'about.exportDone': 'تم تنزيل ملف النسخة الاحتياطية.',
+  'about.backupDone': 'تمت الاستعادة: {images} صورة، {ocr} نتيجة OCR (تم تخطي {skipped}).',
+  'about.backupError': 'فشلت عملية النسخ الاحتياطي.',
   'about.localTitle': 'على هذا الجهاز',
   'about.localDesc':
     'قاعدة بيانات SQLite ونص OCR المستخرج والفهرس المحلي موجودة في ملف قاعدة بيانات على هذا الجهاز. لا يُرفع شيء إلا إذا فعّلت Jina. ملف قاعدة البيانات نفسه غير مشفّر — يمكن لأي شخص يملك الوصول إلى هذا الجهاز قراءة النص المستخرج.',

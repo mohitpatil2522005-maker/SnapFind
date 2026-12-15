@@ -1,8 +1,17 @@
 //! About window: app mark, version, short description, and access to the data
 //! folder and the log file (both revealed in the OS file manager).
 
+import { useState } from 'react';
+import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
+import { readTextFile } from '@tauri-apps/plugin-fs';
+
 import { useI18n } from '@/lib/i18n';
-import { openDataFolder, openLog } from '@/tauri/commands';
+import {
+  exportLibraryJsonl,
+  importLibraryBackup,
+  openDataFolder,
+  openLog,
+} from '@/tauri/commands';
 import { openSettingsWindow } from '@/tauri/settings-windows';
 import { MODEL_REGISTRY } from '@/state/model-downloads';
 import { AppLogo, LayersIcon, ShieldIcon } from '@/components/ui/icons';
@@ -16,6 +25,45 @@ export function AboutWindow({ focusId, embedded, embeddedOnBack }: SectionWindow
   useFocusRequests(focusId);
   const { t } = useI18n();
   const { version } = useSettingsData();
+  const [backupStatus, setBackupStatus] = useState<string | null>(null);
+
+  // Export My Data: metadata + OCR text as JSONL, saved locally by the user
+  // (same download pattern as the diagnostics bundle in Advanced).
+  const exportBackup = async (): Promise<void> => {
+    try {
+      const jsonl = await exportLibraryJsonl();
+      const blob = new Blob([jsonl], { type: 'application/x-ndjson' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'snapfind-backup.jsonl';
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setBackupStatus(t('about.exportDone'));
+    } catch {
+      setBackupStatus(t('about.backupError'));
+    }
+  };
+
+  const restoreBackup = async (): Promise<void> => {
+    try {
+      const picked = await openFileDialog({
+        filters: [{ name: 'SnapFind backup', extensions: ['jsonl', 'json', 'txt'] }],
+      });
+      if (typeof picked !== 'string') return; // cancelled
+      const jsonl = await readTextFile(picked);
+      const report = await importLibraryBackup(jsonl);
+      setBackupStatus(
+        t('about.backupDone', {
+          images: report.imagesRestored,
+          ocr: report.ocrRestored,
+          skipped: report.skipped,
+        }),
+      );
+    } catch {
+      setBackupStatus(t('about.backupError'));
+    }
+  };
 
   return (
     <SettingsWindowShell
@@ -61,7 +109,18 @@ export function AboutWindow({ focusId, embedded, embeddedOnBack }: SectionWindow
             {t('about.openData')}
           </SettingsButton>
           <SettingsButton onClick={() => void openLog()}>{t('about.openLog')}</SettingsButton>
+          <SettingsButton data-testid="about-export-backup" onClick={() => void exportBackup()}>
+            {t('about.exportBackup')}
+          </SettingsButton>
+          <SettingsButton data-testid="about-restore-backup" onClick={() => void restoreBackup()}>
+            {t('about.restoreBackup')}
+          </SettingsButton>
         </div>
+        {backupStatus ? (
+          <p role="status" className="text-xs text-sf-muted" data-testid="about-backup-status">
+            {backupStatus}
+          </p>
+        ) : null}
       </div>
     </SettingsWindowShell>
   );

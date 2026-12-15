@@ -166,6 +166,11 @@ export const en = {
   'about.version': 'SnapFind {version}',
   'about.openData': 'Open data folder',
   'about.openLog': 'Open log',
+  'about.exportBackup': 'Export my data (.jsonl)',
+  'about.restoreBackup': 'Restore backup…',
+  'about.exportDone': 'Backup file downloaded.',
+  'about.backupDone': 'Restored {images} images, {ocr} OCR results ({skipped} skipped).',
+  'about.backupError': 'Backup action failed.',
   'about.localTitle': 'On this PC',
   'about.localDesc':
     'The SQLite database, extracted OCR text and the local search index live in a database file on this PC. Nothing is uploaded unless you turn on Jina ranking. The database file itself is stored unencrypted — anyone who can sign in to this PC could read the extracted text.',

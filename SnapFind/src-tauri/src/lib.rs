@@ -285,6 +285,8 @@ pub fn run() {
             commands::tags::tag_image,
             commands::tags::untag_image,
             commands::tags::get_image_tags,
+            commands::backup::export_library_jsonl,
+            commands::backup::import_library_backup,
             commands::models::list_models,
             commands::models::get_model_status,
             commands::models::save_model_chunk,

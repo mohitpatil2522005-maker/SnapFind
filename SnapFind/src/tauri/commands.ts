@@ -367,6 +367,28 @@ export function getImageTags(imageId: string): Promise<TagInfo[]> {
   return invoke<TagInfo[]>('get_image_tags', { imageId });
 }
 
+// ---------------------------------------------------------------------------
+// Backup (Export My Data / restore as JSONL)
+// ---------------------------------------------------------------------------
+
+export interface BackupReport {
+  imagesRestored: number;
+  ocrRestored: number;
+  tagsRestored: number;
+  skipped: number;
+  errors: string[];
+}
+
+/** Serialize the live library (metadata + OCR text + tag names) as JSONL. */
+export function exportLibraryJsonl(): Promise<string> {
+  return invoke<string>('export_library_jsonl');
+}
+
+/** Restore a backup payload produced by `exportLibraryJsonl`. */
+export function importLibraryBackup(jsonl: string): Promise<BackupReport> {
+  return invoke<BackupReport>('import_library_backup', { jsonl });
+}
+
 export function getOcrLanguageSuggestions(uiLocale: string): Promise<string[]> {
   return invoke<string[]>('get_ocr_language_suggestions', { uiLocale });
 }

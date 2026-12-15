@@ -152,6 +152,11 @@ export const hi: TypedCatalog = {
   'about.version': 'SnapFind {version}',
   'about.openData': 'डेटा फ़ोल्डर खोलें',
   'about.openLog': 'लॉग खोलें',
+  'about.exportBackup': 'मेरा डेटा निर्यात करें (.jsonl)',
+  'about.restoreBackup': 'बैकअप पुनर्स्थापित करें…',
+  'about.exportDone': 'बैकअप फ़ाइल डाउनलोड हो गई।',
+  'about.backupDone': 'पुनर्स्थापित: {images} छवियाँ, {ocr} OCR परिणाम ({skipped} छोड़ी गईं)।',
+  'about.backupError': 'बैकअप क्रिया विफल रही।',
   'about.localTitle': 'इस PC पर',
   'about.localDesc':
     'SQLite डेटाबेस, निकाला गया OCR टेक्स्ट और लोकल खोज इंडेक्स इसी PC की डेटाबेस फ़ाइल में रहते हैं। जब तक आप Jina चालू न करें, कुछ भी अपलोड नहीं होता। डेटाबेस फ़ाइल स्वयं एन्क्रिप्ट नहीं है — इस PC में साइन-इन कर सकने वाला कोई भी व्यक्ति निकाला गया टेक्स्ट पढ़ सकता है।',

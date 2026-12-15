@@ -2,6 +2,7 @@
 //! frontend wrappers — keep the two in sync.
 
 pub mod android_library;
+pub mod backup;
 pub mod app;
 pub mod auth;
 pub mod capture;

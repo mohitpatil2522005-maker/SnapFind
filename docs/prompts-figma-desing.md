@@ -131,9 +131,7 @@ Design the **Settings Hub** and every sub-screen in a unified single-window flow
 - **Account:** Profile card (Avatar, Name, Verified Email, `"Signed in"` badge) OR `"Local-only mode"` toggle banner, active sessions list with `Revoke` buttons, and `Sign Out` / `Delete Account` actions.
 - **About:** App version (`v1.4.2`), local SQLite database & privacy manifesto, open-source licenses (`CLIP`, `InsightFace`, `EmbeddingGemma`), `Export Diagnostic Logs`, and `Check for Updates`.
 - **Advanced:** Jina AI API Key masked input (`Save`, `Test Connection` with latency pill e.g. `2,557 ms`, `Remove`), synced toggles for `Visual search` and `Search by meaning` with amber cloud-upload privacy notices, embedding model selector, and `Reset All Settings`.
-
 ---
-
 ## 5. Responsive Adaptation Rules
 - **Desktop (`1440px` & `1024px`):** Render inside a crisp dark desktop window frame with standard minimize/maximize/close controls; center settings cards within a `960px` container with generous `16px` vertical spacing between cards.
 - **Tablet (`768px`):** Show a persistent or collapsible left settings category rail (`240px`) alongside the active sub-screen detail pane (`master–detail` split view).
@@ -141,6 +139,8 @@ Design the **Settings Hub** and every sub-screen in a unified single-window flow
   - Replace `< All settings` top-right link with a top-left back arrow (`←`) next to the page title.
   - Stack card controls vertically when horizontal space is tight (e.g., place the slider and full-width `"Group look-alike photos"` button below the description; wrap folder alias inputs below the folder title).
   - Replace desktop-only OS controls (`Start with Windows`, `DirectX 12 GPU`, `Ctrl+Shift+F`) with mobile-native equivalents (`Background photo sync`, `Neural Engine / NPU acceleration`, `Share sheet & Quick Tile`) while preserving exact card styling and hierarchy.
+
+
 
 
 

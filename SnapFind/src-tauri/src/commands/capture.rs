@@ -46,7 +46,7 @@ pub fn set_capture_setting(
 
 fn validate_setting(key: &str, value: &str) -> Result<(), AppError> {
     match key {
-        "capture_enabled" | "watch_enabled" | "smart_capture_enabled" => {
+        "capture_enabled" | "watch_enabled" | "smart_capture_enabled" | "watch_recursive" => {
             value
                 .parse::<bool>()
                 .map_err(|_| AppError::InvalidInput(format!("{key} expects a boolean")))?;
@@ -59,6 +59,11 @@ fn validate_setting(key: &str, value: &str) -> Result<(), AppError> {
         "watched_folders" => {
             serde_json::from_str::<Vec<String>>(value).map_err(|_| {
                 AppError::InvalidInput("watched_folders expects a JSON array of paths".into())
+            })?;
+        }
+        "excluded_paths" => {
+            serde_json::from_str::<Vec<String>>(value).map_err(|_| {
+                AppError::InvalidInput("excluded_paths expects a JSON array of paths".into())
             })?;
         }
         "max_suggestions" => {
@@ -96,6 +101,14 @@ fn reload_settings(state: &CaptureState, conn: &Connection) {
     if let Some(v) = get_setting(conn, "watched_folders").ok().flatten() {
         if let Ok(folders) = serde_json::from_str::<Vec<String>>(&v) {
             s.watched_folders = folders;
+        }
+    }
+    if let Some(v) = get_setting(conn, "watch_recursive").ok().flatten() {
+        s.watch_recursive = v.parse().unwrap_or(false);
+    }
+    if let Some(v) = get_setting(conn, "excluded_paths").ok().flatten() {
+        if let Ok(paths) = serde_json::from_str::<Vec<String>>(&v) {
+            s.excluded_paths = paths;
         }
     }
     if let Some(v) = get_setting(conn, "max_suggestions").ok().flatten() {

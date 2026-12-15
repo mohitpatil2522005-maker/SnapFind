@@ -9,7 +9,13 @@ import { settings as settingsStore, updateSetting } from '@/state/settings';
 import { clearThumbnailCache, rebuildSearchIndex } from '@/tauri/commands';
 import { clearThumbnailMemoryCache } from '@/lib/thumbnail-cache';
 import { openSettingsWindow } from '@/tauri/settings-windows';
-import { ActivityIcon, CloudIcon, ImageIcon, LayersIcon } from '@/components/ui/icons';
+import {
+  ActivityIcon,
+  CloudIcon,
+  FolderOpenIcon,
+  ImageIcon,
+  LayersIcon,
+} from '@/components/ui/icons';
 import { useFocusRequests } from '../focus';
 import { FOCUS } from '../focusIds';
 import { SettingsWindowShell, type SectionWindowProps } from '../SettingsWindowShell';
@@ -28,6 +34,7 @@ export function IndexingWindow({ focusId, embedded, embeddedOnBack }: SectionWin
   const [error, setError] = useState<string | null>(null);
 
   const oneDriveEnabled = state.one_drive_placeholders_enabled === 'true';
+  const watchRecursive = state.watch_recursive === 'true';
   const workers = Number(state.parallel_workers) || 6;
 
   const indexSummary = [
@@ -100,6 +107,22 @@ export function IndexingWindow({ focusId, embedded, embeddedOnBack }: SectionWin
             statusLabel={oneDriveEnabled ? t('common.on') : t('common.off')}
             onCheckedChange={(checked) =>
               void updateSetting('one_drive_placeholders_enabled', String(checked))
+            }
+          />
+        </SettingRow>
+
+        <SettingRow
+          as="div"
+          icon={<FolderOpenIcon />}
+          title={t('indexing.watchRecursive.title')}
+          description={t('indexing.watchRecursive.desc')}
+        >
+          <ToggleSwitch
+            checked={watchRecursive}
+            label={t('indexing.watchRecursive.title')}
+            statusLabel={watchRecursive ? t('common.on') : t('common.off')}
+            onCheckedChange={(checked) =>
+              void updateSetting('watch_recursive', String(checked))
             }
           />
         </SettingRow>

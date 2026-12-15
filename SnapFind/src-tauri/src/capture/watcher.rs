@@ -45,10 +45,19 @@ pub fn start_watcher(app: AppHandle, db: DbState, state: CaptureState) {
         tracing::warn!("no watched folders available; not starting filesystem watcher");
         return;
     }
+    let recursive = settings.watch_recursive;
+    let excluded_paths: Vec<PathBuf> = settings.excluded_paths.iter().map(PathBuf::from).collect();
 
     std::thread::spawn(move || {
         if let Err(panic) = catch_unwind(AssertUnwindSafe(|| {
-            run_watcher(app.clone(), db.clone(), state.clone(), folders)
+            run_watcher(
+                app.clone(),
+                db.clone(),
+                state.clone(),
+                folders,
+                recursive,
+                excluded_paths,
+            )
         })) {
             tracing::error!("watcher thread panicked: {panic:?}");
         }
@@ -72,7 +81,18 @@ fn resolve_watched_folders(app: &AppHandle, configured: &[String]) -> Vec<PathBu
     out
 }
 
-fn run_watcher(app: AppHandle, db: DbState, state: CaptureState, folders: Vec<PathBuf>) {
+fn run_watcher(
+    app: AppHandle,
+    db: DbState,
+    state: CaptureState,
+    folders: Vec<PathBuf>,
+    recursive: bool,
+    excluded_paths: Vec<PathBuf>,
+) {
+    let excludes: Vec<PathBuf> = excluded_paths
+        .iter()
+        .map(|p| p.canonicalize().unwrap_or_else(|_| p.clone()))
+        .collect();
     let (tx, rx) = channel::<notify::Result<Event>>();
     let mut watcher = match RecommendedWatcher::new(
         move |res: notify::Result<Event>| {
@@ -87,8 +107,13 @@ fn run_watcher(app: AppHandle, db: DbState, state: CaptureState, folders: Vec<Pa
         }
     };
 
+    let watch_mode = if recursive {
+        RecursiveMode::Recursive
+    } else {
+        RecursiveMode::NonRecursive
+    };
     for folder in &folders {
-        if let Err(err) = watcher.watch(folder, RecursiveMode::NonRecursive) {
+        if let Err(err) = watcher.watch(folder, watch_mode) {
             tracing::warn!("failed to watch {}: {err}", folder.display());
         }
     }
@@ -99,8 +124,8 @@ fn run_watcher(app: AppHandle, db: DbState, state: CaptureState, folders: Vec<Pa
 
     // Register watches before the initial scan so files created during startup
     // are observed by either the scan or the queued native events.
-    rescan_watched_folders(&app, &db, &state, &folders);
-    debounce_loop(rx, &app, &db, &state, &folders);
+    rescan_watched_folders(&app, &db, &state, &folders, recursive, &excludes);
+    debounce_loop(rx, &app, &db, &state, &folders, recursive, &excludes);
 }
 
 fn debounce_loop(
@@ -109,6 +134,8 @@ fn debounce_loop(
     db: &DbState,
     state: &CaptureState,
     folders: &[PathBuf],
+    recursive: bool,
+    excludes: &[PathBuf],
 ) {
     loop {
         // Block for the first event, then drain any that queued up behind it.
@@ -137,10 +164,10 @@ fn debounce_loop(
         if !pending.is_empty() {
             // Debounce: let the file finish writing before touching it.
             std::thread::sleep(Duration::from_millis(DEBOUNCE_MS));
-            handle_batch(app, db, state, pending);
+            handle_batch(app, db, state, pending, excludes);
         }
         if rescan_required {
-            rescan_watched_folders(app, db, state, folders);
+            rescan_watched_folders(app, db, state, folders, recursive, excludes);
         }
     }
 }
@@ -168,16 +195,49 @@ fn collect_event_result(
     }
 }
 
-/// Reconcile directly watched folders after startup or a backend overflow.
-/// The watcher itself is non-recursive, so this intentionally scans one level;
-/// `handle_new_file` performs the same path/hash deduplication as native events.
+/// Reconcile watched folders after startup or a backend overflow. Honors
+/// the recursive setting: direct files only, or a full walk when recursive
+/// watching is on. `handle_new_file` performs the same path/hash
+/// deduplication as native events.
 fn rescan_watched_folders(
     app: &AppHandle,
     db: &DbState,
     state: &CaptureState,
     folders: &[PathBuf],
+    recursive: bool,
+    excludes: &[PathBuf],
 ) {
-    handle_batch(app, db, state, direct_files_in(folders));
+    let files = if recursive {
+        recursive_files_in(folders)
+    } else {
+        direct_files_in(folders)
+    };
+    handle_batch(app, db, state, files, excludes);
+}
+
+/// All files under the watched roots, recursively (symlinks not followed).
+fn recursive_files_in(folders: &[PathBuf]) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    for folder in folders {
+        for entry in walkdir::WalkDir::new(folder).follow_links(false) {
+            match entry {
+                Ok(entry) if entry.path().is_file() => paths.push(entry.path().to_path_buf()),
+                Ok(_) => {}
+                Err(err) => {
+                    tracing::warn!("cannot read an entry under {}: {err}", folder.display())
+                }
+            }
+        }
+    }
+    paths
+}
+
+/// Whether `path` (already canonicalized by the caller) is at or under any
+/// excluded path. Component-wise prefix match via `Path::starts_with`.
+pub fn is_excluded(canonical_path: &Path, excludes: &[PathBuf]) -> bool {
+    excludes
+        .iter()
+        .any(|excluded| canonical_path.starts_with(excluded))
 }
 
 fn direct_files_in(folders: &[PathBuf]) -> Vec<PathBuf> {
@@ -216,13 +276,23 @@ fn collect_paths(event: &Event, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn handle_batch(app: &AppHandle, db: &DbState, state: &CaptureState, paths: Vec<PathBuf>) {
+fn handle_batch(
+    app: &AppHandle,
+    db: &DbState,
+    state: &CaptureState,
+    paths: Vec<PathBuf>,
+    excludes: &[PathBuf],
+) {
     let mut seen = std::collections::HashSet::new();
     for path in paths {
         if !path.is_file() || !is_supported_image(&path) {
             continue;
         }
         let canon = path.canonicalize().unwrap_or_else(|_| path.clone());
+        if is_excluded(&canon, excludes) {
+            tracing::debug!("excluded from watching: {}", path.display());
+            continue;
+        }
         if !seen.insert(canon) {
             continue;
         }
@@ -243,6 +313,13 @@ fn handle_new_file(
     state: &CaptureState,
     path: &Path,
 ) -> Result<(), AppError> {
+    // Online-only placeholders are never hashed/probed here: reading them
+    // would download the file. Folder import indexes them by name instead
+    // when the OneDrive setting is on (utils/file_state.rs).
+    if crate::utils::file_state::is_cloud_placeholder(path) {
+        tracing::debug!("cloud placeholder ignored by watcher: {}", path.display());
+        return Ok(());
+    }
     let display_path = path.to_string_lossy().into_owned();
     // Already indexed? Windows fires Create + Modify while a screenshot is
     // still being written, and each event used to hash a partial file, insert a
@@ -351,7 +428,8 @@ fn handle_new_file(
 
 #[cfg(test)]
 mod tests {
-    use super::direct_files_in;
+    use super::{direct_files_in, is_excluded, recursive_files_in};
+    use std::path::PathBuf;
 
     #[test]
     fn reconciliation_scans_only_direct_files_in_watched_roots() {
@@ -372,6 +450,45 @@ mod tests {
 
         let files = direct_files_in(std::slice::from_ref(&root));
         assert_eq!(files, vec![direct_file]);
+
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn recursive_scan_finds_nested_files_and_excludes_match_by_prefix() {
+        let root = std::env::temp_dir().join(format!(
+            "snapfind-watch-recursive-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let nested = root.join("nested");
+        std::fs::create_dir_all(&nested).unwrap();
+        let direct_file = root.join("direct.png");
+        let nested_file = nested.join("nested.png");
+        std::fs::write(&direct_file, b"image").unwrap();
+        std::fs::write(&nested_file, b"image").unwrap();
+
+        let mut all = recursive_files_in(std::slice::from_ref(&root));
+        all.sort();
+        let mut expected = vec![direct_file.clone(), nested_file.clone()];
+        expected.sort();
+        assert_eq!(all, expected);
+
+        // Component-prefix exclusion: the nested dir itself and files under
+        // it are excluded; siblings and partial-name matches are not.
+        let excludes = vec![nested.clone()];
+        assert!(is_excluded(&nested_file, &excludes));
+        assert!(is_excluded(&nested, &excludes));
+        assert!(!is_excluded(&direct_file, &excludes));
+        assert!(!is_excluded(
+            &root.join("nested-other.png"),
+            &excludes
+        ));
+        assert!(!is_excluded(&direct_file, &[]));
+        let _ = PathBuf::from("/unused"); // keep PathBuf import honest on all cfgs
 
         std::fs::remove_dir_all(root).unwrap();
     }

@@ -1,6 +1,7 @@
 //! Utility modules: hashing, image processing, EXIF metadata.
 
 pub mod exif;
+pub mod file_state;
 pub mod hash;
 pub mod image;
 pub mod logging;

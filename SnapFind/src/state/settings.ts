@@ -42,6 +42,10 @@ export interface SettingsStore {
   cloud_ocr_enabled: string;
   /** User's own OCR Edge Function URL for the cloud fallback. */
   cloud_ocr_endpoint: string;
+  /** Watch subfolders recursively in watched folders. */
+  watch_recursive: string;
+  /** JSON array of folder/file paths the watcher and import scans skip. */
+  excluded_paths: string;
 }
 
 const DEFAULTS: SettingsStore = {
@@ -73,6 +77,8 @@ const DEFAULTS: SettingsStore = {
   local_trial_ends_at: '',
   cloud_ocr_enabled: 'false',
   cloud_ocr_endpoint: '',
+  watch_recursive: 'false',
+  excluded_paths: '[]',
 };
 
 export const settings = observable<SettingsStore>(DEFAULTS);

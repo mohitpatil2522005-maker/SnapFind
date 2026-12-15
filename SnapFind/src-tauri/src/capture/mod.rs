@@ -103,6 +103,13 @@ pub struct CaptureSettings {
     pub hotkey: String,
     pub watched_folders: Vec<String>,
     pub max_suggestions: u32,
+    /// Watch subfolders of watched roots recursively (default off:
+    /// screenshots-style direct watching only).
+    #[serde(default)]
+    pub watch_recursive: bool,
+    /// Folder/file paths the watcher skips (component-prefix match).
+    #[serde(default)]
+    pub excluded_paths: Vec<String>,
 }
 
 impl Default for CaptureSettings {
@@ -114,6 +121,8 @@ impl Default for CaptureSettings {
             hotkey: "CmdOrCtrl+Shift+S".into(),
             watched_folders: Vec::new(),
             max_suggestions: 3,
+            watch_recursive: false,
+            excluded_paths: Vec::new(),
         }
     }
 }

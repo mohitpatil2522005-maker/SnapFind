@@ -133,7 +133,10 @@ export const en = {
   // Indexing --------------------------------------------------------------------
   'indexing.onedrive.title': 'Include OneDrive online-only files',
   'indexing.onedrive.desc':
-    'Downloads cloud-only images so they can be read. They then take space on this PC until OneDrive frees it.',
+    'Indexes online-only files by name without downloading them. OCR runs later, once the file is available on this PC.',
+  'indexing.watchRecursive.title': 'Watch subfolders too',
+  'indexing.watchRecursive.desc':
+    'Watched folders are scanned recursively. Off restricts watching to the folder itself (screenshots-style).',
   'indexing.workers.title': 'Parallel workers',
   'indexing.workers.desc':
     'How many images are read at once. More is faster but busier; this PC has {count} logical processors.',

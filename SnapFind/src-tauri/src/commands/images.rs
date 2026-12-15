@@ -19,8 +19,9 @@ use walkdir::WalkDir;
 use crate::db::DbState;
 use crate::db::models::{ImageRecord, ImportReport, IndexProgress, LibraryStats, OcrRecord};
 use crate::db::queries::{
-    enqueue_ocr, ensure_device, get_image as get_image_q, get_ocr, image_id_for_hash, insert_image,
-    library_stats, list_images as list_images_q, now_ms, set_thumbnail_path, soft_delete_image,
+    enqueue_ocr, ensure_device, get_image as get_image_q, get_ocr, get_setting, image_id_for_hash,
+    insert_image, library_stats, list_images as list_images_q, now_ms, set_thumbnail_path,
+    soft_delete_image,
 };
 use crate::error::AppError;
 use crate::ocr::OcrControl;
@@ -232,6 +233,27 @@ fn run_import(
             crate::capture::platform_name(),
         )?
     };
+    // OneDrive placeholders are indexed name-only (never downloaded) when
+    // the Indexing toggle is on; otherwise they are skipped untouched.
+    // Excluded paths (settings `excluded_paths`, JSON array) are skipped
+    // before any hashing — Workstream B exclusion controls.
+    let (index_placeholders, excluded_paths) = {
+        let conn = db.lock()?;
+        let placeholders = get_setting(&conn, "one_drive_placeholders_enabled")
+            .ok()
+            .flatten()
+            .map(|value| value == "true")
+            .unwrap_or(false);
+        let excluded: Vec<PathBuf> = get_setting(&conn, "excluded_paths")
+            .ok()
+            .flatten()
+            .and_then(|raw| serde_json::from_str::<Vec<String>>(&raw).ok())
+            .unwrap_or_default()
+            .iter()
+            .map(|p| PathBuf::from(p).canonicalize().unwrap_or_else(|_| PathBuf::from(p)))
+            .collect();
+        (placeholders, excluded)
+    };
     let thumb_dir = thumbnail_dir(app)?;
 
     let mut report = ImportReport {
@@ -249,6 +271,17 @@ fn run_import(
             emit_progress(app, "hashing", processed, total, Some(current.clone()));
         }
 
+        if !excluded_paths.is_empty() {
+            let canon = file.canonicalize().unwrap_or_else(|_| file.clone());
+            if excluded_paths.iter().any(|ex| canon.starts_with(ex)) {
+                report.skipped += 1;
+                report
+                    .errors
+                    .push(format!("{}: excluded by settings", file.display()));
+                continue;
+            }
+        }
+
         // Hashing/probing run outside the DB lock so a large scan does not
         // block OCR/search writers.
         //
@@ -257,7 +290,8 @@ fn run_import(
         // decode, a truncated download, a mislabelled image) into "This image
         // could not be processed." and discarded every image indexed before
         // it. The file is skipped and the reason is reported instead.
-        let record = match prepare_record(file, &device_id, folder_override) {
+        let (record, is_placeholder) =
+            match prepare_record(file, &device_id, folder_override, index_placeholders) {
             Ok(record) => record,
             Err(err) => {
                 tracing::warn!("skipping unreadable image {}: {err}", file.display());
@@ -269,6 +303,29 @@ fn run_import(
                 continue;
             }
         };
+
+        // Cloud placeholders stop here: name-only row, no thumbnail, no OCR
+        // or embedding queue — reading the bytes would download them.
+        if is_placeholder {
+            let outcome = {
+                let conn = db.lock()?;
+                insert_image(&conn, &record)
+            };
+            match outcome {
+                Ok(true) => {
+                    report.added += 1;
+                    if throttle.ready() {
+                        emit_progress(app, "thumbnail", processed, total, Some(current));
+                    }
+                }
+                Ok(false) => report.duplicates += 1,
+                Err(err) => {
+                    report.skipped += 1;
+                    report.errors.push(format!("{}: {err}", file.display()));
+                }
+            }
+            continue;
+        }
 
         // Generate the thumbnail outside the DB lock: decoding a full image
         // into memory while holding the single write mutex blocks the OCR
@@ -310,17 +367,15 @@ fn run_import(
 }
 
 /// Hash/probe/metadata for one file: pure file work, run outside the DB lock.
+/// Returns `(record, is_cloud_placeholder)`. Placeholder detection happens
+/// before any content read — hashing or probing a OneDrive stub would
+/// download the file (docs/plan.md Workstream K).
 fn prepare_record(
     file: &Path,
     device_id: &str,
     folder_override: Option<&str>,
-) -> Result<ImageRecord, AppError> {
-    let id = Uuid::new_v4().to_string();
-    let hash = sha256_file(file)?;
-    let (width, height, size) = probe(file)?;
-    let created_at = created_at_ms(file);
-    let metadata = extract_metadata(file);
-    let source = classify_source(file);
+    index_placeholders: bool,
+) -> Result<(ImageRecord, bool), AppError> {
     // Android SAF copies land under `imports/<folder>/…`; an explicit folder
     // override keeps the gallery name (Camera, WhatsApp, …) instead of the
     // physical parent directory.
@@ -330,7 +385,64 @@ fn prepare_record(
             .map(|n| n.to_string_lossy().into_owned())
     });
 
-    Ok(ImageRecord {
+    if crate::utils::file_state::is_cloud_placeholder(file) {
+        if !index_placeholders {
+            return Err(AppError::InvalidInput(
+                "online-only (cloud) file skipped; enable 'Include OneDrive \
+                 online-only files' in Indexing settings to index it by name \
+                 without downloading"
+                    .into(),
+            ));
+        }
+        let meta = std::fs::metadata(file)?;
+        let modified_ms = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        let metadata = serde_json::json!({
+            "placeholder": true,
+            "kind": "onedrive_placeholder",
+        })
+        .to_string();
+        return Ok((
+            ImageRecord {
+                id: Uuid::new_v4().to_string(),
+                device_id: device_id.to_string(),
+                file_hash: crate::utils::file_state::placeholder_hash(
+                    file,
+                    meta.len(),
+                    modified_ms,
+                ),
+                file_path: file.to_string_lossy().into_owned(),
+                thumbnail_path: None,
+                width: 0,
+                height: 0,
+                mime_type: mime_type(file).to_string(),
+                file_size: meta.len() as i64,
+                created_at: modified_ms,
+                modified_at: now_ms(),
+                imported_at: now_ms(),
+                source: classify_source(file).to_string(),
+                folder,
+                metadata: Some(metadata),
+                is_deleted: false,
+                deleted_at: None,
+            },
+            true,
+        ));
+    }
+
+    let id = Uuid::new_v4().to_string();
+    let hash = sha256_file(file)?;
+    let (width, height, size) = probe(file)?;
+    let created_at = created_at_ms(file);
+    let metadata = extract_metadata(file);
+    let source = classify_source(file);
+
+    Ok((
+        ImageRecord {
         id,
         device_id: device_id.to_string(),
         file_hash: hash,
@@ -348,7 +460,9 @@ fn prepare_record(
         metadata: Some(metadata.to_string()),
         is_deleted: false,
         deleted_at: None,
-    })
+        },
+        false,
+    ))
 }
 
 /// Insert + thumbnail + enqueue, under the caller's DB lock. Returns `true`

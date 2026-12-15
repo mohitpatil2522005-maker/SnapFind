@@ -105,7 +105,12 @@ for (const src of candidates) {
   // The NSIS installer is already named `*-setup.exe`; keep every name as
   // it is so the user can tell the installer from the app.
   const dest = join(releaseDir, name);
-  if (existsSync(dest) && statSync(dest).size === statSync(src).size) {
+  // Compare the content, not the size. Bundling patches the bundle-type
+  // information into the binary in place, so the file can keep its length
+  // while every byte after the patch differs — a size check called that
+  // "unchanged" and left the previous build in place.
+  const sourceHash = sha256(src);
+  if (existsSync(dest) && sha256(dest) === sourceHash) {
     console.log(`Unchanged: ${name}`);
     continue;
   }
@@ -113,7 +118,7 @@ for (const src of candidates) {
     copyFileSync(src, dest);
     const stats = statSync(dest);
     console.log(
-      `Copied: ${name} (${(stats.size / 1024 / 1024).toFixed(2)} MB)\n  sha256: ${sha256(dest)}`,
+      `Copied: ${name} (${(stats.size / 1024 / 1024).toFixed(2)} MB)\n  sha256: ${sourceHash}`,
     );
     copied += 1;
   } catch (err) {

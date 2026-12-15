@@ -68,18 +68,37 @@ pub fn open_in_memory() -> Result<Connection, AppError> {
     Ok(conn)
 }
 
-/// Apply the SQLCipher key. On builds without the `encrypted` feature this is
-/// a no-op so the same code paths work in development.
+/// Apply the SQLCipher key. On builds without the `encrypted` feature this
+/// is a no-op (with a loud warning if a passphrase was supplied, so nobody
+/// believes the database is encrypted when it is not).
 fn apply_key(conn: &Connection, passphrase: Option<&str>) -> Result<(), AppError> {
     #[cfg(feature = "encrypted")]
     {
         if let Some(key) = passphrase {
-            conn.pragma_update(None, "key", key)
+            let escaped = key.replace('\'', "''");
+            conn.execute_batch(&format!("PRAGMA key = '{escaped}'"))
                 .map_err(AppError::from)?;
+            // Force header decryption now so a wrong passphrase (or a
+            // plaintext database opened by an encrypted build) fails with
+            // a clear message instead of a cryptic SQLite error later.
+            conn.query_row("SELECT COUNT(*) FROM sqlite_master", [], |_| Ok(()))
+                .map_err(|_| {
+                    AppError::InvalidInput(
+                        "could not decrypt the library database (wrong passphrase, \
+                         or a plaintext database opened by an encrypted build)"
+                            .into(),
+                    )
+                })?;
         }
     }
     #[cfg(not(feature = "encrypted"))]
     {
+        if passphrase.is_some() {
+            tracing::warn!(
+                "a database passphrase was supplied but this build has no \
+                 `encrypted` feature — the database is NOT encrypted"
+            );
+        }
         let _ = (conn, passphrase);
     }
     Ok(())
@@ -96,5 +115,40 @@ mod tests {
             .query_row("PRAGMA foreign_keys", [], |r| r.get(0))
             .unwrap();
         assert_eq!(fk, 1);
+    }
+
+    #[cfg(feature = "encrypted")]
+    #[test]
+    fn encrypted_database_round_trips_and_rejects_wrong_passphrase() {
+        let path = std::env::temp_dir().join(format!(
+            "snapfind-sqlcipher-test-{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+
+        // Create + populate under the right passphrase.
+        {
+            let conn = open(&path, Some("correct horse battery")).unwrap();
+            crate::db::queries::ensure_device(&conn, "Test", "windows").unwrap();
+        }
+        // Raw bytes must not contain a plaintext SQLite header.
+        let bytes = std::fs::read(&path).unwrap();
+        assert!(
+            !bytes.starts_with(b"SQLite format 3"),
+            "encrypted file must not carry a plaintext header"
+        );
+        // Reopen with the right passphrase: data visible.
+        {
+            let conn = open(&path, Some("correct horse battery")).unwrap();
+            let devices: i64 = conn
+                .query_row("SELECT COUNT(*) FROM devices", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(devices, 1);
+        }
+        // Wrong passphrase: clear error, no silent empty database.
+        let wrong = open(&path, Some("wrong passphrase"));
+        assert!(wrong.is_err(), "wrong passphrase must be rejected");
+
+        let _ = std::fs::remove_file(&path);
     }
 }

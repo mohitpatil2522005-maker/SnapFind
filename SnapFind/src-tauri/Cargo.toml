@@ -18,10 +18,13 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [features]
-# Declared (but intentionally unused for now) so `#[cfg(feature = "encrypted")]`
-# in db/mod.rs does not trigger unexpected_cfgs warnings. SQLCipher builds
-# enable this feature (see docs/security-plan.md).
-encrypted = []
+# SQLCipher build: `cargo build --features encrypted` compiles the vendored
+# SQLCipher engine (rusqlite/bundled-sqlcipher) and unlocks passphrase-based
+# database encryption via SNAPFIND_DB_PASSPHRASE (see db/mod.rs). Default
+# builds stay plain SQLite; enabling encryption is a first-creation choice
+# (an existing plaintext database cannot be opened by an encrypted build —
+# use Export/Restore backup to migrate). See docs/security-plan.md.
+encrypted = ["rusqlite/bundled-sqlcipher-vendored-openssl"]
 
 [dependencies]
 anyhow = "1"

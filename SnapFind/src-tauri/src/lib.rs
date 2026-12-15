@@ -196,7 +196,13 @@ pub fn run() {
             }
 
             let db_path = data_dir.join("snapfind.db");
-            let conn = open(&db_path, None)?;
+            // SQLCipher builds (--features encrypted) take the passphrase
+            // from the environment; plain builds ignore it (with a warning
+            // from db::apply_key). Never persisted anywhere.
+            let db_passphrase = std::env::var("SNAPFIND_DB_PASSPHRASE")
+                .ok()
+                .filter(|value| !value.is_empty());
+            let conn = open(&db_path, db_passphrase.as_deref())?;
             // Weekly/monthly maintenance (ANALYZE/VACUUM/retention) runs on
             // this connection before the search connection opens; it is
             // best-effort and never blocks startup on failure.
@@ -247,7 +253,7 @@ pub fn run() {
             // Search uses its own connection so a slow semantic query (query
             // embedding + rerank) never blocks the OCR/import writer. WAL
             // allows concurrent readers next to the single writer.
-            let search_conn = open(&db_path, None)?;
+            let search_conn = open(&db_path, db_passphrase.as_deref())?;
             let search_state = db::search::SearchState {
                 db: Arc::new(std::sync::Mutex::new(search_conn)),
             };

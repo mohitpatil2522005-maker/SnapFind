@@ -63,6 +63,11 @@ export function localLogoutAccount(): Promise<void> {
   return invoke<void>('local_logout');
 }
 
+/** Permanently delete the signed-in on-device account (record + session). */
+export function deleteLocalAccount(): Promise<void> {
+  return invoke<void>('delete_local_account');
+}
+
 let cached: Promise<SupabaseClient> | null = null;
 
 /** Legacy: read raw Supabase URL/anon key from env (for sharing). */

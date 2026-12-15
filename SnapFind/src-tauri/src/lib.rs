@@ -380,6 +380,7 @@ pub fn run() {
             commands::auth::local_login,
             commands::auth::local_session,
             commands::auth::local_logout,
+            commands::auth::delete_local_account,
             commands::qr::qr_share_host,
             commands::qr::qr_share_join,
             commands::qr::qr_share_offer,

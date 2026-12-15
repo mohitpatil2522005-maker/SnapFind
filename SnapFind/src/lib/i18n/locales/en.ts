@@ -596,6 +596,12 @@ export const en = {
   'account.planActive': '{plan} active until {date}',
   'account.planFree': 'Free plan · 1,000 images',
   'account.upgrade': 'Upgrade',
+  'account.deleteTitle': 'Delete account',
+  'account.deleteDesc':
+    'Permanently deletes your cloud account and shared galleries, or your on-device account. Your local photo library stays.',
+  'account.deleteButton': 'Delete account',
+  'account.deleteConfirm': 'Confirm delete',
+  'account.deleteError': 'Account deletion failed. Please try again.',
   'billing.title': 'Upgrade SnapFind',
   'billing.desc':
     'Your local photos and search always keep working. Upgrade to remove the 1,000-image free limit and unlock gallery sharing.',

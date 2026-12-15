@@ -570,6 +570,12 @@ export const hi: TypedCatalog = {
   'account.planActive': '{date} तक {plan} सक्रिय',
   'account.planFree': 'फ़्री प्लान · 1,000 तस्वीरें',
   'account.upgrade': 'अपग्रेड करें',
+  'account.deleteTitle': 'खाता हटाएँ',
+  'account.deleteDesc':
+    'आपका क्लाउड खाता और साझा गैलरियाँ, या आपका ऑन-डिवाइस खाता स्थायी रूप से हटाता है। आपकी लोकल फ़ोटो लाइब्रेरी बनी रहती है।',
+  'account.deleteButton': 'खाता हटाएँ',
+  'account.deleteConfirm': 'हटाना पुष्टि करें',
+  'account.deleteError': 'खाता हटाना विफल रहा। कृपया पुनः प्रयास करें।',
   'billing.title': 'SnapFind अपग्रेड करें',
   'billing.desc':
     'आपकी लोकल फ़ोटो और खोज हमेशा काम करती रहेंगी। 1,000-इमेज फ़्री सीमा हटाने और गैलरी शेयरिंग अनलॉक करने के लिए अपग्रेड करें।',

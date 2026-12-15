@@ -5,11 +5,14 @@
 //! Supabase session or local-only mode — so this window never has to render a
 //! third "signed out" form (the gate does that).
 
+import { useEffect, useState } from 'react';
+
 import { useI18n } from '@/lib/i18n';
 import { daysRemaining } from '@/lib/billing';
+import { deleteLocalAccount, getSupabase } from '@/lib/supabase';
 import { openSettingsWindow } from '@/tauri/settings-windows';
 import { openUpgradeDialog } from '@/state/upgrade';
-import { CloudIcon, LayersIcon, UserIcon } from '@/components/ui/icons';
+import { CloudIcon, LayersIcon, TrashIcon, UserIcon } from '@/components/ui/icons';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { SettingsWindowShell, type SectionWindowProps } from '../SettingsWindowShell';
 import { SettingRow } from '../controls/SettingRow';
@@ -32,6 +35,36 @@ export function AccountWindow({ embedded, embeddedOnBack }: SectionWindowProps) 
   const signedIn =
     auth.status === 'unlocked' && (auth.email !== null || (auth.localAccount ?? null) !== null);
   const displayName = auth.localAccount ?? auth.email ?? '';
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState(false);
+
+  // Two-step confirm expires after 5s (same pattern as Advanced reset).
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const timer = window.setTimeout(() => setConfirmDelete(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [confirmDelete]);
+
+  const deleteAccount = async (): Promise<void> => {
+    setDeleteBusy(true);
+    setDeleteError(false);
+    try {
+      if (auth.localAccount) {
+        await deleteLocalAccount();
+      } else {
+        const sb = await getSupabase();
+        const { error } = await sb.functions.invoke('delete-account', { body: {} });
+        if (error) throw error;
+      }
+      await auth.signOut();
+    } catch {
+      setDeleteError(true);
+      setConfirmDelete(false);
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   return (
     <SettingsWindowShell
@@ -99,6 +132,45 @@ export function AccountWindow({ embedded, embeddedOnBack }: SectionWindowProps) 
             ) : undefined
           }
         />
+
+        {signedIn ? (
+          <SettingRow
+            as="div"
+            icon={<TrashIcon />}
+            title={t('account.deleteTitle')}
+            description={deleteError ? t('account.deleteError') : t('account.deleteDesc')}
+            trailing={
+              confirmDelete ? (
+                <span className="flex items-center gap-2">
+                  <SettingsButton
+                    variant="danger"
+                    data-testid="account-delete-confirm"
+                    disabled={deleteBusy}
+                    onClick={() => void deleteAccount()}
+                  >
+                    {t('account.deleteConfirm')}
+                  </SettingsButton>
+                  <SettingsButton
+                    variant="ghost"
+                    disabled={deleteBusy}
+                    onClick={() => setConfirmDelete(false)}
+                  >
+                    {t('common.cancel')}
+                  </SettingsButton>
+                </span>
+              ) : (
+                <SettingsButton
+                  variant="danger"
+                  data-testid="account-delete"
+                  disabled={deleteBusy}
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  {t('account.deleteButton')}
+                </SettingsButton>
+              )
+            }
+          />
+        ) : null}
 
         {auth.configMissing ? (
           <SettingRow

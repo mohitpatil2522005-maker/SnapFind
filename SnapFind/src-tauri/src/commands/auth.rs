@@ -229,6 +229,40 @@ pub async fn local_session(app: tauri::AppHandle) -> Result<Option<String>, Stri
     .map_err(|err| err.to_string())?
 }
 
+/// Remove one user from the stored list; returns whether they existed.
+fn remove_user(conn: &rusqlite::Connection, username: &str) -> Result<bool, String> {
+    let users = load_users(conn);
+    let kept: Vec<LocalUser> = users
+        .into_iter()
+        .filter(|user| !user.username.eq_ignore_ascii_case(username))
+        .collect();
+    let existed = kept.len() != load_users(conn).len();
+    let raw = serde_json::to_string(&kept).map_err(|err| err.to_string())?;
+    set_setting(conn, LOCAL_USERS_SETTING, &raw).map_err(|err| err.to_string())?;
+    Ok(existed)
+}
+
+/// Delete the signed-in local account permanently: removes the user record
+/// and clears the session. The photo library itself is untouched.
+#[tauri::command]
+pub async fn delete_local_account(app: tauri::AppHandle) -> Result<(), String> {
+    let db = app.state::<DbState>().inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn = db.lock().map_err(|_| "database unavailable".to_string())?;
+        let session = get_setting(&conn, LOCAL_SESSION_SETTING)
+            .map_err(|err| err.to_string())?
+            .filter(|value| !value.is_empty())
+            .ok_or("no_local_session")?;
+        if !remove_user(&conn, &session)? {
+            return Err("no_local_session".to_string());
+        }
+        set_setting(&conn, LOCAL_SESSION_SETTING, "").map_err(|err| err.to_string())?;
+        Ok(())
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
 /// Clear the local account session (sign out).
 #[tauri::command]
 pub async fn local_logout(app: tauri::AppHandle) -> Result<(), String> {
@@ -318,5 +352,36 @@ mod tests {
         }];
         assert!(find_user(&users, "mohit").is_some());
         assert!(find_user(&users, "other").is_none());
+    }
+
+    #[test]
+    fn remove_user_deletes_only_the_named_account() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::db::configure(&conn).unwrap();
+        crate::db::migrations::migrate(&conn).unwrap();
+        let users = vec![
+            LocalUser {
+                username: "Mohit".into(),
+                salt: "s1".into(),
+                hash: "h1".into(),
+            },
+            LocalUser {
+                username: "partner".into(),
+                salt: "s2".into(),
+                hash: "h2".into(),
+            },
+        ];
+        set_setting(
+            &conn,
+            LOCAL_USERS_SETTING,
+            &serde_json::to_string(&users).unwrap(),
+        )
+        .unwrap();
+
+        assert!(remove_user(&conn, "mohit").unwrap(), "case-insensitive removal");
+        let remaining = load_users(&conn);
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].username, "partner");
+        assert!(!remove_user(&conn, "ghost").unwrap(), "unknown user reports false");
     }
 }

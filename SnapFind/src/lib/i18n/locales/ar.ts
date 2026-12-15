@@ -625,6 +625,12 @@ export const ar: TypedCatalog = {
   'account.planActive': '{plan} نشط حتى {date}',
   'account.planFree': 'الخطة المجانية · 1000 صورة',
   'account.upgrade': 'ترقية',
+  'account.deleteTitle': 'حذف الحساب',
+  'account.deleteDesc':
+    'يحذف حسابك السحابي ومعارضك المشتركة، أو حسابك على الجهاز، بشكل دائم. تبقى مكتبة صورك المحلية.',
+  'account.deleteButton': 'حذف الحساب',
+  'account.deleteConfirm': 'تأكيد الحذف',
+  'account.deleteError': 'فشل حذف الحساب. يرجى المحاولة مرة أخرى.',
   'billing.title': 'ترقية SnapFind',
   'billing.desc':
     'ستظل صورك المحلية وبحثك يعملان دائمًا. قم بالترقية لإزالة حد الخطة المجانية (1000 صورة) وفتح مشاركة المعرض.',

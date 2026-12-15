@@ -23,6 +23,12 @@ import {
 import { en, type MessageKey, type TypedCatalog } from './locales/en';
 import { hi } from './locales/hi';
 import { ar } from './locales/ar';
+import { es } from './locales/es';
+import { fr } from './locales/fr';
+import { de } from './locales/de';
+import { ja } from './locales/ja';
+import { zh } from './locales/zh';
+import { he } from './locales/he';
 import {
   directionFor,
   negotiateLocale,
@@ -33,7 +39,7 @@ import {
   type TextDirection,
 } from './types';
 
-export const CATALOGS: Record<LocaleId, TypedCatalog> = { en, hi, ar };
+export const CATALOGS: Record<LocaleId, TypedCatalog> = { en, hi, ar, es, fr, de, ja, zh, he };
 
 function pickPlural(forms: PluralForms, tag: string, count: number): string {
   const category = new Intl.PluralRules(tag).select(count) as keyof PluralForms;

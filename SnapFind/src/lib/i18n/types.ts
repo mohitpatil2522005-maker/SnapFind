@@ -18,7 +18,7 @@ export type Catalog = Record<string, MessageValue>;
 /** Interpolation values. `count` additionally drives plural selection. */
 export type MessageParams = Record<string, string | number>;
 
-export type LocaleId = 'en' | 'hi' | 'ar';
+export type LocaleId = 'en' | 'hi' | 'ar' | 'es' | 'fr' | 'de' | 'ja' | 'zh' | 'he';
 
 export type TextDirection = 'ltr' | 'rtl';
 
@@ -35,6 +35,12 @@ export const LOCALES: readonly LocaleMeta[] = [
   { id: 'en', nativeName: 'English', dir: 'ltr', bcp47: 'en-US' },
   { id: 'hi', nativeName: 'हिन्दी', dir: 'ltr', bcp47: 'hi-IN' },
   { id: 'ar', nativeName: 'العربية', dir: 'rtl', bcp47: 'ar-EG' },
+  { id: 'es', nativeName: 'Español', dir: 'ltr', bcp47: 'es-ES' },
+  { id: 'fr', nativeName: 'Français', dir: 'ltr', bcp47: 'fr-FR' },
+  { id: 'de', nativeName: 'Deutsch', dir: 'ltr', bcp47: 'de-DE' },
+  { id: 'ja', nativeName: '日本語', dir: 'ltr', bcp47: 'ja-JP' },
+  { id: 'zh', nativeName: '中文', dir: 'ltr', bcp47: 'zh-CN' },
+  { id: 'he', nativeName: 'עברית', dir: 'rtl', bcp47: 'he-IL' },
 ];
 
 export const DEFAULT_LOCALE: LocaleId = 'en';

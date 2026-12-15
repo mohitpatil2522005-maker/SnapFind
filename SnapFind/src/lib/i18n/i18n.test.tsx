@@ -13,9 +13,9 @@ import {
   formatRelative,
   resolveFormatLocale,
 } from './format';
-import { I18nProvider, translate, useI18n } from './index';
+import { CATALOGS, I18nProvider, translate, useI18n } from './index';
 import { ar } from './locales/ar';
-import { en, type MessageKey } from './locales/en';
+import { en, type MessageKey, type TypedCatalog } from './locales/en';
 import { hi } from './locales/hi';
 import {
   DEFAULT_LOCALE,
@@ -48,6 +48,16 @@ const FIXED_DATE = new Date(2026, 9, 3, 18, 6);
 const NOW = new Date(2026, 10, 22, 12, 0, 0);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+function placeholdersOf(value: string | PluralForms): string[] {
+  const texts =
+    typeof value === 'string' ? [value] : Object.values(value).filter((v) => typeof v === 'string');
+  const found = new Set<string>();
+  for (const text of texts) {
+    for (const match of text.matchAll(/\{(\w+)\}/g)) found.add(match[1]);
+  }
+  return [...found].sort();
+}
+
 describe('catalog key parity', () => {
   it('hi covers exactly the English keys', () => {
     expect(Object.keys(hi).sort()).toEqual(Object.keys(en).sort());
@@ -55,6 +65,58 @@ describe('catalog key parity', () => {
 
   it('ar covers exactly the English keys', () => {
     expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
+  });
+
+  it('every shipped catalog covers exactly the English keys', () => {
+    const english = Object.keys(en).sort();
+    for (const [id, catalog] of Object.entries(CATALOGS)) {
+      expect(Object.keys(catalog).sort(), id).toEqual(english);
+    }
+  });
+
+  it('every catalog preserves the English placeholders per key', () => {
+    // Arabic singulars legitimately spell "one photo" without a numeral.
+    const overrides: Record<string, string[]> = {
+      'ar:visual.results.count.one': [],
+      'ar:groups.members.one': [],
+    };
+    for (const [id, catalog] of Object.entries(CATALOGS)) {
+      for (const key of Object.keys(en) as MessageKey[]) {
+        const expected = overrides[`${id}:${key}`] ?? placeholdersOf(en[key]);
+        expect(placeholdersOf(catalog[key]), `${id}:${key}`).toEqual(expected);
+      }
+    }
+  });
+
+  it('a pseudo-locale expansion keeps keys and placeholders intact', () => {
+    // en-XA style transform: accent vowels and widen, placeholders untouched.
+    const widen = (text: string) =>
+      text
+        .split(/(\{\w+\})/g)
+        .map((segment) =>
+          segment.startsWith('{')
+            ? segment
+            : segment.replace(
+                /[aeiou]/g,
+                (c) => ({ a: 'à', e: 'ë', i: 'ï', o: 'ö', u: 'ü' })[c] ?? c,
+              ),
+        )
+        .join('') + ' [pseudo]';
+    const pseudo: Record<string, string | PluralForms> = {};
+    for (const [key, value] of Object.entries(en)) {
+      pseudo[key] =
+        typeof value === 'string'
+          ? widen(value)
+          : (Object.fromEntries(
+              Object.entries(value).map(([form, text]) => [form, widen(text)]),
+            ) as PluralForms);
+    }
+    const pseudoCatalog = pseudo as unknown as TypedCatalog;
+    expect(Object.keys(pseudo).sort()).toEqual(Object.keys(en).sort());
+    for (const key of Object.keys(en) as MessageKey[]) {
+      expect(placeholdersOf(pseudo[key]), key).toEqual(placeholdersOf(en[key]));
+    }
+    expect(translate(pseudoCatalog, 'en-US', 'folders.images', { count: 3 })).toContain('3');
   });
 
   it('ar plural messages include every LDML category', () => {
@@ -210,7 +272,8 @@ describe('negotiateLocale', () => {
   it('prefers the saved value, then the browser languages', () => {
     expect(negotiateLocale('HI-IN')).toBe('hi');
     expect(negotiateLocale('ar-EG')).toBe('ar');
-    expect(negotiateLocale('fr', ['ar'])).toBe('ar');
+    expect(negotiateLocale('pt', ['ar'])).toBe('ar');
+    expect(negotiateLocale('fr')).toBe('fr');
     expect(negotiateLocale(undefined, ['en-GB'])).toBe('en');
     expect(negotiateLocale(undefined, ['hi-IN', 'fr'])).toBe('hi');
   });
@@ -219,7 +282,9 @@ describe('negotiateLocale', () => {
     expect(isLocaleId('en')).toBe(true);
     expect(isLocaleId('hi')).toBe(true);
     expect(isLocaleId('ar')).toBe(true);
-    expect(isLocaleId('fr')).toBe(false);
+    expect(isLocaleId('fr')).toBe(true);
+    expect(isLocaleId('he')).toBe(true);
+    expect(isLocaleId('pt')).toBe(false);
   });
 });
 

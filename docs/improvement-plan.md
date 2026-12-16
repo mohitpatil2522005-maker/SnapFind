@@ -112,8 +112,8 @@ Behaviour changes, all with the failure they prevent:
 - **`.gitmodules`** — _removed._ Adding it made the `altersend` gitlink "resolvable"
   on paper only: the recorded commit (`fbebd73…`) is **not in the upstream history**, so
   `git submodule update --init` failed anyway. The gitlink is replaced by an in-repo
-  provenance record (`altersend/README.md`, `LICENSE`, `NOTICE`); the vendored sources in
-  `sidecar/src/vendor/` are the single source of truth for the build.
+  provenance record (`sidecar/src/vendor/README.md`, `LICENSE`, `NOTICE`, colocated
+  with the sources); `sidecar/src/vendor/` is the single source of truth for the build.
 - **`AGENTS.md`, `docs/security-plan.md`** — corrected the capability list to match
   `capabilities/default.json`.
 
@@ -225,7 +225,7 @@ clean `npm ci`.
     resolvable but is _only_ provenance for `sidecar/src/vendor/` — consider pinning the
     vendored copy as the single source of truth and dropping the gitlink entirely.~~
     **Done:** the gitlink and `.gitmodules` are gone. `sidecar/src/vendor/` is the single
-    source of truth and `altersend/` holds the in-repo provenance record plus the verbatim
+    source of truth and holds the in-repo provenance record (`README.md`) plus the verbatim
     Apache-2.0 `LICENSE`/`NOTICE`, so a plain `git clone` needs no submodule step.
 
 ---

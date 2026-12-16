@@ -34,7 +34,7 @@ this is the dominant cost and the main unresolved risk.
 | Item | Value |
 | --- | --- |
 | Repository | `https://github.com/denislupookov/altersend.git` |
-| Clone location | None required — sources are vendored in-repo under `SnapFind/sidecar/src/vendor/`; `altersend/` holds only the in-repo provenance record (not a submodule, not part of the build) |
+| Clone location | None required — sources **and** the in-repo provenance record (`README.md`, `LICENSE`, `NOTICE`) live together under `SnapFind/sidecar/src/vendor/` (not a submodule) |
 | Version | 2.1.0 |
 | Commit | `8ce6743a609c3230df577c8a004e830a2634313e` |
 | License | Apache-2.0 |
@@ -147,7 +147,7 @@ New or changed files (all paths relative to `SnapFind/` unless noted):
 
 | Path | Purpose |
 | --- | --- |
-| `altersend/` | Upstream provenance record, **in-repo** (Apache-2.0 `LICENSE` + `NOTICE` + `README.md`); pins v2.1.0, commit `8ce6743…`. Not a submodule, not part of the build. |
+| `sidecar/src/vendor/README.md` | Upstream provenance record, **in-repo** (Apache-2.0 `LICENSE` + `NOTICE` + `README.md` sit beside it); pins v2.1.0, commit `8ce6743…`. Not a submodule. Moved here from the former top-level `altersend/` folder. |
 | `sidecar/` | **New.** Node.js sidecar: vendored AlterSend core, `src/port/` Bare shims, NDJSON protocol in `src/index.ts`, `--self-test` flag, `dist/` build output, `VENDOR.md` recording every changed import line. |
 | `src-tauri/src/qr/mod.rs` | Rust QR module: `Sidecar` (lazy spawn, NDJSON bridge, stdout reader task, 30 s per-request timeout, `std::sync::Mutex` shared state, `tracing` logging). |
 | `src-tauri/src/qr/sidecar.rs` | Sidecar lifecycle + line dispatch (replies to oneshot senders, events via `app.emit("qr-share-event", …)`). |
@@ -193,7 +193,7 @@ git -C /tmp/altersend checkout 8ce6743a609c3230df577c8a004e830a2634313e
 ```
 
 Provenance, the file-by-file change log, and the verification procedure are in
-[`altersend/README.md`](../altersend/README.md) and
+[`SnapFind/sidecar/src/vendor/README.md`](../SnapFind/sidecar/src/vendor/README.md) and
 [`SnapFind/sidecar/src/vendor/VENDOR.md`](../SnapFind/sidecar/src/vendor/VENDOR.md).
 
 The repo ships **no** `dist/`, no `node_modules`, and no prebuilt binary. `packages/core`

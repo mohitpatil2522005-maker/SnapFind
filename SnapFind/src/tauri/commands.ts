@@ -234,6 +234,17 @@ export function setSetting(key: string, value: string): Promise<void> {
 // unimplemented; callers degrade instead of assuming success.
 // ---------------------------------------------------------------------------
 
+/** One file of a model (multi-file models stream each file in turn). */
+export interface ModelFileStatus {
+  /** On-disk file name inside the model folder. */
+  fileName: string;
+  /** Direct file URL to stream from, when verified. */
+  downloadUrl: string | null;
+  totalBytes: number;
+  downloadedBytes: number;
+  installed: boolean;
+}
+
 export interface ModelStatus {
   id: string;
   displayName: string;
@@ -242,8 +253,10 @@ export interface ModelStatus {
   installed: boolean;
   /** Source page, when verified; `null` for models without a verified repo. */
   sourceUrl: string | null;
-  /** Direct file URL streamed by `saveModelChunk`, when verified. */
+  /** Direct file URL of the primary file, when verified. */
   downloadUrl: string | null;
+  /** Per-file state, in download order. */
+  files: ModelFileStatus[];
   license: string;
   /** Whether the UI may start a download for this model. */
   downloadAvailable: boolean;
@@ -288,10 +301,16 @@ export function saveModelChunk(
   modelId: string,
   offset: number,
   chunk: Uint8Array,
+  fileName?: string,
 ): Promise<number> {
-  return invoke<number>('save_model_chunk', chunk, {
-    headers: { 'x-model-id': modelId, 'x-offset': String(offset) },
-  });
+  const headers: Record<string, string> = {
+    'x-model-id': modelId,
+    'x-offset': String(offset),
+  };
+  // Multi-file models (EmbeddingGemma) name which file the chunk belongs
+  // to; single-file models omit it and get the primary file.
+  if (fileName) headers['x-file-name'] = fileName;
+  return invoke<number>('save_model_chunk', chunk, { headers });
 }
 
 export function setSearchHotkey(shortcut: string): Promise<void> {
@@ -458,8 +477,8 @@ export function getSmartCollectionImages(id: string): Promise<string[]> {
 // Local CLIP (on-device embeddings, src/lib/clip/)
 // ---------------------------------------------------------------------------
 
-export function readModelBytes(modelId: string): Promise<ArrayBuffer> {
-  return invoke<ArrayBuffer>('read_model_bytes', { modelId });
+export function readModelBytes(modelId: string, fileName?: string): Promise<ArrayBuffer> {
+  return invoke<ArrayBuffer>('read_model_bytes', fileName ? { modelId, fileName } : { modelId });
 }
 
 export function fetchClipTokenizer(): Promise<string> {
@@ -489,10 +508,7 @@ export function saveLocalEmbedding(
   return invoke('save_local_embedding', { imageId, embedding, contentSha256 });
 }
 
-export function searchLocalClip(
-  queryEmbedding: Uint8Array,
-  limit = 24,
-): Promise<LocalClipMatch[]> {
+export function searchLocalClip(queryEmbedding: Uint8Array, limit = 24): Promise<LocalClipMatch[]> {
   return invoke<LocalClipMatch[]>('search_local_clip', { queryEmbedding, limit });
 }
 
@@ -502,6 +518,51 @@ export function clearLocalClipIndex(): Promise<number> {
 
 export function listUnindexedForClip(): Promise<string[]> {
   return invoke<string[]>('list_unindexed_for_clip');
+}
+
+// ---------------------------------------------------------------------------
+// Local EmbeddingGemma meaning index (webview inference, Rust cosine rank)
+// ---------------------------------------------------------------------------
+
+export interface LocalMeaningStatus {
+  /** embeddinggemma-2-text model fully downloaded (all files). */
+  modelInstalled: boolean;
+  /** Indexable images with a stored local embedding. */
+  indexed: number;
+  /** Live images that have OCR text (the indexable universe). */
+  total: number;
+}
+
+export interface LocalMeaningMatch {
+  imageId: string;
+  score: number;
+}
+
+export function localMeaningStatus(): Promise<LocalMeaningStatus> {
+  return invoke<LocalMeaningStatus>('local_meaning_status');
+}
+
+export function saveLocalMeaningEmbedding(
+  imageId: string,
+  embedding: Uint8Array,
+  contentSha256: string,
+): Promise<void> {
+  return invoke('save_local_meaning_embedding', { imageId, embedding, contentSha256 });
+}
+
+export function searchLocalMeaning(
+  queryEmbedding: Uint8Array,
+  limit = 24,
+): Promise<LocalMeaningMatch[]> {
+  return invoke<LocalMeaningMatch[]>('search_local_meaning', { queryEmbedding, limit });
+}
+
+export function clearLocalMeaningIndex(): Promise<number> {
+  return invoke<number>('clear_local_meaning_index');
+}
+
+export function listUnindexedForMeaning(): Promise<string[]> {
+  return invoke<string[]>('list_unindexed_for_meaning');
 }
 
 export function getOcrLanguageSuggestions(uiLocale: string): Promise<string[]> {

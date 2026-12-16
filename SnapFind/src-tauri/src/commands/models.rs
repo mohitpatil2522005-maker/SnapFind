@@ -29,6 +29,21 @@ use tauri::{AppHandle, Manager};
 
 use crate::error::AppError;
 
+/// One downloadable file of a model. Most models are a single ONNX file, but
+/// EmbeddingGemma ships as a graph (`model.onnx`), an external-data sidecar
+/// (`model.onnx_data`, ~1.2 GB of weights) and `tokenizer.json` — the
+/// registry therefore describes a *set* of files per model.
+#[derive(Debug, Clone, Copy)]
+pub struct ModelFileSpec {
+    /// Path of the file inside the repository, used for the download URL.
+    pub download_path: &'static str,
+    /// File name used inside `<app data>/models/<id>/`.
+    pub file_name: &'static str,
+    /// Expected size in bytes. Must stay exact: `status_for` treats
+    /// `downloaded >= total_bytes` as installed.
+    pub total_bytes: u64,
+}
+
 /// Registry entry for one downloadable model.
 #[derive(Debug, Clone, Copy)]
 pub struct ModelSpec {
@@ -36,8 +51,6 @@ pub struct ModelSpec {
     pub id: &'static str,
     /// Name shown in the settings window.
     pub display_name: &'static str,
-    /// Expected download size in bytes (decimal MB, as vendor listings show).
-    pub total_bytes: u64,
     /// License shown next to the model name.
     pub license: &'static str,
     /// Hugging Face repository id (`owner/name`).
@@ -46,10 +59,26 @@ pub struct ModelSpec {
     /// id — the model then reports `download_available: false` instead of
     /// guessing a URL.
     pub repo: Option<&'static str>,
-    /// Path of the file inside the repository, used for the download URL.
-    pub download_path: &'static str,
-    /// File name used inside `<app data>/models/<id>/`.
-    pub file_name: &'static str,
+    /// Every file the model needs, in download order. The first entry is the
+    /// primary file (the one `download_url` points at).
+    pub files: &'static [ModelFileSpec],
+}
+
+impl ModelSpec {
+    /// Total expected download size across all files.
+    pub fn total_bytes(&self) -> u64 {
+        self.files.iter().map(|file| file.total_bytes).sum()
+    }
+
+    /// The primary file (first in `files`).
+    pub fn primary(&self) -> &'static ModelFileSpec {
+        &self.files[0]
+    }
+
+    /// Look up one file of the model by its on-disk name.
+    pub fn file(&self, file_name: &str) -> Option<&'static ModelFileSpec> {
+        self.files.iter().find(|file| file.file_name == file_name)
+    }
 }
 
 /// Models referenced by the visual-search and search-by-meaning settings.
@@ -57,28 +86,74 @@ pub const MODEL_REGISTRY: &[ModelSpec] = &[
     ModelSpec {
         id: "clip-vit-base-patch16",
         display_name: "CLIP ViT-B/16",
-        // Exact size of Xenova/clip-vit-base-patch16 onnx/model.onnx
-        // (verified by download). Must stay exact: `status_for` treats
-        // `downloaded >= total_bytes` as installed.
-        total_bytes: 599_173_903,
         license: "MIT (OpenAI CLIP)",
         repo: Some("Xenova/clip-vit-base-patch16"),
-        download_path: "onnx/model.onnx",
-        file_name: "model.onnx",
+        files: &[ModelFileSpec {
+            // Exact size of Xenova/clip-vit-base-patch16 onnx/model.onnx
+            // (verified by download).
+            download_path: "onnx/model.onnx",
+            file_name: "model.onnx",
+            total_bytes: 599_173_903,
+        }],
     },
     ModelSpec {
         id: "embeddinggemma-2-text",
         display_name: "EmbeddingGemma 2 (text)",
-        total_bytes: 330_000_000,
-        license: "Apache 2.0 (Google)",
-        // The reference screenshot truncates the repository id
-        // ("huggingface.co/onnx-community/embeddinggemma-2-…"), so the exact
-        // source is not verified here and downloading is disabled until it is.
-        repo: None,
-        download_path: "onnx/model.onnx",
-        file_name: "model.onnx",
+        // Gemma Terms of Use (Google). The earlier "Apache 2.0 (Google)"
+        // label was wrong — EmbeddingGemma is Gemma-licensed, not Apache.
+        license: "Gemma Terms of Use (Google)",
+        // Verified against the Hugging Face API
+        // (api/models/onnx-community/embeddinggemma-300m-ONNX/tree/main).
+        // The q8 export is used (not fp32): the model card explicitly allows
+        // fp32 | q8 | q4, and q8 keeps the download near the ~330 MB the
+        // settings design promised while staying close to fp32 quality.
+        // Sizes below are the exact `size` fields from that listing.
+        repo: Some("onnx-community/embeddinggemma-300m-ONNX"),
+        files: &[
+            ModelFileSpec {
+                download_path: "onnx/model_quantized.onnx",
+                file_name: "model_quantized.onnx",
+                total_bytes: 567_874,
+            },
+            // External-data sidecar: the weights the graph above references
+            // (ONNX protobufs cap at 2 GB, so weights live beside the graph).
+            ModelFileSpec {
+                download_path: "onnx/model_quantized.onnx_data",
+                file_name: "model_quantized.onnx_data",
+                total_bytes: 308_890_624,
+            },
+            ModelFileSpec {
+                download_path: "tokenizer.json",
+                file_name: "tokenizer.json",
+                total_bytes: 20_323_312,
+            },
+            // Tokenizer config (tokenizer_class, special-token flags): the
+            // tokenizer runtime needs it to pick the Gemma tokenizer class.
+            ModelFileSpec {
+                download_path: "tokenizer_config.json",
+                file_name: "tokenizer_config.json",
+                total_bytes: 1_156_830,
+            },
+        ],
     },
 ];
+
+/// Download state of one file of a model (multi-file models report each
+/// file so the frontend can stream them one after another).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelFileStatus {
+    /// On-disk file name inside `<app data>/models/<id>/`.
+    pub file_name: String,
+    /// Direct file URL to stream from, when verified.
+    pub download_url: Option<String>,
+    /// Expected size in bytes.
+    pub total_bytes: u64,
+    /// Bytes currently on disk (partial downloads included).
+    pub downloaded_bytes: u64,
+    /// Whether this file is fully present.
+    pub installed: bool,
+}
 
 /// Download state of one model, as shown by the settings window.
 #[derive(Debug, Clone, Serialize)]
@@ -88,16 +163,18 @@ pub struct ModelStatus {
     pub id: String,
     /// Display name.
     pub display_name: String,
-    /// Expected total size in bytes.
+    /// Expected total size in bytes (sum across `files`).
     pub total_bytes: u64,
     /// Bytes currently on disk (partial downloads included).
     pub downloaded_bytes: u64,
-    /// Whether the model file is fully present.
+    /// Whether every file of the model is fully present.
     pub installed: bool,
     /// Source page, when verified.
     pub source_url: Option<String>,
-    /// Direct file URL to stream from, when verified.
+    /// Direct file URL of the primary file, when verified.
     pub download_url: Option<String>,
+    /// Per-file state, in download order.
+    pub files: Vec<ModelFileStatus>,
     /// License text.
     pub license: String,
     /// Whether the frontend may start a download for this model.
@@ -115,14 +192,19 @@ pub fn source_url(spec: &ModelSpec) -> Option<String> {
         .map(|repo| format!("https://huggingface.co/{repo}"))
 }
 
-/// Direct download URL of the model file (`None` when it is not verified).
-pub fn download_url(spec: &ModelSpec) -> Option<String> {
+/// Direct download URL of one file of the model (`None` when not verified).
+pub fn file_download_url(spec: &ModelSpec, file: &ModelFileSpec) -> Option<String> {
     spec.repo.map(|repo| {
         format!(
             "https://huggingface.co/{repo}/resolve/main/{}",
-            spec.download_path
+            file.download_path
         )
     })
+}
+
+/// Direct download URL of the primary model file (`None` when not verified).
+pub fn download_url(spec: &ModelSpec) -> Option<String> {
+    file_download_url(spec, spec.primary())
 }
 
 /// Root folder that holds downloaded models: `<app data>/models`.
@@ -141,21 +223,42 @@ pub fn model_dir(root: &Path, model_id: &str) -> PathBuf {
 
 /// File of one model: `<app data>/models/<id>/<file name>`.
 pub fn model_file(root: &Path, spec: &ModelSpec) -> PathBuf {
-    model_dir(root, spec.id).join(spec.file_name)
+    model_dir(root, spec.id).join(spec.primary().file_name)
+}
+
+/// File of one named file of a model: `<app data>/models/<id>/<file name>`.
+pub fn model_file_named(root: &Path, spec: &ModelSpec, file_name: &str) -> PathBuf {
+    model_dir(root, spec.id).join(file_name)
 }
 
 /// Build the download status of one model from what is on disk.
 pub fn status_for(root: &Path, spec: &ModelSpec) -> ModelStatus {
-    let path = model_file(root, spec);
-    let downloaded_bytes = fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
+    let files: Vec<ModelFileStatus> = spec
+        .files
+        .iter()
+        .map(|file| {
+            let path = model_file_named(root, spec, file.file_name);
+            let downloaded_bytes = fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
+            ModelFileStatus {
+                file_name: file.file_name.to_string(),
+                download_url: file_download_url(spec, file),
+                total_bytes: file.total_bytes,
+                downloaded_bytes,
+                installed: downloaded_bytes >= file.total_bytes && downloaded_bytes > 0,
+            }
+        })
+        .collect();
+    let downloaded_bytes: u64 = files.iter().map(|file| file.downloaded_bytes).sum();
+    let total_bytes = spec.total_bytes();
     ModelStatus {
         id: spec.id.to_string(),
         display_name: spec.display_name.to_string(),
-        total_bytes: spec.total_bytes,
+        total_bytes,
         downloaded_bytes,
-        installed: downloaded_bytes >= spec.total_bytes && downloaded_bytes > 0,
+        installed: !files.is_empty() && files.iter().all(|file| file.installed),
         source_url: source_url(spec),
         download_url: download_url(spec),
+        files,
         license: spec.license.to_string(),
         download_available: download_url(spec).is_some(),
     }
@@ -182,11 +285,25 @@ pub fn get_model_status(model_id: String, app: AppHandle) -> Result<ModelStatus,
 
 /// Raw bytes of a downloaded registry model, for webview inference engines
 /// (CLIP in `src/lib/clip/`; faces use their own `read_face_model`).
+///
+/// `file_name` selects which file of a multi-file model to read (defaults to
+/// the primary file). Like `save_model_chunk`, the name is validated against
+/// the registry — it is never used as a raw path.
 #[tauri::command]
-pub fn read_model_bytes(model_id: String, app: AppHandle) -> Result<Response, AppError> {
+pub fn read_model_bytes(
+    model_id: String,
+    file_name: Option<String>,
+    app: AppHandle,
+) -> Result<Response, AppError> {
     let spec =
         spec(&model_id).ok_or_else(|| AppError::NotFound(format!("unknown model {model_id}")))?;
-    let path = model_file(&models_root(&app)?, spec);
+    let file = match file_name {
+        None => spec.primary(),
+        Some(name) => spec.file(&name).ok_or_else(|| {
+            AppError::InvalidInput(format!("unknown file {name} for model {model_id}"))
+        })?,
+    };
+    let path = model_file_named(&models_root(&app)?, spec, file.file_name);
     let bytes = fs::read(&path)
         .map_err(|_| AppError::NotFound(format!("model {model_id} is not downloaded yet")))?;
     Ok(Response::new(bytes))
@@ -286,9 +403,15 @@ fn append_chunk(path: &Path, offset: u64, bytes: &[u8]) -> Result<u64, AppError>
 ///
 /// ```ts
 /// await invoke('save_model_chunk', new Uint8Array(chunk), {
-///   headers: { 'x-model-id': id, 'x-offset': String(offset) },
+///   headers: { 'x-model-id': id, 'x-file-name': file, 'x-offset': String(offset) },
 /// });
 /// ```
+///
+/// `x-file-name` names which file of a multi-file model this chunk belongs
+/// to (it is optional and defaults to the primary file, which keeps single-
+/// file models like CLIP working unchanged). The name must be one of the
+/// registry's file names — it is validated, never taken as a raw path, so a
+/// crafted header cannot escape the model folder.
 ///
 /// Returns the number of bytes written.
 #[tauri::command]
@@ -304,9 +427,26 @@ pub fn save_model_chunk(request: tauri::ipc::Request, app: AppHandle) -> Result<
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.parse().ok())
         .unwrap_or(0);
+    let file_name = headers
+        .get("x-file-name")
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_string);
 
     let spec =
         spec(&model_id).ok_or_else(|| AppError::NotFound(format!("unknown model {model_id}")))?;
+    let file: &ModelFileSpec = match file_name {
+        None => spec.primary(),
+        Some(name) => spec.file(&name).ok_or_else(|| {
+            AppError::InvalidInput(format!(
+                "unknown file {name} for model {model_id} (expected one of: {})",
+                spec.files
+                    .iter()
+                    .map(|file| file.file_name)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ))
+        })?,
+    };
 
     let bytes: &[u8] = match request.body() {
         tauri::ipc::InvokeBody::Raw(raw) => raw.as_slice(),
@@ -318,7 +458,7 @@ pub fn save_model_chunk(request: tauri::ipc::Request, app: AppHandle) -> Result<
     };
 
     let root = models_root(&app)?;
-    let path = model_file(&root, spec);
+    let path = model_file_named(&root, spec, file.file_name);
     append_chunk(&path, offset, bytes)
 }
 
@@ -363,13 +503,36 @@ mod tests {
         // CLIP: exact byte length of Xenova/clip-vit-base-patch16
         // onnx/model.onnx, verified by downloading it.
         assert_eq!(
-            spec("clip-vit-base-patch16").unwrap().total_bytes,
+            spec("clip-vit-base-patch16").unwrap().total_bytes(),
             599_173_903
         );
+        // EmbeddingGemma: q8 graph + external-data sidecar + tokenizer +
+        // tokenizer config, sizes taken from the Hugging Face tree API for
+        // onnx-community/embeddinggemma-300m-ONNX.
         assert_eq!(
-            spec("embeddinggemma-2-text").unwrap().total_bytes,
-            330_000_000
+            spec("embeddinggemma-2-text").unwrap().total_bytes(),
+            567_874 + 308_890_624 + 20_323_312 + 1_156_830
         );
+    }
+
+    #[test]
+    fn embeddinggemma_lists_every_required_file() {
+        let spec = spec("embeddinggemma-2-text").unwrap();
+        let names: Vec<&str> = spec.files.iter().map(|file| file.file_name).collect();
+        assert_eq!(
+            names,
+            vec![
+                "model_quantized.onnx",
+                "model_quantized.onnx_data",
+                "tokenizer.json",
+                "tokenizer_config.json"
+            ]
+        );
+        // The primary file is the graph, not the weights sidecar.
+        assert_eq!(spec.primary().file_name, "model_quantized.onnx");
+        assert!(spec.file("model_quantized.onnx_data").is_some());
+        // A crafted name never resolves to a path outside the registry.
+        assert!(spec.file("../../etc/passwd").is_none());
     }
 
     #[test]
@@ -403,20 +566,56 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         // Sparse file: metadata length is set without allocating the bytes.
         let file = File::create(model_file(&root, spec)).unwrap();
-        file.set_len(spec.total_bytes).unwrap();
+        file.set_len(spec.total_bytes()).unwrap();
         drop(file);
         let status = status_for(&root, spec);
         assert!(status.installed);
-        assert_eq!(status.downloaded_bytes, spec.total_bytes);
+        assert_eq!(status.downloaded_bytes, spec.total_bytes());
         let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
-    fn unverified_source_is_not_downloadable() {
-        let root = temp_root("unverified");
+    fn verified_multi_file_model_is_downloadable() {
+        let root = temp_root("gemma");
         let status = status_for(&root, spec("embeddinggemma-2-text").unwrap());
-        assert!(!status.download_available);
-        assert!(status.source_url.is_none());
+        assert!(status.download_available);
+        assert!(status.source_url.is_some());
+        assert_eq!(status.files.len(), 4);
+        // Not installed until every file is complete.
+        assert!(!status.installed);
+        assert_eq!(status.downloaded_bytes, 0);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn multi_file_model_needs_every_file_before_installed() {
+        let root = temp_root("gemma-partial");
+        let spec = spec("embeddinggemma-2-text").unwrap();
+        let dir = model_dir(&root, spec.id);
+        fs::create_dir_all(&dir).unwrap();
+        // Graph present, weights + tokenizer files missing.
+        let file = File::create(model_file_named(&root, spec, "model_quantized.onnx")).unwrap();
+        file.set_len(567_874).unwrap();
+        drop(file);
+        let status = status_for(&root, spec);
+        assert!(!status.installed);
+        assert_eq!(status.downloaded_bytes, 567_874);
+        // Weights present too, tokenizer still missing.
+        let file = File::create(model_file_named(&root, spec, "model_quantized.onnx_data")).unwrap();
+        file.set_len(308_890_624).unwrap();
+        drop(file);
+        let status = status_for(&root, spec);
+        assert!(!status.installed);
+        // Tokenizer + config land: now installed.
+        let file = File::create(model_file_named(&root, spec, "tokenizer.json")).unwrap();
+        file.set_len(20_323_312).unwrap();
+        drop(file);
+        let file = File::create(model_file_named(&root, spec, "tokenizer_config.json")).unwrap();
+        file.set_len(1_156_830).unwrap();
+        drop(file);
+        let status = status_for(&root, spec);
+        assert!(status.installed);
+        assert_eq!(status.downloaded_bytes, spec.total_bytes());
         let _ = fs::remove_dir_all(&root);
     }
 

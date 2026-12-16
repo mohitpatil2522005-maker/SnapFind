@@ -153,6 +153,7 @@ pub fn evaluate_query(
             mode: SearchMode::All,
             limit: 200,
             cursor: None,
+            query_embedding: None,
         },
         None::<&SemanticContext<'_>>,
     )

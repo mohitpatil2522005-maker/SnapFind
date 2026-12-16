@@ -105,8 +105,7 @@ export const he: TypedCatalog = {
 
   // Model downloads (shared by Visual search / Search by meaning) ----------------
   'model.title': 'מודל: {name}',
-  'model.notInstalled':
-    'לא מותקן. הורדה חד-פעמית של {size} מ-Hugging Face; דבר לא מועלה.',
+  'model.notInstalled': 'לא מותקן. הורדה חד-פעמית של {size} מ-Hugging Face; דבר לא מועלה.',
   'model.downloading': 'מוריד…',
   'model.installed': 'מותקן. {size} במחשב זה.',
   'model.error': 'ההורדה נכשלה: {message}',
@@ -124,8 +123,10 @@ export const he: TypedCatalog = {
     'מוצא "תרשים רשת" או "תרשים עמודות" גם כשהתמונה לא מכילה מילים כאלה. כשהוא פעיל, תצוגות מקדימות מועלות ל-Jina כדי לבנות את האינדקס.',
   'visual.gpu.title': 'השתמש בכרטיס המסך',
   'visual.localclip.title': 'אינדקס חזותי מקומי (CLIP במכשיר)',
-  'visual.localclip.desc': '{indexed} מתוך {total} תמונות מאופרנות במכשיר זה. דבר לא עוזב את המחשב.',
-  'visual.localclip.needModel': 'הורידו את מודל CLIP למעלה, ואז בנו את האינדקס המקומי. אופליין מלא — לא נדרש מפתח Jina.',
+  'visual.localclip.desc':
+    '{indexed} מתוך {total} תמונות מאופרנות במכשיר זה. דבר לא עוזב את המחשב.',
+  'visual.localclip.needModel':
+    'הורידו את מודל CLIP למעלה, ואז בנו את האינדקס המקומי. אופליין מלא — לא נדרש מפתח Jina.',
   'visual.localclip.build': 'בנה אינדקס מקומי',
   'visual.localclip.building': 'ממפתח… {processed} הסתיימו',
   'visual.localclip.stop': 'עצור',
@@ -133,13 +134,25 @@ export const he: TypedCatalog = {
   'visual.localclip.searchPlaceholder': 'חפשו את התמונות שלכם לפי תיאור…',
   'visual.localclip.search': 'חיפוש מקומי',
   'visual.localclip.noMatches': 'אין עדיין התאמות מקומיות — בנו תחילה את האינדקס.',
-  'visual.gpu.desc':
-    'מיפתוח חזותי מהיר בהרבה דרך DirectX 12. חוזר למעבד כשלא נמצא GPU מתאים.',
+  'visual.gpu.desc': 'מיפתוח חזותי מהיר בהרבה דרך DirectX 12. חוזר למעבד כשלא נמצא GPU מתאים.',
 
   // Search by meaning -----------------------------------------------------------
   'meaning.toggle.title': 'חפש את הטקסט בתמונות לפי משמעותו',
   'meaning.toggle.desc':
-    '"invoice" מוצא גם "receipt" ו-"factura"; ‏"sign in" מוצא "log on". פועל ב-100+ שפות. כשהוא פעיל, הטקסט הנקרא מהתמונות שלכם מועלה ל-Jina כדי לבנות את האינדקס.',
+    '"invoice" מוצא גם "receipt" ו-"factura"; ‏"sign in" מוצא "log on". פועל ב-100+ שפות. כשהוא פעיל, הטקסט הנקרא מהתמונות שלכם מועלה ל-Jina כדי לבנות את האינדקס — או, עם מודל EmbeddingGemma שהורד ומפתח Jina שלא נשמר, המספור מתבצע כולו במחשב הזה.',
+
+  'meaning.local.title': 'אינדקס משמעות מקומי (EmbeddingGemma במכשיר)',
+  'meaning.local.desc':
+    '{indexed} מתוך {total} תמונות עם טקסט מוּספרו במכשיר הזה. שום דבר לא עוזב את המחשב.',
+  'meaning.local.needModel':
+    'הורדו את מודל EmbeddingGemma למעלה, ואז בנו את האינדקס המקומי. מלא אופליין — לא נדרש מפתח Jina.',
+  'meaning.local.build': 'בנית אינדקס מקומי',
+  'meaning.local.building': 'מספור… {processed} הושלמו',
+  'meaning.local.stop': 'עצור',
+  'meaning.local.clear': 'ניקוי אינדקס מקומי',
+  'meaning.local.searchPlaceholder': 'בדיקת חיפוש משמעות…',
+  'meaning.local.search': 'חיפוש מקומי',
+  'meaning.local.noMatches': 'עדיין אין תוצאות מקומיות — קודם בנו את האינדקס.',
 
   // Indexing --------------------------------------------------------------------
   'indexing.onedrive.title': 'כלול קבצי OneDrive מקוונים בלבד',
@@ -193,8 +206,7 @@ export const he: TypedCatalog = {
 
   // Language & region -----------------------------------------------------------
   'language.title': 'שפה ואזור',
-  'language.desc':
-    'שפת הממשק, פורמטים אזוריים לתאריכים, שעות ומספרים, וכיוון הטקסט.',
+  'language.desc': 'שפת הממשק, פורמטים אזוריים לתאריכים, שעות ומספרים, וכיוון הטקסט.',
   'language.ui': 'שפת ממשק',
   'language.region': 'אזור',
   'language.region.system': 'התאם לשפה',
@@ -223,8 +235,7 @@ export const he: TypedCatalog = {
 
   // Search with an image -------------------------------------------------------
   'search.withImage': 'חפש עם תמונה',
-  'search.withImageHint':
-    'בחרו תמונה: SnapFind מציג ראשון את ההתאמה המדויקת, ואז תמונות דומות.',
+  'search.withImageHint': 'בחרו תמונה: SnapFind מציג ראשון את ההתאמה המדויקת, ואז תמונות דומות.',
   'image.findSimilar': 'מצא דומות',
   'visual.image.title': 'חפש עם תמונה',
   'visual.image.desc':
@@ -253,8 +264,7 @@ export const he: TypedCatalog = {
   'groups.desc':
     'תיקיות וירטואליות של תמונות דומות. הן קיימות רק בתוך SnapFind; דבר על הדיסק לא מועבר ולא משונה שם.',
   'groups.rebuild': 'קבץ תמונות דומות',
-  'groups.rebuildHint':
-    'מקבץ מחדש את האינדקס החזותי ושומר את השמות שבחרתם לתיקיות קיימות.',
+  'groups.rebuildHint': 'מקבץ מחדש את האינדקס החזותי ושומר את השמות שבחרתם לתיקיות קיימות.',
   'groups.rebuilding': 'מקבץ…',
   'groups.new': 'קבוצה חדשה',
   'groups.empty': 'אין קבוצות עדיין. קבצו תמונות דומות, או צרו קבוצה והוסיפו לה תמונות.',
@@ -318,8 +328,7 @@ export const he: TypedCatalog = {
 
   'library.upload': 'הוסף תמונות',
   'library.uploading': 'מוסיף…',
-  'library.uploadHint':
-    'בחרו תמונות להוספה. הן נשארות במקומן על הדיסק — SnapFind רק ממפתח אותן.',
+  'library.uploadHint': 'בחרו תמונות להוספה. הן נשארות במקומן על הדיסק — SnapFind רק ממפתח אותן.',
   'library.selection.hint': 'בחרו תמונות כדי להעתיקן לתיקייה אחרת.',
   'library.selection.count': {
     one: '{count} תמונה נבחרה',
@@ -471,8 +480,7 @@ export const he: TypedCatalog = {
     'בונה את סשני ה-ONNX בתוך האפליקציה. הטעינה משתמשת בכ-40 MB זיכרון; הפריקה משחררת אותו.',
   'face.engine.autoload':
     'מודלים שכבר במחשב זה נטענים אוטומטית בהפעלת SnapFind; תוכלו לטעון או לפרוק אותם כאן.',
-  'face.privacy':
-    'תבניות פנים נשארות בבסיס הנתונים המקומי במחשב זה. לא מועלות תמונות ואף תבנית.',
+  'face.privacy': 'תבניות פנים נשארות בבסיס הנתונים המקומי במחשב זה. לא מועלות תמונות ואף תבנית.',
   'face.threshold.hint': 'נמוך יותר = יותר התאמות, גבוה יותר = התאמה מחמירה יותר.',
   'face.models.license':
     'InsightFace buffalo_l משתמש ב-SCRFD-10G וב-ArcFace R50. עיינו בתנאי המודל ומערך הנתונים במעלה הזרם לפני שימוש מסחרי.',
@@ -549,8 +557,7 @@ export const he: TypedCatalog = {
   'auth.configMissingDesc':
     'לגרסה זו אין כתובת Supabase או מפתח אנונימי. עדיין תוכלו להשתמש ב-SnapFind מקומית.',
   'auth.verifyTitle': 'בדקו את הדוא"ל שלכם',
-  'auth.verifyDesc':
-    'שלחנו קישור אישור ל-{email}. פתחו אותו, ואז חזרו ובדקו שוב.',
+  'auth.verifyDesc': 'שלחנו קישור אישור ל-{email}. פתחו אותו, ואז חזרו ובדקו שוב.',
   'auth.resend': 'שלח דוא"ל שוב',
   'auth.resending': 'שולח…',
   'auth.resent': 'הדוא"ל נשלח. בדקו את תיבת הדואר.',
@@ -564,8 +571,7 @@ export const he: TypedCatalog = {
   'auth.forgotPassword': 'שכחתם סיסמה?',
   'auth.resetSent': 'אם קיים חשבון לדוא"ל זה, קישור לאיפוס סיסמה בדרך.',
   'auth.recoveryTitle': 'הגדירו סיסמה חדשה',
-  'auth.recoveryDesc':
-    'הגעתם מדוא"ל לאיפוס סיסמה. בחרו סיסמה חדשה כדי לסיים את ההתחברות.',
+  'auth.recoveryDesc': 'הגעתם מדוא"ל לאיפוס סיסמה. בחרו סיסמה חדשה כדי לסיים את ההתחברות.',
   'auth.newPassword': 'סיסמה חדשה',
   'auth.submitNewPassword': 'הגדר סיסמה',
   'auth.localAssurance': 'התמונות ואינדקס ה-OCR שלכם נשארים במכשיר.',
@@ -587,8 +593,7 @@ export const he: TypedCatalog = {
   'auth.localBadge': 'מצב מקומי',
   'auth.username': 'שם משתמש',
   'auth.localAccountTitle': 'חשבון במכשיר זה',
-  'auth.localAccountDesc':
-    'פועל במצב לא מקוון עם שם משתמש וסיסמה בלבד — בלי דוא"ל או רשת.',
+  'auth.localAccountDesc': 'פועל במצב לא מקוון עם שם משתמש וסיסמה בלבד — בלי דוא"ל או רשת.',
   'auth.error.usernameTaken': 'שם משתמש זה כבר תפוס במכשיר זה.',
   'auth.error.invalidUsername': 'השתמשו ב-3–32 אותיות, מספרים, נקודות, מקפים או קווים תחתונים.',
   'auth.error.localInvalid': 'שם משתמש או סיסמה שגויים.',
@@ -603,8 +608,7 @@ export const he: TypedCatalog = {
     'הספרייה, ה-OCR והחיפוש המקומי פועלים כרגיל. התחברו כשתרצו להשתמש בשיתוף או בתכונות ענן.',
   'account.signIn': 'התחברו או צרו חשבון',
   'account.signOut': 'התנתק',
-  'account.configMissing':
-    'כניסת ענן לא הוגדרה בגרסה זו. SnapFind עדיין פועל מקומית.',
+  'account.configMissing': 'כניסת ענן לא הוגדרה בגרסה זו. SnapFind עדיין פועל מקומית.',
   'account.plan': 'תוכנית',
   'account.planTrial': {
     one: 'ניסיון חינם · נותר {days} יום',
@@ -650,8 +654,7 @@ export const he: TypedCatalog = {
   'advanced.cloudDesc':
     'הוסיפו מפתח API של Jina רק אם אתם רוצים דירוג סמנטי או חזותי. המפתח מאוחסן במחשב זה ולעולם אינו נדרש לחיפוש מקומי.',
   'advanced.cloudBadge': 'אופציונלי',
-  'advanced.jinaNote':
-    'דירוג ענן שולח טקסט OCR או ממוזערים ל-Jina רק כשמפעילים אותו.',
+  'advanced.jinaNote': 'דירוג ענן שולח טקסט OCR או ממוזערים ל-Jina רק כשמפעילים אותו.',
   'advanced.modelsTitle': 'מודלים במכשיר',
   'advanced.modelsDesc':
     'הורידו את מודלי החיפוש החזותי והפנים במקום אחד. הם נשארים במחשב זה; דבר לא מועלה.',
@@ -733,8 +736,7 @@ export const he: TypedCatalog = {
   'setup.done': 'סיים',
   'setup.close': 'סגור',
   'setup.allDone': 'כל המודלים הזמינים מותקנים.',
-  'setup.localNote':
-    'הורדה חד-פעמית. המודלים נשארים במחשב זה; לא מועלות תמונות ולא טקסט.',
+  'setup.localNote': 'הורדה חד-פעמית. המודלים נשארים במחשב זה; לא מועלות תמונות ולא טקסט.',
   'setup.manageHint': 'תוכלו לפתוח זאת שוב מהגדרות → מתקדם.',
   'setup.faceFiles': '{detector} + {recognizer}',
   'setup.totalSize': '{size} בסך הכל',
@@ -773,7 +775,8 @@ export const he: TypedCatalog = {
   'onboarding.privacy.desc':
     'הספרייה, הטקסט שחולץ ואינדקס החיפוש נשארים בבסיס נתונים מקומי במחשב זה (מאוחסן ללא הצפנה). דבר לא מועלה אלא אם תפעילו תכונות אופציונליות כמו דירוג AI או שיתוף גלריות.',
   'onboarding.folders.title': 'הוסיפו את התמונות שלכם',
-  'onboarding.folders.desc': 'הפנו את SnapFind לתיקייה. המקורות לעולם לא מועברים — רק מאופרנים במקומם.',
+  'onboarding.folders.desc':
+    'הפנו את SnapFind לתיקייה. המקורות לעולם לא מועברים — רק מאופרנים במקומם.',
   'onboarding.folders.add': 'הוסף תיקייה',
   'onboarding.folders.added': 'אופרנו {count} תמונות',
   'onboarding.folders.error': 'לא ניתן היה להוסיף תיקייה זו. נסו שוב.',
@@ -788,7 +791,8 @@ export const he: TypedCatalog = {
   'onboarding.finish': 'סיום',
   'onboarding.replay': 'הפעל הגדרה מחדש',
   'empty.title': 'מצאו כל תמונה לפי הטקסט שבה',
-  'empty.desc': 'ייבאו צילומי מסך, קבלות או הערות. SnapFind קורא טקסט במכשיר — דבר לא עוזב את המכשיר שלכם.',
+  'empty.desc':
+    'ייבאו צילומי מסך, קבלות או הערות. SnapFind קורא טקסט במכשיר — דבר לא עוזב את המכשיר שלכם.',
   'empty.importing': 'מייבא…',
   'empty.import': 'ייבא תיקיות',
   'capture.dismissError': 'הסר שגיאת צילום',
@@ -837,10 +841,12 @@ export const he: TypedCatalog = {
   'share.trialExpired': 'הניסיון פג',
   'share.trialExpiredDesc': 'שדרגו כדי להמשיך לשתף.',
   'share.notConfigured': 'שיתוף לא הוגדר',
-  'share.notConfiguredDesc': 'לגרסה זו אין כתובת Supabase. התחברו והגדירו שיתוף כדי ליצור קישורי גלריה.',
+  'share.notConfiguredDesc':
+    'לגרסה זו אין כתובת Supabase. התחברו והגדירו שיתוף כדי ליצור קישורי גלריה.',
   'share.trialDays': 'ניסיון: נותרו {days} ימים',
   'share.signOut': 'התנתק',
-  'share.intro': 'צרו או בחרו גלריה, העלו אליה תמונות, ואז הציגו את קוד ה-QR לכל מי שצריך לעיין ולהוריד.',
+  'share.intro':
+    'צרו או בחרו גלריה, העלו אליה תמונות, ואז הציגו את קוד ה-QR לכל מי שצריך לעיין ולהוריד.',
   'share.shareLink': 'קישור שיתוף: {url}',
   'share.scanHint': 'הנמען סורק לעיון והורדה',
   'share.progress': 'התקדמות: {percent}%',

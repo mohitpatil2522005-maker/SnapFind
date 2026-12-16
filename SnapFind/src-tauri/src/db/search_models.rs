@@ -67,6 +67,12 @@ pub struct SearchQuery {
     pub limit: i64,
     #[serde(default)]
     pub cursor: Option<SearchCursor>,
+    /// On-device EmbeddingGemma query vector (little-endian f32 bytes,
+    /// 256 dims, model-card prefix applied by the frontend). When present
+    /// the meaning channel runs against `local_meaning_embeddings` instead
+    /// of the Jina API — see `commands/local_meaning.rs`.
+    #[serde(default)]
+    pub query_embedding: Option<Vec<u8>>,
 }
 
 fn default_limit() -> i64 {

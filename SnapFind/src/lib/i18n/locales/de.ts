@@ -9,7 +9,8 @@ export const de: TypedCatalog = {
   'app.shortName': 'SnapFind',
   'nav.backToHub': 'Alle Einstellungen',
   'hub.title': 'Einstellungen',
-  'hub.subtitle': 'Wählen Sie eine Option zum Konfigurieren. Jede Option öffnet sich in diesem einen Fenster.',
+  'hub.subtitle':
+    'Wählen Sie eine Option zum Konfigurieren. Jede Option öffnet sich in diesem einen Fenster.',
 
   // Sections --------------------------------------------------------------------
   'section.general': 'Allgemein',
@@ -43,7 +44,8 @@ export const de: TypedCatalog = {
   'ai.imageModelLabel': 'Bild-Embedding-Modell',
   'ai.rerankerModelLabel': 'Reranker-Modell',
   'ai.indexTitle': 'Bedeutungsindex',
-  'ai.indexStatus': '{text} Text- und {image} Bildvektoren · {pending} ausstehend · {failed} fehlgeschlagen',
+  'ai.indexStatus':
+    '{text} Text- und {image} Bildvektoren · {pending} ausstehend · {failed} fehlgeschlagen',
   'ai.noIndex': 'Noch kein Index.',
   'ai.buildIndex': 'Index erstellen',
   'ai.pauseIndex': 'Pausieren',
@@ -124,8 +126,10 @@ export const de: TypedCatalog = {
     'Findet „Netzwerkdiagramm“ oder „Balkendiagramm“, auch wenn das Bild diese Wörter nicht enthält. Wenn dies aktiv ist, werden Bildvorschauen zum Indexaufbau an Jina hochgeladen.',
   'visual.gpu.title': 'Grafikkarte verwenden',
   'visual.localclip.title': 'Lokaler visueller Index (CLIP auf dem Gerät)',
-  'visual.localclip.desc': '{indexed} von {total} Fotos auf diesem Gerät indiziert. Nichts verlässt den PC.',
-  'visual.localclip.needModel': 'Laden Sie oben das CLIP-Modell herunter und erstellen Sie dann den lokalen Index. Vollständig offline — kein Jina-Schlüssel nötig.',
+  'visual.localclip.desc':
+    '{indexed} von {total} Fotos auf diesem Gerät indiziert. Nichts verlässt den PC.',
+  'visual.localclip.needModel':
+    'Laden Sie oben das CLIP-Modell herunter und erstellen Sie dann den lokalen Index. Vollständig offline — kein Jina-Schlüssel nötig.',
   'visual.localclip.build': 'Lokalen Index erstellen',
   'visual.localclip.building': 'Indizierung… {processed} fertig',
   'visual.localclip.stop': 'Stoppen',
@@ -139,7 +143,20 @@ export const de: TypedCatalog = {
   // Search by meaning -----------------------------------------------------------
   'meaning.toggle.title': 'Den Text in Bildern nach seiner Bedeutung durchsuchen',
   'meaning.toggle.desc':
-    '„invoice“ findet auch „receipt“ und „factura“; „sign in“ findet „log on“. Funktioniert in über 100 Sprachen. Wenn dies aktiv ist, wird der aus Ihren Bildern gelesene Text zum Indexaufbau an Jina hochgeladen.',
+    '„invoice“ findet auch „receipt“ und „factura“; „sign in“ findet „log on“. Funktioniert in über 100 Sprachen. Wenn dies aktiv ist, wird der aus Ihren Bildern gelesene Text zum Indexaufbau an Jina hochgeladen – oder, wenn das EmbeddingGemma-Modell heruntergeladen ist und kein Jina-Schlüssel gespeichert wurde, komplett auf diesem PC.',
+
+  'meaning.local.title': 'Lokaler Bedeutungsindex (EmbeddingGemma auf dem Gerät)',
+  'meaning.local.desc':
+    '{indexed} von {total} Bildern mit Text auf diesem Gerät indexiert. Nichts verlässt den PC.',
+  'meaning.local.needModel':
+    'Laden Sie das EmbeddingGemma-Modell oben herunter und bauen Sie dann den lokalen Index. Vollständig offline – kein Jina-Schlüssel nötig.',
+  'meaning.local.build': 'Lokalen Index erstellen',
+  'meaning.local.building': 'Indexierung… {processed} fertig',
+  'meaning.local.stop': 'Stopp',
+  'meaning.local.clear': 'Lokalen Index löschen',
+  'meaning.local.searchPlaceholder': 'Bedeutungssuche testen…',
+  'meaning.local.search': 'Lokal suchen',
+  'meaning.local.noMatches': 'Noch keine lokalen Treffer – zuerst den Index erstellen.',
 
   // Indexing --------------------------------------------------------------------
   'indexing.onedrive.title': 'Nur-online-OneDrive-Dateien einbeziehen',
@@ -184,7 +201,8 @@ export const de: TypedCatalog = {
   'about.exportBackup': 'Meine Daten exportieren (.jsonl)',
   'about.restoreBackup': 'Backup wiederherstellen…',
   'about.exportDone': 'Backup-Datei heruntergeladen.',
-  'about.backupDone': '{images} Bilder, {ocr} OCR-Ergebnisse wiederhergestellt ({skipped} übersprungen).',
+  'about.backupDone':
+    '{images} Bilder, {ocr} OCR-Ergebnisse wiederhergestellt ({skipped} übersprungen).',
   'about.backupError': 'Backup-Aktion fehlgeschlagen.',
   'about.localTitle': 'Auf diesem PC',
   'about.localDesc':
@@ -238,7 +256,8 @@ export const de: TypedCatalog = {
   'visual.results.clear': 'Zurück zur Bibliothek',
   'visual.results.pickAnother': 'Anderes Bild wählen',
   'visual.results.analysing': 'Bild wird analysiert…',
-  'visual.results.empty': 'Noch keine ähnlichen Fotos. Indizieren Sie mehr Bilder für die visuelle Suche.',
+  'visual.results.empty':
+    'Noch keine ähnlichen Fotos. Indizieren Sie mehr Bilder für die visuelle Suche.',
   'visual.results.unindexed': '{count} Fotos sind noch nicht für die visuelle Suche indiziert.',
 
   // Visual photo groups --------------------------------------------------------
@@ -248,7 +267,8 @@ export const de: TypedCatalog = {
   'visual.groups.threshold.title': 'Wie ähnlich Fotos sein müssen',
   'visual.groups.threshold.desc': 'Höher bedeutet weniger, sicherere Gruppen. Aktuell {percent}%.',
   'visual.groups.manage': 'Fotogruppen verwalten',
-  'visual.groups.manageHint': 'Benennen Sie Gruppen über die Schaltfläche Fotogruppen im Hauptfenster.',
+  'visual.groups.manageHint':
+    'Benennen Sie Gruppen über die Schaltfläche Fotogruppen im Hauptfenster.',
   'groups.title': 'Fotogruppen',
   'groups.desc':
     'Virtuelle Ordner ähnlicher Fotos. Sie existieren nur in SnapFind; auf Platte wird nichts verschoben oder umbenannt.',
@@ -257,7 +277,8 @@ export const de: TypedCatalog = {
     'Clustert den visuellen Index neu und behält die von Ihnen gewählten Namen für bestehende Ordner.',
   'groups.rebuilding': 'Gruppierung…',
   'groups.new': 'Neue Gruppe',
-  'groups.empty': 'Noch keine Gruppen. Gruppieren Sie ähnliche Fotos oder erstellen Sie eine Gruppe und fügen Sie Fotos hinzu.',
+  'groups.empty':
+    'Noch keine Gruppen. Gruppieren Sie ähnliche Fotos oder erstellen Sie eine Gruppe und fügen Sie Fotos hinzu.',
   'groups.members.one': '{count} Foto',
   'groups.members.other': '{count} Fotos',
   'groups.kind.visual': 'Nach Aussehen gruppiert',
@@ -282,11 +303,13 @@ export const de: TypedCatalog = {
   'groups.deleteConfirm': 'Diese Gruppe löschen? Die Fotos bleiben auf Platte.',
   'groups.report': '{grouped} Fotos in {groups} Ordner gruppiert; {skipped} allein gelassen.',
   'smart.title': 'Smarte Sammlungen',
-  'smart.desc': 'Gespeicherte Suchen, die live bleiben: Die Mitgliedschaft aktualisiert sich, wenn sich Ihre Bibliothek ändert.',
+  'smart.desc':
+    'Gespeicherte Suchen, die live bleiben: Die Mitgliedschaft aktualisiert sich, wenn sich Ihre Bibliothek ändert.',
   'smart.namePlaceholder': 'Sammlungsname',
   'smart.textPlaceholder': 'Suchtext (optional)',
   'smart.create': 'Erstellen',
-  'smart.empty': 'Noch keine smarten Sammlungen. Benennen Sie eine Suche, um sie hier zu speichern.',
+  'smart.empty':
+    'Noch keine smarten Sammlungen. Benennen Sie eine Suche, um sie hier zu speichern.',
   'smart.delete': 'Löschen',
   'smart.matches': { one: '{count} Treffer', other: '{count} Treffer' },
 
@@ -348,7 +371,8 @@ export const de: TypedCatalog = {
   'copy.title': 'Fotos kopieren',
   'copy.desc': {
     one: 'Kopiert {count} Originaldatei in den gewählten Ordner. Die Fotos bleiben in SnapFind.',
-    other: 'Kopiert {count} Originaldateien in den gewählten Ordner. Die Fotos bleiben in SnapFind.',
+    other:
+      'Kopiert {count} Originaldateien in den gewählten Ordner. Die Fotos bleiben in SnapFind.',
   },
   'copy.destination': 'Ziel',
   'copy.noDestination': 'Noch kein Ordner gewählt',
@@ -409,7 +433,8 @@ export const de: TypedCatalog = {
     other: '{count} Fotos in der Bibliothek',
   },
   'external.open': 'Fotos auf diesem PC',
-  'external.openHint': 'Durchsuchen Sie einen USB-Stick, ein anderes Laufwerk oder einen beliebigen Ordner, ohne ihn zu importieren.',
+  'external.openHint':
+    'Durchsuchen Sie einen USB-Stick, ein anderes Laufwerk oder einen beliebigen Ordner, ohne ihn zu importieren.',
   'external.title': 'Fotos auf diesem PC',
   'external.desc':
     'Wählen Sie ein Laufwerk oder einen Ordner und SnapFind zeigt die dortigen Fotos. Nichts wird zur Bibliothek hinzugefügt, es sei denn, Sie fordern es an.',
@@ -442,7 +467,8 @@ export const de: TypedCatalog = {
   'hub.badge.optional': 'Optional',
   'ai.advancedModels': 'Erweitert: Modelle wählen',
   'ai.advancedModelsHint': 'Ändern Sie dies nur, wenn Sie wissen, welches Modell Sie möchten.',
-  'settings.sharedToggle': 'Dieser Schalter erscheint auch in Erweitert — es ist dieselbe Einstellung.',
+  'settings.sharedToggle':
+    'Dieser Schalter erscheint auch in Erweitert — es ist dieselbe Einstellung.',
   'settings.openAiRanking': 'Erweitert öffnen',
 
   // Face search (local InsightFace buffalo_l) -----------------------------------
@@ -464,7 +490,8 @@ export const de: TypedCatalog = {
   'face.models.unload': 'Entladen',
   'face.models.loading': 'Wird geladen…',
   'face.models.checking': 'Wird geprüft…',
-  'face.modelsNeeded': 'Laden Sie zuerst die Gesichtsmodelle herunter — Einstellungen → Gesichtssuche.',
+  'face.modelsNeeded':
+    'Laden Sie zuerst die Gesichtsmodelle herunter — Einstellungen → Gesichtssuche.',
   'face.models.file.detector': 'SCRFD-10G — Gesichtserkennung',
   'face.models.file.recognizer': 'ArcFace R50 — Gesichtsabgleich',
   'face.models.file.missing': 'Nicht heruntergeladen',
@@ -509,7 +536,8 @@ export const de: TypedCatalog = {
   'face.threshold.apply': 'Neu gruppieren',
   'face.clear.button': 'Gesichterindex löschen',
   'face.clear.confirm': 'Sicher? Erneut klicken',
-  'face.clear.desc': 'Gesichter, Personen und Namen werden entfernt. Ihre Fotos werden nie berührt.',
+  'face.clear.desc':
+    'Gesichter, Personen und Namen werden entfernt. Ihre Fotos werden nie berührt.',
   'face.chips.title': 'Gesichter in diesem Foto ({count})',
   'face.chips.search': 'Gleiche Person',
   'face.chips.alt': 'Gesicht in diesem Foto',
@@ -534,7 +562,8 @@ export const de: TypedCatalog = {
 
   // Sign-in gate ---------------------------------------------------------------
   'auth.title': 'Willkommen bei SnapFind',
-  'auth.subtitle': 'Melden Sie sich an, um Ihr Konto zu nutzen, oder bleiben Sie ganz lokal ohne Konto.',
+  'auth.subtitle':
+    'Melden Sie sich an, um Ihr Konto zu nutzen, oder bleiben Sie ganz lokal ohne Konto.',
   'auth.signIn': 'Anmelden',
   'auth.signUp': 'Konto erstellen',
   'auth.email': 'E-Mail',
@@ -559,7 +588,8 @@ export const de: TypedCatalog = {
   'auth.resendIn': 'Erneut senden in {seconds}s',
   'auth.checkAgain': 'Bestätigt — erneut prüfen',
   'auth.checking': 'Wird geprüft…',
-  'auth.stillUnconfirmed': 'Noch nicht bestätigt. Öffnen Sie den Link in Ihrer E-Mail und versuchen Sie es erneut.',
+  'auth.stillUnconfirmed':
+    'Noch nicht bestätigt. Öffnen Sie den Link in Ihrer E-Mail und versuchen Sie es erneut.',
   'auth.backToSignIn': 'Zurück zur Anmeldung',
   'auth.busy': 'Bitte warten…',
   'auth.offlineHint': 'Kein Netzwerk? Sie können SnapFind trotzdem lokal nutzen.',
@@ -579,7 +609,8 @@ export const de: TypedCatalog = {
   'auth.error.invalid': 'E-Mail oder Passwort ist falsch.',
   'auth.error.emailNotConfirmed': 'Bestätigen Sie zuerst Ihre E-Mail-Adresse.',
   'auth.error.emailTaken': 'Diese E-Mail ist bereits registriert. Melden Sie sich stattdessen an.',
-  'auth.error.rateLimited': 'Zu viele Versuche. Warten Sie einen Moment und versuchen Sie es erneut.',
+  'auth.error.rateLimited':
+    'Zu viele Versuche. Warten Sie einen Moment und versuchen Sie es erneut.',
   'auth.error.weakPassword': 'Verwenden Sie ein Passwort mit mindestens 8 Zeichen.',
   'auth.error.network':
     'Der Anmeldedienst konnte nicht erreicht werden. Prüfen Sie Ihre Verbindung oder nutzen Sie SnapFind lokal.',
@@ -592,7 +623,8 @@ export const de: TypedCatalog = {
   'auth.localAccountDesc':
     'Funktioniert offline nur mit Benutzername und Passwort — keine E-Mail oder Netzwerk nötig.',
   'auth.error.usernameTaken': 'Dieser Benutzername ist auf diesem Gerät bereits vergeben.',
-  'auth.error.invalidUsername': 'Verwenden Sie 3–32 Buchstaben, Zahlen, Punkte, Bindestriche oder Unterstriche.',
+  'auth.error.invalidUsername':
+    'Verwenden Sie 3–32 Buchstaben, Zahlen, Punkte, Bindestriche oder Unterstriche.',
   'auth.error.localInvalid': 'Falscher Benutzername oder falsches Passwort.',
 
   // Account settings -----------------------------------------------------------
@@ -740,7 +772,8 @@ export const de: TypedCatalog = {
   'setup.manageHint': 'Sie können dies über Einstellungen → Erweitert erneut öffnen.',
   'setup.faceFiles': '{detector} + {recognizer}',
   'setup.totalSize': '{size} gesamt',
-  'setup.failed': 'Einige Downloads sind fehlgeschlagen. Sie können es erneut versuchen oder überspringen.',
+  'setup.failed':
+    'Einige Downloads sind fehlgeschlagen. Sie können es erneut versuchen oder überspringen.',
 
   // QR photo-sharing (SnapFind-to-SnapFind via the AlterSend sidecar) ----------
   'qr.title': 'Per QR teilen',
@@ -750,7 +783,10 @@ export const de: TypedCatalog = {
   'qr.stop': 'Teilen stoppen',
   'qr.shareSelected': 'Auswahl teilen',
   'qr.selectFiles': 'Dateien auswählen',
-  'qr.filesReady': { one: '{count} Datei bereit zum Teilen', other: '{count} Dateien bereit zum Teilen' },
+  'qr.filesReady': {
+    one: '{count} Datei bereit zum Teilen',
+    other: '{count} Dateien bereit zum Teilen',
+  },
   'qr.codeAlt': 'Beitritts-QR-Code',
   'qr.copied': 'Kopiert',
   'qr.copy': 'Kopieren',
@@ -765,7 +801,10 @@ export const de: TypedCatalog = {
   'qr.downloadSelected': 'Auswahl herunterladen ({count})',
   'qr.chooseFolder': 'Ordner wählen',
   'qr.progress': 'Download-Fortschritt',
-  'qr.downloaded': { one: '{count} Datei heruntergeladen', other: '{count} Dateien heruntergeladen' },
+  'qr.downloaded': {
+    one: '{count} Datei heruntergeladen',
+    other: '{count} Dateien heruntergeladen',
+  },
   'qr.noFiles': 'Noch keine Dateien geteilt.',
   'qr.scanHint': 'Kein Code gefunden — richten Sie die Kamera auf einen QR-Code.',
   'qr.cameraUnavailable': 'Kamera nicht verfügbar. Geben Sie den Code manuell ein.',
@@ -780,9 +819,11 @@ export const de: TypedCatalog = {
     'Zeigen Sie mit SnapFind auf einen Ordner. Originale werden nie verschoben — nur vor Ort indiziert.',
   'onboarding.folders.add': 'Ordner hinzufügen',
   'onboarding.folders.added': '{count} Fotos indiziert',
-  'onboarding.folders.error': 'Dieser Ordner konnte nicht hinzugefügt werden. Bitte erneut versuchen.',
+  'onboarding.folders.error':
+    'Dieser Ordner konnte nicht hinzugefügt werden. Bitte erneut versuchen.',
   'onboarding.search.title': 'Probieren Sie Ihre erste Suche',
-  'onboarding.search.desc': 'Durchsuchen Sie den Text in Ihren Bildern. Versuchen Sie ein Beispiel:',
+  'onboarding.search.desc':
+    'Durchsuchen Sie den Text in Ihren Bildern. Versuchen Sie ein Beispiel:',
   'onboarding.search.example': 'password',
   'onboarding.done.title': 'Alles bereit',
   'onboarding.done.desc':
@@ -793,7 +834,8 @@ export const de: TypedCatalog = {
   'onboarding.finish': 'Fertigstellen',
   'onboarding.replay': 'Einrichtung erneut abspielen',
   'empty.title': 'Finden Sie jedes Foto über den darin enthaltenen Text',
-  'empty.desc': 'Importieren Sie Screenshots, Belege oder Notizen. SnapFind liest Text auf dem Gerät — nichts verlässt Ihr Gerät.',
+  'empty.desc':
+    'Importieren Sie Screenshots, Belege oder Notizen. SnapFind liest Text auf dem Gerät — nichts verlässt Ihr Gerät.',
   'empty.importing': 'Wird importiert…',
   'empty.import': 'Ordner importieren',
   'capture.dismissError': 'Aufnahmefehler verwerfen',
@@ -804,8 +846,10 @@ export const de: TypedCatalog = {
   'capture.previewAlt': 'Vorschau des aufgenommenen Screenshots',
   'capture.previewUnavailable': 'Vorschau nicht verfügbar',
   'capture.suggestedNames': 'Vorgeschlagene Namen',
-  'capture.analysingInPlace': 'Screenshot-Text wird analysiert — Vorschläge werden an Ort und Stelle aktualisiert…',
-  'capture.analysisUnavailable': 'Textanalyse nicht verfügbar — es werden datumsbasierte Namen gezeigt.',
+  'capture.analysingInPlace':
+    'Screenshot-Text wird analysiert — Vorschläge werden an Ort und Stelle aktualisiert…',
+  'capture.analysisUnavailable':
+    'Textanalyse nicht verfügbar — es werden datumsbasierte Namen gezeigt.',
   'capture.customName': 'Eigener Name',
   'capture.customPlaceholder': 'e.g. receipt-starbucks-2026-11-20',
   'capture.useThisName': 'Diesen Namen verwenden',
@@ -842,16 +886,21 @@ export const de: TypedCatalog = {
   'share.trialExpired': 'Testphase abgelaufen',
   'share.trialExpiredDesc': 'Upgraden Sie, um weiter zu teilen.',
   'share.notConfigured': 'Teilen nicht konfiguriert',
-  'share.notConfiguredDesc': 'Dieser Build hat keine Supabase-URL. Melden Sie sich an und konfigurieren Sie das Teilen, um Galerie-Links zu erstellen.',
+  'share.notConfiguredDesc':
+    'Dieser Build hat keine Supabase-URL. Melden Sie sich an und konfigurieren Sie das Teilen, um Galerie-Links zu erstellen.',
   'share.trialDays': 'Testphase: noch {days} Tage',
   'share.signOut': 'Abmelden',
-  'share.intro': 'Erstellen oder wählen Sie eine Galerie, laden Sie Fotos hoch und zeigen Sie dann den QR-Code allen, die stöbern und herunterladen sollen.',
+  'share.intro':
+    'Erstellen oder wählen Sie eine Galerie, laden Sie Fotos hoch und zeigen Sie dann den QR-Code allen, die stöbern und herunterladen sollen.',
   'share.shareLink': 'Share-Link: {url}',
   'share.scanHint': 'Empfänger scannt zum Stöbern und Herunterladen',
   'share.progress': 'Fortschritt: {percent}%',
   'share.uploading': 'Wird hochgeladen…',
   'share.uploadPhotos': 'Fotos hochladen',
-  'share.photosReady': { one: '{count} Foto bereit zum Hochladen', other: '{count} Fotos bereit zum Hochladen' },
+  'share.photosReady': {
+    one: '{count} Foto bereit zum Hochladen',
+    other: '{count} Fotos bereit zum Hochladen',
+  },
   'share.signInTitle': 'Melden Sie sich zum Teilen an',
   'share.trialNote': 'Eine 3-tägige Testphase beginnt bei der Registrierung.',
   'share.signInFailed': 'Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
@@ -859,7 +908,8 @@ export const de: TypedCatalog = {
   'gallery.create': 'Erstellen',
   'gallery.delete': 'Löschen',
   'android.importedFolders': 'Importierte Ordner',
-  'android.empty': 'Noch keine importierten Ordner. Nutzen Sie „Ordner importieren“, um einen hinzuzufügen.',
+  'android.empty':
+    'Noch keine importierten Ordner. Nutzen Sie „Ordner importieren“, um einen hinzuzufügen.',
   'android.rescan': 'Erneut scannen',
   'android.remove': 'Entfernen',
   'android.photosCount': { one: '{count} Foto', other: '{count} Fotos' },

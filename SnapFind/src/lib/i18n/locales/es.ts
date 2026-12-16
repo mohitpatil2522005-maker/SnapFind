@@ -43,7 +43,8 @@ export const es: TypedCatalog = {
   'ai.imageModelLabel': 'Modelo de embeddings de imagen',
   'ai.rerankerModelLabel': 'Modelo de reordenación',
   'ai.indexTitle': 'Índice de significado',
-  'ai.indexStatus': '{text} vectores de texto y {image} de imagen · {pending} pendientes · {failed} con error',
+  'ai.indexStatus':
+    '{text} vectores de texto y {image} de imagen · {pending} pendientes · {failed} con error',
   'ai.noIndex': 'Aún no hay índice.',
   'ai.buildIndex': 'Crear índice',
   'ai.pauseIndex': 'Pausar',
@@ -124,8 +125,10 @@ export const es: TypedCatalog = {
     'Encuentra “diagrama de red” o “gráfico de barras” aunque la imagen no contenga esas palabras. Cuando está activado, las vistas previas se suben a Jina para crear el índice.',
   'visual.gpu.title': 'Usar la tarjeta gráfica',
   'visual.localclip.title': 'Índice visual local (CLIP en el dispositivo)',
-  'visual.localclip.desc': '{indexed} de {total} fotos indexadas en este dispositivo. Nada sale del PC.',
-  'visual.localclip.needModel': 'Descarga el modelo CLIP de arriba y luego crea el índice local. Totalmente sin conexión: no necesitas clave de Jina.',
+  'visual.localclip.desc':
+    '{indexed} de {total} fotos indexadas en este dispositivo. Nada sale del PC.',
+  'visual.localclip.needModel':
+    'Descarga el modelo CLIP de arriba y luego crea el índice local. Totalmente sin conexión: no necesitas clave de Jina.',
   'visual.localclip.build': 'Crear índice local',
   'visual.localclip.building': 'Indexando… {processed} listas',
   'visual.localclip.stop': 'Detener',
@@ -139,7 +142,20 @@ export const es: TypedCatalog = {
   // Search by meaning -----------------------------------------------------------
   'meaning.toggle.title': 'Buscar el texto de las imágenes por su significado',
   'meaning.toggle.desc':
-    '“invoice” también encuentra “receipt” y “factura”; “sign in” encuentra “log on”. Funciona en más de 100 idiomas. Cuando está activado, el texto leído de tus imágenes se sube a Jina para crear el índice.',
+    '“invoice” también encuentra “receipt” y “factura”; “sign in” encuentra “log on”. Funciona en más de 100 idiomas. Cuando está activado, el texto leído de tus imágenes se sube a Jina para crear el índice — o, con el modelo EmbeddingGemma descargado y sin clave Jina guardada, se indexa por completo en este PC.',
+
+  'meaning.local.title': 'Índice local de significado (EmbeddingGemma en el dispositivo)',
+  'meaning.local.desc':
+    '{indexed} de {total} imágenes con texto indexadas en este dispositivo. Nada sale de la PC.',
+  'meaning.local.needModel':
+    'Descarga el modelo EmbeddingGemma de arriba y luego crea el índice local. Totalmente sin conexión — no necesitas clave de Jina.',
+  'meaning.local.build': 'Crear índice local',
+  'meaning.local.building': 'Indexando… {processed} listas',
+  'meaning.local.stop': 'Detener',
+  'meaning.local.clear': 'Borrar índice local',
+  'meaning.local.searchPlaceholder': 'Probar una búsqueda de significado…',
+  'meaning.local.search': 'Buscar localmente',
+  'meaning.local.noMatches': 'Aún sin coincidencias locales — crea el índice primero.',
 
   // Indexing --------------------------------------------------------------------
   'indexing.onedrive.title': 'Incluir archivos solo en línea de OneDrive',
@@ -170,7 +186,8 @@ export const es: TypedCatalog = {
   'indexing.index.fullReindex': 'Reindexación completa',
   'indexing.index.lastRun': 'Última ejecución {date}',
   'indexing.cache.title': 'Caché de miniaturas',
-  'indexing.cache.empty': 'Vacía. Las vistas previas pequeñas se crean cuando las necesita la búsqueda.',
+  'indexing.cache.empty':
+    'Vacía. Las vistas previas pequeñas se crean cuando las necesita la búsqueda.',
   'indexing.cache.desc': '{size} usado por {files} vistas previas',
   'indexing.cache.clear': 'Borrar',
 
@@ -238,7 +255,8 @@ export const es: TypedCatalog = {
   'visual.results.clear': 'Volver a la biblioteca',
   'visual.results.pickAnother': 'Elegir otra imagen',
   'visual.results.analysing': 'Analizando la imagen…',
-  'visual.results.empty': 'Aún no hay fotos parecidas. Indexa más imágenes para la búsqueda visual.',
+  'visual.results.empty':
+    'Aún no hay fotos parecidas. Indexa más imágenes para la búsqueda visual.',
   'visual.results.unindexed': '{count} fotos aún no están indexadas para la búsqueda visual.',
 
   // Visual photo groups --------------------------------------------------------
@@ -246,9 +264,11 @@ export const es: TypedCatalog = {
   'visual.groups.toggle.desc':
     'Recopila fotos que se parecen (misma persona, misma escena) en carpetas con nombre. Estas carpetas existen solo dentro de SnapFind; tus archivos se quedan donde están.',
   'visual.groups.threshold.title': 'Cuánto deben parecerse',
-  'visual.groups.threshold.desc': 'Más alto significa menos grupos y más seguros. Actualmente {percent}%.',
+  'visual.groups.threshold.desc':
+    'Más alto significa menos grupos y más seguros. Actualmente {percent}%.',
   'visual.groups.manage': 'Gestionar grupos de fotos',
-  'visual.groups.manageHint': 'Nombra los grupos desde el botón Grupos de fotos en la ventana principal.',
+  'visual.groups.manageHint':
+    'Nombra los grupos desde el botón Grupos de fotos en la ventana principal.',
   'groups.title': 'Grupos de fotos',
   'groups.desc':
     'Carpetas virtuales de fotos parecidas. Existen solo dentro de SnapFind; nada en disco se mueve ni se renombra.',
@@ -282,7 +302,8 @@ export const es: TypedCatalog = {
   'groups.deleteConfirm': '¿Eliminar este grupo? Las fotos se quedan en disco.',
   'groups.report': '{grouped} fotos agrupadas en {groups} carpetas; {skipped} quedaron solas.',
   'smart.title': 'Colecciones inteligentes',
-  'smart.desc': 'Búsquedas guardadas que permanecen activas: la membresía se actualiza cuando cambia tu biblioteca.',
+  'smart.desc':
+    'Búsquedas guardadas que permanecen activas: la membresía se actualiza cuando cambia tu biblioteca.',
   'smart.namePlaceholder': 'Nombre de la colección',
   'smart.textPlaceholder': 'Texto de búsqueda (opcional)',
   'smart.create': 'Crear',
@@ -309,7 +330,8 @@ export const es: TypedCatalog = {
   'search.mode.visual': 'Visual',
   'search.mode.hint.all': 'Texto escrito, nombres de archivo y lo que muestra la imagen.',
   'search.mode.hint.text': 'Palabras leídas dentro de las imágenes.',
-  'search.mode.hint.filename': 'Nombres de archivos y carpetas: funciona antes de leer ningún texto.',
+  'search.mode.hint.filename':
+    'Nombres de archivos y carpetas: funciona antes de leer ningún texto.',
   'search.mode.hint.visual': 'Lo que muestra la imagen, descrito con palabras.',
   'search.recent.title': 'Búsquedas recientes',
   'search.recent.clear': 'Borrar todo',
@@ -348,7 +370,8 @@ export const es: TypedCatalog = {
   'copy.title': 'Copiar fotos',
   'copy.desc': {
     one: 'Copia {count} archivo original a la carpeta que elijas. Las fotos se quedan en SnapFind.',
-    other: 'Copia {count} archivos originales a la carpeta que elijas. Las fotos se quedan en SnapFind.',
+    other:
+      'Copia {count} archivos originales a la carpeta que elijas. Las fotos se quedan en SnapFind.',
   },
   'copy.destination': 'Destino',
   'copy.noDestination': 'Aún no se eligió carpeta',
@@ -564,7 +587,8 @@ export const es: TypedCatalog = {
   'auth.busy': 'Espera…',
   'auth.offlineHint': '¿Sin red? Aun así puedes usar SnapFind localmente.',
   'auth.forgotPassword': '¿Olvidaste tu contraseña?',
-  'auth.resetSent': 'Si existe una cuenta para este correo, un enlace de restablecimiento va en camino.',
+  'auth.resetSent':
+    'Si existe una cuenta para este correo, un enlace de restablecimiento va en camino.',
   'auth.recoveryTitle': 'Establecer una contraseña nueva',
   'auth.recoveryDesc':
     'Llegaste desde un correo de restablecimiento. Elige una contraseña nueva para terminar de iniciar sesión.',
@@ -712,7 +736,8 @@ export const es: TypedCatalog = {
   'result.copyText': 'Copiar texto',
   'result.screenshotBadge': 'captura',
   'hub.group.advanced': 'Opciones avanzadas',
-  'hub.group.advanced.desc': 'Clasificación opcional en la nube y descargas de modelos en el dispositivo.',
+  'hub.group.advanced.desc':
+    'Clasificación opcional en la nube y descargas de modelos en el dispositivo.',
 
   // First-run model setup ------------------------------------------------------
   'setup.title': 'Configurar modelos en el dispositivo',
@@ -750,7 +775,10 @@ export const es: TypedCatalog = {
   'qr.stop': 'Dejar de compartir',
   'qr.shareSelected': 'Compartir seleccionados',
   'qr.selectFiles': 'Seleccionar archivos',
-  'qr.filesReady': { one: '{count} archivo listo para compartir', other: '{count} archivos listos para compartir' },
+  'qr.filesReady': {
+    one: '{count} archivo listo para compartir',
+    other: '{count} archivos listos para compartir',
+  },
   'qr.codeAlt': 'Código QR para unirse',
   'qr.copied': 'Copiado',
   'qr.copy': 'Copiar',
@@ -793,7 +821,8 @@ export const es: TypedCatalog = {
   'onboarding.finish': 'Terminar',
   'onboarding.replay': 'Repetir configuración',
   'empty.title': 'Encuentra cualquier foto por el texto que contiene',
-  'empty.desc': 'Importa capturas, recibos o notas. SnapFind lee el texto en el dispositivo: nada sale de tu dispositivo.',
+  'empty.desc':
+    'Importa capturas, recibos o notas. SnapFind lee el texto en el dispositivo: nada sale de tu dispositivo.',
   'empty.importing': 'Importando…',
   'empty.import': 'Importar carpetas',
   'capture.dismissError': 'Descartar error de captura',
@@ -804,7 +833,8 @@ export const es: TypedCatalog = {
   'capture.previewAlt': 'Vista previa de la captura',
   'capture.previewUnavailable': 'Vista previa no disponible',
   'capture.suggestedNames': 'Nombres sugeridos',
-  'capture.analysingInPlace': 'Analizando el texto de la captura — las sugerencias se actualizarán en el acto…',
+  'capture.analysingInPlace':
+    'Analizando el texto de la captura — las sugerencias se actualizarán en el acto…',
   'capture.analysisUnavailable': 'Análisis de texto no disponible: se muestran nombres por fecha.',
   'capture.customName': 'Nombre personalizado',
   'capture.customPlaceholder': 'e.g. receipt-starbucks-2026-11-20',
@@ -842,16 +872,21 @@ export const es: TypedCatalog = {
   'share.trialExpired': 'Prueba vencida',
   'share.trialExpiredDesc': 'Mejora tu plan para seguir compartiendo.',
   'share.notConfigured': 'Uso compartido no configurado',
-  'share.notConfiguredDesc': 'Esta versión no tiene URL de Supabase. Inicia sesión y configura el uso compartido para crear enlaces de galería.',
+  'share.notConfiguredDesc':
+    'Esta versión no tiene URL de Supabase. Inicia sesión y configura el uso compartido para crear enlaces de galería.',
   'share.trialDays': 'Prueba: quedan {days} días',
   'share.signOut': 'Cerrar sesión',
-  'share.intro': 'Crea o elige una galería, sube fotos a ella y muestra el código QR a quien deba explorar y descargar.',
+  'share.intro':
+    'Crea o elige una galería, sube fotos a ella y muestra el código QR a quien deba explorar y descargar.',
   'share.shareLink': 'Enlace para compartir: {url}',
   'share.scanHint': 'El destinatario escanea para explorar y descargar',
   'share.progress': 'Progreso: {percent}%',
   'share.uploading': 'Subiendo…',
   'share.uploadPhotos': 'Subir fotos',
-  'share.photosReady': { one: '{count} foto lista para subir', other: '{count} fotos listas para subir' },
+  'share.photosReady': {
+    one: '{count} foto lista para subir',
+    other: '{count} fotos listas para subir',
+  },
   'share.signInTitle': 'Inicia sesión para compartir',
   'share.trialNote': 'Una prueba de 3 días comienza al registrarte.',
   'share.signInFailed': 'Error al iniciar sesión. Inténtalo de nuevo.',

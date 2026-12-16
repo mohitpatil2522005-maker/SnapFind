@@ -123,8 +123,10 @@ export const en = {
     'Finds “network diagram” or “bar chart” even when the image contains no such words. When this is on, image previews are uploaded to Jina to build the index.',
   'visual.gpu.title': 'Use the graphics card',
   'visual.localclip.title': 'Local visual index (on-device CLIP)',
-  'visual.localclip.desc': '{indexed} of {total} photos indexed on this device. Nothing leaves the PC.',
-  'visual.localclip.needModel': 'Download the CLIP model above, then build the local index. Fully offline — no Jina key needed.',
+  'visual.localclip.desc':
+    '{indexed} of {total} photos indexed on this device. Nothing leaves the PC.',
+  'visual.localclip.needModel':
+    'Download the CLIP model above, then build the local index. Fully offline — no Jina key needed.',
   'visual.localclip.build': 'Build local index',
   'visual.localclip.building': 'Indexing… {processed} done',
   'visual.localclip.stop': 'Stop',
@@ -138,7 +140,20 @@ export const en = {
   // Search by meaning -----------------------------------------------------------
   'meaning.toggle.title': 'Search the text in images by what it means',
   'meaning.toggle.desc':
-    '“invoice” also finds “receipt” and “factura”; “sign in” finds “log on”. Works across 100+ languages. When this is on, the text read from your images is uploaded to Jina to build the index.',
+    '“invoice” also finds “receipt” and “factura”; “sign in” finds “log on”. Works across 100+ languages. When this is on, the text read from your images is uploaded to Jina to build the index — or, with the EmbeddingGemma model downloaded and no Jina key saved, indexed entirely on this PC.',
+
+  'meaning.local.title': 'Local meaning index (on-device EmbeddingGemma)',
+  'meaning.local.desc':
+    '{indexed} of {total} images with text indexed on this device. Nothing leaves the PC.',
+  'meaning.local.needModel':
+    'Download the EmbeddingGemma model above, then build the local index. Fully offline — no Jina key needed.',
+  'meaning.local.build': 'Build local index',
+  'meaning.local.building': 'Indexing… {processed} done',
+  'meaning.local.stop': 'Stop',
+  'meaning.local.clear': 'Clear local index',
+  'meaning.local.searchPlaceholder': 'Test a meaning search…',
+  'meaning.local.search': 'Search locally',
+  'meaning.local.noMatches': 'No local matches yet — build the index first.',
 
   // Indexing --------------------------------------------------------------------
   'indexing.onedrive.title': 'Include OneDrive online-only files',
@@ -794,7 +809,8 @@ export const en = {
   'onboarding.finish': 'Finish',
   'onboarding.replay': 'Replay setup',
   'empty.title': 'Find any photo by the text inside it',
-  'empty.desc': 'Import screenshots, receipts, or notes. SnapFind reads text on-device — nothing leaves your device.',
+  'empty.desc':
+    'Import screenshots, receipts, or notes. SnapFind reads text on-device — nothing leaves your device.',
   'empty.importing': 'Importing…',
   'empty.import': 'Import Folders',
   'capture.dismissError': 'Dismiss capture error',
@@ -843,16 +859,21 @@ export const en = {
   'share.trialExpired': 'Trial expired',
   'share.trialExpiredDesc': 'Upgrade to continue sharing.',
   'share.notConfigured': 'Sharing not configured',
-  'share.notConfiguredDesc': 'This build has no Supabase URL. Sign in and configure sharing to create gallery links.',
+  'share.notConfiguredDesc':
+    'This build has no Supabase URL. Sign in and configure sharing to create gallery links.',
   'share.trialDays': 'Trial: {days} days left',
   'share.signOut': 'Sign out',
-  'share.intro': 'Create or pick a gallery, upload photos to it, then show the QR code to anyone who should browse and download.',
+  'share.intro':
+    'Create or pick a gallery, upload photos to it, then show the QR code to anyone who should browse and download.',
   'share.shareLink': 'Share link: {url}',
   'share.scanHint': 'Recipient scans to browse and download',
   'share.progress': 'Progress: {percent}%',
   'share.uploading': 'Uploading…',
   'share.uploadPhotos': 'Upload photos',
-  'share.photosReady': { one: '{count} photo ready to upload', other: '{count} photos ready to upload' },
+  'share.photosReady': {
+    one: '{count} photo ready to upload',
+    other: '{count} photos ready to upload',
+  },
   'share.signInTitle': 'Sign in to share',
   'share.trialNote': 'A 3-day trial starts on signup.',
   'share.signInFailed': 'Sign-in failed. Please try again.',

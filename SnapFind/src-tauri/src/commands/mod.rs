@@ -11,6 +11,7 @@ pub mod external;
 pub mod faces;
 pub mod images;
 pub mod local_clip;
+pub mod local_meaning;
 pub mod models;
 pub mod ocr;
 pub mod qr;

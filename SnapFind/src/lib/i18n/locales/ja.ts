@@ -43,7 +43,8 @@ export const ja: TypedCatalog = {
   'ai.imageModelLabel': '画像埋め込みモデル',
   'ai.rerankerModelLabel': '再ランカーモデル',
   'ai.indexTitle': '意味インデックス',
-  'ai.indexStatus': 'テキスト {text} 件、画像 {image} 件のベクトル · 未処理 {pending} 件 · 失敗 {failed} 件',
+  'ai.indexStatus':
+    'テキスト {text} 件、画像 {image} 件のベクトル · 未処理 {pending} 件 · 失敗 {failed} 件',
   'ai.noIndex': 'まだインデックスがありません。',
   'ai.buildIndex': 'インデックスを作成',
   'ai.pauseIndex': '一時停止',
@@ -123,22 +124,39 @@ export const ja: TypedCatalog = {
     '画像にその言葉が含まれていなくても「ネットワーク図」や「棒グラフ」を見つけます。有効にすると、インデックス作成のために画像プレビューが Jina にアップロードされます。',
   'visual.gpu.title': 'グラフィックスカードを使う',
   'visual.localclip.title': 'ローカルビジュアルインデックス（オンデバイス CLIP）',
-  'visual.localclip.desc': 'このデバイス上に {total} 枚中 {indexed} 枚をインデックス化済み。PC の外に何も出ません。',
-  'visual.localclip.needModel': '上の CLIP モデルをダウンロードしてから、ローカルインデックスを作成してください。完全オフラインで、Jina キーは不要です。',
+  'visual.localclip.desc':
+    'このデバイス上に {total} 枚中 {indexed} 枚をインデックス化済み。PC の外に何も出ません。',
+  'visual.localclip.needModel':
+    '上の CLIP モデルをダウンロードしてから、ローカルインデックスを作成してください。完全オフラインで、Jina キーは不要です。',
   'visual.localclip.build': 'ローカルインデックスを作成',
   'visual.localclip.building': 'インデックス中… {processed} 件完了',
   'visual.localclip.stop': '停止',
   'visual.localclip.clear': 'ローカルインデックスをクリア',
   'visual.localclip.searchPlaceholder': '説明で写真を検索…',
   'visual.localclip.search': 'ローカル検索',
-  'visual.localclip.noMatches': 'ローカルマッチはまだありません — まずインデックスを作成してください。',
+  'visual.localclip.noMatches':
+    'ローカルマッチはまだありません — まずインデックスを作成してください。',
   'visual.gpu.desc':
     'DirectX 12 による高速なビジュアルインデックス作成。適切な GPU が見つからない場合はプロセッサにフォールバックします。',
 
   // Search by meaning -----------------------------------------------------------
   'meaning.toggle.title': '画像内のテキストを意味で検索',
   'meaning.toggle.desc':
-    '「invoice」は「receipt」や「factura」も見つけます。「sign in」は「log on」を見つけます。100 以上の言語で動作します。有効にすると、画像から読み取られたテキストがインデックス作成のために Jina にアップロードされます。',
+    '「invoice」は「receipt」や「factura」も見つけます。「sign in」は「log on」を見つけます。100 以上の言語で動作します。有効にすると、画像から読み取られたテキストがインデックス作成のために Jina にアップロードされます — また、EmbeddingGemma モデルをダウンロードし Jina キーを保存していない場合は、この PC 上だけでインデックス化されます。',
+
+  'meaning.local.title': 'ローカル意味インデックス（端末内 EmbeddingGemma）',
+  'meaning.local.desc':
+    '{total} 件中 {indexed} 件のテキスト付き画像をこの端末でインデックス済み。データは PC を出ません。',
+  'meaning.local.needModel':
+    '上の EmbeddingGemma モデルをダウンロードしてから、ローカルインデックスを作成してください。完全オフライン — Jina キーは不要です。',
+  'meaning.local.build': 'ローカルインデックスを作成',
+  'meaning.local.building': 'インデックス作成中… {processed} 件完了',
+  'meaning.local.stop': '停止',
+  'meaning.local.clear': 'ローカルインデックスをクリア',
+  'meaning.local.searchPlaceholder': '意味検索をテスト…',
+  'meaning.local.search': 'ローカルで検索',
+  'meaning.local.noMatches':
+    'ローカルの一致はまだありません — 先にインデックスを作成してください。',
 
   // Indexing --------------------------------------------------------------------
   'indexing.onedrive.title': 'OneDrive のオンラインのみのファイルを含める',
@@ -182,7 +200,8 @@ export const ja: TypedCatalog = {
   'about.exportBackup': 'マイデータをエクスポート（.jsonl）',
   'about.restoreBackup': 'バックアップを復元…',
   'about.exportDone': 'バックアップファイルをダウンロードしました。',
-  'about.backupDone': '{images} 枚の画像、{ocr} 件の OCR 結果を復元しました（{skipped} 件スキップ）。',
+  'about.backupDone':
+    '{images} 枚の画像、{ocr} 件の OCR 結果を復元しました（{skipped} 件スキップ）。',
   'about.backupError': 'バックアップ操作に失敗しました。',
   'about.localTitle': 'この PC 上で',
   'about.localDesc':
@@ -191,8 +210,7 @@ export const ja: TypedCatalog = {
 
   // Language & region -----------------------------------------------------------
   'language.title': '言語と地域',
-  'language.desc':
-    'インターフェースの言語、日付・時刻・数値の地域形式、テキストの方向です。',
+  'language.desc': 'インターフェースの言語、日付・時刻・数値の地域形式、テキストの方向です。',
   'language.ui': 'インターフェースの言語',
   'language.region': '地域',
   'language.region.system': '言語に合わせる',
@@ -236,17 +254,21 @@ export const ja: TypedCatalog = {
   'visual.results.clear': 'ライブラリに戻る',
   'visual.results.pickAnother': '別の画像を選ぶ',
   'visual.results.analysing': '画像を解析中…',
-  'visual.results.empty': 'まだ似た写真がありません。ビジュアル検索のためにさらに画像をインデックス化してください。',
-  'visual.results.unindexed': '{count} 枚の写真はまだビジュアル検索用にインデックス化されていません。',
+  'visual.results.empty':
+    'まだ似た写真がありません。ビジュアル検索のためにさらに画像をインデックス化してください。',
+  'visual.results.unindexed':
+    '{count} 枚の写真はまだビジュアル検索用にインデックス化されていません。',
 
   // Visual photo groups --------------------------------------------------------
   'visual.groups.toggle.title': '似た写真をグループ化',
   'visual.groups.toggle.desc':
     '同じ人物や同じ場面など、見た目が同じ写真を名前付きフォルダーに集めます。これらのフォルダーは SnapFind 内にのみ存在し、ファイルは元の場所に留まります。',
   'visual.groups.threshold.title': '写真同士の類似度の基準',
-  'visual.groups.threshold.desc': '高いほどグループは少なく確実になります。現在は {percent}% です。',
+  'visual.groups.threshold.desc':
+    '高いほどグループは少なく確実になります。現在は {percent}% です。',
   'visual.groups.manage': '写真グループを管理',
-  'visual.groups.manageHint': 'メインウィンドウの「写真グループ」ボタンからグループに名前を付けます。',
+  'visual.groups.manageHint':
+    'メインウィンドウの「写真グループ」ボタンからグループに名前を付けます。',
   'groups.title': '写真グループ',
   'groups.desc':
     '似た写真の仮想フォルダーです。SnapFind 内にのみ存在し、ディスク上のものは移動も名前変更もされません。',
@@ -255,7 +277,8 @@ export const ja: TypedCatalog = {
     'ビジュアルインデックスを再クラスタリングし、既存フォルダーに付けた名前を保持します。',
   'groups.rebuilding': 'グループ化中…',
   'groups.new': '新しいグループ',
-  'groups.empty': 'まだグループがありません。似た写真をグループ化するか、グループを作成して写真を追加してください。',
+  'groups.empty':
+    'まだグループがありません。似た写真をグループ化するか、グループを作成して写真を追加してください。',
   'groups.members.one': '{count} 枚の写真',
   'groups.members.other': '{count} 枚の写真',
   'groups.kind.visual': '見た目でグループ化',
@@ -278,7 +301,8 @@ export const ja: TypedCatalog = {
   'groups.removePhoto': '削除',
   'groups.noCover': 'カバーなし',
   'groups.deleteConfirm': 'このグループを削除しますか？写真はディスクに残ります。',
-  'groups.report': '{grouped} 枚の写真を {groups} 個のフォルダーにグループ化し、{skipped} 枚はそのままにしました。',
+  'groups.report':
+    '{grouped} 枚の写真を {groups} 個のフォルダーにグループ化し、{skipped} 枚はそのままにしました。',
   'smart.title': 'スマートコレクション',
   'smart.desc': '常に最新の保存済み検索です。ライブラリの変更に合わせてメンバーも更新されます。',
   'smart.namePlaceholder': 'コレクション名',
@@ -545,8 +569,7 @@ export const ja: TypedCatalog = {
   'auth.configMissingDesc':
     'このビルドには Supabase の URL や anon キーがありません。SnapFind はローカルで引き続き使えます。',
   'auth.verifyTitle': 'メールを確認してください',
-  'auth.verifyDesc':
-    '{email} に確認リンクを送信しました。開いてから戻って確認してください。',
+  'auth.verifyDesc': '{email} に確認リンクを送信しました。開いてから戻って確認してください。',
   'auth.resend': 'メールを再送信',
   'auth.resending': '送信中…',
   'auth.resent': 'メールを送信しました。受信箱を確認してください。',
@@ -558,7 +581,8 @@ export const ja: TypedCatalog = {
   'auth.busy': 'お待ちください…',
   'auth.offlineHint': 'ネットワークがありませんか？SnapFind はローカルで使えます。',
   'auth.forgotPassword': 'パスワードをお忘れですか？',
-  'auth.resetSent': 'このメールアドレスのアカウントが存在する場合、パスワードリセットリンクを送信しました。',
+  'auth.resetSent':
+    'このメールアドレスのアカウントが存在する場合、パスワードリセットリンクを送信しました。',
   'auth.recoveryTitle': '新しいパスワードを設定',
   'auth.recoveryDesc':
     'パスワードリセットメールから来ました。サインインを完了するには新しいパスワードを選んでください。',
@@ -586,7 +610,8 @@ export const ja: TypedCatalog = {
   'auth.localAccountDesc':
     'メールやネットワークなしで、ユーザー名とパスワードだけでオフライン動作します。',
   'auth.error.usernameTaken': 'そのユーザー名はこのデバイスで使用中です。',
-  'auth.error.invalidUsername': '3〜32 文字の英数字、ドット、ダッシュ、アンダースコアを使ってください。',
+  'auth.error.invalidUsername':
+    '3〜32 文字の英数字、ドット、ダッシュ、アンダースコアを使ってください。',
   'auth.error.localInvalid': 'ユーザー名またはパスワードが正しくありません。',
 
   // Account settings -----------------------------------------------------------
@@ -763,12 +788,14 @@ export const ja: TypedCatalog = {
   'qr.scanHint': 'コードが見つかりません。カメラを QR コードに向け直してください。',
   'qr.cameraUnavailable': 'カメラを利用できません。コードを手動で入力してください。',
   'onboarding.welcome.title': 'SnapFind へようこそ',
-  'onboarding.welcome.desc': '写真（スクリーンショット、レシート、メモ）の中のテキストを、この PC で直接検索できます。',
+  'onboarding.welcome.desc':
+    '写真（スクリーンショット、レシート、メモ）の中のテキストを、この PC で直接検索できます。',
   'onboarding.privacy.title': '既定でプライベート',
   'onboarding.privacy.desc':
     'ライブラリ、抽出されたテキスト、検索インデックスは、この PC のローカルデータベースに留まります（暗号化されずに保存）。AI ランキングやギャラリー共有などのオプション機能を有効にしない限り、何もアップロードされません。',
   'onboarding.folders.title': '写真を追加',
-  'onboarding.folders.desc': 'SnapFind の対象フォルダーを指定してください。元ファイルが移動されることはなく、その場でインデックス化されます。',
+  'onboarding.folders.desc':
+    'SnapFind の対象フォルダーを指定してください。元ファイルが移動されることはなく、その場でインデックス化されます。',
   'onboarding.folders.add': 'フォルダーを追加',
   'onboarding.folders.added': '{count} 枚の写真をインデックス化しました',
   'onboarding.folders.error': 'そのフォルダーを追加できませんでした。もう一度お試しください。',
@@ -776,14 +803,16 @@ export const ja: TypedCatalog = {
   'onboarding.search.desc': '画像内のテキストを検索します。例を試してみてください：',
   'onboarding.search.example': 'password',
   'onboarding.done.title': '準備完了です',
-  'onboarding.done.desc': 'すべてローカルで動作します。ライブラリや設定からいつでもフォルダーを追加インポートできます。',
+  'onboarding.done.desc':
+    'すべてローカルで動作します。ライブラリや設定からいつでもフォルダーを追加インポートできます。',
   'onboarding.next': '次へ',
   'onboarding.back': '戻る',
   'onboarding.skip': 'セットアップをスキップ',
   'onboarding.finish': '完了',
   'onboarding.replay': 'セットアップを再実行',
   'empty.title': '画像内のテキストで写真を検索',
-  'empty.desc': 'スクリーンショット、レシート、メモをインポートできます。SnapFind はオンデバイスでテキストを読み取り、デバイスの外に出るものはありません。',
+  'empty.desc':
+    'スクリーンショット、レシート、メモをインポートできます。SnapFind はオンデバイスでテキストを読み取り、デバイスの外に出るものはありません。',
   'empty.importing': 'インポート中…',
   'empty.import': 'フォルダーをインポート',
   'capture.dismissError': 'キャプチャエラーを閉じる',
@@ -795,7 +824,8 @@ export const ja: TypedCatalog = {
   'capture.previewUnavailable': 'プレビューを利用できません',
   'capture.suggestedNames': '提案された名前',
   'capture.analysingInPlace': 'スクリーンショットテキストを解析中 — 提案はその場で更新されます…',
-  'capture.analysisUnavailable': 'テキスト解析を利用できません — 日付ベースの名前を表示しています。',
+  'capture.analysisUnavailable':
+    'テキスト解析を利用できません — 日付ベースの名前を表示しています。',
   'capture.customName': 'カスタム名',
   'capture.customPlaceholder': 'e.g. receipt-starbucks-2026-11-20',
   'capture.useThisName': 'この名前を使う',
@@ -832,10 +862,12 @@ export const ja: TypedCatalog = {
   'share.trialExpired': 'トライアルが期限切れです',
   'share.trialExpiredDesc': '共有を続けるにはアップグレードしてください。',
   'share.notConfigured': '共有が設定されていません',
-  'share.notConfiguredDesc': 'このビルドには Supabase URL がありません。サインインして共有を設定するとギャラリーリンクを作成できます。',
+  'share.notConfiguredDesc':
+    'このビルドには Supabase URL がありません。サインインして共有を設定するとギャラリーリンクを作成できます。',
   'share.trialDays': 'トライアル：残り {days} 日',
   'share.signOut': 'サインアウト',
-  'share.intro': 'ギャラリーを作成または選択し、写真をアップロードして、閲覧・ダウンロードする人に QR コードを見せてください。',
+  'share.intro':
+    'ギャラリーを作成または選択し、写真をアップロードして、閲覧・ダウンロードする人に QR コードを見せてください。',
   'share.shareLink': '共有リンク：{url}',
   'share.scanHint': '受信者はスキャンして閲覧・ダウンロードします',
   'share.progress': '進捗：{percent}%',
@@ -849,7 +881,8 @@ export const ja: TypedCatalog = {
   'gallery.create': '作成',
   'gallery.delete': '削除',
   'android.importedFolders': 'インポートしたフォルダー',
-  'android.empty': 'インポート済みフォルダーはまだありません。「フォルダーをインポート」で追加してください。',
+  'android.empty':
+    'インポート済みフォルダーはまだありません。「フォルダーをインポート」で追加してください。',
   'android.rescan': '再スキャン',
   'android.remove': '削除',
   'android.photosCount': { other: '{count} 枚の写真' },

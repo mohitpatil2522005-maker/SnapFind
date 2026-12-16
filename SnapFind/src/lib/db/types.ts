@@ -267,6 +267,13 @@ export interface SearchQuery {
   mode?: SearchMode;
   limit: number;
   cursor: SearchCursor | null;
+  /**
+   * On-device EmbeddingGemma query vector (little-endian f32 bytes,
+   * 256 dims, model-card prefix applied). When present the Rust backend
+   * runs the meaning channel against the local index instead of the Jina
+   * API — see `commands/local_meaning.rs`.
+   */
+  queryEmbedding?: Uint8Array | null;
 }
 
 export interface SearchCursor {

@@ -3,6 +3,9 @@
 import { observable } from '@legendapp/state';
 import * as commands from '@/tauri/commands';
 import { toAppError } from '@/lib/errors';
+import { meaningModelReady } from '@/lib/embeddinggemma/engine';
+import { embedMeaningQuery } from '@/state/local-meaning';
+import { settings as settingsStore } from '@/state/settings';
 import {
   DEFAULT_FILTERS,
   type SearchCursor,
@@ -29,6 +32,11 @@ interface SearchState {
   recent: string[];
   semantic: boolean;
   reranked: boolean;
+  /**
+   * On-device EmbeddingGemma vector produced for the query that created
+   * `nextCursor`, so page 2+ ranks against the exact same vector.
+   */
+  queryEmbedding: Uint8Array | null;
 }
 
 export const search$ = observable<SearchState>({
@@ -43,7 +51,30 @@ export const search$ = observable<SearchState>({
   recent: readRecent(),
   semantic: false,
   reranked: false,
+  queryEmbedding: null,
 });
+
+/**
+ * On-device meaning provider: when the meaning toggle is on, the local
+ * EmbeddingGemma model is downloaded and no cloud (Jina) key is
+ * configured, embed the query here — Rust then ranks against the local
+ * `local_meaning_embeddings` index with no network involved. Any failure
+ * falls back to lexical-only search: the semantic channel must never
+ * break a search (same contract as the Jina channel).
+ */
+async function localQueryEmbedding(text: string): Promise<Uint8Array | null> {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  if (settingsStore.get().meaning_search_enabled !== 'true') return null;
+  try {
+    const semantic = await commands.getSemanticStatus();
+    if (semantic.keyConfigured) return null; // the cloud provider owns the channel
+    if (!(await meaningModelReady())) return null;
+    return await embedMeaningQuery(trimmed);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Image-as-query search ("show me photos like this one"). Kept separate from
@@ -186,15 +217,18 @@ export async function runSearch(): Promise<void> {
   search$.loading.set(true);
   search$.error.set(null);
   try {
+    const queryEmbedding = await localQueryEmbedding(text);
     const page = await commands.searchImages({
       text,
       filters,
       mode: search$.mode.get(),
       limit: PAGE_SIZE,
       cursor: null,
+      queryEmbedding,
     });
     search$.results.set(page.results);
     search$.nextCursor.set(page.nextCursor);
+    search$.queryEmbedding.set(queryEmbedding);
     search$.semantic.set(page.semantic ?? false);
     search$.reranked.set(page.reranked ?? false);
     search$.searched.set(true);
@@ -218,6 +252,9 @@ export async function loadMoreResults(): Promise<void> {
       mode: search$.mode.get(),
       limit: PAGE_SIZE,
       cursor,
+      // The same vector that produced this cursor: page 2+ must rank
+      // against the identical embedding, not a re-embedded query.
+      queryEmbedding: search$.queryEmbedding.get(),
     });
     search$.results.set((results) => [...results, ...page.results]);
     search$.nextCursor.set(page.nextCursor);
@@ -252,4 +289,5 @@ export function clearSearch(): void {
   search$.error.set(null);
   search$.semantic.set(false);
   search$.reranked.set(false);
+  search$.queryEmbedding.set(null);
 }

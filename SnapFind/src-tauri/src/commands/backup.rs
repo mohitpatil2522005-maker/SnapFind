@@ -419,6 +419,7 @@ mod tests {
                 mode: crate::db::search_models::SearchMode::All,
                 limit: 10,
                 cursor: None,
+                query_embedding: None,
             },
         )
         .unwrap();

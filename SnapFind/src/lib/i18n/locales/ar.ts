@@ -134,8 +134,10 @@ export const ar: TypedCatalog = {
     'يجد "مخططًا شبكيًا" أو "مخططًا أعمدة" حتى عندما لا تحتوي الصورة على هذه الكلمات. عند تفعيله، يتم رفع معاينات الصور إلى Jina لبناء الفهرس.',
   'visual.gpu.title': 'استخدام بطاقة الرسومات',
   'visual.localclip.title': 'فهرس بصري محلي (CLIP على الجهاز)',
-  'visual.localclip.desc': 'تمت فهرسة {indexed} من {total} صورة على هذا الجهاز. لا يغادر شيء الجهاز.',
-  'visual.localclip.needModel': 'نزّل نموذج CLIP أعلاه، ثم ابنِ الفهرس المحلي. يعمل دون اتصال بالكامل — لا حاجة لمفتاح Jina.',
+  'visual.localclip.desc':
+    'تمت فهرسة {indexed} من {total} صورة على هذا الجهاز. لا يغادر شيء الجهاز.',
+  'visual.localclip.needModel':
+    'نزّل نموذج CLIP أعلاه، ثم ابنِ الفهرس المحلي. يعمل دون اتصال بالكامل — لا حاجة لمفتاح Jina.',
   'visual.localclip.build': 'ابنِ الفهرس المحلي',
   'visual.localclip.building': 'جارٍ الفهرسة… اكتمل {processed}',
   'visual.localclip.stop': 'إيقاف',
@@ -148,7 +150,20 @@ export const ar: TypedCatalog = {
 
   'meaning.toggle.title': 'البحث في نصوص الصور حسب معناها',
   'meaning.toggle.desc':
-    'كلمة "invoice" تجد كذلك "receipt" و"factura"؛ و"sign in" تجد "log on". يعمل مع أكثر من 100 لغة. عند تفعيله، يتم رفع النص المقروء من صورك إلى Jina لبناء الفهرس.',
+    'كلمة "invoice" تجد كذلك "receipt" و"factura"؛ و"sign in" تجد "log on". يعمل مع أكثر من 100 لغة. عند تفعيله، يتم رفع النص المقروء من صورك إلى Jina لبناء الفهرس — أو، عند تنزيل نموذج EmbeddingGemma ودون حفظ مفتاح Jina، يتم الفهرسة بالكامل على هذا الحاسوب.',
+
+  'meaning.local.title': 'الفهرس المحلي للمعنى (EmbeddingGemma على الجهاز)',
+  'meaning.local.desc':
+    '{indexed} من {total} صورة بنص مفهرسة على هذا الجهاز. لا يغادر أي شيء الحاسوب.',
+  'meaning.local.needModel':
+    'حمّل نموذج EmbeddingGemma بالأعلى، ثم أنشئ الفهرس المحلي. يعمل دون اتصال تمامًا — لا حاجة لمفتاح Jina.',
+  'meaning.local.build': 'إنشاء الفهرس المحلي',
+  'meaning.local.building': 'جارٍ الفهرسة… تمت {processed}',
+  'meaning.local.stop': 'إيقاف',
+  'meaning.local.clear': 'مسح الفهرس المحلي',
+  'meaning.local.searchPlaceholder': 'جرّب بحثًا دلاليًا…',
+  'meaning.local.search': 'بحث محلي',
+  'meaning.local.noMatches': 'لا توجد نتائج محلية بعد — أنشئ الفهرس أولًا.',
 
   'indexing.onedrive.title': 'تضمين ملفات OneDrive الموجودة على الإنترنت فقط',
   'indexing.onedrive.desc':
@@ -815,12 +830,14 @@ export const ar: TypedCatalog = {
   'qr.scanHint': 'لم يتم العثور على رمز — وجّه الكاميرا إلى رمز QR.',
   'qr.cameraUnavailable': 'الكاميرا غير متاحة. أدخل الرمز يدويًا.',
   'onboarding.welcome.title': 'مرحبًا بك في SnapFind',
-  'onboarding.welcome.desc': 'ابحث عن النص داخل صورك — لقطات الشاشة والإيصالات والملاحظات — على هذا الجهاز.',
+  'onboarding.welcome.desc':
+    'ابحث عن النص داخل صورك — لقطات الشاشة والإيصالات والملاحظات — على هذا الجهاز.',
   'onboarding.privacy.title': 'خصوصية افتراضية',
   'onboarding.privacy.desc':
     'تبقى مكتبتك والنص المستخرج وفهرس البحث في قاعدة بيانات محلية على هذا الجهاز (مخزنة دون تشفير). لا يُرفع شيء إلا إذا فعّلت ميزات اختيارية مثل ترتيب الذكاء الاصطناعي أو مشاركة المعرض.',
   'onboarding.folders.title': 'أضف صورك',
-  'onboarding.folders.desc': 'وجّه SnapFind إلى مجلد. لا تُنقل الملفات الأصلية أبدًا — تُفهرس في مكانها فقط.',
+  'onboarding.folders.desc':
+    'وجّه SnapFind إلى مجلد. لا تُنقل الملفات الأصلية أبدًا — تُفهرس في مكانها فقط.',
   'onboarding.folders.add': 'أضف مجلدًا',
   'onboarding.folders.added': 'تمت فهرسة {count} صورة',
   'onboarding.folders.error': 'تعذّر إضافة ذلك المجلد. يرجى المحاولة مرة أخرى.',
@@ -828,14 +845,16 @@ export const ar: TypedCatalog = {
   'onboarding.search.desc': 'ابحث في النص داخل صورك. جرّب مثالًا:',
   'onboarding.search.example': 'password',
   'onboarding.done.title': 'أنت جاهز',
-  'onboarding.done.desc': 'كل شيء يعمل محليًا. يمكنك استيراد المزيد من المجلدات في أي وقت من المكتبة أو الإعدادات.',
+  'onboarding.done.desc':
+    'كل شيء يعمل محليًا. يمكنك استيراد المزيد من المجلدات في أي وقت من المكتبة أو الإعدادات.',
   'onboarding.next': 'التالي',
   'onboarding.back': 'رجوع',
   'onboarding.skip': 'تخطي الإعداد',
   'onboarding.finish': 'إنهاء',
   'onboarding.replay': 'إعادة تشغيل الإعداد',
   'empty.title': 'ابحث عن أي صورة بالنص داخلها',
-  'empty.desc': 'استورد لقطات الشاشة أو الإيصالات أو الملاحظات. يقرأ SnapFind النص على الجهاز — لا يغادر شيء جهازك.',
+  'empty.desc':
+    'استورد لقطات الشاشة أو الإيصالات أو الملاحظات. يقرأ SnapFind النص على الجهاز — لا يغادر شيء جهازك.',
   'empty.importing': 'جارٍ الاستيراد…',
   'empty.import': 'استورد المجلدات',
   'capture.dismissError': 'تجاهل خطأ الالتقاط',
@@ -884,7 +903,8 @@ export const ar: TypedCatalog = {
   'share.trialExpired': 'انتهت التجربة',
   'share.trialExpiredDesc': 'رقِّ للمتابعة في المشاركة.',
   'share.notConfigured': 'المشاركة غير مهيأة',
-  'share.notConfiguredDesc': 'هذا البناء ليس فيه رابط Supabase. سجّل الدخول وهيّئ المشاركة لإنشاء روابط المعرض.',
+  'share.notConfiguredDesc':
+    'هذا البناء ليس فيه رابط Supabase. سجّل الدخول وهيّئ المشاركة لإنشاء روابط المعرض.',
   'share.trialDays': 'التجربة: تبقى {days} أيام',
   'share.signOut': 'تسجيل الخروج',
   'share.intro': 'أنشئ معرضًا أو اختره، وارفع الصور إليه، ثم اعرض رمز QR لمن يجب أن يتصفح وينزّل.',
@@ -911,7 +931,14 @@ export const ar: TypedCatalog = {
   'android.empty': 'لا توجد مجلدات مستوردة بعد. استخدم "استيراد مجلد" للإضافة.',
   'android.rescan': 'إعادة المسح',
   'android.remove': 'إزالة',
-  'android.photosCount': { zero: 'لا صور', one: 'صورة واحدة', two: 'صورتان', few: '{count} صور', many: '{count} صورة', other: '{count} صورة' },
+  'android.photosCount': {
+    zero: 'لا صور',
+    one: 'صورة واحدة',
+    two: 'صورتان',
+    few: '{count} صور',
+    many: '{count} صورة',
+    other: '{count} صورة',
+  },
   'ocr.progressLabel': 'تقدم فهرسة OCR',
   'ocr.reading': 'جارٍ قراءة النص…',
   'ocr.paused': 'الفهرسة متوقفة مؤقتًا',

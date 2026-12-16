@@ -152,7 +152,20 @@ export const de: TypedCatalog = {
   // Search by meaning -----------------------------------------------------------
   'meaning.toggle.title': 'Den Text in Bildern nach seiner Bedeutung durchsuchen',
   'meaning.toggle.desc':
-    '„invoice“ findet auch „receipt“ und „factura“; „sign in“ findet „log on“. Funktioniert in über 100 Sprachen. Wenn dies aktiv ist, wird der aus Ihren Bildern gelesene Text zum Indexaufbau an Jina hochgeladen.',
+    '„invoice“ findet auch „receipt“ und „factura“; „sign in“ findet „log on“. Funktioniert in über 100 Sprachen. Wenn dies aktiv ist, wird der aus Ihren Bildern gelesene Text zum Indexaufbau an Jina hochgeladen – oder, wenn das EmbeddingGemma-Modell heruntergeladen ist und kein Jina-Schlüssel gespeichert wurde, komplett auf diesem PC.',
+
+  'meaning.local.title': 'Lokaler Bedeutungsindex (EmbeddingGemma auf dem Gerät)',
+  'meaning.local.desc':
+    '{indexed} von {total} Bildern mit Text auf diesem Gerät indexiert. Nichts verlässt den PC.',
+  'meaning.local.needModel':
+    'Laden Sie das EmbeddingGemma-Modell oben herunter und bauen Sie dann den lokalen Index. Vollständig offline – kein Jina-Schlüssel nötig.',
+  'meaning.local.build': 'Lokalen Index erstellen',
+  'meaning.local.building': 'Indexierung… {processed} fertig',
+  'meaning.local.stop': 'Stopp',
+  'meaning.local.clear': 'Lokalen Index löschen',
+  'meaning.local.searchPlaceholder': 'Bedeutungssuche testen…',
+  'meaning.local.search': 'Lokal suchen',
+  'meaning.local.noMatches': 'Noch keine lokalen Treffer – zuerst den Index erstellen.',
 
   // Indexing --------------------------------------------------------------------
   'indexing.onedrive.title': 'Nur-online-OneDrive-Dateien einbeziehen',
@@ -726,6 +739,15 @@ export const de: TypedCatalog = {
   'search.filters.folderAria': 'Ordnerfilter',
   'search.filters.allFolders': 'Alle Ordner',
   'search.filters.groupLabel': 'Suchfilter',
+  'search.filters.tagsAria': 'Schlagwortfilter',
+  'search.filters.allTags': 'Alle Schlagwörter',
+  'search.filters.tagsSelected': 'Schlagwörter ({count})',
+  'search.filters.noTags': 'Noch keine Schlagwörter',
+  'search.filters.tagError': 'Das Schlagwort konnte nicht aktualisiert werden',
+  'search.filters.tagRename': 'Schlagwort umbenennen',
+  'search.filters.tagSave': 'Namen speichern',
+  'search.filters.tagDelete': 'Schlagwort löschen',
+  'search.filters.tagDeleteConfirm': 'Löschen?',
   'search.results.empty': 'Keine Bilder entsprechen Ihrer Suche.',
   'search.results.searching': 'Suche läuft…',
   'search.results.typeToSearch': 'Tippen Sie, um Text in Ihren Bildern zu suchen.',
@@ -876,6 +898,14 @@ export const de: TypedCatalog = {
   'detail.add': 'Hinzufügen',
   'detail.addedTo': 'Zu {name} hinzugefügt.',
   'detail.addFailed': 'Das Foto konnte nicht zu dieser Gruppe hinzugefügt werden.',
+  'detail.tags': 'Schlagwörter',
+  'detail.noTagsApplied': 'Dieses Foto hat noch keine Schlagwörter.',
+  'detail.chooseTag': 'Schlagwort zum Hinzufügen wählen',
+  'detail.chooseTagPlaceholder': 'Schlagwort wählen…',
+  'detail.newTagPlaceholder': 'Neuer Schlagwortname',
+  'detail.createTag': 'Erstellen',
+  'detail.removeTag': 'Schlagwort {name} entfernen',
+  'detail.tagFailed': 'Die Schlagwörter konnten nicht aktualisiert werden.',
   'detail.copySelection': 'Auswahl kopieren',
   'detail.delete': 'Löschen',
   'detail.deleteFailed': 'Das Bild konnte nicht gelöscht werden.',

@@ -98,7 +98,7 @@ SnapFind/src-tauri/src/
 │                              (sync.rs planned — NOT implemented; deferred)
 ├── db/
 │   ├── mod.rs               # configure(), open(), module roots
-│   ├── migrations.rs        # forward-only 001–006 (CURRENT_VERSION = 6)
+│   ├── migrations.rs        # forward-only 001–010 (CURRENT_VERSION = 10)
 │   ├── migrations/*.sql     # schema versions 1–6, FTS5, groups, faces
 │   ├── models.rs            # persisted row types (ImageRecord, OcrRecord…)
 │   ├── queries.rs           # all non-search SQL (CRUD, queue, settings)
@@ -281,7 +281,7 @@ All commands are registered in
 | Area                               | State                        | Notes                                                                              |
 | ---------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------- |
 | Tauri scaffold + React/Vite        | ✅                           | `SnapFind/`; frontend build verified, desktop runtime not verified in this session |
-| DB migrations 001–006, CRUD, queue | ✅                           | `CURRENT_VERSION = 6`; commands registered in `lib.rs`                             |
+| DB migrations 001–010, CRUD, queue | ✅                           | `CURRENT_VERSION = 10`; commands registered in `lib.rs`                             |
 | FTS5 + Jina hybrid ranking         | ✅                           | lexical retrieval + optional remote Jina channels; see `semantic-search-jina.md`   |
 | OCR orchestrator + plugin adapter  | ✅                           | Worker started in `lib.rs`; `ocr-progress` events emitted                          |
 | Frontend state/hooks/components    | ✅                           | Library grid, import, search, filters, image detail, OCR queue, capture UI         |

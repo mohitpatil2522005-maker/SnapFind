@@ -151,7 +151,20 @@ export const es: TypedCatalog = {
   // Search by meaning -----------------------------------------------------------
   'meaning.toggle.title': 'Buscar el texto de las imágenes por su significado',
   'meaning.toggle.desc':
-    '“invoice” también encuentra “receipt” y “factura”; “sign in” encuentra “log on”. Funciona en más de 100 idiomas. Cuando está activado, el texto leído de tus imágenes se sube a Jina para crear el índice.',
+    '“invoice” también encuentra “receipt” y “factura”; “sign in” encuentra “log on”. Funciona en más de 100 idiomas. Cuando está activado, el texto leído de tus imágenes se sube a Jina para crear el índice — o, con el modelo EmbeddingGemma descargado y sin clave Jina guardada, se indexa por completo en este PC.',
+
+  'meaning.local.title': 'Índice local de significado (EmbeddingGemma en el dispositivo)',
+  'meaning.local.desc':
+    '{indexed} de {total} imágenes con texto indexadas en este dispositivo. Nada sale de la PC.',
+  'meaning.local.needModel':
+    'Descarga el modelo EmbeddingGemma de arriba y luego crea el índice local. Totalmente sin conexión — no necesitas clave de Jina.',
+  'meaning.local.build': 'Crear índice local',
+  'meaning.local.building': 'Indexando… {processed} listas',
+  'meaning.local.stop': 'Detener',
+  'meaning.local.clear': 'Borrar índice local',
+  'meaning.local.searchPlaceholder': 'Probar una búsqueda de significado…',
+  'meaning.local.search': 'Buscar localmente',
+  'meaning.local.noMatches': 'Aún sin coincidencias locales — crea el índice primero.',
 
   // Indexing --------------------------------------------------------------------
   'indexing.onedrive.title': 'Incluir archivos solo en línea de OneDrive',
@@ -718,6 +731,15 @@ export const es: TypedCatalog = {
   'search.filters.folderAria': 'Filtro de carpeta',
   'search.filters.allFolders': 'Todas las carpetas',
   'search.filters.groupLabel': 'Filtros de búsqueda',
+  'search.filters.tagsAria': 'Filtro de etiquetas',
+  'search.filters.allTags': 'Todas las etiquetas',
+  'search.filters.tagsSelected': 'Etiquetas ({count})',
+  'search.filters.noTags': 'Aún sin etiquetas',
+  'search.filters.tagError': 'No se pudo actualizar la etiqueta',
+  'search.filters.tagRename': 'Renombrar etiqueta',
+  'search.filters.tagSave': 'Guardar nombre',
+  'search.filters.tagDelete': 'Eliminar etiqueta',
+  'search.filters.tagDeleteConfirm': '¿Eliminar?',
   'search.results.empty': 'Ninguna imagen coincide con tu búsqueda.',
   'search.results.searching': 'Buscando…',
   'search.results.typeToSearch': 'Escribe para buscar el texto dentro de tus imágenes.',
@@ -862,6 +884,14 @@ export const es: TypedCatalog = {
   'detail.add': 'Añadir',
   'detail.addedTo': 'Añadido a {name}.',
   'detail.addFailed': 'No se pudo añadir la foto a ese grupo.',
+  'detail.tags': 'Etiquetas',
+  'detail.noTagsApplied': 'Esta foto aún no tiene etiquetas.',
+  'detail.chooseTag': 'Elige una etiqueta para añadir',
+  'detail.chooseTagPlaceholder': 'Elige una etiqueta…',
+  'detail.newTagPlaceholder': 'Nombre de la etiqueta nueva',
+  'detail.createTag': 'Crear',
+  'detail.removeTag': 'Quitar la etiqueta {name}',
+  'detail.tagFailed': 'No se pudieron actualizar las etiquetas.',
   'detail.copySelection': 'Copiar selección',
   'detail.delete': 'Eliminar',
   'detail.deleteFailed': 'No se pudo eliminar la imagen.',

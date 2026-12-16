@@ -139,7 +139,20 @@ export const zh: TypedCatalog = {
   // Search by meaning -----------------------------------------------------------
   'meaning.toggle.title': '按含义搜索图片中的文本',
   'meaning.toggle.desc':
-    '“invoice”也会找到“receipt”和“factura”；“sign in”会找到“log on”。支持 100 多种语言。启用后，从您图片中读取的文本会上传到 Jina 以构建索引。',
+    '“invoice”也会找到“receipt”和“factura”；“sign in”会找到“log on”。支持 100 多种语言。启用后，从您图片中读取的文本会上传到 Jina 以构建索引 — 或者，如果您已下载 EmbeddingGemma 模型且未保存 Jina 密钥，则完全在本机建立索引。',
+
+  'meaning.local.title': '本地语义索引（设备端 EmbeddingGemma）',
+  'meaning.local.desc':
+    '{total} 张含文本图片中已有 {indexed} 张在此设备上建立索引。数据不会离开本机。',
+  'meaning.local.needModel':
+    '请先下载上方的 EmbeddingGemma 模型，然后构建本地索引。完全离线 — 无需 Jina 密钥。',
+  'meaning.local.build': '构建本地索引',
+  'meaning.local.building': '正在建立索引…已完成 {processed} 张',
+  'meaning.local.stop': '停止',
+  'meaning.local.clear': '清除本地索引',
+  'meaning.local.searchPlaceholder': '测试语义搜索…',
+  'meaning.local.search': '本地搜索',
+  'meaning.local.noMatches': '暂无本地匹配 — 请先构建索引。',
 
   // Indexing --------------------------------------------------------------------
   'indexing.onedrive.title': '包含仅在线的 OneDrive 文件',
@@ -661,6 +674,15 @@ export const zh: TypedCatalog = {
   'search.filters.folderAria': '文件夹筛选',
   'search.filters.allFolders': '所有文件夹',
   'search.filters.groupLabel': '搜索筛选器',
+  'search.filters.tagsAria': '按标签筛选',
+  'search.filters.allTags': '所有标签',
+  'search.filters.tagsSelected': '标签（{count}）',
+  'search.filters.noTags': '暂无标签',
+  'search.filters.tagError': '无法更新标签',
+  'search.filters.tagRename': '重命名标签',
+  'search.filters.tagSave': '保存名称',
+  'search.filters.tagDelete': '删除标签',
+  'search.filters.tagDeleteConfirm': '删除？',
   'search.results.empty': '没有图片符合您的搜索。',
   'search.results.searching': '搜索中…',
   'search.results.typeToSearch': '输入以搜索图片中的文本。',
@@ -793,6 +815,14 @@ export const zh: TypedCatalog = {
   'detail.add': '添加',
   'detail.addedTo': '已添加到 {name}。',
   'detail.addFailed': '无法将照片添加到该分组。',
+  'detail.tags': '标签',
+  'detail.noTagsApplied': '这张照片还没有标签。',
+  'detail.chooseTag': '选择要添加的标签',
+  'detail.chooseTagPlaceholder': '选择标签…',
+  'detail.newTagPlaceholder': '新标签名称',
+  'detail.createTag': '创建',
+  'detail.removeTag': '移除标签 {name}',
+  'detail.tagFailed': '无法更新标签。',
   'detail.copySelection': '复制所选区域',
   'detail.delete': '删除',
   'detail.deleteFailed': '无法删除该图片。',

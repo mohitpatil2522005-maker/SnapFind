@@ -149,7 +149,20 @@ export const en = {
   // Search by meaning -----------------------------------------------------------
   'meaning.toggle.title': 'Search the text in images by what it means',
   'meaning.toggle.desc':
-    '“invoice” also finds “receipt” and “factura”; “sign in” finds “log on”. Works across 100+ languages. When this is on, the text read from your images is uploaded to Jina to build the index.',
+    '“invoice” also finds “receipt” and “factura”; “sign in” finds “log on”. Works across 100+ languages. When this is on, the text read from your images is uploaded to Jina to build the index — or, with the EmbeddingGemma model downloaded and no Jina key saved, indexed entirely on this PC.',
+
+  'meaning.local.title': 'Local meaning index (on-device EmbeddingGemma)',
+  'meaning.local.desc':
+    '{indexed} of {total} images with text indexed on this device. Nothing leaves the PC.',
+  'meaning.local.needModel':
+    'Download the EmbeddingGemma model above, then build the local index. Fully offline — no Jina key needed.',
+  'meaning.local.build': 'Build local index',
+  'meaning.local.building': 'Indexing… {processed} done',
+  'meaning.local.stop': 'Stop',
+  'meaning.local.clear': 'Clear local index',
+  'meaning.local.searchPlaceholder': 'Test a meaning search…',
+  'meaning.local.search': 'Search locally',
+  'meaning.local.noMatches': 'No local matches yet — build the index first.',
 
   // Indexing --------------------------------------------------------------------
   'indexing.onedrive.title': 'Include OneDrive online-only files',
@@ -708,6 +721,15 @@ export const en = {
   'search.filters.folderAria': 'Folder filter',
   'search.filters.allFolders': 'All folders',
   'search.filters.groupLabel': 'Search filters',
+  'search.filters.tagsAria': 'Tag filter',
+  'search.filters.allTags': 'All tags',
+  'search.filters.tagsSelected': 'Tags ({count})',
+  'search.filters.noTags': 'No tags yet',
+  'search.filters.tagError': 'Could not update the tag',
+  'search.filters.tagRename': 'Rename tag',
+  'search.filters.tagSave': 'Save tag name',
+  'search.filters.tagDelete': 'Delete tag',
+  'search.filters.tagDeleteConfirm': 'Delete?',
   'search.results.empty': 'No images matched your search.',
   'search.results.searching': 'Searching…',
   'search.results.typeToSearch': 'Type to search the text inside your images.',
@@ -849,6 +871,14 @@ export const en = {
   'detail.add': 'Add',
   'detail.addedTo': 'Added to {name}.',
   'detail.addFailed': 'Could not add the photo to that group.',
+  'detail.tags': 'Tags',
+  'detail.noTagsApplied': 'No tags on this photo yet.',
+  'detail.chooseTag': 'Choose a tag to add',
+  'detail.chooseTagPlaceholder': 'Choose a tag…',
+  'detail.newTagPlaceholder': 'New tag name',
+  'detail.createTag': 'Create',
+  'detail.removeTag': 'Remove tag {name}',
+  'detail.tagFailed': 'Could not update the tags.',
   'detail.copySelection': 'Copy selection',
   'detail.delete': 'Delete',
   'detail.deleteFailed': 'Could not delete the image.',

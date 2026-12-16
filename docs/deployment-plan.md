@@ -6,7 +6,7 @@ last_updated: 2026-11-27
 tags: [deployment, ci, code-signing, updates, distribution]
 ---
 
-> **Re-audited implementation status (2026-11-27)** — `.github/workflows/ci.yml` now runs frontend checks and Linux Rust format/check/test gates; its first GitHub run remains pending. No desktop release build workflow, code signing/notarization, Tauri updater config or store releases are configured. The desktop source includes import/index/OCR/search, settings, tray/capture, Jina remote ranking and Supabase gallery sharing; database migrations are 001–006. Azure cloud OCR, device sync, billing and mobile product flows are approved in the expanded roadmap but remain unimplemented pending their provider, security and platform requirements. This is a target release specification, not evidence of shipped distribution.
+> **Re-audited implementation status (2026-11-27)** — `.github/workflows/ci.yml` now runs frontend checks and Linux Rust format/check/test gates; its first GitHub run remains pending. No desktop release build workflow, code signing/notarization, Tauri updater config or store releases are configured. The desktop source includes import/index/OCR/search, settings, tray/capture, Jina remote ranking and Supabase gallery sharing; database migrations are 001–010. Azure cloud OCR, device sync, billing and mobile product flows are approved in the expanded roadmap but remain unimplemented pending their provider, security and platform requirements. This is a target release specification, not evidence of shipped distribution.
 
 ## Table of contents
 
@@ -558,7 +558,7 @@ releases.phototextsearch.com/
 | Monitoring / on-call                             | —           | Not configured                        |
 | Core desktop data path (import/index/OCR/search) | ✅ Yes      | —                                     |
 | Local-first on-device OCR                        | ✅ Yes      | —                                     |
-| DB migrations 001–006 + WAL pragmas              | ✅ Yes      | —                                     |
+| DB migrations 001–010 + WAL pragmas              | ✅ Yes      | —                                     |
 
 ---
 

@@ -1,16 +1,22 @@
-//! The filter panel is deliberately minimal: one "Filters" button that reveals
-//! **Date + Folder only**. The Source dropdown (coarse origin tags) and the
-//! OCR-confidence slider confused normal users and rarely changed results, so
-//! they were removed from the UI even though the backend still accepts
-//! `source`/`confidenceMin`. These tests pin that down: if either control comes
-//! back, they fail.
+//! SearchFiltersPanel tests: the simplified Date + Folder row (Source and
+//! OCR-confidence were removed from the UI — these tests pin that down) plus
+//! the tag multi-select dropdown and its filter wiring. Tags are checkboxes
+//! inside a `<details>` disclosure, so they never add a third `<select>`.
 
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { I18nProvider } from '@/lib/i18n';
 import type { FolderInfo, SearchFilters } from '@/lib/db/types';
 import { SearchFiltersPanel } from './SearchFilters';
+
+// The panel calls listTags() on mount; stub the backend so the real Tauri
+// invoke layer is never loaded (default: no tags, overridden per suite).
+vi.mock('@/tauri/commands', () => ({
+  listTags: vi.fn().mockResolvedValue([]),
+}));
+
+import { listTags } from '@/tauri/commands';
 
 const FOLDERS: FolderInfo[] = [
   { folder: 'Screenshots', count: 2979 },
@@ -23,6 +29,7 @@ const EMPTY: SearchFilters = {
   folder: null,
   confidenceMin: null,
   source: null,
+  tagIds: null,
 };
 
 function renderPanel(overrides: Partial<SearchFilters> = {}, onChange = vi.fn()) {
@@ -40,6 +47,13 @@ function openFilters(): void {
   fireEvent.click(screen.getByRole('button', { name: /Filters/ }));
 }
 
+/** Open the Filters row, then the tag dropdown inside it. */
+async function openTagDropdown(): Promise<void> {
+  openFilters();
+  fireEvent.click(screen.getByLabelText('Tag filter'));
+  await waitFor(() => expect(screen.getByLabelText('receipts')).toBeInTheDocument());
+}
+
 describe('SearchFiltersPanel', () => {
   it('starts collapsed and opens on the Filters button', () => {
     renderPanel();
@@ -51,11 +65,12 @@ describe('SearchFiltersPanel', () => {
     expect(screen.getByRole('group', { name: 'Search filters' }).className).not.toContain('hidden');
   });
 
-  it('offers only Date and Folder — no Source dropdown', () => {
+  it('offers exactly Date and Folder selects — no Source dropdown', () => {
     renderPanel();
     openFilters();
 
-    // Exactly two selects: date preset + folder.
+    // Exactly two selects: date preset + folder (the tag filter is a
+    // checkbox disclosure, not a select).
     expect(screen.getAllByRole('combobox')).toHaveLength(2);
     expect(screen.queryByLabelText('Source filter')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Source filter' })).not.toBeInTheDocument();
@@ -108,5 +123,41 @@ describe('SearchFiltersPanel', () => {
       target: { value: 'Screenshots' },
     });
     expect(onChange).toHaveBeenCalledWith('folder', 'Screenshots');
+  });
+});
+
+describe('SearchFiltersPanel tags', () => {
+  beforeEach(() => {
+    vi.mocked(listTags).mockResolvedValue([
+      { id: 't1', name: 'receipts', color: null, imageCount: 0 },
+      { id: 't2', name: 'wifi', color: '#00ff00', imageCount: 2 },
+    ]);
+  });
+
+  it('lists the tags as checkboxes inside the filter dropdown', async () => {
+    renderPanel();
+    await openTagDropdown();
+    expect(screen.getByLabelText('wifi')).toBeInTheDocument();
+    expect(screen.getByText('2')).toBeInTheDocument(); // image count on the row
+  });
+
+  it('checking a tag adds it to the filter', async () => {
+    const { onChange } = renderPanel();
+    await openTagDropdown();
+    fireEvent.click(screen.getByLabelText('receipts'));
+    expect(onChange).toHaveBeenCalledWith('tagIds', ['t1']);
+  });
+
+  it('unchecking the last selected tag clears the filter', async () => {
+    const { onChange } = renderPanel({ tagIds: ['t1'] });
+    await openTagDropdown();
+    fireEvent.click(screen.getByLabelText('receipts'));
+    expect(onChange).toHaveBeenCalledWith('tagIds', null);
+  });
+
+  it('shows the active count on the Filters button', () => {
+    renderPanel({ tagIds: ['t2'] });
+    // One active filter (the tag) → badge with 1.
+    expect(screen.getByText('1')).toBeInTheDocument();
   });
 });

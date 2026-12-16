@@ -72,9 +72,13 @@ type SearchQuery = {
     folder?: string | null;     // exact folder match
     confidenceMin?: number | null; // 0.0–1.0
     source?: string | null;
+    tagIds?: string[] | null;   // OR across selected tag ids; null/empty = off
   };
   limit?: number;     // default 50, clamped to 1–200
   cursor?: { score: number; createdAt: number; imageId: string } | null;
+  // On-device EmbeddingGemma query vector (LE f32 bytes, 256 dims, model
+  // prefixes applied) — powers the local meaning channel without a cloud key.
+  queryEmbedding?: Uint8Array | null;
 };
 ```
 

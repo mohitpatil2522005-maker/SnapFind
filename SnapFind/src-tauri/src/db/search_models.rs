@@ -12,6 +12,10 @@ pub struct SearchFilters {
     pub folder: Option<String>,
     pub confidence_min: Option<f64>,
     pub source: Option<String>,
+    /// Keep only images carrying at least one of these tags (OR semantics).
+    /// `None` or an empty list disables the filter.
+    #[serde(default)]
+    pub tag_ids: Option<Vec<String>>,
 }
 
 /// Which channels one search may use. `All` is the default hybrid path.
@@ -67,6 +71,12 @@ pub struct SearchQuery {
     pub limit: i64,
     #[serde(default)]
     pub cursor: Option<SearchCursor>,
+    /// On-device EmbeddingGemma query vector (little-endian f32 bytes,
+    /// 256 dims, model-card prefix applied by the frontend). When present
+    /// the meaning channel runs against `local_meaning_embeddings` instead
+    /// of the Jina API — see `commands/local_meaning.rs`.
+    #[serde(default)]
+    pub query_embedding: Option<Vec<u8>>,
 }
 
 fn default_limit() -> i64 {

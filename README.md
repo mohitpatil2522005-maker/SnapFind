@@ -53,7 +53,7 @@ SnapFind turns your image folder into a searchable text database.
 | 🔎 | **Text search inside images** | OCR runs on your machine, results land in SQLite + FTS5, and matches are highlighted in the result list. |
 | 🧭 | **Search modes** | Search everything (`all`), OCR text only (`text`), file names only (`filename`), or visually similar images (`visual`). |
 | 🖼️ | **Similar photos & groups** | Query with an image, find look-alikes, and auto-organise them into groups you can rename and browse. |
-| 👤 | **Face search & People** | Local face detection and matching (YuNet + SFace via ONNX Runtime Web) with a People view - no face data leaves the device. |
+| 👤 | **Face search & People** | Local face detection and matching (SCRFD + ArcFace via ONNX Runtime Web) with a People view - no face data leaves the device. |
 | 🧠 | **Optional AI ranking** | Bring your own Jina API key for cloud embeddings + reranking with reciprocal-rank fusion. Off unless you configure it. |
 | 📥 | **Import anything** | Import folders or individual files, or browse a pendrive/external folder read-only before importing. |
 | 📤 | **Copy results out** | Copy originals to any folder, or one folder per look-alike group, with a copy report. |
@@ -118,7 +118,7 @@ flowchart LR
 | Backend | Rust (edition 2024, toolchain ≥ 1.85) |
 | Database | SQLite via `rusqlite` (`bundled`) + FTS5 |
 | OCR | `tauri-plugin-device-ai-apis` (platform engines) |
-| Face search | `onnxruntime-web` (YuNet detection + SFace embeddings) |
+| Face search | `onnxruntime-web` (SCRFD detection + ArcFace embeddings) |
 | Optional cloud | Jina (embeddings + rerank) · Supabase (gallery sharing) |
 
 ## 📂 Project structure

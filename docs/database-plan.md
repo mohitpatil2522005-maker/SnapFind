@@ -1,6 +1,6 @@
 ---
 title: Database Schema & Migration Plan
-description: Historical SQLite schema design baseline (version 3) plus deferred PowerSync design. Current runtime schema is migrations 001–006; verify against source and database.md.
+description: Historical SQLite schema design baseline (version 3) plus deferred PowerSync design. Current runtime schema is migrations 001–010; verify against source and database.md.
 status: historical-reference
 last_updated: 2026-11-27
 tags: [database, sqlite, fts5, migration, schema, sqlcipher, queries]
@@ -8,7 +8,7 @@ tags: [database, sqlite, fts5, migration, schema, sqlcipher, queries]
 
 # Database Schema & Migration Plan
 
-> **Historical design baseline, not current schema authority.** This plan describes an earlier schema version and contains deferred sync designs. Runtime migrations are `001_core.sql` through `006_faces.sql` (`CURRENT_VERSION = 6`). Verify actual schema and query behavior in `SnapFind/src-tauri/src/db/migrations/` and `docs/database.md` before making any database change. Device sync remains deferred; Supabase gallery sharing is separate.
+> **Historical design baseline, not current schema authority.** This plan describes an earlier schema version and contains deferred sync designs. Runtime migrations are `001_core.sql` through `010_local_meaning.sql` (`CURRENT_VERSION = 10`). Verify actual schema and query behavior in `SnapFind/src-tauri/src/db/migrations/` and `docs/database.md` before making any database change. Device sync remains deferred; Supabase gallery sharing is separate.
 
 ## Table of contents
 

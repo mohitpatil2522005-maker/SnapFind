@@ -166,7 +166,7 @@ PowerSync uses JWT (user-scoped) for server auth
 # Cargo.toml
 [package]
 # ...
-rust-version = "1.77"
+rust-version = "1.85"
 
 [dependencies]
 # Audit: cargo audit (GitHub Action weekly)

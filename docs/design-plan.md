@@ -227,7 +227,7 @@ CREATE TRIGGER ocr_au AFTER UPDATE ON ocr_results BEGIN
 END;
 ```
 
-> Runtime schema is migrations 001–006 (`CURRENT_VERSION = 6`); see [`database.md`](./database.md) and source. [`database-plan.md`](./database-plan.md) is a historical v3 design baseline. Several settings/tags/collections have since been implemented; confirm each against current code.
+> Runtime schema is migrations 001–010 (`CURRENT_VERSION = 10`); see [`database.md`](./database.md) and source. [`database-plan.md`](./database-plan.md) is a historical v3 design baseline. Several settings/tags/collections have since been implemented; confirm each against current code.
 
 ---
 

@@ -2,7 +2,7 @@
 title: Database Quick Reference (Implementation)
 description: Implementation-facing map of the local SQLite/FTS5 layer: connection pragmas, schema, migrations, code map, search contract, recipes, gotchas, and status.
 status: partial
-last_updated: 2026-11-27
+last_updated: 2026-12-16
 tags: [database, sqlite, fts5, rusqlite, implementation, reference]
 ---
 
@@ -64,6 +64,10 @@ enabled today.
 | `image_embeddings`, `embedding_queue`                  | Jina semantic/visual vectors + work queue                | `004_semantic.sql`      |
 | `image_groups`, `image_group_members`                  | SnapFind-only photo groups (virtual folders)             | `005_visual_groups.sql` |
 | Face tables (`face_scans`, faces, people, memberships) | Opt-in local face search and People clustering           | `006_faces.sql`         |
+| `image_search_trgm`                                    | trigram FTS5 index for fuzzy/typo-tolerant matching      | `007_trigram.sql`       |
+| settings seed (crash reporting)                        | privacy default: crash reporting opt-in                  | `008_privacy_defaults.sql` |
+| `local_embeddings`                                     | on-device CLIP vectors (exact cosine scan)               | `009_local_clip.sql`    |
+| `local_meaning_embeddings`                             | on-device EmbeddingGemma vectors (meaning channel)       | `010_local_meaning.sql` |
 
 Indexes: device/folder, created_at, source, soft-delete partial index, OCR
 engine/processed/confidence, queue status/image, tag lookups.
@@ -75,19 +79,23 @@ Migration SQL files live in
 
 ## 3. Migrations
 
-`db/migrations.rs` is forward-only with `CURRENT_VERSION = 6`:
+`db/migrations.rs` is forward-only with `CURRENT_VERSION = 10`:
 
 ```text
 fresh DB → 001_core.sql (creates schema_version + version 1 row)
-         → 002_tags.sql (version 2 row)
-         → 003_sync.sql (version 3 row)
+         → 002_tags.sql (version 2 row: tags + smart collections)
+         → 003_sync.sql (version 3 row: PowerSync metadata + OCR queue)
          → 004_semantic.sql (version 4 row: Jina embeddings + queue)
          → 005_visual_groups.sql (version 5 row: photo groups + grouping settings)
          → 006_faces.sql (version 6 row: local face search data)
+         → 007_trigram.sql (version 7 row: trigram FTS5 for fuzzy matching)
+         → 008_privacy_defaults.sql (version 8 row: crash reporting opt-in)
+         → 009_local_clip.sql (version 9 row: local CLIP embeddings)
+         → 010_local_meaning.sql (version 10 row: local EmbeddingGemma embeddings)
 ```
 
 Each SQL file records its own `schema_version` row. Downgrades are not
-supported. When adding the next migration (`007_*`), bump `CURRENT_VERSION` and add a guarded block. See [`SnapFind/src-tauri/src/db/migrations.rs`](../SnapFind/src-tauri/src/db/migrations.rs).
+supported. When adding the next migration (`011_*`), bump `CURRENT_VERSION` and add a guarded block. See [`SnapFind/src-tauri/src/db/migrations.rs`](../SnapFind/src-tauri/src/db/migrations.rs).
 
 ---
 
@@ -149,9 +157,11 @@ and registered in
 
 ```text
 query text → FTS5 lexical retrieval; quoted phrases and bare terms are escaped
-channels   → lexical + filename, with optional Jina text/image channels
+channels   → lexical + trigram + filename; optional Jina text/image channels;
+              on-device CLIP/EmbeddingGemma meaning when the local model is ready
 rank       → RRF in db/hybrid.rs; optional Jina rerank for the candidate window
-filters    → soft-delete, dates, folder, confidence and source (see SearchQuery)
+filters    → soft-delete, dates, folder, confidence, source and tags (OR across
+             selected tag ids; see SearchQuery)
 pagination → cursor/limit contract is defined in db/search_models.rs
 snippet    → FTS5 snippet for lexical hits; local best-effort snippet for semantic hits
 ```
@@ -200,12 +210,12 @@ SELECT status, COUNT(*) FROM ocr_queue GROUP BY status;
 
 ## 9. Testing checklist (from `database-plan.md`)
 
-- [x] Migrations 001–006 are wired for fresh DBs (Rust tests need to be rerun in a Rust-enabled environment)
+- [x] Migrations 001–010 are wired for fresh DBs (Rust tests need to be rerun in a Rust-enabled environment)
 - [x] FTS5 triggers fire on INSERT/UPDATE/DELETE
 - [x] WAL mode enabled; no lock errors under concurrent load
 - [x] Cursor pagination has no gaps/duplicates
 - [ ] 100K images: search <100 ms, index <2 h — not yet measured
-- [ ] Backup/restore roundtrip preserves row counts and FTS index — not implemented
+- [x] Backup/restore roundtrip preserves row counts and FTS index (JSONL export/import in `commands/backup.rs`)
 
 ---
 
@@ -213,11 +223,11 @@ SELECT status, COUNT(*) FROM ocr_queue GROUP BY status;
 
 | Item                      | State | Notes                                                                              |
 | ------------------------- | ----- | ---------------------------------------------------------------------------------- |
-| Migrations 001–006        | ✅    | SQL files present; `CURRENT_VERSION = 6`                                           |
+| Migrations 001–010        | ✅    | SQL files present; `CURRENT_VERSION = 10`                                           |
 | `queries.rs` CRUD + queue | ✅    | unit tests present; all queue ops implemented                                      |
 | FTS5 + hybrid search      | ✅    | lexical retrieval in `db/search.rs`; RRF in `db/hybrid.rs`; optional Jina channels |
 | SQLCipher enablement      | ⬜    | plaintext DB today; `encrypted` feature stub                                       |
-| Backup/restore command    | ⬜    | designed in `database-plan.md`                                                     |
+| Backup/restore command    | ✅    | JSONL export/restore in `commands/backup.rs` (metadata only, no image bytes)       |
 
 Legend: ✅ implemented · 🟡 partial · ⬜ not started.
 

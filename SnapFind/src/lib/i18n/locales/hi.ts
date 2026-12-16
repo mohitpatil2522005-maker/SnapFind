@@ -137,7 +137,20 @@ export const hi: TypedCatalog = {
 
   'meaning.toggle.title': 'छवियों के टेक्स्ट को अर्थ से खोजें',
   'meaning.toggle.desc':
-    '"invoice" से "receipt" और "factura" भी मिलते हैं; "sign in" से "log on"। 100+ भाषाओं में काम करता है। यह चालू होने पर इंडेक्स बनाने के लिए छवियों से पढ़ा गया टेक्स्ट Jina को भेजा जाता है।',
+    '"invoice" से "receipt" और "factura" भी मिलते हैं; "sign in" से "log on"। 100+ भाषाओं में काम करता है। यह चालू होने पर इंडेक्स बनाने के लिए छवियों से पढ़ा गया टेक्स्ट Jina को भेजा जाता है — या, EmbeddingGemma मॉडल डाउनलोड होने और Jina कुंजी सेव न होने पर, सब कुछ इसी PC पर इंडेक्स होता है。',
+
+  'meaning.local.title': 'स्थानीय अर्थ इंडेक्स (डिवाइस पर EmbeddingGemma)',
+  'meaning.local.desc':
+    '{total} में से {indexed} छवियों का टेक्स्ट इस डिवाइस पर इंडेक्स हो चुका है। कुछ भी PC से बाहर नहीं जाता।',
+  'meaning.local.needModel':
+    'ऊपर से EmbeddingGemma मॉडल डाउनलोड करें, फिर स्थानीय इंडेक्स बनाएँ। पूरी तरह ऑफ़लाइन — Jina कुंजी की ज़रूरत नहीं।',
+  'meaning.local.build': 'स्थानीय इंडेक्स बनाएँ',
+  'meaning.local.building': 'इंडेक्स हो रहा है… {processed} पूरे',
+  'meaning.local.stop': 'रोकें',
+  'meaning.local.clear': 'स्थानीय इंडेक्स हटाएँ',
+  'meaning.local.searchPlaceholder': 'अर्थ खोज आज़माएँ…',
+  'meaning.local.search': 'स्थानीय रूप से खोजें',
+  'meaning.local.noMatches': 'अभी कोई स्थानीय मैच नहीं — पहले इंडेक्स बनाएँ।',
 
   'indexing.onedrive.title': 'OneDrive के केवल-ऑनलाइन फ़ाइलें शामिल करें',
   'indexing.onedrive.desc':
@@ -680,6 +693,15 @@ export const hi: TypedCatalog = {
   'search.filters.folderAria': 'फ़ोल्डर फ़िल्टर',
   'search.filters.allFolders': 'सभी फ़ोल्डर',
   'search.filters.groupLabel': 'खोज फ़िल्टर',
+  'search.filters.tagsAria': 'टैग फ़िल्टर',
+  'search.filters.allTags': 'सभी टैग',
+  'search.filters.tagsSelected': 'टैग ({count})',
+  'search.filters.noTags': 'अभी कोई टैग नहीं',
+  'search.filters.tagError': 'टैग अपडेट नहीं हो सका',
+  'search.filters.tagRename': 'टैग का नाम बदलें',
+  'search.filters.tagSave': 'नाम सहेजें',
+  'search.filters.tagDelete': 'टैग हटाएँ',
+  'search.filters.tagDeleteConfirm': 'हटाएँ?',
   'search.results.empty': 'आपकी खोज से कोई छवि मेल नहीं खाती।',
   'search.results.searching': 'खोजा जा रहा है…',
   'search.results.typeToSearch': 'अपनी छवियों के अंदर का टेक्स्ट खोजने के लिए टाइप करें।',
@@ -823,6 +845,14 @@ export const hi: TypedCatalog = {
   'detail.add': 'जोड़ें',
   'detail.addedTo': '{name} में जोड़ा गया।',
   'detail.addFailed': 'उस समूह में फ़ोटो नहीं जोड़ी जा सकी।',
+  'detail.tags': 'टैग',
+  'detail.noTagsApplied': 'इस फ़ोटो पर अभी कोई टैग नहीं।',
+  'detail.chooseTag': 'जोड़ने के लिए टैग चुनें',
+  'detail.chooseTagPlaceholder': 'टैग चुनें…',
+  'detail.newTagPlaceholder': 'नए टैग का नाम',
+  'detail.createTag': 'बनाएँ',
+  'detail.removeTag': 'टैग {name} हटाएँ',
+  'detail.tagFailed': 'टैग अपडेट नहीं हो सके।',
   'detail.copySelection': 'चयन कॉपी करें',
   'detail.delete': 'हटाएँ',
   'detail.deleteFailed': 'छवि हटाई नहीं जा सकी।',

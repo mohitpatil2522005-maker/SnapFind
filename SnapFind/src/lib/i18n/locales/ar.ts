@@ -159,7 +159,20 @@ export const ar: TypedCatalog = {
 
   'meaning.toggle.title': 'البحث في نصوص الصور حسب معناها',
   'meaning.toggle.desc':
-    'كلمة "invoice" تجد كذلك "receipt" و"factura"؛ و"sign in" تجد "log on". يعمل مع أكثر من 100 لغة. عند تفعيله، يتم رفع النص المقروء من صورك إلى Jina لبناء الفهرس.',
+    'كلمة "invoice" تجد كذلك "receipt" و"factura"؛ و"sign in" تجد "log on". يعمل مع أكثر من 100 لغة. عند تفعيله، يتم رفع النص المقروء من صورك إلى Jina لبناء الفهرس — أو، عند تنزيل نموذج EmbeddingGemma ودون حفظ مفتاح Jina، يتم الفهرسة بالكامل على هذا الحاسوب.',
+
+  'meaning.local.title': 'الفهرس المحلي للمعنى (EmbeddingGemma على الجهاز)',
+  'meaning.local.desc':
+    '{indexed} من {total} صورة بنص مفهرسة على هذا الجهاز. لا يغادر أي شيء الحاسوب.',
+  'meaning.local.needModel':
+    'حمّل نموذج EmbeddingGemma بالأعلى، ثم أنشئ الفهرس المحلي. يعمل دون اتصال تمامًا — لا حاجة لمفتاح Jina.',
+  'meaning.local.build': 'إنشاء الفهرس المحلي',
+  'meaning.local.building': 'جارٍ الفهرسة… تمت {processed}',
+  'meaning.local.stop': 'إيقاف',
+  'meaning.local.clear': 'مسح الفهرس المحلي',
+  'meaning.local.searchPlaceholder': 'جرّب بحثًا دلاليًا…',
+  'meaning.local.search': 'بحث محلي',
+  'meaning.local.noMatches': 'لا توجد نتائج محلية بعد — أنشئ الفهرس أولًا.',
 
   'indexing.onedrive.title': 'تضمين ملفات OneDrive الموجودة على الإنترنت فقط',
   'indexing.onedrive.desc':
@@ -743,6 +756,15 @@ export const ar: TypedCatalog = {
   'search.filters.folderAria': 'عامل تصفية المجلد',
   'search.filters.allFolders': 'كل المجلدات',
   'search.filters.groupLabel': 'عوامل تصفية البحث',
+  'search.filters.tagsAria': 'تصفية حسب الوسوم',
+  'search.filters.allTags': 'كل الوسوم',
+  'search.filters.tagsSelected': 'الوسوم ({count})',
+  'search.filters.noTags': 'لا وسوم بعد',
+  'search.filters.tagError': 'تعذّر تحديث الوسم',
+  'search.filters.tagRename': 'إعادة تسمية الوسم',
+  'search.filters.tagSave': 'حفظ الاسم',
+  'search.filters.tagDelete': 'حذف الوسم',
+  'search.filters.tagDeleteConfirm': 'حذف؟',
   'search.results.empty': 'لا توجد صور مطابقة لبحثك.',
   'search.results.searching': 'جارٍ البحث…',
   'search.results.typeToSearch': 'اكتب للبحث في النص داخل صورك.',
@@ -893,6 +915,14 @@ export const ar: TypedCatalog = {
   'detail.add': 'إضافة',
   'detail.addedTo': 'أُضيف إلى {name}.',
   'detail.addFailed': 'تعذّر إضافة الصورة إلى تلك المجموعة.',
+  'detail.tags': 'الوسوم',
+  'detail.noTagsApplied': 'لا وسوم على هذه الصورة بعد.',
+  'detail.chooseTag': 'اختر وسمًا للإضافة',
+  'detail.chooseTagPlaceholder': 'اختر وسمًا…',
+  'detail.newTagPlaceholder': 'اسم الوسم الجديد',
+  'detail.createTag': 'إنشاء',
+  'detail.removeTag': 'إزالة الوسم {name}',
+  'detail.tagFailed': 'تعذّر تحديث الوسوم.',
   'detail.copySelection': 'نسخ التحديد',
   'detail.delete': 'حذف',
   'detail.deleteFailed': 'تعذّر حذف الصورة.',

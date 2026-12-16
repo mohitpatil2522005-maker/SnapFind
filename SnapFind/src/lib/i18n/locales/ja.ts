@@ -151,7 +151,21 @@ export const ja: TypedCatalog = {
   // Search by meaning -----------------------------------------------------------
   'meaning.toggle.title': '画像内のテキストを意味で検索',
   'meaning.toggle.desc':
-    '「invoice」は「receipt」や「factura」も見つけます。「sign in」は「log on」を見つけます。100 以上の言語で動作します。有効にすると、画像から読み取られたテキストがインデックス作成のために Jina にアップロードされます。',
+    '「invoice」は「receipt」や「factura」も見つけます。「sign in」は「log on」を見つけます。100 以上の言語で動作します。有効にすると、画像から読み取られたテキストがインデックス作成のために Jina にアップロードされます — また、EmbeddingGemma モデルをダウンロードし Jina キーを保存していない場合は、この PC 上だけでインデックス化されます。',
+
+  'meaning.local.title': 'ローカル意味インデックス（端末内 EmbeddingGemma）',
+  'meaning.local.desc':
+    '{total} 件中 {indexed} 件のテキスト付き画像をこの端末でインデックス済み。データは PC を出ません。',
+  'meaning.local.needModel':
+    '上の EmbeddingGemma モデルをダウンロードしてから、ローカルインデックスを作成してください。完全オフライン — Jina キーは不要です。',
+  'meaning.local.build': 'ローカルインデックスを作成',
+  'meaning.local.building': 'インデックス作成中… {processed} 件完了',
+  'meaning.local.stop': '停止',
+  'meaning.local.clear': 'ローカルインデックスをクリア',
+  'meaning.local.searchPlaceholder': '意味検索をテスト…',
+  'meaning.local.search': 'ローカルで検索',
+  'meaning.local.noMatches':
+    'ローカルの一致はまだありません — 先にインデックスを作成してください。',
 
   // Indexing --------------------------------------------------------------------
   'indexing.onedrive.title': 'OneDrive のオンラインのみのファイルを含める',
@@ -711,6 +725,15 @@ export const ja: TypedCatalog = {
   'search.filters.folderAria': 'フォルダーフィルター',
   'search.filters.allFolders': 'すべてのフォルダー',
   'search.filters.groupLabel': '検索フィルター',
+  'search.filters.tagsAria': 'タグで絞り込み',
+  'search.filters.allTags': 'すべてのタグ',
+  'search.filters.tagsSelected': 'タグ（{count}）',
+  'search.filters.noTags': 'タグはまだありません',
+  'search.filters.tagError': 'タグを更新できませんでした',
+  'search.filters.tagRename': 'タグ名を変更',
+  'search.filters.tagSave': '名前を保存',
+  'search.filters.tagDelete': 'タグを削除',
+  'search.filters.tagDeleteConfirm': '削除しますか？',
   'search.results.empty': '検索に一致する画像はありません。',
   'search.results.searching': '検索中…',
   'search.results.typeToSearch': '画像内のテキストを検索するには入力してください。',
@@ -851,6 +874,14 @@ export const ja: TypedCatalog = {
   'detail.add': '追加',
   'detail.addedTo': '{name} に追加しました。',
   'detail.addFailed': 'そのグループに写真を追加できませんでした。',
+  'detail.tags': 'タグ',
+  'detail.noTagsApplied': 'この写真にはまだタグがありません。',
+  'detail.chooseTag': '追加するタグを選択',
+  'detail.chooseTagPlaceholder': 'タグを選択…',
+  'detail.newTagPlaceholder': '新しいタグ名',
+  'detail.createTag': '作成',
+  'detail.removeTag': 'タグ {name} を外す',
+  'detail.tagFailed': 'タグを更新できませんでした。',
   'detail.copySelection': '選択範囲をコピー',
   'detail.delete': '削除',
   'detail.deleteFailed': '画像を削除できませんでした。',

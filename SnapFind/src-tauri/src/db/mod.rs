@@ -3,6 +3,7 @@ pub mod faces;
 pub mod groups;
 pub mod hybrid;
 pub mod local_clip;
+pub mod local_meaning;
 pub mod maintenance;
 pub mod migrations;
 pub mod models;

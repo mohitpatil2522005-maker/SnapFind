@@ -9,7 +9,12 @@
 
 import { observable } from '@legendapp/state';
 
-import { getModelStatus, saveModelChunk, type ModelStatus } from '@/tauri/commands';
+import {
+  getModelStatus,
+  saveModelChunk,
+  type ModelFileStatus,
+  type ModelStatus,
+} from '@/tauri/commands';
 
 export type ModelStateStatus =
   'unknown' | 'not-installed' | 'downloading' | 'installed' | 'error' | 'unavailable';
@@ -43,6 +48,8 @@ export interface ModelDownloadState {
   downloadAvailable: boolean;
   totalBytes: number;
   downloadedBytes: number;
+  /** Per-file state for multi-file models (empty until the backend reports it). */
+  files: ModelFileStatus[];
   status: ModelStateStatus;
   error: string | null;
 }
@@ -65,14 +72,16 @@ export const MODEL_REGISTRY: readonly ModelDescriptor[] = [
   {
     id: 'embeddinggemma-2-text',
     displayName: 'EmbeddingGemma 2 (text)',
-    license: 'Apache 2.0 (Google)',
-    // The reference screenshot truncates the repo id. The backend registry is
-    // the source of truth and intentionally reports no verified URLs here.
-    sourceLabel: 'huggingface.co/onnx-community/embeddinggemma-2-…',
-    sourceUrl: null,
-    downloadUrl: null,
-    downloadAvailable: false,
-    fallbackTotalBytes: 330_000_000,
+    // Gemma Terms of Use (Google) — not Apache; see commands/models.rs.
+    license: 'Gemma Terms of Use (Google)',
+    sourceLabel: 'huggingface.co/onnx-community/embeddinggemma-300m-ONNX',
+    sourceUrl: 'https://huggingface.co/onnx-community/embeddinggemma-300m-ONNX',
+    downloadUrl:
+      'https://huggingface.co/onnx-community/embeddinggemma-300m-ONNX/resolve/main/onnx/model_quantized.onnx',
+    downloadAvailable: true,
+    // q8 graph + external-data sidecar + tokenizer + tokenizer config
+    // (exact HF tree sizes; see commands/models.rs).
+    fallbackTotalBytes: 567_874 + 308_890_624 + 20_323_312 + 1_156_830,
   },
 ];
 
@@ -106,6 +115,7 @@ function initialState(descriptor: ModelDescriptor): ModelDownloadState {
     downloadAvailable: descriptor.downloadAvailable,
     totalBytes: descriptor.fallbackTotalBytes,
     downloadedBytes: 0,
+    files: [],
     status: 'unknown',
     error: null,
   };
@@ -141,6 +151,7 @@ export async function refreshModel(modelId: string): Promise<ModelDownloadState>
       downloadAvailable: status.downloadAvailable,
       totalBytes: status.totalBytes || descriptor.fallbackTotalBytes,
       downloadedBytes: status.downloadedBytes,
+      files: status.files ?? [],
       status: status.installed ? 'installed' : 'not-installed',
       error: null,
     });
@@ -153,47 +164,77 @@ export async function refreshModel(modelId: string): Promise<ModelDownloadState>
 /**
  * Stream the model from its source and hand every chunk to the backend.
  * Progress is real (byte count from the network), cancel aborts the transfer.
+ *
+ * Multi-file models (EmbeddingGemma: graph + external-data sidecar +
+ * tokenizer) stream their files one after another; the byte counter spans
+ * the whole set so the progress bar still means "model installed".
  */
 export async function startModelDownload(modelId: string): Promise<void> {
   if (controllers.has(modelId)) return;
-  const current = modelState(modelId);
-  const downloadUrl = current.downloadUrl ?? current.sourceUrl;
-  if (!current.downloadAvailable || !downloadUrl) {
-    // No verified download in the backend registry — say so instead of faking it.
-    patch(modelId, { status: 'unavailable', error: null });
-    return;
-  }
   const controller = new AbortController();
   controllers.set(modelId, controller);
-  // Fresh stream: always start at byte 0. The backend truncates the partial
-  // file on a zero offset (see `append_chunk` in commands/models.rs), so
-  // stale bytes from an earlier attempt are discarded.
-  patch(modelId, { status: 'downloading', error: null, downloadedBytes: 0 });
 
   try {
-    const response = await fetch(downloadUrl, {
-      signal: controller.signal,
-      mode: 'cors',
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    if (!response.body) throw new Error('empty response body');
-
-    const reader = response.body.getReader();
-    let offset = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value && value.length > 0) {
-        await saveModelChunk(modelId, offset, value);
-        offset += value.length;
-        patch(modelId, { downloadedBytes: offset });
-      }
+    // Ask the backend which files this model needs (and their exact sizes).
+    let files: ModelFileStatus[] = [];
+    try {
+      const status: ModelStatus = await getModelStatus(modelId);
+      files = status.files ?? [];
+      patch(modelId, {
+        downloadAvailable: status.downloadAvailable,
+        totalBytes: status.totalBytes || modelState(modelId).totalBytes,
+      });
+    } catch {
+      // Backend contract absent: fall through to the single-URL path below.
     }
-    if (controllers.get(modelId) !== controller) return; // superseded by a newer download
+
+    const current = modelState(modelId);
+    if (!current.downloadAvailable && files.length === 0) {
+      // No verified download in the backend registry — say so instead of faking it.
+      patch(modelId, { status: 'unavailable', error: null });
+      return;
+    }
+
+    // Fresh stream: always start at byte 0. The backend truncates the partial
+    // file on a zero offset (see `append_chunk` in commands/models.rs), so
+    // stale bytes from an earlier attempt are discarded.
+    patch(modelId, { status: 'downloading', error: null, downloadedBytes: 0 });
+
+    if (files.length > 0) {
+      let done = 0;
+      for (const file of files) {
+        if (controller.signal.aborted) throw new DOMException('aborted', 'AbortError');
+        if (!file.downloadUrl) {
+          throw new Error(`no verified download URL for ${file.fileName}`);
+        }
+        const received = await streamFile(
+          modelId,
+          file.downloadUrl,
+          file.fileName,
+          controller,
+          (bytes) => patch(modelId, { downloadedBytes: done + bytes }),
+        );
+        done += received;
+        patch(modelId, { downloadedBytes: done });
+      }
+      if (controllers.get(modelId) !== controller) return; // superseded
+      patch(modelId, { status: 'installed', error: null });
+      return;
+    }
+
+    const downloadUrl = current.downloadUrl ?? current.sourceUrl;
+    if (!downloadUrl) {
+      patch(modelId, { status: 'unavailable', error: null });
+      return;
+    }
+    const received = await streamFile(modelId, downloadUrl, undefined, controller, (bytes) => {
+      patch(modelId, { downloadedBytes: bytes });
+    });
+    if (controllers.get(modelId) !== controller) return; // superseded
     patch(modelId, {
       status: 'installed',
-      downloadedBytes: offset,
-      totalBytes: offset || modelState(modelId).totalBytes,
+      error: null,
+      totalBytes: received || modelState(modelId).totalBytes,
     });
   } catch (error) {
     if (controllers.get(modelId) !== controller) return; // superseded by a newer download
@@ -207,6 +248,39 @@ export async function startModelDownload(modelId: string): Promise<void> {
   } finally {
     if (controllers.get(modelId) === controller) controllers.delete(modelId);
   }
+}
+
+/**
+ * Stream one file from `url` into the backend. `fileName` names which file
+ * of a multi-file model this is (omitted for single-file models). Resolves
+ * with the number of bytes received.
+ */
+async function streamFile(
+  modelId: string,
+  url: string,
+  fileName: string | undefined,
+  controller: AbortController,
+  onProgress: (fileBytes: number) => void,
+): Promise<number> {
+  const response = await fetch(url, {
+    signal: controller.signal,
+    mode: 'cors',
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (!response.body) throw new Error('empty response body');
+
+  const reader = response.body.getReader();
+  let offset = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value && value.length > 0) {
+      await saveModelChunk(modelId, offset, value, fileName);
+      offset += value.length;
+      onProgress(offset);
+    }
+  }
+  return offset;
 }
 
 /** Abort an in-flight download. Partial bytes stay on disk for a resume. */

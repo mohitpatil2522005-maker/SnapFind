@@ -147,7 +147,20 @@ export const he: TypedCatalog = {
   // Search by meaning -----------------------------------------------------------
   'meaning.toggle.title': 'חפש את הטקסט בתמונות לפי משמעותו',
   'meaning.toggle.desc':
-    '"invoice" מוצא גם "receipt" ו-"factura"; ‏"sign in" מוצא "log on". פועל ב-100+ שפות. כשהוא פעיל, הטקסט הנקרא מהתמונות שלכם מועלה ל-Jina כדי לבנות את האינדקס.',
+    '"invoice" מוצא גם "receipt" ו-"factura"; ‏"sign in" מוצא "log on". פועל ב-100+ שפות. כשהוא פעיל, הטקסט הנקרא מהתמונות שלכם מועלה ל-Jina כדי לבנות את האינדקס — או, עם מודל EmbeddingGemma שהורד ומפתח Jina שלא נשמר, המספור מתבצע כולו במחשב הזה.',
+
+  'meaning.local.title': 'אינדקס משמעות מקומי (EmbeddingGemma במכשיר)',
+  'meaning.local.desc':
+    '{indexed} מתוך {total} תמונות עם טקסט מוּספרו במכשיר הזה. שום דבר לא עוזב את המחשב.',
+  'meaning.local.needModel':
+    'הורדו את מודל EmbeddingGemma למעלה, ואז בנו את האינדקס המקומי. מלא אופליין — לא נדרש מפתח Jina.',
+  'meaning.local.build': 'בנית אינדקס מקומי',
+  'meaning.local.building': 'מספור… {processed} הושלמו',
+  'meaning.local.stop': 'עצור',
+  'meaning.local.clear': 'ניקוי אינדקס מקומי',
+  'meaning.local.searchPlaceholder': 'בדיקת חיפוש משמעות…',
+  'meaning.local.search': 'חיפוש מקומי',
+  'meaning.local.noMatches': 'עדיין אין תוצאות מקומיות — קודם בנו את האינדקס.',
 
   // Indexing --------------------------------------------------------------------
   'indexing.onedrive.title': 'כלול קבצי OneDrive מקוונים בלבד',
@@ -693,6 +706,15 @@ export const he: TypedCatalog = {
   'search.filters.folderAria': 'מסנן תיקייה',
   'search.filters.allFolders': 'כל התיקיות',
   'search.filters.groupLabel': 'מסנני חיפוש',
+  'search.filters.tagsAria': 'סינון לפי תגיות',
+  'search.filters.allTags': 'כל התגיות',
+  'search.filters.tagsSelected': 'תגיות ({count})',
+  'search.filters.noTags': 'עדיין אין תגיות',
+  'search.filters.tagError': 'עדכון התגית נכשל',
+  'search.filters.tagRename': 'שינוי שם התגית',
+  'search.filters.tagSave': 'שמירת השם',
+  'search.filters.tagDelete': 'מחיקת התגית',
+  'search.filters.tagDeleteConfirm': 'למחוק?',
   'search.results.empty': 'אף תמונה לא תואמת את החיפוש שלכם.',
   'search.results.searching': 'מחפש…',
   'search.results.typeToSearch': 'הקלידו כדי לחפש את הטקסט בתמונות שלכם.',
@@ -829,6 +851,14 @@ export const he: TypedCatalog = {
   'detail.add': 'הוסף',
   'detail.addedTo': 'נוסף ל-{name}.',
   'detail.addFailed': 'לא ניתן היה להוסיף את התמונה לקבוצה זו.',
+  'detail.tags': 'תגיות',
+  'detail.noTagsApplied': 'לצילום הזה עדיין אין תגיות.',
+  'detail.chooseTag': 'בחרו תגית להוספה',
+  'detail.chooseTagPlaceholder': 'בחרו תגית…',
+  'detail.newTagPlaceholder': 'שם תגית חדש',
+  'detail.createTag': 'יצירה',
+  'detail.removeTag': 'הסרת התגית {name}',
+  'detail.tagFailed': 'עדכון התגיות נכשל.',
   'detail.copySelection': 'העתק בחירה',
   'detail.delete': 'מחק',
   'detail.deleteFailed': 'לא ניתן היה למחוק את התמונה.',

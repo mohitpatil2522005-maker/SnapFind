@@ -9,12 +9,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import {
   addImageToGroup,
+  createTag,
   deleteImage,
   getImageDataUrl,
   getImageGroups,
+  getImageTags,
   getOcrResult,
+  listTags,
+  tagImage,
+  untagImage,
 } from '@/tauri/commands';
 import type { ImageRecord, OcrRecord, VisualGroup } from '@/lib/db/types';
+import type { TagInfo } from '@/tauri/commands';
 import { formatBytes, formatConfidence, formatDate } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 import { normalizeRect, selectionText } from '@/lib/utils/selection';
@@ -63,6 +69,15 @@ export function ImageDetail({
   const [targetGroup, setTargetGroup] = useState('');
   const [groupNotice, setGroupNotice] = useState<string | null>(null);
 
+  // Tags: applied chips (removable), an add-existing selector, and an
+  // inline create-and-apply input — the per-image half of the tag UI
+  // (the global list lives in the search filter dropdown).
+  const [imageTags, setImageTags] = useState<TagInfo[]>([]);
+  const [allTags, setAllTags] = useState<TagInfo[]>([]);
+  const [targetTag, setTargetTag] = useState('');
+  const [newTagName, setNewTagName] = useState('');
+  const [tagNotice, setTagNotice] = useState<string | null>(null);
+
   // Region selection state.
   const imageWrapRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragRect | null>(null);
@@ -85,12 +100,30 @@ export function ImageDetail({
     setHasSelection(false);
     setGroupNotice(null);
     setTargetGroup('');
+    setImageTags([]);
+    setTargetTag('');
+    setNewTagName('');
+    setTagNotice(null);
     void getImageGroups()
       .then((list) => {
         if (!cancelled) setGroups(list);
       })
       .catch(() => {
         if (!cancelled) setGroups([]);
+      });
+    void getImageTags(image.id)
+      .then((list) => {
+        if (!cancelled) setImageTags(list);
+      })
+      .catch(() => {
+        if (!cancelled) setImageTags([]);
+      });
+    void listTags()
+      .then((list) => {
+        if (!cancelled) setAllTags(list);
+      })
+      .catch(() => {
+        if (!cancelled) setAllTags([]);
       });
     void getImageDataUrl(image.id)
       .then((url) => {
@@ -189,6 +222,66 @@ export function ImageDetail({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, getRegionText, clearSelection]);
+
+  /** Re-read this image's tags (and the global list) after a mutation. */
+  function refreshTags(id: string) {
+    void getImageTags(id)
+      .then(setImageTags)
+      .catch(() => setImageTags([]));
+    void listTags()
+      .then(setAllTags)
+      .catch(() => undefined);
+  }
+
+  async function applyTag(tagId: string) {
+    if (!image) return;
+    try {
+      await tagImage(image.id, tagId);
+      setTagNotice(null);
+      setTargetTag('');
+      refreshTags(image.id);
+    } catch {
+      setTagNotice(t('detail.tagFailed'));
+    }
+  }
+
+  async function removeTag(tagId: string) {
+    if (!image) return;
+    try {
+      await untagImage(image.id, tagId);
+      setTagNotice(null);
+      refreshTags(image.id);
+    } catch {
+      setTagNotice(t('detail.tagFailed'));
+    }
+  }
+
+  /** Create a tag and apply it in one step (existing name reuses the tag). */
+  async function createAndApplyTag() {
+    if (!image) return;
+    const name = newTagName.trim();
+    if (!name) return;
+    try {
+      let created: TagInfo;
+      try {
+        created = await createTag(name);
+      } catch {
+        // UNIQUE(device, name): typing an existing name applies that tag.
+        const existing = allTags.find((tag) => tag.name.toLowerCase() === name.toLowerCase());
+        if (!existing) {
+          setTagNotice(t('detail.tagFailed'));
+          return;
+        }
+        created = existing;
+      }
+      setNewTagName('');
+      await tagImage(image.id, created.id);
+      setTagNotice(null);
+      refreshTags(image.id);
+    } catch {
+      setTagNotice(t('detail.tagFailed'));
+    }
+  }
 
   function pointerPosition(event: ReactPointerEvent): { x: number; y: number } {
     return { x: event.clientX, y: event.clientY };
@@ -353,6 +446,100 @@ export function ImageDetail({
                       </div>
                     ) : null}
                   </dl>
+                </section>
+              ) : null}
+
+              {image ? (
+                <section>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-sf-muted">
+                    {t('detail.tags')}
+                  </h3>
+                  {imageTags.length > 0 ? (
+                    <div className="mt-1 flex flex-wrap gap-1.5" data-testid="image-tags">
+                      {imageTags.map((tag) => (
+                        <span
+                          key={tag.id}
+                          className="inline-flex items-center gap-1 rounded-full border border-sf-line bg-sf-field py-0.5 pl-2 pr-1 text-xs text-sf-text"
+                        >
+                          <span style={tag.color ? { color: tag.color } : undefined}>
+                            {tag.name}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={t('detail.removeTag', { name: tag.name })}
+                            className="rounded-full px-1 text-sf-muted hover:text-sf-danger focus-visible:outline-2 focus-visible:outline-sf-accent"
+                            onClick={() => void removeTag(tag.id)}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-sm text-sf-muted">{t('detail.noTagsApplied')}</p>
+                  )}
+
+                  <div className="mt-2 flex gap-2">
+                    <label htmlFor="detail-tag-select" className="sr-only">
+                      {t('detail.chooseTag')}
+                    </label>
+                    <select
+                      id="detail-tag-select"
+                      data-testid="detail-tag-select"
+                      value={targetTag}
+                      onChange={(event) => {
+                        setTargetTag(event.target.value);
+                        setTagNotice(null);
+                      }}
+                      className="min-h-11 min-w-0 flex-1 rounded-lg border border-sf-line bg-sf-field px-2 py-1.5 text-sm text-sf-text"
+                    >
+                      <option value="">{t('detail.chooseTagPlaceholder')}</option>
+                      {allTags
+                        .filter((tag) => !imageTags.some((applied) => applied.id === tag.id))
+                        .map((tag) => (
+                          <option key={tag.id} value={tag.id}>
+                            {tag.name}
+                          </option>
+                        ))}
+                    </select>
+                    <Button
+                      size="sm"
+                      disabled={!targetTag}
+                      onClick={() => void applyTag(targetTag)}
+                    >
+                      {t('detail.add')}
+                    </Button>
+                  </div>
+
+                  <div className="mt-2 flex gap-2">
+                    <label htmlFor="detail-new-tag" className="sr-only">
+                      {t('detail.newTagPlaceholder')}
+                    </label>
+                    <input
+                      id="detail-new-tag"
+                      data-testid="detail-new-tag"
+                      value={newTagName}
+                      onChange={(event) => setNewTagName(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') void createAndApplyTag();
+                      }}
+                      placeholder={t('detail.newTagPlaceholder')}
+                      className="min-h-11 min-w-0 flex-1 rounded-lg border border-sf-line bg-sf-field px-2 py-1.5 text-sm text-sf-text placeholder:text-sf-muted"
+                    />
+                    <Button
+                      size="sm"
+                      disabled={!newTagName.trim()}
+                      onClick={() => void createAndApplyTag()}
+                    >
+                      {t('detail.createTag')}
+                    </Button>
+                  </div>
+
+                  {tagNotice ? (
+                    <p role="status" className="mt-1 text-xs text-sf-muted">
+                      {tagNotice}
+                    </p>
+                  ) : null}
                 </section>
               ) : null}
 

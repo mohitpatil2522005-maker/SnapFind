@@ -75,6 +75,12 @@ export const hi: TypedCatalog = {
   'general.shortcut.status.registered': 'दर्ज',
   'general.shortcut.status.conflict': 'पहले से किसी अन्य ऐप द्वारा उपयोग में',
   'general.shortcut.status.error': 'यह शॉर्टकट दर्ज नहीं हो सका',
+  'general.quickLaunch.title': 'त्वरित लॉन्च और शेयर शीट',
+  'general.quickLaunch.desc':
+    'शेयर शीट से सीधे SnapFind में फ़ोटो भेजें, और एक-टैप खोज के लिए इसे अपनी होम स्क्रीन पर पिन करें।',
+  'general.background.title': 'पृष्ठभूमि इंडेक्सिंग',
+  'general.background.desc':
+    'SnapFind बंद होने पर भी लाइब्रेरी अपडेट रहती है, ताकि खोलते ही परिणाम तैयार हों।',
   'general.start.title': 'Windows के साथ शुरू करें',
   'general.start.desc': 'साइन इन करने पर ट्रे में शुरू होता है, शॉर्टकट के लिए तैयार।',
 
@@ -111,6 +117,9 @@ export const hi: TypedCatalog = {
   'visual.toggle.title': 'छवियाँ जैसी दिखती हैं, उससे खोजें',
   'visual.toggle.desc':
     '"नेटवर्क आरेख" या "बार चार्ट" ढूँढता है, भले ही छवि में ऐसे शब्द न हों। यह चालू होने पर इंडेक्स बनाने के लिए छवि प्रीव्यू Jina को भेजे जाते हैं।',
+  'visual.npu.title': 'डिवाइस पर NPU त्वरण',
+  'visual.npu.desc':
+    'तेज़ विज़ुअल इंडेक्सिंग के लिए फ़ोन का न्यूरल इंजन उपयोग करता है। त्वरक न मिलने पर प्रोसेसर पर लौट आता है।',
   'visual.gpu.title': 'ग्राफ़िक्स कार्ड का उपयोग करें',
   'visual.localclip.title': 'लोकल विज़ुअल इंडेक्स (ऑन-डिवाइस CLIP)',
   'visual.localclip.desc':

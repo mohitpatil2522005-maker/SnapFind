@@ -83,6 +83,12 @@ export const es: TypedCatalog = {
   'general.shortcut.status.registered': 'Registrado',
   'general.shortcut.status.conflict': 'Ya lo usa otra aplicación',
   'general.shortcut.status.error': 'No se pudo registrar este atajo',
+  'general.quickLaunch.title': 'Inicio rápido y hoja de compartir',
+  'general.quickLaunch.desc':
+    'Envía fotos a SnapFind directamente desde la hoja de compartir y fíjalo en la pantalla de inicio para buscar con un toque.',
+  'general.background.title': 'Indexación en segundo plano',
+  'general.background.desc':
+    'Mantiene la biblioteca al día mientras SnapFind está cerrado, para que los resultados estén listos al abrirlo.',
   'general.start.title': 'Iniciar con Windows',
   'general.start.desc': 'Se inicia en la bandeja al iniciar sesión, listo para el atajo.',
 
@@ -123,6 +129,9 @@ export const es: TypedCatalog = {
   'visual.toggle.title': 'Buscar por el aspecto de las imágenes',
   'visual.toggle.desc':
     'Encuentra “diagrama de red” o “gráfico de barras” aunque la imagen no contenga esas palabras. Cuando está activado, las vistas previas se suben a Jina para crear el índice.',
+  'visual.npu.title': 'Aceleración NPU en el dispositivo',
+  'visual.npu.desc':
+    'Usa el motor neuronal del teléfono para indexar más rápido. Si no hay acelerador, recurre al procesador.',
   'visual.gpu.title': 'Usar la tarjeta gráfica',
   'visual.localclip.title': 'Índice visual local (CLIP en el dispositivo)',
   'visual.localclip.desc':

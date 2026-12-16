@@ -83,6 +83,12 @@ export const ja: TypedCatalog = {
   'general.shortcut.status.registered': '登録済み',
   'general.shortcut.status.conflict': '他のアプリで使用中',
   'general.shortcut.status.error': 'このショートカットを登録できませんでした',
+  'general.quickLaunch.title': 'クイック起動と共有シート',
+  'general.quickLaunch.desc':
+    '共有シートから直接 SnapFind に写真を送信し、ホーム画面に固定してワンタップ検索できます。',
+  'general.background.title': 'バックグラウンドインデックス',
+  'general.background.desc':
+    'SnapFind を閉じている間もライブラリを最新に保ち、開いた瞬間に結果を表示します。',
   'general.start.title': 'Windows と一緒に起動',
   'general.start.desc': 'サインイン時にトレイで起動し、ショートカットですぐに使えます。',
 
@@ -122,6 +128,9 @@ export const ja: TypedCatalog = {
   'visual.toggle.title': '画像の見た目で検索',
   'visual.toggle.desc':
     '画像にその言葉が含まれていなくても「ネットワーク図」や「棒グラフ」を見つけます。有効にすると、インデックス作成のために画像プレビューが Jina にアップロードされます。',
+  'visual.npu.title': 'オンデバイス NPU アクセラレーション',
+  'visual.npu.desc':
+    '端末のニューラルエンジンで視覚インデックスを高速化します。アクセラレータがない場合はプロセッサを使用します。',
   'visual.gpu.title': 'グラフィックスカードを使う',
   'visual.localclip.title': 'ローカルビジュアルインデックス（オンデバイス CLIP）',
   'visual.localclip.desc':

@@ -84,6 +84,12 @@ export const de: TypedCatalog = {
   'general.shortcut.status.registered': 'Registriert',
   'general.shortcut.status.conflict': 'Bereits von einer anderen App verwendet',
   'general.shortcut.status.error': 'Dieses Kürzel konnte nicht registriert werden',
+  'general.quickLaunch.title': 'Schnellstart & Teilen-Menü',
+  'general.quickLaunch.desc':
+    'Fotos direkt aus dem Teilen-Menü an SnapFind senden und für die Ein-Tipp-Suche auf dem Startbildschirm anheften.',
+  'general.background.title': 'Indizierung im Hintergrund',
+  'general.background.desc':
+    'Hält die Bibliothek aktuell, während SnapFind geschlossen ist — Ergebnisse sind sofort da.',
   'general.start.title': 'Mit Windows starten',
   'general.start.desc': 'Startet bei der Anmeldung im Tray, bereit für das Kürzel.',
 
@@ -124,6 +130,9 @@ export const de: TypedCatalog = {
   'visual.toggle.title': 'Nach dem Aussehen der Bilder suchen',
   'visual.toggle.desc':
     'Findet „Netzwerkdiagramm“ oder „Balkendiagramm“, auch wenn das Bild diese Wörter nicht enthält. Wenn dies aktiv ist, werden Bildvorschauen zum Indexaufbau an Jina hochgeladen.',
+  'visual.npu.title': 'NPU-Beschleunigung auf dem Gerät',
+  'visual.npu.desc':
+    'Nutzt die Neuronale Engine des Telefons für schnelleres visuelles Indizieren. Ohne Beschleuniger wird der Prozessor genutzt.',
   'visual.gpu.title': 'Grafikkarte verwenden',
   'visual.localclip.title': 'Lokaler visueller Index (CLIP auf dem Gerät)',
   'visual.localclip.desc':

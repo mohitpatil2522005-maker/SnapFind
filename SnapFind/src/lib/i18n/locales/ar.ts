@@ -77,6 +77,12 @@ export const ar: TypedCatalog = {
   'general.shortcut.status.registered': 'مُسجَّل',
   'general.shortcut.status.conflict': 'مستخدم بالفعل من تطبيق آخر',
   'general.shortcut.status.error': 'تعذّر تسجيل هذا الاختصار',
+  'general.quickLaunch.title': 'تشغيل سريع وورقة المشاركة',
+  'general.quickLaunch.desc':
+    'أرسل الصور إلى SnapFind مباشرة من ورقة المشاركة، وثبّته على الشاشة الرئيسية للبحث بلمسة واحدة.',
+  'general.background.title': 'الفهرسة في الخلفية',
+  'general.background.desc':
+    'يبقي المكتبة محدّثة أثناء إغلاق SnapFind، لتكون النتائج جاهزة فور فتحه.',
   'general.start.title': 'البدء مع ويندوز',
   'general.start.desc': 'يبدأ في الشريط عند تسجيل الدخول، جاهزًا للاختصار.',
 
@@ -132,6 +138,9 @@ export const ar: TypedCatalog = {
   'visual.toggle.title': 'البحث عما تبدو عليه الصور',
   'visual.toggle.desc':
     'يجد "مخططًا شبكيًا" أو "مخططًا أعمدة" حتى عندما لا تحتوي الصورة على هذه الكلمات. عند تفعيله، يتم رفع معاينات الصور إلى Jina لبناء الفهرس.',
+  'visual.npu.title': 'تسريع NPU على الجهاز',
+  'visual.npu.desc':
+    'يستخدم محرّك الأعصاب في الهاتف لفهرسة مرئية أسرع، ويعود إلى المعالج عند غياب مسرّع.',
   'visual.gpu.title': 'استخدام بطاقة الرسومات',
   'visual.localclip.title': 'فهرس بصري محلي (CLIP على الجهاز)',
   'visual.localclip.desc':

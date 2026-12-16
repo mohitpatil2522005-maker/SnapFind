@@ -78,6 +78,10 @@ export const zh: TypedCatalog = {
   'general.shortcut.status.registered': '已注册',
   'general.shortcut.status.conflict': '已被其它应用占用',
   'general.shortcut.status.error': '无法注册此快捷键',
+  'general.quickLaunch.title': '快速启动与分享面板',
+  'general.quickLaunch.desc': '直接从分享面板把照片发送到 SnapFind，并固定到主屏幕以实现一键搜索。',
+  'general.background.title': '后台索引',
+  'general.background.desc': 'SnapFind 关闭时仍保持图库更新，打开即可看到结果。',
   'general.start.title': '随 Windows 启动',
   'general.start.desc': '登录时在托盘启动，随时可通过快捷键呼出。',
 
@@ -116,6 +120,8 @@ export const zh: TypedCatalog = {
   'visual.toggle.title': '按图片外观搜索',
   'visual.toggle.desc':
     '即使图片中没有这些词，也能找到“网络图”或“柱状图”。启用后，图片预览会上传到 Jina 以构建索引。',
+  'visual.npu.title': '设备端 NPU 加速',
+  'visual.npu.desc': '使用手机的神经引擎加快视觉索引；没有加速器时回退到处理器。',
   'visual.gpu.title': '使用显卡',
   'visual.localclip.title': '本地视觉索引（设备端 CLIP）',
   'visual.localclip.desc': '本机已索引 {total} 张中的 {indexed} 张。任何内容都不会离开电脑。',

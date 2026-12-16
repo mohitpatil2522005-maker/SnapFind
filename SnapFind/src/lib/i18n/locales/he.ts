@@ -82,6 +82,12 @@ export const he: TypedCatalog = {
   'general.shortcut.status.registered': 'רשום',
   'general.shortcut.status.conflict': 'כבר בשימוש באפליקציה אחרת',
   'general.shortcut.status.error': 'לא ניתן לרשום קיצור זה',
+  'general.quickLaunch.title': 'הפעלה מהירה ותפריט שיתוף',
+  'general.quickLaunch.desc':
+    'שלחו תמונות אל SnapFind ישירות מתפריט השיתוף והצמידו אותו למסך הבית לחיפוש בלחיצה אחת.',
+  'general.background.title': 'אינדוקס ברקע',
+  'general.background.desc':
+    'משאיר את הספרייה מעודכנת גם כשהאפליקציה סגורה, כך שהתוצאות מוכנות בפתיחה.',
   'general.start.title': 'התחל עם Windows',
   'general.start.desc': 'מתחיל במגש בעת הכניסה, מוכן לקיצור.',
 
@@ -121,6 +127,8 @@ export const he: TypedCatalog = {
   'visual.toggle.title': 'חפש לפי מראה התמונות',
   'visual.toggle.desc':
     'מוצא "תרשים רשת" או "תרשים עמודות" גם כשהתמונה לא מכילה מילים כאלה. כשהוא פעיל, תצוגות מקדימות מועלות ל-Jina כדי לבנות את האינדקס.',
+  'visual.npu.title': 'האצת NPU במכשיר',
+  'visual.npu.desc': 'משתמש במנוע הנוירוני של הטלפון לאינדוקס חזותי מהיר יותר; ללא מאיץ — במעבד.',
   'visual.gpu.title': 'השתמש בכרטיס המסך',
   'visual.localclip.title': 'אינדקס חזותי מקומי (CLIP במכשיר)',
   'visual.localclip.desc':

@@ -28,8 +28,7 @@ export const zh: TypedCatalog = {
   'ai.subtitle':
     '使用 Jina AI 的语义文本和视觉排序。默认关闭；仅当您愿意将 OCR 文本或缩略图发送给 Jina 时才启用。',
   'ai.jinaKeyLabel': 'Jina API 密钥',
-  'ai.jinaKeyDesc':
-    '在 jina.ai/api-dashboard/key-manager 获取。密钥仅存储在本机，保存后不再显示。',
+  'ai.jinaKeyDesc': '在 jina.ai/api-dashboard/key-manager 获取。密钥仅存储在本机，保存后不再显示。',
   'ai.keySaved': '密钥已保存',
   'ai.saveKey': '保存密钥',
   'ai.replaceKey': '替换密钥',
@@ -43,17 +42,15 @@ export const zh: TypedCatalog = {
   'ai.imageModelLabel': '图像嵌入模型',
   'ai.rerankerModelLabel': '重排序模型',
   'ai.indexTitle': '含义索引',
-  'ai.indexStatus': '文本向量 {text} 个，图片向量 {image} 个 · 待处理 {pending} 个 · 失败 {failed} 个',
+  'ai.indexStatus':
+    '文本向量 {text} 个，图片向量 {image} 个 · 待处理 {pending} 个 · 失败 {failed} 个',
   'ai.noIndex': '尚无索引。',
   'ai.buildIndex': '构建索引',
   'ai.pauseIndex': '暂停',
   'ai.resumeIndex': '恢复',
-  'ai.vectorsLocal':
-    '向量本地存储在 SnapFind 数据库中。重建时仅对已更改的图片重新发送内容。',
-  'ai.meaningUploadWarning':
-    '从您的图片中读取的文本会上传到 Jina 以构建此索引。图片本身不会上传。',
-  'ai.visualUploadWarning':
-    '您图片的小缩略图会上传到 Jina 以构建视觉索引。',
+  'ai.vectorsLocal': '向量本地存储在 SnapFind 数据库中。重建时仅对已更改的图片重新发送内容。',
+  'ai.meaningUploadWarning': '从您的图片中读取的文本会上传到 Jina 以构建此索引。图片本身不会上传。',
+  'ai.visualUploadWarning': '您图片的小缩略图会上传到 Jina 以构建视觉索引。',
   'ai.rebuildIndex': '重建',
   'ai.indexProgress': '正在索引 {processed}/{total}…',
   'ai.testOk': '密钥可用（{latency} 毫秒）。',
@@ -75,8 +72,7 @@ export const zh: TypedCatalog = {
 
   // General ---------------------------------------------------------------------
   'general.shortcut.title': '键盘快捷键',
-  'general.shortcut.desc':
-    '从任何位置打开 SnapFind。会与其它应用已占用的快捷键进行冲突检查。',
+  'general.shortcut.desc': '从任何位置打开 SnapFind。会与其它应用已占用的快捷键进行冲突检查。',
   'general.shortcut.current': '当前快捷键',
   'general.shortcut.keyLabel': '按键',
   'general.shortcut.status.registered': '已注册',
@@ -104,8 +100,7 @@ export const zh: TypedCatalog = {
 
   // Model downloads (shared by Visual search / Search by meaning) ----------------
   'model.title': '模型：{name}',
-  'model.notInstalled':
-    '未安装。一次性从 Hugging Face 下载 {size}；不会上传任何内容。',
+  'model.notInstalled': '未安装。一次性从 Hugging Face 下载 {size}；不会上传任何内容。',
   'model.downloading': '下载中…',
   'model.installed': '已安装。本机占用 {size}。',
   'model.error': '下载失败：{message}',
@@ -124,7 +119,8 @@ export const zh: TypedCatalog = {
   'visual.gpu.title': '使用显卡',
   'visual.localclip.title': '本地视觉索引（设备端 CLIP）',
   'visual.localclip.desc': '本机已索引 {total} 张中的 {indexed} 张。任何内容都不会离开电脑。',
-  'visual.localclip.needModel': '请先下载上方的 CLIP 模型，然后构建本地索引。完全离线——无需 Jina 密钥。',
+  'visual.localclip.needModel':
+    '请先下载上方的 CLIP 模型，然后构建本地索引。完全离线——无需 Jina 密钥。',
   'visual.localclip.build': '构建本地索引',
   'visual.localclip.building': '正在索引…已完成 {processed} 张',
   'visual.localclip.stop': '停止',
@@ -132,8 +128,7 @@ export const zh: TypedCatalog = {
   'visual.localclip.searchPlaceholder': '按描述搜索您的照片…',
   'visual.localclip.search': '本地搜索',
   'visual.localclip.noMatches': '尚无本地匹配——请先构建索引。',
-  'visual.gpu.desc':
-    '通过 DirectX 12 实现更快的视觉索引。找不到合适的 GPU 时回退到处理器。',
+  'visual.gpu.desc': '通过 DirectX 12 实现更快的视觉索引。找不到合适的 GPU 时回退到处理器。',
 
   // Search by meaning -----------------------------------------------------------
   'meaning.toggle.title': '按含义搜索图片中的文本',
@@ -142,14 +137,11 @@ export const zh: TypedCatalog = {
 
   // Indexing --------------------------------------------------------------------
   'indexing.onedrive.title': '包含仅在线的 OneDrive 文件',
-  'indexing.onedrive.desc':
-    '按名称索引仅在线文件，不下载。OCR 将在文件可用于本机后运行。',
+  'indexing.onedrive.desc': '按名称索引仅在线文件，不下载。OCR 将在文件可用于本机后运行。',
   'indexing.watchRecursive.title': '同时监控子文件夹',
-  'indexing.watchRecursive.desc':
-    '递归扫描受监控文件夹。关闭时仅监控文件夹本身（截图式）。',
+  'indexing.watchRecursive.desc': '递归扫描受监控文件夹。关闭时仅监控文件夹本身（截图式）。',
   'indexing.workers.title': '并行工作线程',
-  'indexing.workers.desc':
-    '一次读取多少张图片。越多越快但越忙；本机有 {count} 个逻辑处理器。',
+  'indexing.workers.desc': '一次读取多少张图片。越多越快但越忙；本机有 {count} 个逻辑处理器。',
   'indexing.workers.summary': {
     other: '{count} 个工作线程',
   },
@@ -191,8 +183,7 @@ export const zh: TypedCatalog = {
 
   // Language & region -----------------------------------------------------------
   'language.title': '语言与地区',
-  'language.desc':
-    '界面语言，以及日期、时间和数字的地区格式与文本方向。',
+  'language.desc': '界面语言，以及日期、时间和数字的地区格式与文本方向。',
   'language.ui': '界面语言',
   'language.region': '地区',
   'language.region.system': '跟随语言',
@@ -221,8 +212,7 @@ export const zh: TypedCatalog = {
 
   // Search with an image -------------------------------------------------------
   'search.withImage': '以图搜索',
-  'search.withImageHint':
-    '选择一张图片：SnapFind 先显示完全匹配，再显示相似照片。',
+  'search.withImageHint': '选择一张图片：SnapFind 先显示完全匹配，再显示相似照片。',
   'image.findSimilar': '查找相似照片',
   'visual.image.title': '以图搜索',
   'visual.image.desc':
@@ -251,8 +241,7 @@ export const zh: TypedCatalog = {
   'groups.desc':
     '相似照片的虚拟文件夹。它们仅存在于 SnapFind 内；磁盘上的任何内容都不会移动或重命名。',
   'groups.rebuild': '对相似照片分组',
-  'groups.rebuildHint':
-    '重新聚类视觉索引，并保留您为现有文件夹所选的名称。',
+  'groups.rebuildHint': '重新聚类视觉索引，并保留您为现有文件夹所选的名称。',
   'groups.rebuilding': '正在分组…',
   'groups.new': '新建分组',
   'groups.empty': '尚无分组。对相似照片进行分组，或创建一个分组并向其中添加照片。',
@@ -273,8 +262,7 @@ export const zh: TypedCatalog = {
   'groups.renameTitle': '重命名文件夹',
   'groups.nameThis': '为此文件夹命名',
   'groups.loading': '正在加载分组…',
-  'groups.emptyMembers':
-    '此分组中尚无照片。打开任意照片，通过“照片组”将其添加进来。',
+  'groups.emptyMembers': '此分组中尚无照片。打开任意照片，通过“照片组”将其添加进来。',
   'groups.removePhoto': '移除',
   'groups.noCover': '无封面',
   'groups.deleteConfirm': '删除此分组？照片将保留在磁盘上。',
@@ -316,8 +304,7 @@ export const zh: TypedCatalog = {
 
   'library.upload': '添加照片',
   'library.uploading': '添加中…',
-  'library.uploadHint':
-    '选择要添加的照片。它们仍留在磁盘原处——SnapFind 只对它们建立索引。',
+  'library.uploadHint': '选择要添加的照片。它们仍留在磁盘原处——SnapFind 只对它们建立索引。',
   'library.selection.hint': '选择照片将其复制到另一个文件夹。',
   'library.selection.count': {
     other: '已选择 {count} 张照片',
@@ -330,8 +317,7 @@ export const zh: TypedCatalog = {
   'library.import.chooseFolder': '选择要索引的文件夹',
   'library.import.confirmTitle': '确认导入文件夹',
   'library.import.confirmAction': '导入',
-  'library.import.confirmText':
-    '导入文件夹“{folder}”？所有受支持的图片都将加入您的图库并可搜索。',
+  'library.import.confirmText': '导入文件夹“{folder}”？所有受支持的图片都将加入您的图库并可搜索。',
   'library.import.scanning': '正在扫描文件夹…',
   'library.import.progress': '正在导入 {processed}/{total}',
   'library.import.summary':
@@ -357,8 +343,7 @@ export const zh: TypedCatalog = {
   'copy.confirmTitle': '这是系统文件夹',
   'copy.confirm.drive_root': '您选择的是驱动器根目录。',
   'copy.confirm.system_directory': '您选择的是系统文件夹。',
-  'copy.confirmBody':
-    '将照片复制到这里可能会干扰操作系统或需要管理员权限。仍要复制到“{path}”吗？',
+  'copy.confirmBody': '将照片复制到这里可能会干扰操作系统或需要管理员权限。仍要复制到“{path}”吗？',
   'copy.confirmYes': '仍要复制',
   'copy.done': '复制完成',
   'copy.summary': '已复制 {copied} 张 · 失败 {failed} 张 · 已跳过 {skipped} 张',
@@ -444,8 +429,7 @@ export const zh: TypedCatalog = {
   'face.subtitle':
     '查找某个人的每一张照片。InsightFace buffalo_l 的 SCRFD-10G 和 ArcFace 在本地运行——不会上传任何内容。',
   'face.enable': '按人脸搜索照片',
-  'face.disabledHint':
-    '人脸搜索已关闭。启用它以索引照片中的人脸；您可以随时删除人脸索引。',
+  'face.disabledHint': '人脸搜索已关闭。启用它以索引照片中的人脸；您可以随时删除人脸索引。',
   'face.models.title': '人脸模型',
   'face.models.desc': '两个 ONNX 文件，下载一次并本地存储。',
   'face.models.size': '下载大小 {size}',
@@ -463,12 +447,9 @@ export const zh: TypedCatalog = {
   'face.models.file.recognizer': 'ArcFace R50 — 人脸匹配',
   'face.models.file.missing': '未下载',
   'face.engine.title': '模型引擎',
-  'face.engine.desc':
-    '在应用内构建 ONNX 会话。加载约占用 40 MB 内存；卸载可释放。',
-  'face.engine.autoload':
-    '本机上已有的模型会在 SnapFind 启动时自动加载；您可以在此加载或卸载。',
-  'face.privacy':
-    '人脸模板保留在本机数据库中。不会上传照片或模板。',
+  'face.engine.desc': '在应用内构建 ONNX 会话。加载约占用 40 MB 内存；卸载可释放。',
+  'face.engine.autoload': '本机上已有的模型会在 SnapFind 启动时自动加载；您可以在此加载或卸载。',
+  'face.privacy': '人脸模板保留在本机数据库中。不会上传照片或模板。',
   'face.threshold.hint': '越低匹配越多，越高匹配越严格。',
   'face.models.license':
     'InsightFace buffalo_l 使用 SCRFD-10G 和 ArcFace R50。商业使用前请查阅上游模型和数据集条款。',
@@ -539,14 +520,11 @@ export const zh: TypedCatalog = {
   'auth.switchToSignUp': '新用户？创建一个账户',
   'auth.switchToSignIn': '已有账户？登录',
   'auth.localOnly': '不注册账户使用 SnapFind',
-  'auth.localOnlyHint':
-    '本地搜索无需登录即可使用。您可以稍后在 设置 → 账户 中添加账户。',
+  'auth.localOnlyHint': '本地搜索无需登录即可使用。您可以稍后在 设置 → 账户 中添加账户。',
   'auth.configMissingTitle': '云登录未配置',
-  'auth.configMissingDesc':
-    '此版本没有 Supabase URL 或 anon 密钥。SnapFind 仍可在本地使用。',
+  'auth.configMissingDesc': '此版本没有 Supabase URL 或 anon 密钥。SnapFind 仍可在本地使用。',
   'auth.verifyTitle': '请查收您的邮箱',
-  'auth.verifyDesc':
-    '我们已向 {email} 发送了确认链接。请打开它，然后回来再次确认。',
+  'auth.verifyDesc': '我们已向 {email} 发送了确认链接。请打开它，然后回来再次确认。',
   'auth.resend': '重新发送邮件',
   'auth.resending': '发送中…',
   'auth.resent': '邮件已发送。请查看收件箱。',
@@ -560,8 +538,7 @@ export const zh: TypedCatalog = {
   'auth.forgotPassword': '忘记密码？',
   'auth.resetSent': '如果此邮箱存在对应账户，密码重置链接正在发送中。',
   'auth.recoveryTitle': '设置新密码',
-  'auth.recoveryDesc':
-    '您通过密码重置邮件到达此处。请选择新密码以完成登录。',
+  'auth.recoveryDesc': '您通过密码重置邮件到达此处。请选择新密码以完成登录。',
   'auth.newPassword': '新密码',
   'auth.submitNewPassword': '设置新密码',
   'auth.localAssurance': '您的照片和 OCR 索引保留在设备上。',
@@ -575,16 +552,14 @@ export const zh: TypedCatalog = {
   'auth.error.emailTaken': '该邮箱已注册。请直接登录。',
   'auth.error.rateLimited': '尝试次数过多。请稍候再试。',
   'auth.error.weakPassword': '请使用至少 8 个字符的密码。',
-  'auth.error.network':
-    '无法连接到登录服务。请检查网络连接，或在本地使用 SnapFind。',
+  'auth.error.network': '无法连接到登录服务。请检查网络连接，或在本地使用 SnapFind。',
   'auth.error.generic': '登录失败。请重试。',
   'auth.error.emailInvalid': '请输入有效的邮箱地址。',
   'auth.gateBooting': '正在启动 SnapFind…',
   'auth.localBadge': '本地模式',
   'auth.username': '用户名',
   'auth.localAccountTitle': '本机账户',
-  'auth.localAccountDesc':
-    '离线即可使用，只需用户名和密码——无需邮箱或网络。',
+  'auth.localAccountDesc': '离线即可使用，只需用户名和密码——无需邮箱或网络。',
   'auth.error.usernameTaken': '该用户名在此设备上已被占用。',
   'auth.error.invalidUsername': '请使用 3–32 个字母、数字、点、连字符或下划线。',
   'auth.error.localInvalid': '用户名或密码不正确。',
@@ -595,12 +570,10 @@ export const zh: TypedCatalog = {
   'account.signedInAs': '已登录为 {email}',
   'account.signedInBadge': '已登录',
   'account.localOnly': '不注册账户使用 SnapFind',
-  'account.localOnlyDesc':
-    '您的图库、OCR 和本地搜索正常工作。需要使用分享或云功能时再登录。',
+  'account.localOnlyDesc': '您的图库、OCR 和本地搜索正常工作。需要使用分享或云功能时再登录。',
   'account.signIn': '登录或创建账户',
   'account.signOut': '退出登录',
-  'account.configMissing':
-    '此版本未配置云登录。SnapFind 仍可在本地正常使用。',
+  'account.configMissing': '此版本未配置云登录。SnapFind 仍可在本地正常使用。',
   'account.plan': '套餐',
   'account.planTrial': {
     other: '免费试用 · 还剩 {days} 天',
@@ -609,14 +582,12 @@ export const zh: TypedCatalog = {
   'account.planFree': '免费套餐 · 1,000 张图片',
   'account.upgrade': '升级',
   'account.deleteTitle': '删除账户',
-  'account.deleteDesc':
-    '永久删除您的云账户和共享相册，或您的本机账户。您的本地图库不受影响。',
+  'account.deleteDesc': '永久删除您的云账户和共享相册，或您的本机账户。您的本地图库不受影响。',
   'account.deleteButton': '删除账户',
   'account.deleteConfirm': '确认删除',
   'account.deleteError': '账户删除失败。请重试。',
   'billing.title': '升级 SnapFind',
-  'billing.desc':
-    '您的本地照片和搜索始终可用。升级即可取消 1,000 张的免费限制并解锁相册分享。',
+  'billing.desc': '您的本地照片和搜索始终可用。升级即可取消 1,000 张的免费限制并解锁相册分享。',
   'billing.plan.plusMonthly': 'Plus · ₹299/月',
   'billing.plan.plusYearly': 'Plus · ₹2,499/年',
   'billing.plan.proMonthly': 'Professional · ₹899/月',
@@ -629,11 +600,9 @@ export const zh: TypedCatalog = {
   'billing.processing': '正在打开支付…',
   'billing.failed': '支付无法完成。请重试。',
   'billing.notConfigured': '支付尚未配置。请稍后再试。',
-  'billing.localNote':
-    '支付需要云账户。请先创建免费邮箱账户——您的 3 天试用从注册起开始。',
+  'billing.localNote': '支付需要云账户。请先创建免费邮箱账户——您的 3 天试用从注册起开始。',
   'billing.createCloudAccount': '创建邮箱账户',
-  'billing.freeLimit':
-    '已达到免费套餐上限（1,000 张图片）。升级或删除旧照片以索引更多内容。',
+  'billing.freeLimit': '已达到免费套餐上限（1,000 张图片）。升级或删除旧照片以索引更多内容。',
   'account.status': '账户状态',
 
   // Advanced settings ----------------------------------------------------------
@@ -645,16 +614,13 @@ export const zh: TypedCatalog = {
   'advanced.cloudDesc':
     '仅当您需要语义或视觉排序时才添加 Jina API 密钥。密钥仅存储在本机，本地搜索从不需要它。',
   'advanced.cloudBadge': '可选',
-  'advanced.jinaNote':
-    '云排序仅在您启用时才将 OCR 文本或缩略图发送给 Jina。',
+  'advanced.jinaNote': '云排序仅在您启用时才将 OCR 文本或缩略图发送给 Jina。',
   'advanced.modelsTitle': '设备上模型',
-  'advanced.modelsDesc':
-    '在一处下载视觉搜索和人脸搜索模型。它们保留在本机；不会上传任何内容。',
+  'advanced.modelsDesc': '在一处下载视觉搜索和人脸搜索模型。它们保留在本机；不会上传任何内容。',
   'advanced.openSetup': '打开模型设置',
   'advanced.modelsReady': '已安装 {total} 组模型中的 {installed} 组',
   'advanced.resetTitle': '重置全部设置',
-  'advanced.resetDesc':
-    '将本页首选项恢复为默认值。您的照片、文件夹、人脸和索引不会受到影响。',
+  'advanced.resetDesc': '将本页首选项恢复为默认值。您的照片、文件夹、人脸和索引不会受到影响。',
   'advanced.resetButton': '重置设置',
   'advanced.diagTitle': '导出诊断包',
   'advanced.diagDesc':
@@ -709,8 +675,7 @@ export const zh: TypedCatalog = {
 
   // First-run model setup ------------------------------------------------------
   'setup.title': '设置设备上模型',
-  'setup.subtitle':
-    '下载驱动视觉搜索和人脸搜索的模型。它们存储在本机，不会上传任何内容。',
+  'setup.subtitle': '下载驱动视觉搜索和人脸搜索的模型。它们存储在本机，不会上传任何内容。',
   'setup.clipTitle': '视觉搜索（CLIP）',
   'setup.clipDesc': '按外观查找图片。',
   'setup.embeddingTitle': '按含义搜索（EmbeddingGemma）',
@@ -728,8 +693,7 @@ export const zh: TypedCatalog = {
   'setup.done': '完成',
   'setup.close': '关闭',
   'setup.allDone': '所有可用模型均已安装。',
-  'setup.localNote':
-    '一次性下载。模型保留在本机；不会上传照片或文本。',
+  'setup.localNote': '一次性下载。模型保留在本机；不会上传照片或文本。',
   'setup.manageHint': '您可以在设置 → 高级中再次打开它。',
   'setup.faceFiles': '{detector} + {recognizer}',
   'setup.totalSize': '共 {size}',
@@ -737,8 +701,7 @@ export const zh: TypedCatalog = {
 
   // QR photo-sharing (SnapFind-to-SnapFind via the AlterSend sidecar) ----------
   'qr.title': '通过二维码分享',
-  'qr.intro':
-    '与附近的另一台 SnapFind 设备分享照片：创建会话并扫描其二维码，或加入一个会话。',
+  'qr.intro': '与附近的另一台 SnapFind 设备分享照片：创建会话并扫描其二维码，或加入一个会话。',
   'qr.start': '开始分享',
   'qr.stop': '停止分享',
   'qr.shareSelected': '分享所选内容',

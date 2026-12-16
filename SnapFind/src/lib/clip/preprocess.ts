@@ -5,12 +5,8 @@
 import { sampleBilinear, type RgbaImage } from '@/lib/faces/align';
 
 export const CLIP_IMAGE_SIZE = 224;
-export const CLIP_MEAN: readonly [number, number, number] = [
-  0.48145466, 0.4578275, 0.40821073,
-];
-export const CLIP_STD: readonly [number, number, number] = [
-  0.26862954, 0.26130258, 0.2240575,
-];
+export const CLIP_MEAN: readonly [number, number, number] = [0.48145466, 0.4578275, 0.40821073];
+export const CLIP_STD: readonly [number, number, number] = [0.26862954, 0.26130258, 0.2240575];
 
 /**
  * RGBA pixels → planar NCHW float32 tensor (`[3, size, size]`) sampled

@@ -16,9 +16,7 @@ export function LoginScreen() {
     try {
       await startOAuth(provider);
     } catch (err) {
-      setError(
-        err instanceof AuthNotConfiguredError ? err.message : t('share.signInFailed'),
-      );
+      setError(err instanceof AuthNotConfiguredError ? err.message : t('share.signInFailed'));
     } finally {
       setBusy(false);
     }

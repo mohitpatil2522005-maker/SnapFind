@@ -489,10 +489,7 @@ export function saveLocalEmbedding(
   return invoke('save_local_embedding', { imageId, embedding, contentSha256 });
 }
 
-export function searchLocalClip(
-  queryEmbedding: Uint8Array,
-  limit = 24,
-): Promise<LocalClipMatch[]> {
+export function searchLocalClip(queryEmbedding: Uint8Array, limit = 24): Promise<LocalClipMatch[]> {
   return invoke<LocalClipMatch[]>('search_local_clip', { queryEmbedding, limit });
 }
 

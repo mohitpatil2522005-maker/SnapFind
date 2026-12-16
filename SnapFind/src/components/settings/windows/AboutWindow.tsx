@@ -6,12 +6,7 @@ import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
 import { readTextFile } from '@tauri-apps/plugin-fs';
 
 import { useI18n } from '@/lib/i18n';
-import {
-  exportLibraryJsonl,
-  importLibraryBackup,
-  openDataFolder,
-  openLog,
-} from '@/tauri/commands';
+import { exportLibraryJsonl, importLibraryBackup, openDataFolder, openLog } from '@/tauri/commands';
 import { openSettingsWindow } from '@/tauri/settings-windows';
 import { MODEL_REGISTRY } from '@/state/model-downloads';
 import { updateSetting } from '@/state/settings';

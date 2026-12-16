@@ -34,7 +34,7 @@ this is the dominant cost and the main unresolved risk.
 | Item | Value |
 | --- | --- |
 | Repository | `https://github.com/denislupookov/altersend.git` |
-| Clone location | `altersend/` (repo root, reference only — not part of the SnapFind build) |
+| Clone location | None required — sources are vendored in-repo under `SnapFind/sidecar/src/vendor/`; `altersend/` holds only the in-repo provenance record (not a submodule, not part of the build) |
 | Version | 2.1.0 |
 | Commit | `8ce6743a609c3230df577c8a004e830a2634313e` |
 | License | Apache-2.0 |
@@ -147,7 +147,7 @@ New or changed files (all paths relative to `SnapFind/` unless noted):
 
 | Path | Purpose |
 | --- | --- |
-| `altersend/` | Upstream clone (v2.1.0, commit `8ce6743…`). Reference only; not part of the build. |
+| `altersend/` | Upstream provenance record, **in-repo** (Apache-2.0 `LICENSE` + `NOTICE` + `README.md`); pins v2.1.0, commit `8ce6743…`. Not a submodule, not part of the build. |
 | `sidecar/` | **New.** Node.js sidecar: vendored AlterSend core, `src/port/` Bare shims, NDJSON protocol in `src/index.ts`, `--self-test` flag, `dist/` build output, `VENDOR.md` recording every changed import line. |
 | `src-tauri/src/qr/mod.rs` | Rust QR module: `Sidecar` (lazy spawn, NDJSON bridge, stdout reader task, 30 s per-request timeout, `std::sync::Mutex` shared state, `tracing` logging). |
 | `src-tauri/src/qr/sidecar.rs` | Sidecar lifecycle + line dispatch (replies to oneshot senders, events via `app.emit("qr-share-event", …)`). |
@@ -180,12 +180,21 @@ New or changed files (all paths relative to `SnapFind/` unless noted):
 
 ## 6. Step-by-step integration instructions
 
-### 6.1 Clone the upstream
+### 6.1 Upstream reference (no clone needed)
 
-```powershell
-git clone https://github.com/denislupookov/altersend.git altersend
-git -C altersend checkout 8ce6743a609c3230df577c8a004e830a2634313e
+The vendored sources are already committed under `sidecar/src/vendor/`, so
+building SnapFind needs **no** upstream checkout. If you want to *diff* or
+*refresh* the vendored copy, fetch the pinned commit into a scratch directory
+outside the repo:
+
+```bash
+git clone --filter=blob:none https://github.com/denislupookov/altersend.git /tmp/altersend
+git -C /tmp/altersend checkout 8ce6743a609c3230df577c8a004e830a2634313e
 ```
+
+Provenance, the file-by-file change log, and the verification procedure are in
+[`altersend/README.md`](../altersend/README.md) and
+[`SnapFind/sidecar/src/vendor/VENDOR.md`](../SnapFind/sidecar/src/vendor/VENDOR.md).
 
 The repo ships **no** `dist/`, no `node_modules`, and no prebuilt binary. `packages/core`
 builds with tsup (`packages: 'external'`), so the `bare-*` modules are resolved at

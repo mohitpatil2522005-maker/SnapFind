@@ -85,9 +85,7 @@ export function GalleryUpload({
         </button>
       )}
       {preSelectedPaths && (
-        <p className="text-sm">
-          {t('share.photosReady', { count: preSelectedPaths.length })}
-        </p>
+        <p className="text-sm">{t('share.photosReady', { count: preSelectedPaths.length })}</p>
       )}
       <p className="text-sm">{t('share.progress', { percent: progress })}</p>
       {failures.length > 0 && (

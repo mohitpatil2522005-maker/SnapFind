@@ -177,9 +177,7 @@ describe('AuthGate', () => {
     });
     fireEvent.click(screen.getByTestId('auth-forgot-password'));
 
-    expect(
-      await screen.findByText(/If an account exists for this email/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/If an account exists for this email/)).toBeInTheDocument();
     expect(supabaseMock.auth.resetPasswordForEmail).toHaveBeenCalledWith('user@example.com', {
       redirectTo: 'snapfind://auth/callback',
     });

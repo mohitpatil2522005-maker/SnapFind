@@ -77,9 +77,7 @@ export function SettingRow({
       <span className="min-w-0 flex-1 basis-[220px]">
         <span className="block text-[15px] font-semibold text-sf-text">{title}</span>
         {description !== undefined && (
-          <span className="mt-1 block text-[13px] leading-[1.45] text-sf-muted">
-            {description}
-          </span>
+          <span className="mt-1 block text-[13px] leading-[1.45] text-sf-muted">{description}</span>
         )}
         {extraContent !== undefined && <span className="mt-2.5 block">{extraContent}</span>}
       </span>

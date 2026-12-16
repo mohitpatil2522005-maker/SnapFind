@@ -14,6 +14,7 @@ import {
   enable as enableAutostart,
 } from '@tauri-apps/plugin-autostart';
 import { openSettingsWindow } from '@/tauri/settings-windows';
+import { isMobileUi } from '@/lib/platform';
 import { KeyboardIcon, MoonIcon, PowerIcon, SunIcon } from '@/components/ui/icons';
 import { useFocusRequests } from '../focus';
 import { FOCUS } from '../focusIds';
@@ -39,6 +40,11 @@ export function GeneralWindow({ focusId, embedded, embeddedOnBack }: SectionWind
 
   const shortcut = parseShortcut(state.search_hotkey || 'CmdOrCtrl+Shift+F');
   const startWithWindows = state.start_with_windows === 'true';
+  // Desktop hosts get a global hotkey + a tray login item; Android/iOS have
+  // neither, so the same two cards read as quick launch and background indexing
+  // (design spec §4.6 / §5). Only the copy and control change — the card
+  // hierarchy and styling stay identical.
+  const mobile = isMobileUi();
 
   const onShortcutChange = (value: ShortcutValue): void => {
     const chord = formatShortcut(value);
@@ -84,33 +90,37 @@ export function GeneralWindow({ focusId, embedded, embeddedOnBack }: SectionWind
           as="div"
           icon={<KeyboardIcon />}
           testId={FOCUS.generalShortcut}
-          title={t('general.shortcut.title')}
-          description={t('general.shortcut.desc')}
+          title={mobile ? t('general.quickLaunch.title') : t('general.shortcut.title')}
+          description={mobile ? t('general.quickLaunch.desc') : t('general.shortcut.desc')}
           footer={
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-sf-positive">{t('general.shortcut.current')}</span>
-              <bdi dir="ltr" className="text-sf-muted">
-                {formatShortcut(shortcut)}
-              </bdi>
-              {hotkeyStatus === 'registered' ? (
-                <span className="text-sf-positive">
-                  · {t('general.shortcut.status.registered')}
-                </span>
-              ) : null}
-              {hotkeyStatus === 'conflict' ? (
-                <span className="text-sf-danger">· {t('general.shortcut.status.conflict')}</span>
-              ) : null}
-              {hotkeyStatus === 'error' ? (
-                <span className="text-sf-danger">· {t('general.shortcut.status.error')}</span>
-              ) : null}
-            </span>
+            mobile ? undefined : (
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="text-sf-positive">{t('general.shortcut.current')}</span>
+                <bdi dir="ltr" className="text-sf-muted">
+                  {formatShortcut(shortcut)}
+                </bdi>
+                {hotkeyStatus === 'registered' ? (
+                  <span className="text-sf-positive">
+                    · {t('general.shortcut.status.registered')}
+                  </span>
+                ) : null}
+                {hotkeyStatus === 'conflict' ? (
+                  <span className="text-sf-danger">· {t('general.shortcut.status.conflict')}</span>
+                ) : null}
+                {hotkeyStatus === 'error' ? (
+                  <span className="text-sf-danger">· {t('general.shortcut.status.error')}</span>
+                ) : null}
+              </span>
+            )
           }
           children={
-            <ShortcutPicker
-              value={shortcut}
-              onChange={onShortcutChange}
-              keyLabel={t('general.shortcut.keyLabel')}
-            />
+            mobile ? undefined : (
+              <ShortcutPicker
+                value={shortcut}
+                onChange={onShortcutChange}
+                keyLabel={t('general.shortcut.keyLabel')}
+              />
+            )
           }
         />
 
@@ -118,18 +128,21 @@ export function GeneralWindow({ focusId, embedded, embeddedOnBack }: SectionWind
           as="div"
           icon={<PowerIcon />}
           testId={FOCUS.generalStartup}
-          title={t('general.start.title')}
-          description={t('general.start.desc')}
+          title={mobile ? t('general.background.title') : t('general.start.title')}
+          description={mobile ? t('general.background.desc') : t('general.start.desc')}
           children={
             <ToggleSwitch
               checked={startWithWindows}
-              label={t('general.start.title')}
+              label={mobile ? t('general.background.title') : t('general.start.title')}
               statusLabel={startWithWindows ? t('common.on') : t('common.off')}
               onCheckedChange={(checked) => {
                 void updateSetting('start_with_windows', String(checked));
-                // Mirror the setting into the OS login item (desktop plugin;
-                // failures leave the persisted intent for startup reconcile).
-                void (checked ? enableAutostart() : disableAutostart()).catch(() => undefined);
+                // The autostart plugin is a desktop-only contract; on mobile the
+                // toggle persists the same intent for background indexing and
+                // must never reach for a plugin that is not bundled.
+                if (!mobile) {
+                  void (checked ? enableAutostart() : disableAutostart()).catch(() => undefined);
+                }
               }}
             />
           }

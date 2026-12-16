@@ -84,6 +84,12 @@ export const fr: TypedCatalog = {
   'general.shortcut.status.registered': 'Enregistré',
   'general.shortcut.status.conflict': 'Déjà utilisé par une autre application',
   'general.shortcut.status.error': 'Impossible d’enregistrer ce raccourci',
+  'general.quickLaunch.title': 'Lancement rapide et feuille de partage',
+  'general.quickLaunch.desc':
+    'Envoyez des photos à SnapFind depuis la feuille de partage et épinglez-le à l’écran d’accueil pour une recherche en un geste.',
+  'general.background.title': 'Indexation en arrière-plan',
+  'general.background.desc':
+    'Garde la bibliothèque à jour même lorsque SnapFind est fermé, pour des résultats prêts à l’ouverture.',
   'general.start.title': 'Démarrer avec Windows',
   'general.start.desc':
     'Démarre dans la zone de notification à la connexion, prêt pour le raccourci.',
@@ -125,6 +131,9 @@ export const fr: TypedCatalog = {
   'visual.toggle.title': 'Rechercher par l’apparence des images',
   'visual.toggle.desc':
     'Trouve « schéma réseau » ou « graphique en barres » même quand l’image ne contient pas ces mots. Quand il est activé, les aperçus d’images sont envoyés à Jina pour créer l’index.',
+  'visual.npu.title': 'Accélération NPU sur l’appareil',
+  'visual.npu.desc':
+    'Utilise le moteur neuronal du téléphone pour indexer plus vite. Revient au processeur si aucun accélérateur n’est disponible.',
   'visual.gpu.title': 'Utiliser la carte graphique',
   'visual.localclip.title': 'Index visuel local (CLIP sur l’appareil)',
   'visual.localclip.desc':
@@ -191,6 +200,16 @@ export const fr: TypedCatalog = {
   'about.exportDone': 'Fichier de sauvegarde téléchargé.',
   'about.backupDone': '{images} images, {ocr} résultats OCR restaurés ({skipped} ignorés).',
   'about.backupError': 'L’action de sauvegarde a échoué.',
+  'about.updateTitle': 'Rechercher des mises à jour',
+  'about.updateDesc':
+    'Cherche une version plus récente de SnapFind. Cette compilation n’a pas de serveur de mises à jour ; la vérification l’indique.',
+  'about.checkUpdates': 'Rechercher des mises à jour',
+  'about.updateChecking': 'Vérification…',
+  'about.upToDate': 'Vous avez la version la plus récente ({version}).',
+  'about.updateAvailable': 'La version {version} est disponible.',
+  'about.updateNotConfigured':
+    'Aucun serveur de mises à jour n’est configuré pour cette compilation ; rien n’a été vérifié.',
+  'about.updateError': 'Impossible de vérifier les mises à jour : {message}',
   'about.localTitle': 'Sur ce PC',
   'about.localDesc':
     'La base de données SQLite, le texte OCR extrait et l’index de recherche local vivent dans un fichier de base de données sur ce PC. Rien n’est envoyé sauf si vous activez le classement Jina. Le fichier de base de données lui-même est stocké non chiffré : quiconque peut se connecter à ce PC pourrait lire le texte extrait.',
@@ -707,15 +726,6 @@ export const fr: TypedCatalog = {
   'search.filters.folder': 'Dossier',
   'search.filters.folderAria': 'Filtre de dossier',
   'search.filters.allFolders': 'Tous les dossiers',
-  'search.filters.source': 'Source',
-  'search.filters.sourceAria': 'Filtre de source',
-  'search.filters.allSources': 'Toutes les sources',
-  'search.filters.srcImport': 'Import',
-  'search.filters.srcScreenshot': 'Capture d’écran',
-  'search.filters.srcCamera': 'Appareil photo',
-  'search.filters.srcDownload': 'Téléchargement',
-  'search.filters.confidenceMin': 'Confiance ≥ {value}',
-  'search.filters.confidenceAria': 'Confiance OCR minimale',
   'search.filters.groupLabel': 'Filtres de recherche',
   'search.results.empty': 'Aucune image ne correspond à votre recherche.',
   'search.results.searching': 'Recherche…',

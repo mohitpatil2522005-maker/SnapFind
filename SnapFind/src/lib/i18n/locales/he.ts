@@ -82,6 +82,12 @@ export const he: TypedCatalog = {
   'general.shortcut.status.registered': 'רשום',
   'general.shortcut.status.conflict': 'כבר בשימוש באפליקציה אחרת',
   'general.shortcut.status.error': 'לא ניתן לרשום קיצור זה',
+  'general.quickLaunch.title': 'הפעלה מהירה ותפריט שיתוף',
+  'general.quickLaunch.desc':
+    'שלחו תמונות אל SnapFind ישירות מתפריט השיתוף והצמידו אותו למסך הבית לחיפוש בלחיצה אחת.',
+  'general.background.title': 'אינדוקס ברקע',
+  'general.background.desc':
+    'משאיר את הספרייה מעודכנת גם כשהאפליקציה סגורה, כך שהתוצאות מוכנות בפתיחה.',
   'general.start.title': 'התחל עם Windows',
   'general.start.desc': 'מתחיל במגש בעת הכניסה, מוכן לקיצור.',
 
@@ -121,6 +127,8 @@ export const he: TypedCatalog = {
   'visual.toggle.title': 'חפש לפי מראה התמונות',
   'visual.toggle.desc':
     'מוצא "תרשים רשת" או "תרשים עמודות" גם כשהתמונה לא מכילה מילים כאלה. כשהוא פעיל, תצוגות מקדימות מועלות ל-Jina כדי לבנות את האינדקס.',
+  'visual.npu.title': 'האצת NPU במכשיר',
+  'visual.npu.desc': 'משתמש במנוע הנוירוני של הטלפון לאינדוקס חזותי מהיר יותר; ללא מאיץ — במעבד.',
   'visual.gpu.title': 'השתמש בכרטיס המסך',
   'visual.localclip.title': 'אינדקס חזותי מקומי (CLIP במכשיר)',
   'visual.localclip.desc':
@@ -186,6 +194,15 @@ export const he: TypedCatalog = {
   'about.exportDone': 'קובץ הגיבוי הורד.',
   'about.backupDone': 'שוחזרו {images} תמונות, {ocr} תוצאות OCR ‏({skipped} דולגו).',
   'about.backupError': 'פעולת הגיבוי נכשלה.',
+  'about.updateTitle': 'בדיקת עדכונים',
+  'about.updateDesc':
+    'מחפש גרסה חדשה יותר של SnapFind. בגרסה זו אין שרת עדכונים, ולכן הבדיקה תדווח על כך.',
+  'about.checkUpdates': 'בדיקת עדכונים',
+  'about.updateChecking': 'בודק…',
+  'about.upToDate': 'יש לך את הגרסה החדשה ביותר ({version}).',
+  'about.updateAvailable': 'גרסה {version} זמינה.',
+  'about.updateNotConfigured': 'לא הוגדר שרת עדכונים לגרסה זו, ולכן לא נבדק דבר.',
+  'about.updateError': 'לא ניתן היה לבדוק עדכונים: {message}',
   'about.localTitle': 'במחשב זה',
   'about.localDesc':
     'בסיס הנתונים SQLite, טקסט ה-OCR שחולץ ואינדקס החיפוש המקומי חיים בקובץ בסיס נתונים במחשב זה. דבר לא מועלה אלא אם תפעילו את דירוג Jina. קובץ בסיס הנתונים עצמו מאוחסן ללא הצפנה — כל מי שיכול להיכנס למחשב זה עלול לקרוא את הטקסט שחולץ.',
@@ -675,15 +692,6 @@ export const he: TypedCatalog = {
   'search.filters.folder': 'תיקייה',
   'search.filters.folderAria': 'מסנן תיקייה',
   'search.filters.allFolders': 'כל התיקיות',
-  'search.filters.source': 'מקור',
-  'search.filters.sourceAria': 'מסנן מקור',
-  'search.filters.allSources': 'כל המקורות',
-  'search.filters.srcImport': 'ייבוא',
-  'search.filters.srcScreenshot': 'צילום מסך',
-  'search.filters.srcCamera': 'מצלמה',
-  'search.filters.srcDownload': 'הורדה',
-  'search.filters.confidenceMin': 'ביטחון ≥ {value}',
-  'search.filters.confidenceAria': 'ביטחון OCR מינימלי',
   'search.filters.groupLabel': 'מסנני חיפוש',
   'search.results.empty': 'אף תמונה לא תואמת את החיפוש שלכם.',
   'search.results.searching': 'מחפש…',

@@ -77,6 +77,12 @@ export const ar: TypedCatalog = {
   'general.shortcut.status.registered': 'مُسجَّل',
   'general.shortcut.status.conflict': 'مستخدم بالفعل من تطبيق آخر',
   'general.shortcut.status.error': 'تعذّر تسجيل هذا الاختصار',
+  'general.quickLaunch.title': 'تشغيل سريع وورقة المشاركة',
+  'general.quickLaunch.desc':
+    'أرسل الصور إلى SnapFind مباشرة من ورقة المشاركة، وثبّته على الشاشة الرئيسية للبحث بلمسة واحدة.',
+  'general.background.title': 'الفهرسة في الخلفية',
+  'general.background.desc':
+    'يبقي المكتبة محدّثة أثناء إغلاق SnapFind، لتكون النتائج جاهزة فور فتحه.',
   'general.start.title': 'البدء مع ويندوز',
   'general.start.desc': 'يبدأ في الشريط عند تسجيل الدخول، جاهزًا للاختصار.',
 
@@ -132,6 +138,9 @@ export const ar: TypedCatalog = {
   'visual.toggle.title': 'البحث عما تبدو عليه الصور',
   'visual.toggle.desc':
     'يجد "مخططًا شبكيًا" أو "مخططًا أعمدة" حتى عندما لا تحتوي الصورة على هذه الكلمات. عند تفعيله، يتم رفع معاينات الصور إلى Jina لبناء الفهرس.',
+  'visual.npu.title': 'تسريع NPU على الجهاز',
+  'visual.npu.desc':
+    'يستخدم محرّك الأعصاب في الهاتف لفهرسة مرئية أسرع، ويعود إلى المعالج عند غياب مسرّع.',
   'visual.gpu.title': 'استخدام بطاقة الرسومات',
   'visual.localclip.title': 'فهرس بصري محلي (CLIP على الجهاز)',
   'visual.localclip.desc':
@@ -206,6 +215,16 @@ export const ar: TypedCatalog = {
   'about.exportDone': 'تم تنزيل ملف النسخة الاحتياطية.',
   'about.backupDone': 'تمت الاستعادة: {images} صورة، {ocr} نتيجة OCR (تم تخطي {skipped}).',
   'about.backupError': 'فشلت عملية النسخ الاحتياطي.',
+  'about.updateTitle': 'التحقق من التحديثات',
+  'about.updateDesc':
+    'يبحث عن إصدار أحدث من SnapFind. لا يوجد خادم تحديثات مُهيّأ في هذا الإصدار، لذا ستخبرك الأداة بذلك.',
+  'about.checkUpdates': 'التحقق من التحديثات',
+  'about.updateChecking': 'جارٍ التحقق…',
+  'about.upToDate': 'لديك أحدث إصدار ({version}).',
+  'about.updateAvailable': 'الإصدار {version} متاح.',
+  'about.updateNotConfigured':
+    'لا يوجد خادم تحديثات مُهيّأ لهذا الإصدار، لذلك لم يتم التحقق من أي شيء.',
+  'about.updateError': 'تعذّر التحقق من التحديثات: {message}',
   'about.localTitle': 'على هذا الجهاز',
   'about.localDesc':
     'قاعدة بيانات SQLite ونص OCR المستخرج والفهرس المحلي موجودة في ملف قاعدة بيانات على هذا الجهاز. لا يُرفع شيء إلا إذا فعّلت Jina. ملف قاعدة البيانات نفسه غير مشفّر — يمكن لأي شخص يملك الوصول إلى هذا الجهاز قراءة النص المستخرج.',
@@ -723,15 +742,6 @@ export const ar: TypedCatalog = {
   'search.filters.folder': 'المجلد',
   'search.filters.folderAria': 'عامل تصفية المجلد',
   'search.filters.allFolders': 'كل المجلدات',
-  'search.filters.source': 'المصدر',
-  'search.filters.sourceAria': 'عامل تصفية المصدر',
-  'search.filters.allSources': 'كل المصادر',
-  'search.filters.srcImport': 'استيراد',
-  'search.filters.srcScreenshot': 'لقطة شاشة',
-  'search.filters.srcCamera': 'كاميرا',
-  'search.filters.srcDownload': 'تنزيل',
-  'search.filters.confidenceMin': 'الثقة ≥ {value}',
-  'search.filters.confidenceAria': 'الحد الأدنى لثقة OCR',
   'search.filters.groupLabel': 'عوامل تصفية البحث',
   'search.results.empty': 'لا توجد صور مطابقة لبحثك.',
   'search.results.searching': 'جارٍ البحث…',

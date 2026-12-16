@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useSelector } from '@legendapp/state/react';
 
 import { useI18n } from '@/lib/i18n';
+import { isMobileUi } from '@/lib/platform';
 import { loadThumbnail } from '@/lib/thumbnail-cache';
 import {
   buildLocalIndex,
@@ -177,6 +178,8 @@ function parseThreshold(value: string | undefined): number {
 }
 
 export function VisualSearchWindow({ focusId, embedded, embeddedOnBack }: SectionWindowProps) {
+  // Host-adaptive copy only; layout adaptation stays in the breakpoints.
+  const mobile = isMobileUi();
   useFocusRequests(focusId);
   const { t } = useI18n();
   const state = useSelector(() => settingsStore.get());
@@ -312,16 +315,18 @@ export function VisualSearchWindow({ focusId, embedded, embeddedOnBack }: Sectio
 
         <LocalClipRow />
 
+        {/* Desktop: DirectX 12 GPU. Mobile: the phone’s neural engine (design
+            spec §4.1 / §5). Same setting, same card, different accelerator. */}
         <SettingRow
           as="div"
           icon={<ChipIcon />}
           testId={FOCUS.visualGpu}
-          title={t('visual.gpu.title')}
-          description={t('visual.gpu.desc')}
+          title={mobile ? t('visual.npu.title') : t('visual.gpu.title')}
+          description={mobile ? t('visual.npu.desc') : t('visual.gpu.desc')}
           children={
             <ToggleSwitch
               checked={gpuEnabled}
-              label={t('visual.gpu.title')}
+              label={mobile ? t('visual.npu.title') : t('visual.gpu.title')}
               statusLabel={gpuEnabled ? t('common.on') : t('common.off')}
               onCheckedChange={(checked) =>
                 void updateSetting('gpu_acceleration_enabled', String(checked))

@@ -196,6 +196,16 @@ export const en = {
   'about.exportDone': 'Backup file downloaded.',
   'about.backupDone': 'Restored {images} images, {ocr} OCR results ({skipped} skipped).',
   'about.backupError': 'Backup action failed.',
+  'about.updateTitle': 'Check for updates',
+  'about.updateDesc':
+    'Looks for a newer SnapFind release. This build has no update server configured, so the check reports that instead of pretending to update.',
+  'about.checkUpdates': 'Check for updates',
+  'about.updateChecking': 'Checking…',
+  'about.upToDate': 'You are on the newest version ({version}).',
+  'about.updateAvailable': 'Version {version} is available.',
+  'about.updateNotConfigured':
+    'No update server is configured for this build, so nothing was checked.',
+  'about.updateError': 'Could not check for updates: {message}',
   'about.localTitle': 'On this PC',
   'about.localDesc':
     'The SQLite database, extracted OCR text and the local search index live in a database file on this PC. Nothing is uploaded unless you turn on Jina ranking. The database file itself is stored unencrypted — anyone who can sign in to this PC could read the extracted text.',

@@ -182,6 +182,15 @@ export const hi: TypedCatalog = {
   'about.exportDone': 'बैकअप फ़ाइल डाउनलोड हो गई।',
   'about.backupDone': 'पुनर्स्थापित: {images} छवियाँ, {ocr} OCR परिणाम ({skipped} छोड़ी गईं)।',
   'about.backupError': 'बैकअप क्रिया विफल रही।',
+  'about.updateTitle': 'अपडेट जाँचें',
+  'about.updateDesc':
+    'SnapFind का नया संस्करण खोजता है। इस बिल्ड में अपडेट सर्वर सेट नहीं है, इसलिए जाँच यही बताएगी।',
+  'about.checkUpdates': 'अपडेट जाँचें',
+  'about.updateChecking': 'जाँच हो रही है…',
+  'about.upToDate': 'आपके पास नवीनतम संस्करण है ({version})।',
+  'about.updateAvailable': 'संस्करण {version} उपलब्ध है।',
+  'about.updateNotConfigured': 'इस बिल्ड के लिए कोई अपडेट सर्वर सेट नहीं है, इसलिए कुछ जाँचा नहीं गया।',
+  'about.updateError': 'अपडेट की जाँच नहीं हो सकी: {message}',
   'about.localTitle': 'इस PC पर',
   'about.localDesc':
     'SQLite डेटाबेस, निकाला गया OCR टेक्स्ट और लोकल खोज इंडेक्स इसी PC की डेटाबेस फ़ाइल में रहते हैं। जब तक आप Jina चालू न करें, कुछ भी अपलोड नहीं होता। डेटाबेस फ़ाइल स्वयं एन्क्रिप्ट नहीं है — इस PC में साइन-इन कर सकने वाला कोई भी व्यक्ति निकाला गया टेक्स्ट पढ़ सकता है।',

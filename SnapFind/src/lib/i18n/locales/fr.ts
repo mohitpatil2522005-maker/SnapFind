@@ -200,6 +200,16 @@ export const fr: TypedCatalog = {
   'about.exportDone': 'Fichier de sauvegarde téléchargé.',
   'about.backupDone': '{images} images, {ocr} résultats OCR restaurés ({skipped} ignorés).',
   'about.backupError': 'L’action de sauvegarde a échoué.',
+  'about.updateTitle': 'Rechercher des mises à jour',
+  'about.updateDesc':
+    'Cherche une version plus récente de SnapFind. Cette compilation n’a pas de serveur de mises à jour ; la vérification l’indique.',
+  'about.checkUpdates': 'Rechercher des mises à jour',
+  'about.updateChecking': 'Vérification…',
+  'about.upToDate': 'Vous avez la version la plus récente ({version}).',
+  'about.updateAvailable': 'La version {version} est disponible.',
+  'about.updateNotConfigured':
+    'Aucun serveur de mises à jour n’est configuré pour cette compilation ; rien n’a été vérifié.',
+  'about.updateError': 'Impossible de vérifier les mises à jour : {message}',
   'about.localTitle': 'Sur ce PC',
   'about.localDesc':
     'La base de données SQLite, le texte OCR extrait et l’index de recherche local vivent dans un fichier de base de données sur ce PC. Rien n’est envoyé sauf si vous activez le classement Jina. Le fichier de base de données lui-même est stocké non chiffré : quiconque peut se connecter à ce PC pourrait lire le texte extrait.',

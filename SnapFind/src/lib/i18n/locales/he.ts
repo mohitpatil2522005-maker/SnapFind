@@ -194,6 +194,15 @@ export const he: TypedCatalog = {
   'about.exportDone': 'קובץ הגיבוי הורד.',
   'about.backupDone': 'שוחזרו {images} תמונות, {ocr} תוצאות OCR ‏({skipped} דולגו).',
   'about.backupError': 'פעולת הגיבוי נכשלה.',
+  'about.updateTitle': 'בדיקת עדכונים',
+  'about.updateDesc':
+    'מחפש גרסה חדשה יותר של SnapFind. בגרסה זו אין שרת עדכונים, ולכן הבדיקה תדווח על כך.',
+  'about.checkUpdates': 'בדיקת עדכונים',
+  'about.updateChecking': 'בודק…',
+  'about.upToDate': 'יש לך את הגרסה החדשה ביותר ({version}).',
+  'about.updateAvailable': 'גרסה {version} זמינה.',
+  'about.updateNotConfigured': 'לא הוגדר שרת עדכונים לגרסה זו, ולכן לא נבדק דבר.',
+  'about.updateError': 'לא ניתן היה לבדוק עדכונים: {message}',
   'about.localTitle': 'במחשב זה',
   'about.localDesc':
     'בסיס הנתונים SQLite, טקסט ה-OCR שחולץ ואינדקס החיפוש המקומי חיים בקובץ בסיס נתונים במחשב זה. דבר לא מועלה אלא אם תפעילו את דירוג Jina. קובץ בסיס הנתונים עצמו מאוחסן ללא הצפנה — כל מי שיכול להיכנס למחשב זה עלול לקרוא את הטקסט שחולץ.',

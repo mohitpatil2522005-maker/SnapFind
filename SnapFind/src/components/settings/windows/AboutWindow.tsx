@@ -6,6 +6,7 @@ import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
 import { readTextFile } from '@tauri-apps/plugin-fs';
 
 import { useI18n } from '@/lib/i18n';
+import { checkForUpdates, type UpdateCheckResult } from '@/lib/updater';
 import { exportLibraryJsonl, importLibraryBackup, openDataFolder, openLog } from '@/tauri/commands';
 import { openSettingsWindow } from '@/tauri/settings-windows';
 import { MODEL_REGISTRY } from '@/state/model-downloads';
@@ -22,6 +23,34 @@ export function AboutWindow({ focusId, embedded, embeddedOnBack }: SectionWindow
   const { t } = useI18n();
   const { version } = useSettingsData();
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<UpdateCheckResult | null>(null);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+
+  // "Check for Updates" is a manifest check, not an in-place updater: with no
+  // endpoint baked in (every build from this repo today) it reports
+  // not-configured instead of pretending to update. See lib/updater.ts.
+  const runUpdateCheck = async (): Promise<void> => {
+    setCheckingUpdates(true);
+    try {
+      setUpdateStatus(await checkForUpdates({ currentVersion: version ?? '0.0.0' }));
+    } finally {
+      setCheckingUpdates(false);
+    }
+  };
+
+  const updateMessage = ((): string | null => {
+    if (!updateStatus) return null;
+    switch (updateStatus.state) {
+      case 'not_configured':
+        return t('about.updateNotConfigured');
+      case 'up_to_date':
+        return t('about.upToDate', { version: updateStatus.version });
+      case 'available':
+        return t('about.updateAvailable', { version: updateStatus.version });
+      case 'error':
+        return t('about.updateError', { message: updateStatus.message });
+    }
+  })();
 
   // Export My Data: metadata + OCR text as JSONL, saved locally by the user
   // (same download pattern as the diagnostics bundle in Advanced).
@@ -98,6 +127,35 @@ export function AboutWindow({ focusId, embedded, embeddedOnBack }: SectionWindow
               {t('face.models.license')}
             </p>
           </div>
+        </div>
+
+        <div className="flex items-start gap-4 rounded-2xl bg-sf-card px-6 py-5">
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold text-sf-text">{t('about.updateTitle')}</p>
+            <p className="mt-1 text-sm leading-relaxed text-sf-muted">{t('about.updateDesc')}</p>
+            {updateMessage ? (
+              <p
+                role="status"
+                data-testid="about-update-status"
+                className={
+                  updateStatus?.state === 'available'
+                    ? 'mt-2 text-xs font-medium text-sf-accent'
+                    : updateStatus?.state === 'error'
+                      ? 'mt-2 text-xs font-medium text-sf-danger'
+                      : 'mt-2 text-xs text-sf-muted'
+                }
+              >
+                {updateMessage}
+              </p>
+            ) : null}
+          </div>
+          <SettingsButton
+            data-testid="about-check-updates"
+            disabled={checkingUpdates}
+            onClick={() => void runUpdateCheck()}
+          >
+            {checkingUpdates ? t('about.updateChecking') : t('about.checkUpdates')}
+          </SettingsButton>
         </div>
 
         <div className="flex flex-wrap gap-3">

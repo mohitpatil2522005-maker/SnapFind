@@ -200,6 +200,16 @@ export const de: TypedCatalog = {
   'about.backupDone':
     '{images} Bilder, {ocr} OCR-Ergebnisse wiederhergestellt ({skipped} übersprungen).',
   'about.backupError': 'Backup-Aktion fehlgeschlagen.',
+  'about.updateTitle': 'Nach Updates suchen',
+  'about.updateDesc':
+    'Sucht eine neuere SnapFind-Version. Dieser Build hat keinen Update-Server; die Prüfung sagt das dann.',
+  'about.checkUpdates': 'Nach Updates suchen',
+  'about.updateChecking': 'Wird geprüft…',
+  'about.upToDate': 'Du hast die neueste Version ({version}).',
+  'about.updateAvailable': 'Version {version} ist verfügbar.',
+  'about.updateNotConfigured':
+    'Für diesen Build ist kein Update-Server konfiguriert, daher wurde nichts geprüft.',
+  'about.updateError': 'Updates konnten nicht geprüft werden: {message}',
   'about.localTitle': 'Auf diesem PC',
   'about.localDesc':
     'Die SQLite-Datenbank, der extrahierte OCR-Text und der lokale Suchindex liegen in einer Datenbankdatei auf diesem PC. Nichts wird hochgeladen, es sei denn, Sie aktivieren das Jina-Ranking. Die Datenbankdatei selbst wird unverschlüsselt gespeichert — jeder, der sich an diesem PC anmelden kann, könnte den extrahierten Text lesen.',

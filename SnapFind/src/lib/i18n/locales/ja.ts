@@ -198,6 +198,16 @@ export const ja: TypedCatalog = {
   'about.backupDone':
     '{images} 枚の画像、{ocr} 件の OCR 結果を復元しました（{skipped} 件スキップ）。',
   'about.backupError': 'バックアップ操作に失敗しました。',
+  'about.updateTitle': 'アップデートを確認',
+  'about.updateDesc':
+    '新しい SnapFind を探します。このビルドには更新サーバーが設定されていないため、その旨を表示します。',
+  'about.checkUpdates': 'アップデートを確認',
+  'about.updateChecking': '確認中…',
+  'about.upToDate': '最新バージョンです（{version}）。',
+  'about.updateAvailable': 'バージョン {version} が利用可能です。',
+  'about.updateNotConfigured':
+    'このビルドには更新サーバーが設定されていないため、確認は行われませんでした。',
+  'about.updateError': 'アップデートを確認できませんでした: {message}',
   'about.localTitle': 'この PC 上で',
   'about.localDesc':
     'SQLite データベース、抽出された OCR テキスト、ローカル検索インデックスは、この PC のデータベースファイルに保存されます。Jina ランキングを有効にするまで何もアップロードされません。データベースファイル自体は暗号化されずに保存されます。この PC にサインインできる人なら誰でも抽出されたテキストを読めます。',

@@ -199,6 +199,16 @@ export const es: TypedCatalog = {
   'about.exportDone': 'Archivo de copia descargado.',
   'about.backupDone': 'Restauradas {images} imágenes, {ocr} resultados OCR ({skipped} omitidos).',
   'about.backupError': 'La copia de seguridad falló.',
+  'about.updateTitle': 'Buscar actualizaciones',
+  'about.updateDesc':
+    'Busca una versión más reciente de SnapFind. Esta compilación no tiene servidor de actualizaciones, así que la comprobación lo indica.',
+  'about.checkUpdates': 'Buscar actualizaciones',
+  'about.updateChecking': 'Comprobando…',
+  'about.upToDate': 'Tienes la versión más reciente ({version}).',
+  'about.updateAvailable': 'La versión {version} está disponible.',
+  'about.updateNotConfigured':
+    'Esta compilación no tiene servidor de actualizaciones, así que no se comprobó nada.',
+  'about.updateError': 'No se pudieron buscar actualizaciones: {message}',
   'about.localTitle': 'En este PC',
   'about.localDesc':
     'La base de datos SQLite, el texto OCR extraído y el índice de búsqueda local viven en un archivo de base de datos en este PC. No se sube nada a menos que actives la clasificación de Jina. El propio archivo de base de datos se guarda sin cifrar: cualquiera que pueda iniciar sesión en este PC podría leer el texto extraído.',

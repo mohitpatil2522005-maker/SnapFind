@@ -215,6 +215,16 @@ export const ar: TypedCatalog = {
   'about.exportDone': 'تم تنزيل ملف النسخة الاحتياطية.',
   'about.backupDone': 'تمت الاستعادة: {images} صورة، {ocr} نتيجة OCR (تم تخطي {skipped}).',
   'about.backupError': 'فشلت عملية النسخ الاحتياطي.',
+  'about.updateTitle': 'التحقق من التحديثات',
+  'about.updateDesc':
+    'يبحث عن إصدار أحدث من SnapFind. لا يوجد خادم تحديثات مُهيّأ في هذا الإصدار، لذا ستخبرك الأداة بذلك.',
+  'about.checkUpdates': 'التحقق من التحديثات',
+  'about.updateChecking': 'جارٍ التحقق…',
+  'about.upToDate': 'لديك أحدث إصدار ({version}).',
+  'about.updateAvailable': 'الإصدار {version} متاح.',
+  'about.updateNotConfigured':
+    'لا يوجد خادم تحديثات مُهيّأ لهذا الإصدار، لذلك لم يتم التحقق من أي شيء.',
+  'about.updateError': 'تعذّر التحقق من التحديثات: {message}',
   'about.localTitle': 'على هذا الجهاز',
   'about.localDesc':
     'قاعدة بيانات SQLite ونص OCR المستخرج والفهرس المحلي موجودة في ملف قاعدة بيانات على هذا الجهاز. لا يُرفع شيء إلا إذا فعّلت Jina. ملف قاعدة البيانات نفسه غير مشفّر — يمكن لأي شخص يملك الوصول إلى هذا الجهاز قراءة النص المستخرج.',

@@ -56,6 +56,34 @@ typed catalog makes a missing translation a compile error.
 Detection is UA-based, not `matchMedia`: a narrow *desktop* window is still a
 desktop and keeps the hotkey card. Layout adaptation stays in the breakpoints.
 
+### 2. §4.7 "Check for Updates" — the screen had no such control
+
+The prompt lists `Check for Updates` in the About sub-screen. There was no such
+control, because the repository has **no updater at all**: `tauri.conf.json` has
+no `updater` block, and `tauri-plugin-updater` is not a dependency.
+
+Added as an honest **version check** (`src/lib/updater.ts`), not a fake
+auto-updater:
+
+| State | When | UI |
+| --- | --- | --- |
+| `not_configured` | `VITE_SNAPFIND_UPDATE_ENDPOINT` unset (every build today) | "No update server is configured for this build, so nothing was checked." — **no network request is made** |
+| `up_to_date` | manifest version ≤ running version | "You are on the newest version (x.y.z)." |
+| `available` | manifest version newer | "Version x.y.z is available." (accent-coloured) |
+| `error` | transport/HTTP/parse failure | "Could not check for updates: …" (danger-coloured) |
+
+`compareVersions` orders numerically (`0.10.0 > 0.9.0`), tolerates a `v` prefix
+and ignores pre-release suffixes. 12 unit tests pin every branch, including the
+guarantee that an unconfigured build never calls `fetch`.
+
+**Still genuinely missing:** actual in-place updating. That needs
+`tauri-plugin-updater` plus an owner-held signing key — credential-blocked, so it
+is not claimed as done. The button cannot install anything today, and says so.
+
+Config is read from a Vite env var (`.env.example`). The rest of the codebase
+bakes owner secrets through Rust `option_env!`; only `updateEndpoint()` would
+change if an owner prefers that route.
+
 ## Deliberate deviation
 
 The prompt gives a single hover surface, `#2C2C2C`. The settings surface honours

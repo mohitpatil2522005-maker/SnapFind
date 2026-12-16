@@ -9,8 +9,8 @@ TypeScript build.
 This vendored copy is the **single source of truth** for the SnapFind build.
 The upstream repository is *not* checked out into this repo and is *not* a
 submodule — provenance is recorded in-repo at
-[`altersend/README.md`](../../../../altersend/README.md), which also documents
-how to diff the vendored files against the pinned upstream commit.
+[`README.md`](README.md) (this directory), which also documents how to diff
+the vendored files against the pinned upstream commit.
 
 ## License and attribution
 
@@ -21,7 +21,7 @@ attribution travel with it:
 | --- | --- |
 | [`LICENSE`](LICENSE) | Apache License 2.0, verbatim from upstream (unmodified) |
 | [`NOTICE`](NOTICE) | Upstream `NOTICE`, verbatim ("AlterSend / Copyright 2024 AlterSend") |
-| [`../../../../altersend/LICENSE`](../../../../altersend/LICENSE) | Second copy, kept at the repository-level provenance directory |
+| [`README.md`](README.md) | In-repo provenance record (upstream, pinned commit, verification steps) |
 
 The original license headers on individual vendored files are preserved
 untouched. Adaptations are limited to the import/`shim` rewrites and the single

@@ -32,8 +32,9 @@ vendored sources beyond those documented import adaptations.
 
 No upstream clone and no submodule is required: the vendored sources under
 `src/vendor/` are the single source of truth, and the provenance record lives
-in-repo at [`../altersend/README.md`](../altersend/README.md). The verbatim
-Apache-2.0 license text and upstream `NOTICE` ship in `src/vendor/`.
+in-repo at [`src/vendor/README.md`](src/vendor/README.md), next to the sources
+it describes. The verbatim Apache-2.0 license text and upstream `NOTICE` ship
+in `src/vendor/` too.
 
 ## NOTICE
 

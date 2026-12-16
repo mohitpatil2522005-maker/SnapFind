@@ -107,7 +107,7 @@ Run on 2026-11-27 from `SnapFind/`: `npm ci` succeeded and `npm audit --audit-le
 | Desktop runtime | `SnapFind/src-tauri/Cargo.toml`: Tauri 2, Rust edition 2024                        | Desktop-first; platform-specific builds still require native verification                                                |
 | Frontend        | `SnapFind/package.json`: React 19, TypeScript, Vite 8                              | Vitest/Testing Library suite; no working e2e runner                                                                      |
 | UI/state        | Tailwind CSS v4, Radix, Legend-State                                               | Main-library localization/accessibility is incomplete                                                                    |
-| Local DB        | `rusqlite` 0.31 `bundled`; FTS5; migrations 001–006                                | Plain SQLite; no SQLCipher encryption                                                                                    |
+| Local DB        | `rusqlite` 0.31 `bundled`; FTS5; migrations 001–010                                | Plain SQLite; no SQLCipher encryption                                                                                    |
 | OCR             | Rust `tauri-plugin-device-ai-apis` + frontend plugin                               | Do not infer all platform engines work from the plugin's supported-platform list; Linux support is unverified/incomplete |
 | Remote search   | Rust `reqwest` Jina client; Jina embeddings/reranker                               | Opt-in network feature; sends text and/or image previews as described in `docs/semantic-search-jina.md`                  |
 | Photo sharing   | `@supabase/supabase-js`, `supabase/` SQL migrations, Rust storage upload command   | User-selected gallery uploads; separate from local indexing and device sync                                              |
@@ -208,7 +208,7 @@ The current query pipeline is hybrid: FTS5 lexical results are combined with opt
 - Webview calls no filesystem APIs directly.
 - Database file is at Tauri app data as `snapfind.db`.
 - WAL, foreign keys, mmap and cache are configured in `SnapFind/src-tauri/src/db/mod.rs`.
-- Schema migrations are forward-only, versions 1-6 (`CURRENT_VERSION = 6`).
+- Schema migrations are forward-only, versions 1-10 (`CURRENT_VERSION = 10`).
 - Sync metadata exists but no sync backend exists.
 - SQLCipher is currently a no-op unless a future encrypted build supplies a real SQLCipher implementation.
 

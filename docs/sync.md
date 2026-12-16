@@ -142,7 +142,7 @@ config:
 All remote tables enforce `user_id = auth.uid()` via RLS. The sync service
 authenticates with a user-scoped JWT — no cross-user reads are possible.
 
-> **Status:** Bucket SQL is designed only; no local `user_id` column exists in `images` (current local migrations 001–006).
+> **Status:** Bucket SQL is designed only; no local `user_id` column exists in `images` (current local migrations 001–010).
 
 ---
 

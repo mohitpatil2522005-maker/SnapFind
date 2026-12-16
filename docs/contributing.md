@@ -31,7 +31,7 @@ tags: [contributing, setup, conventions]
 | Tool      | Version                                      | Notes                                     |
 | --------- | -------------------------------------------- | ----------------------------------------- |
 | Node.js   | 20 LTS+                                      | `npm ci` uses the committed lockfile      |
-| Rust      | 1.77+ (MSRV)                                 | `rustup` recommended; edition 2024 target |
+| Rust      | 1.85+ (MSRV, edition 2024)                  | `rustup` recommended                      |
 | Tauri CLI | 2.x                                          | `npm run tauri` (installed as dev dep)    |
 | Windows   | VS Build Tools (C++) or GNU toolchain        | required for linking                      |
 | macOS     | Xcode command-line tools                     | plus CocoaPods for iOS                    |
@@ -59,6 +59,8 @@ npm run test                         # Vitest + RTL
 (cd src-tauri && cargo check)         # fast Rust compile check
 (cd src-tauri && cargo test)          # Rust unit + integration tests
 npm run tauri build                   # release bundle (before release tags)
+npm run build:sidecar                 # QR sidecar binary (machine needs Node 20+)
+npm run stage:sidecar-stub            # stub sidecar for CI / machines without Node 20+
 ```
 
 The old standalone `web-ui/` prototype is not part of the current checkout. Work only in the shipped Tauri app under `../SnapFind/`.
@@ -75,7 +77,7 @@ The old standalone `web-ui/` prototype is not part of the current checkout. Work
   state/                     Legend-State observables
   tauri/                     commands.ts (invoke), events.ts (listen)
 ../SnapFind/src-tauri/src/   Rust core (commands, db, ocr, utils)
-../SnapFind/src-tauri/src/db/migrations/  SQL migrations 001–006 (CURRENT_VERSION = 6)
+../SnapFind/src-tauri/src/db/migrations/  SQL migrations 001–010 (CURRENT_VERSION = 10)
 ../supabase/                 gallery-sharing schema/functions; not device sync
 ./                          plans and references (start at ./README.md)
 ```

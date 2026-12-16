@@ -196,7 +196,7 @@ library. Nothing is indexed until the user presses an add action.
 | `get_external_thumbnail`                                                                 | `{ path }`                                            | data URL (256px JPEG)                                        |
 | `get_external_data_url`                                                                  | `{ path }`                                            | data URL (full size)                                         |
 | `list_images`                                                                            | `{ limit, offset }`                                   | `ImageRecord[]`                                              |
-| `face_models_status`                                                                     | —                                                     | `FaceModelsStatus` (YuNet + SFace on disk?)                  |
+| `face_models_status`                                                                     | —                                                     | `FaceModelsStatus` (SCRFD + ArcFace on disk?)                  |
 | `download_face_models`                                                                   | —                                                     | `FaceModelsStatus` (≈39 MB, emits `face-model-progress`)     |
 | `read_face_model`                                                                        | `{ kind }`                                            | raw ONNX bytes for the webview                               |
 | `get_face_status` / `set_face_search_enabled`                                            | `{ enabled }`                                         | `FaceStatus`                                                 |

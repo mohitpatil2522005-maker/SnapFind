@@ -26,6 +26,6 @@ Security extras — cert pinning, kuch input validators (50MB/500-char) abhi abs
 QR sidecar — user ke machine par Node 20+ installed hona chahiye, warna nahi chalega; two-instance live transfer unverified hai
 Linux Wayland capture missing hai (smart capture Windows/macOS par hai)
 Unmeasured cheezein — OCR accuracy, Jina nDCG ranking quality, face-search perf at scale, perf benchmarks/coverage gates — code hai, measurements nahi
-Documentation drift — kuch chhoti stale cheezein baki hain (contributing.md mein Rust 1.77 claim, README mein purane face-model names, database.md refresh) — yeh cosmetic hain, functionality par asar nahi
+Documentation drift — DONE: contributing.md Rust 1.85+ MSRV + sidecar scripts, README/docs face-model names SCRFD/ArcFace (YuNet/SFace theek kiye), database.md refreshed to 001–010 (schema map, migration ledger, search contract, status), plus saare docs mein "CURRENT_VERSION = 6" claims → 10 sweep. Baaki: native review of docs prose (human task).
 Summary: Core app (import → OCR → search → faces → CLIP → tags/backup) properly implemented aur tested hai. Jo baaki hai woh zyadaatar owner-side setup hai (keys, accounts, certs, legal review) — code unke liye ready hai. Asli coding gaps mein sync client, HEIC/video ingestion, auto-updater, desktop e2e, GPU path, aur SQLCipher passphrase UX hain (EmbeddingGemma aur tags ab done hain).
 

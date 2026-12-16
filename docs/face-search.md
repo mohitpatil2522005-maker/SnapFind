@@ -62,7 +62,7 @@ photo (downscaled JPEG from get_face_scan_source, long edge ≤ 1024 px)
 Everything pure (decode, transform, warp, blob layout, cosine) is unit-tested
 without a model file: `src/lib/faces/*.test.ts`.
 
-## Storage (migration 006, `CURRENT_VERSION = 6`)
+## Storage (migration 006; schema now at `CURRENT_VERSION = 10`)
 
 | Table                 | Purpose                                                                                                       |
 | --------------------- | ------------------------------------------------------------------------------------------------------------- |

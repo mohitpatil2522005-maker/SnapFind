@@ -27,16 +27,16 @@ implementation), **Doc-only** (the document itself is the deliverable),
 | `architecture.md` | Implemented | Tauri/React/Rust/SQLite layers, IPC registry, queue recovery (`recover_interrupted_ocr_jobs`) | Event name is `index-progress`, not `import-progress` (doc fix pending trivial) |
 | `auth-gate-plan.md` | Partial (superseded) | Gate, email sign-in/up, verify/resend, local-only + local accounts | **This session:** password reset + recovery state. OAuth deep link + keychain storage + delete-account code shipped in session 2 (dashboard allowlist + Edge Function deploy remain owner steps); suspended/offline states still absent |
 | `billing-plan.md` | Partial (provider changed) | Razorpay (not Stripe): plans, Edge Functions, 3-day trial, upgrade dialog mounted, Free 1000-image limit enforced, Account plan row | **This session:** Supabase 0006 trigger stops clients writing their own tier. Blocked: Razorpay keys in Supabase secrets. No webhook/cancel/subscription portal |
-| `contributing.md` | Partial | Conventions/scripts accurate | Stale: Rust 1.77 claim (edition 2024 needs ≥1.85), omits `stage:sidecar-stub` |
+| `contributing.md` | Implemented | Conventions/scripts accurate; Rust 1.85+ MSRV; sidecar scripts documented | Native review of docs prose still a human task |
 | `database-plan.md` | Historical | 001–006 schema, FTS5 triggers, dedupe | Tags commands + backup/restore JSONL + maintenance (ANALYZE/VACUUM/retention) + SQLCipher feature shipped across sessions; PowerSync schema still absent |
-| `database.md` | Implemented | Matches code 001–006 (now 001–008), FTS gotchas | `page_size` pragma added this session; 007/008 rows pending doc refresh |
+| `database.md` | Implemented | Matches code 001–010, FTS gotchas, tag + local-model channels in search contract | Refreshed this session (schema map, migration ledger, status rows) |
 | `deployment-plan.md` | Partial | Local Windows NSIS/portable + Android APK builds; CI checks | Release workflow added (tag/manual Windows+APK, signing secret-gated); updater + signing still Blocked on owner keypair/certs |
 | `design-plan.md` | Historical proposal | Core promise shipped (import → OCR → highlighted search) | HEIC/PDF, mobile MVP, sync, benchmarks all absent/deferred |
 | `face-search.md` | Implemented | SCRFD-10G + ArcFace local pipeline, People clustering, 18 IPC commands, opt-in default off | Model licence review is a legal task; perf unverified at scale |
 | `feature-screenshot-suggestions.md` | Implemented | 3-suggestion name-before-save, watcher, background upgrade | Linux Wayland capture; perf targets unmeasured |
 | `features.md` | Reference-only | Competitor research (Glimpse = external inspiration, not copied) | `after:` month-only dates **implemented this session**; `~`/`like:` remain lexical fallbacks; trigram **implemented this session** |
-| `first-run-auth-and-model-setup-plan.md` | Implemented | Gate + model dialog + Advanced Jina relocation + honest Gemma-unavailable state | EmbeddingGemma local inference absent |
-| `i18n-plan.md` | Partial | Custom en/hi/ar layer, Intl formatting, OCR-language suggestions | **This session:** search filters/results/cards + auth leftovers localized. Still: es/fr/de/ja/zh/he catalogs, Devanagari font, pseudo-locale, native review; memory of react-i18next in plan not used |
+| `first-run-auth-and-model-setup-plan.md` | Implemented | Gate + model dialog + Advanced Jina relocation; EmbeddingGemma downloads and runs locally | GPU selection still has no inference path (labelled persist-only toggle) |
+| `i18n-plan.md` | Partial → improved | 9 locales (en/hi/ar/es/fr/de/ja/zh/he), Intl formatting, OCR-language suggestions, parity tests (29) | Still: Devanagari font, pseudo-locale, native-speaker review; memory of react-i18next in plan not used |
 | `implementation-plan.md` | Historical | Weeks 1–9 desktop core shipped | iOS, SQLCipher, PowerSync, load tests, beta infra absent |
 | `improvement-plan.md` | Partially executed | Phase 0 done; sidecar CI job exists; ImportReport errors surfaced | **This session:** Phase 3 CSP set, `shell:allow-execute` removed, About plaintext disclosure, log rotation. Still: sidecar needs user Node, `exhaustive-deps` warn-level, bundle still requires Node |
 | `jina-semantic-search.md` | Implemented | Channels, RRF, rerank, consent gates, key filtering | Token-bucket/circuit-breaker absent; live round-trip blocked on user key; nDCG unmeasured |
@@ -57,9 +57,9 @@ implementation), **Doc-only** (the document itself is the deliverable),
 | `settings-windows-plan.md` | Implemented | Hash routing, hub, model state machine, typed i18n | Same persist-only residuals as contract |
 | `support-plan.md` | Partial → improved | FAQ content defined | **This session:** Settings → Advanced diagnostics export (scrubbed). Still: support channels/tracker not configured (owner task) |
 | `sync.md` | Missing (by design) | `003_sync.sql` metadata only | **This session:** behind-config readiness command (`get_sync_status`) + secret-key filtering. Blocked: user's PowerSync instance; no client ships yet |
-| `testing-plan.md` | Partial → improved | 398 TS + 215 Rust unit tests, CI fmt/check/test/audit | **This session:** axe gate test, Playwright web smoke replaces the `test:e2e` stub. Still: desktop Tauri-driver e2e, Appium, perf benches, coverage gates |
+| `testing-plan.md` | Partial → improved | 455 TS tests + Rust unit tests (cargo on a toolchain machine), CI fmt/check/test/audit | Axe gate test, Playwright web smoke replace the `test:e2e` stub. Still: desktop Tauri-driver e2e, Appium, perf benches, coverage gates |
 | `visual-groups-and-image-search.md` | Implemented | Jina visual search, groups CRUD/clustering, header split | On-device CLIP index shipped in session 2 (webview inference + Rust cosine search, migration 009) as the offline counterpart; Jina visual search remains the default remote path |
-| `README.md` (root) / `BUILD_GUIDE.md` | Mostly accurate | Roadmap table honest; build scripts real | Face model names in README stale (SCRFD/ArcFace, not YuNet/SFace) |
+| `README.md` (root) / `BUILD_GUIDE.md` | Accurate | Roadmap table honest; build scripts real; face model names corrected to SCRFD/ArcFace | — |
 | `MASTER_PROMPT.md` | Degraded copy | — | Empty sections; `AGENTS.md` is authoritative (per its own header) |
 | `prompts-figma-desing.md` | Reference | Design prompt; most components exist | Prompt overstates unbuilt surfaces (Revoke/Delete/Check-for-Updates) |
 | `supabase-setup-hinglish.md` | Guide | Setup steps vs code largely accurate | Blocked: creating the actual Supabase project (owner) |
@@ -102,8 +102,9 @@ implementation), **Doc-only** (the document itself is the deliverable),
     result-count live region, localized filters/results/cards,
     slider `aria-valuetext`, card focus rings + correct button semantics
     (axe nested-interactive fixed), reduced-motion CSS, axe-core test gate.
-13. **Tags backend:** full CRUD/attach/detach commands over the 002 schema
-    (UI and search-by-tag filter remain follow-ups).
+13. **Tags backend + UI:** full CRUD/attach/detach commands over the 002
+    schema, tag filter dropdown with inline rename/delete, per-image tags in
+    ImageDetail, and search-by-tag across every search channel (OR semantics).
 14. **Legal drafts:** `docs/PRIVACY.md`, `docs/TERMS.md` from the real
     architecture (counsel review still required).
 15. **E2E smoke:** Playwright web-build smoke replaces the exit-1 stub
@@ -145,10 +146,10 @@ Exact items needed, in the order features unlock:
 
 - **SQLCipher passphrase UX**: engine + env-var passphrase shipped behind
   `--features encrypted`; a user-facing passphrase prompt is future work.
-- **Local EmbeddingGemma inference**: CLIP shipped (above); EmbeddingGemma
-  remains blocked on a verified repository URL (registry honestly reports
-  `download_available: false`). GPU selection likewise has no inference
-  path to select for and remains a labelled persist-only toggle.
+- **Local EmbeddingGemma inference**: shipped — multi-file q8 registry,
+  ORT-web engine, migration 010, Rust meaning-channel injection, and the
+  MeaningSearchWindow UI (commit eec5756). GPU selection still has no
+  inference path to select for and remains a labelled persist-only toggle.
 - **Desktop (tauri-driver) e2e + Appium**: web smoke shipped; native
   driver e2e needs WebView2 driver setup per-OS.
 - **Hard paywall** (`monetization-plan-hinglish.md` default): shipped

@@ -81,11 +81,7 @@ export class ClipTokenizer {
       }
       if (bestIndex < 0) return symbols;
       const merged = symbols[bestIndex] + symbols[bestIndex + 1];
-      symbols = [
-        ...symbols.slice(0, bestIndex),
-        merged,
-        ...symbols.slice(bestIndex + 2),
-      ];
+      symbols = [...symbols.slice(0, bestIndex), merged, ...symbols.slice(bestIndex + 2)];
       if (symbols.length === 1) return symbols;
     }
   }
@@ -107,9 +103,7 @@ export class ClipTokenizer {
     }
     ids.push(this.eot);
     const truncated =
-      ids.length > CLIP_TEXT_CONTEXT
-        ? [...ids.slice(0, CLIP_TEXT_CONTEXT - 1), this.eot]
-        : ids;
+      ids.length > CLIP_TEXT_CONTEXT ? [...ids.slice(0, CLIP_TEXT_CONTEXT - 1), this.eot] : ids;
     while (truncated.length < CLIP_TEXT_CONTEXT) truncated.push(0);
     return truncated;
   }

@@ -371,9 +371,7 @@ export function ImageDetail({
                     {t('detail.photoGroups')}
                   </h3>
                   {groups.length === 0 ? (
-                    <p className="mt-1 text-sm text-sf-muted">
-                      {t('detail.noGroups')}
-                    </p>
+                    <p className="mt-1 text-sm text-sf-muted">{t('detail.noGroups')}</p>
                   ) : (
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       <label htmlFor="detail-group-select" className="sr-only">

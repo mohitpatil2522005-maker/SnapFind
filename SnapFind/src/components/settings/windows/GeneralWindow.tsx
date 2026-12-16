@@ -9,7 +9,10 @@ import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/lib/use-theme';
 import { settings as settingsStore, updateSetting } from '@/state/settings';
 import { setSearchHotkey } from '@/tauri/commands';
-import { disable as disableAutostart, enable as enableAutostart } from '@tauri-apps/plugin-autostart';
+import {
+  disable as disableAutostart,
+  enable as enableAutostart,
+} from '@tauri-apps/plugin-autostart';
 import { openSettingsWindow } from '@/tauri/settings-windows';
 import { KeyboardIcon, MoonIcon, PowerIcon, SunIcon } from '@/components/ui/icons';
 import { useFocusRequests } from '../focus';

@@ -100,9 +100,7 @@ export function AndroidFoldersSheet({ onClose, onChanged }: AndroidFoldersSheetP
         ) : null}
 
         {folders.length === 0 ? (
-          <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
-            {t('android.empty')}
-          </p>
+          <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">{t('android.empty')}</p>
         ) : (
           <ul className="mt-3 space-y-2">
             {folders.map((folder) => (

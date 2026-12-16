@@ -38,12 +38,7 @@ import {
 } from '@/lib/billing';
 
 export type AuthStatus =
-  | 'booting'
-  | 'signed_out'
-  | 'verify_email'
-  | 'password_recovery'
-  | 'unlocked'
-  | 'local_only';
+  'booting' | 'signed_out' | 'verify_email' | 'password_recovery' | 'unlocked' | 'local_only';
 
 export type AuthErrorCode =
   | 'invalid_credentials'
@@ -563,33 +558,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [state.email]);
 
-  const resetPassword = useCallback(
-    async (email: string): Promise<boolean> => {
-      setState((current) => ({ ...current, busy: true, error: null, notice: null }));
-      try {
-        const sb = await getSupabase();
-        // The reset email returns via the snapfind:// deep link, handled by
-        // the boot wiring above. That URL still needs the Supabase
-        // dashboard Redirect URL allowlist (docs/login-signup-resolution-plan.md)
-        // — until then Supabase falls back to the project Site URL.
-        const { error } = await sb.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: AUTH_DEEP_LINK,
-        });
-        if (!mounted.current) return false;
-        setState((current) => ({
-          ...current,
-          busy: false,
-          error: error ? mapAuthError(error.message) : null,
-        }));
-        return !error;
-      } catch {
-        if (!mounted.current) return false;
-        setState((current) => ({ ...current, busy: false, error: 'network' }));
-        return false;
-      }
-    },
-    [],
-  );
+  const resetPassword = useCallback(async (email: string): Promise<boolean> => {
+    setState((current) => ({ ...current, busy: true, error: null, notice: null }));
+    try {
+      const sb = await getSupabase();
+      // The reset email returns via the snapfind:// deep link, handled by
+      // the boot wiring above. That URL still needs the Supabase
+      // dashboard Redirect URL allowlist (docs/login-signup-resolution-plan.md)
+      // — until then Supabase falls back to the project Site URL.
+      const { error } = await sb.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: AUTH_DEEP_LINK,
+      });
+      if (!mounted.current) return false;
+      setState((current) => ({
+        ...current,
+        busy: false,
+        error: error ? mapAuthError(error.message) : null,
+      }));
+      return !error;
+    } catch {
+      if (!mounted.current) return false;
+      setState((current) => ({ ...current, busy: false, error: 'network' }));
+      return false;
+    }
+  }, []);
 
   const completePasswordRecovery = useCallback(
     async (newPassword: string): Promise<boolean> => {

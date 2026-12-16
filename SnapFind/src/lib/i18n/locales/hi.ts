@@ -113,8 +113,10 @@ export const hi: TypedCatalog = {
     '"नेटवर्क आरेख" या "बार चार्ट" ढूँढता है, भले ही छवि में ऐसे शब्द न हों। यह चालू होने पर इंडेक्स बनाने के लिए छवि प्रीव्यू Jina को भेजे जाते हैं।',
   'visual.gpu.title': 'ग्राफ़िक्स कार्ड का उपयोग करें',
   'visual.localclip.title': 'लोकल विज़ुअल इंडेक्स (ऑन-डिवाइस CLIP)',
-  'visual.localclip.desc': 'इस डिवाइस पर {total} में से {indexed} फ़ोटो इंडेक्स हैं। कुछ भी PC से बाहर नहीं जाता।',
-  'visual.localclip.needModel': 'ऊपर CLIP मॉडल डाउनलोड करें, फिर लोकल इंडेक्स बनाएँ। पूरी तरह ऑफ़लाइन — Jina key की ज़रूरत नहीं।',
+  'visual.localclip.desc':
+    'इस डिवाइस पर {total} में से {indexed} फ़ोटो इंडेक्स हैं। कुछ भी PC से बाहर नहीं जाता।',
+  'visual.localclip.needModel':
+    'ऊपर CLIP मॉडल डाउनलोड करें, फिर लोकल इंडेक्स बनाएँ। पूरी तरह ऑफ़लाइन — Jina key की ज़रूरत नहीं।',
   'visual.localclip.build': 'लोकल इंडेक्स बनाएँ',
   'visual.localclip.building': 'इंडेक्स हो रहा है… {processed} पूर्ण',
   'visual.localclip.stop': 'रोकें',
@@ -747,8 +749,7 @@ export const hi: TypedCatalog = {
   'qr.scanHint': 'कोई कोड नहीं मिला — कैमरा QR कोड की ओर करें।',
   'qr.cameraUnavailable': 'कैमरा उपलब्ध नहीं। कोड हाथ से दर्ज करें।',
   'onboarding.welcome.title': 'SnapFind में आपका स्वागत है',
-  'onboarding.welcome.desc':
-    'अपनी फ़ोटो — स्क्रीनशॉट, रसीदें, नोट्स — के अंदर का टेक्स्ट इसी PC पर खोजें।',
+  'onboarding.welcome.desc': 'अपनी फ़ोटो — स्क्रीनशॉट, रसीदें, नोट्स — के अंदर का टेक्स्ट इसी PC पर खोजें।',
   'onboarding.privacy.title': 'डिफ़ॉल्ट रूप से निजी',
   'onboarding.privacy.desc':
     'आपकी लाइब्रेरी, निकाला गया टेक्स्ट और खोज इंडेक्स इसी PC के स्थानीय डेटाबेस में रहते हैं (असुरक्षित रूप से संग्रहीत)। जब तक आप AI रैंकिंग या गैलरी शेयरिंग जैसी वैकल्पिक सुविधाएँ चालू न करें, कुछ भी अपलोड नहीं होता।',
@@ -770,7 +771,8 @@ export const hi: TypedCatalog = {
   'onboarding.finish': 'समाप्त करें',
   'onboarding.replay': 'सेटअप फिर चलाएँ',
   'empty.title': 'उसमें मौजूद टेक्स्ट से कोई भी फ़ोटो खोजें',
-  'empty.desc': 'स्क्रीनशॉट, रसीदें या नोट्स आयात करें। SnapFind टेक्स्ट ऑन-डिवाइस पढ़ता है — कुछ भी आपके डिवाइस से बाहर नहीं जाता।',
+  'empty.desc':
+    'स्क्रीनशॉट, रसीदें या नोट्स आयात करें। SnapFind टेक्स्ट ऑन-डिवाइस पढ़ता है — कुछ भी आपके डिवाइस से बाहर नहीं जाता।',
   'empty.importing': 'आयात हो रहा है…',
   'empty.import': 'फ़ोल्डर आयात करें',
   'capture.dismissError': 'कैप्चर त्रुटि खारिज करें',
@@ -819,16 +821,21 @@ export const hi: TypedCatalog = {
   'share.trialExpired': 'ट्रायल समाप्त',
   'share.trialExpiredDesc': 'शेयर जारी रखने के लिए अपग्रेड करें।',
   'share.notConfigured': 'शेयरिंग कॉन्फ़िगर नहीं है',
-  'share.notConfiguredDesc': 'इस बिल्ड में Supabase URL नहीं है। साइन इन करें और गैलरी लिंक बनाने के लिए शेयरिंग कॉन्फ़िगर करें।',
+  'share.notConfiguredDesc':
+    'इस बिल्ड में Supabase URL नहीं है। साइन इन करें और गैलरी लिंक बनाने के लिए शेयरिंग कॉन्फ़िगर करें।',
   'share.trialDays': 'ट्रायल: {days} दिन शेष',
   'share.signOut': 'साइन आउट',
-  'share.intro': 'एक गैलरी बनाएँ या चुनें, उसमें फ़ोटो अपलोड करें, फिर QR कोड उसे दिखाएँ जिसे ब्राउज़ और डाउनलोड करना है।',
+  'share.intro':
+    'एक गैलरी बनाएँ या चुनें, उसमें फ़ोटो अपलोड करें, फिर QR कोड उसे दिखाएँ जिसे ब्राउज़ और डाउनलोड करना है।',
   'share.shareLink': 'शेयर लिंक: {url}',
   'share.scanHint': 'प्राप्तकर्ता ब्राउज़ और डाउनलोड के लिए स्कैन करता है',
   'share.progress': 'प्रगति: {percent}%',
   'share.uploading': 'अपलोड हो रहा है…',
   'share.uploadPhotos': 'फ़ोटो अपलोड करें',
-  'share.photosReady': { one: '{count} फ़ोटो अपलोड के लिए तैयार', other: '{count} फ़ोटो अपलोड के लिए तैयार' },
+  'share.photosReady': {
+    one: '{count} फ़ोटो अपलोड के लिए तैयार',
+    other: '{count} फ़ोटो अपलोड के लिए तैयार',
+  },
   'share.signInTitle': 'शेयर करने के लिए साइन इन करें',
   'share.trialNote': 'साइनअप पर 3-दिन का ट्रायल शुरू होता है।',
   'share.signInFailed': 'साइन-इन विफल। कृपया पुनः प्रयास करें।',

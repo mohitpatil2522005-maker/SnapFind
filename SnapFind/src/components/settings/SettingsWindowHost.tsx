@@ -118,7 +118,9 @@ function TabletSettingsRail({
           aria-label={collapsed ? 'Expand settings rail' : 'Collapse settings rail'}
           className="ms-auto flex size-9 items-center justify-center rounded-lg text-sf-muted hover:bg-sf-card-hover hover:text-sf-text"
         >
-          <ChevronLeftIcon className={cn('size-4 transition-transform', collapsed && 'rotate-180')} />
+          <ChevronLeftIcon
+            className={cn('size-4 transition-transform', collapsed && 'rotate-180')}
+          />
         </button>
       </div>
 

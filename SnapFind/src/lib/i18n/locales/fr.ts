@@ -9,7 +9,8 @@ export const fr: TypedCatalog = {
   'app.shortName': 'SnapFind',
   'nav.backToHub': 'Tous les paramètres',
   'hub.title': 'Paramètres',
-  'hub.subtitle': 'Choisissez une option pour la configurer. Chaque option s’ouvre dans cette même fenêtre.',
+  'hub.subtitle':
+    'Choisissez une option pour la configurer. Chaque option s’ouvre dans cette même fenêtre.',
 
   // Sections --------------------------------------------------------------------
   'section.general': 'Général',
@@ -43,7 +44,8 @@ export const fr: TypedCatalog = {
   'ai.imageModelLabel': 'Modèle d’embeddings image',
   'ai.rerankerModelLabel': 'Modèle de réordonnancement',
   'ai.indexTitle': 'Index de sens',
-  'ai.indexStatus': '{text} vecteurs texte et {image} image · {pending} en attente · {failed} en échec',
+  'ai.indexStatus':
+    '{text} vecteurs texte et {image} image · {pending} en attente · {failed} en échec',
   'ai.noIndex': 'Pas encore d’index.',
   'ai.buildIndex': 'Créer l’index',
   'ai.pauseIndex': 'Pause',
@@ -83,7 +85,8 @@ export const fr: TypedCatalog = {
   'general.shortcut.status.conflict': 'Déjà utilisé par une autre application',
   'general.shortcut.status.error': 'Impossible d’enregistrer ce raccourci',
   'general.start.title': 'Démarrer avec Windows',
-  'general.start.desc': 'Démarre dans la zone de notification à la connexion, prêt pour le raccourci.',
+  'general.start.desc':
+    'Démarre dans la zone de notification à la connexion, prêt pour le raccourci.',
 
   // Folders ---------------------------------------------------------------------
   'folders.intro':
@@ -124,8 +127,10 @@ export const fr: TypedCatalog = {
     'Trouve « schéma réseau » ou « graphique en barres » même quand l’image ne contient pas ces mots. Quand il est activé, les aperçus d’images sont envoyés à Jina pour créer l’index.',
   'visual.gpu.title': 'Utiliser la carte graphique',
   'visual.localclip.title': 'Index visuel local (CLIP sur l’appareil)',
-  'visual.localclip.desc': '{indexed} photos sur {total} indexées sur cet appareil. Rien ne quitte le PC.',
-  'visual.localclip.needModel': 'Téléchargez le modèle CLIP ci-dessus, puis créez l’index local. Entièrement hors ligne — aucune clé Jina requise.',
+  'visual.localclip.desc':
+    '{indexed} photos sur {total} indexées sur cet appareil. Rien ne quitte le PC.',
+  'visual.localclip.needModel':
+    'Téléchargez le modèle CLIP ci-dessus, puis créez l’index local. Entièrement hors ligne — aucune clé Jina requise.',
   'visual.localclip.build': 'Créer l’index local',
   'visual.localclip.building': 'Indexation… {processed} terminées',
   'visual.localclip.stop': 'Arrêter',
@@ -238,17 +243,21 @@ export const fr: TypedCatalog = {
   'visual.results.clear': 'Retour à la bibliothèque',
   'visual.results.pickAnother': 'Choisir une autre image',
   'visual.results.analysing': 'Analyse de l’image…',
-  'visual.results.empty': 'Pas encore de photos similaires. Indexez plus d’images pour la recherche visuelle.',
-  'visual.results.unindexed': '{count} photos ne sont pas encore indexées pour la recherche visuelle.',
+  'visual.results.empty':
+    'Pas encore de photos similaires. Indexez plus d’images pour la recherche visuelle.',
+  'visual.results.unindexed':
+    '{count} photos ne sont pas encore indexées pour la recherche visuelle.',
 
   // Visual photo groups --------------------------------------------------------
   'visual.groups.toggle.title': 'Grouper les photos similaires',
   'visual.groups.toggle.desc':
     'Rassemble les photos qui se ressemblent (même personne, même scène) dans des dossiers nommés. Ces dossiers n’existent que dans SnapFind : vos fichiers restent où ils sont.',
   'visual.groups.threshold.title': 'Degré de ressemblance requis',
-  'visual.groups.threshold.desc': 'Plus élevé signifie moins de groupes, plus sûrs. Actuellement {percent}%.',
+  'visual.groups.threshold.desc':
+    'Plus élevé signifie moins de groupes, plus sûrs. Actuellement {percent}%.',
   'visual.groups.manage': 'Gérer les groupes de photos',
-  'visual.groups.manageHint': 'Nommez les groupes depuis le bouton Groupes de photos dans la fenêtre principale.',
+  'visual.groups.manageHint':
+    'Nommez les groupes depuis le bouton Groupes de photos dans la fenêtre principale.',
   'groups.title': 'Groupes de photos',
   'groups.desc':
     'Dossiers virtuels de photos similaires. Ils n’existent que dans SnapFind ; rien sur le disque n’est déplacé ni renommé.',
@@ -257,7 +266,8 @@ export const fr: TypedCatalog = {
     'Regroupe à nouveau l’index visuel et conserve les noms choisis pour les dossiers existants.',
   'groups.rebuilding': 'Regroupement…',
   'groups.new': 'Nouveau groupe',
-  'groups.empty': 'Pas encore de groupes. Groupez des photos similaires, ou créez un groupe et ajoutez-y des photos.',
+  'groups.empty':
+    'Pas encore de groupes. Groupez des photos similaires, ou créez un groupe et ajoutez-y des photos.',
   'groups.members.one': '{count} photo',
   'groups.members.other': '{count} photos',
   'groups.kind.visual': 'Groupées par apparence',
@@ -282,11 +292,13 @@ export const fr: TypedCatalog = {
   'groups.deleteConfirm': 'Supprimer ce groupe ? Les photos restent sur le disque.',
   'groups.report': '{grouped} photos regroupées en {groups} dossiers ; {skipped} laissées seules.',
   'smart.title': 'Collections intelligentes',
-  'smart.desc': 'Des recherches enregistrées qui restent actives : l’appartenance se met à jour quand votre bibliothèque change.',
+  'smart.desc':
+    'Des recherches enregistrées qui restent actives : l’appartenance se met à jour quand votre bibliothèque change.',
   'smart.namePlaceholder': 'Nom de la collection',
   'smart.textPlaceholder': 'Texte de recherche (optionnel)',
   'smart.create': 'Créer',
-  'smart.empty': 'Pas encore de collections intelligentes. Nommez une recherche pour l’enregistrer ici.',
+  'smart.empty':
+    'Pas encore de collections intelligentes. Nommez une recherche pour l’enregistrer ici.',
   'smart.delete': 'Supprimer',
   'smart.matches': { one: '{count} correspondance', other: '{count} correspondances' },
 
@@ -309,7 +321,8 @@ export const fr: TypedCatalog = {
   'search.mode.visual': 'Visuel',
   'search.mode.hint.all': 'Le texte écrit, les noms de fichiers et ce que montre l’image.',
   'search.mode.hint.text': 'Les mots lus dans les images.',
-  'search.mode.hint.filename': 'Noms de fichiers et de dossiers — fonctionne avant même que du texte soit lu.',
+  'search.mode.hint.filename':
+    'Noms de fichiers et de dossiers — fonctionne avant même que du texte soit lu.',
   'search.mode.hint.visual': 'Ce que montre l’image, décrit en mots.',
   'search.recent.title': 'Recherches récentes',
   'search.recent.clear': 'Tout effacer',
@@ -348,7 +361,8 @@ export const fr: TypedCatalog = {
   'copy.title': 'Copier des photos',
   'copy.desc': {
     one: 'Copies {count} fichier original vers le dossier choisi. Les photos restent dans SnapFind.',
-    other: 'Copies {count} fichiers originaux vers le dossier choisi. Les photos restent dans SnapFind.',
+    other:
+      'Copies {count} fichiers originaux vers le dossier choisi. Les photos restent dans SnapFind.',
   },
   'copy.destination': 'Destination',
   'copy.noDestination': 'Aucun dossier choisi pour l’instant',
@@ -409,7 +423,8 @@ export const fr: TypedCatalog = {
     other: '{count} photos dans la bibliothèque',
   },
   'external.open': 'Photos sur ce PC',
-  'external.openHint': 'Parcourez une clé USB, un autre disque ou n’importe quel dossier sans l’importer.',
+  'external.openHint':
+    'Parcourez une clé USB, un autre disque ou n’importe quel dossier sans l’importer.',
   'external.title': 'Photos sur ce PC',
   'external.desc':
     'Choisissez un disque ou un dossier et SnapFind affiche les photos qui s’y trouvent. Rien n’est ajouté à la bibliothèque sauf votre demande.',
@@ -464,7 +479,8 @@ export const fr: TypedCatalog = {
   'face.models.unload': 'Décharger',
   'face.models.loading': 'Chargement…',
   'face.models.checking': 'Vérification…',
-  'face.modelsNeeded': 'Téléchargez d’abord les modèles de visages — Paramètres → Recherche de visages.',
+  'face.modelsNeeded':
+    'Téléchargez d’abord les modèles de visages — Paramètres → Recherche de visages.',
   'face.models.file.detector': 'SCRFD-10G — détecteur de visages',
   'face.models.file.recognizer': 'ArcFace R50 — correspondance de visages',
   'face.models.file.missing': 'Non téléchargé',
@@ -475,7 +491,8 @@ export const fr: TypedCatalog = {
     'Les modèles déjà sur ce PC se chargent automatiquement au démarrage de SnapFind ; vous pouvez les charger ou décharger ici.',
   'face.privacy':
     'Les gabarits faciaux restent dans la base de données locale sur ce PC. Aucune photo ni aucun gabarit n’est envoyé.',
-  'face.threshold.hint': 'Plus bas = plus de correspondances, plus haut = correspondance plus stricte.',
+  'face.threshold.hint':
+    'Plus bas = plus de correspondances, plus haut = correspondance plus stricte.',
   'face.models.license':
     'InsightFace buffalo_l utilise SCRFD-10G et ArcFace R50. Examinez les conditions du modèle et du jeu de données amont avant tout usage commercial.',
   'face.scan.title': 'Index facial',
@@ -509,7 +526,8 @@ export const fr: TypedCatalog = {
   'face.threshold.apply': 'Regrouper',
   'face.clear.button': 'Supprimer l’index facial',
   'face.clear.confirm': 'Sûr ? Cliquez encore',
-  'face.clear.desc': 'Visages, personnes et noms sont supprimés. Vos photos ne sont jamais touchées.',
+  'face.clear.desc':
+    'Visages, personnes et noms sont supprimés. Vos photos ne sont jamais touchées.',
   'face.chips.title': 'Visages dans cette photo ({count})',
   'face.chips.search': 'Même personne',
   'face.chips.alt': 'Visage dans cette photo',
@@ -534,7 +552,8 @@ export const fr: TypedCatalog = {
 
   // Sign-in gate ---------------------------------------------------------------
   'auth.title': 'Bienvenue dans SnapFind',
-  'auth.subtitle': 'Connectez-vous pour utiliser votre compte, ou tout garder en local sans compte.',
+  'auth.subtitle':
+    'Connectez-vous pour utiliser votre compte, ou tout garder en local sans compte.',
   'auth.signIn': 'Se connecter',
   'auth.signUp': 'Créer un compte',
   'auth.email': 'E-mail',
@@ -564,7 +583,8 @@ export const fr: TypedCatalog = {
   'auth.busy': 'Veuillez patienter…',
   'auth.offlineHint': 'Pas de réseau ? Vous pouvez quand même utiliser SnapFind localement.',
   'auth.forgotPassword': 'Mot de passe oublié ?',
-  'auth.resetSent': 'Si un compte existe pour cet e-mail, un lien de réinitialisation est en route.',
+  'auth.resetSent':
+    'Si un compte existe pour cet e-mail, un lien de réinitialisation est en route.',
   'auth.recoveryTitle': 'Définir un nouveau mot de passe',
   'auth.recoveryDesc':
     'Vous venez d’un e-mail de réinitialisation. Choisissez un nouveau mot de passe pour terminer la connexion.',
@@ -712,7 +732,8 @@ export const fr: TypedCatalog = {
   'result.copyText': 'Copier le texte',
   'result.screenshotBadge': 'capture',
   'hub.group.advanced': 'Options avancées',
-  'hub.group.advanced.desc': 'Classement cloud optionnel et téléchargements de modèles sur l’appareil.',
+  'hub.group.advanced.desc':
+    'Classement cloud optionnel et téléchargements de modèles sur l’appareil.',
 
   // First-run model setup ------------------------------------------------------
   'setup.title': 'Configurer les modèles sur l’appareil',
@@ -750,7 +771,10 @@ export const fr: TypedCatalog = {
   'qr.stop': 'Arrêter le partage',
   'qr.shareSelected': 'Partager la sélection',
   'qr.selectFiles': 'Sélectionner des fichiers',
-  'qr.filesReady': { one: '{count} fichier prêt à partager', other: '{count} fichiers prêts à partager' },
+  'qr.filesReady': {
+    one: '{count} fichier prêt à partager',
+    other: '{count} fichiers prêts à partager',
+  },
   'qr.codeAlt': 'QR code de liaison',
   'qr.copied': 'Copié',
   'qr.copy': 'Copier',
@@ -793,7 +817,8 @@ export const fr: TypedCatalog = {
   'onboarding.finish': 'Terminer',
   'onboarding.replay': 'Rejouer la configuration',
   'empty.title': 'Trouvez n’importe quelle photo par le texte qu’elle contient',
-  'empty.desc': 'Importez captures d’écran, reçus ou notes. SnapFind lit le texte sur l’appareil — rien ne quitte votre appareil.',
+  'empty.desc':
+    'Importez captures d’écran, reçus ou notes. SnapFind lit le texte sur l’appareil — rien ne quitte votre appareil.',
   'empty.importing': 'Import en cours…',
   'empty.import': 'Importer des dossiers',
   'capture.dismissError': 'Ignorer l’erreur de capture',
@@ -804,8 +829,10 @@ export const fr: TypedCatalog = {
   'capture.previewAlt': 'Aperçu de la capture',
   'capture.previewUnavailable': 'Aperçu indisponible',
   'capture.suggestedNames': 'Noms suggérés',
-  'capture.analysingInPlace': 'Analyse du texte de la capture — les suggestions se mettront à jour sur place…',
-  'capture.analysisUnavailable': 'Analyse de texte indisponible — affichage de noms basés sur la date.',
+  'capture.analysingInPlace':
+    'Analyse du texte de la capture — les suggestions se mettront à jour sur place…',
+  'capture.analysisUnavailable':
+    'Analyse de texte indisponible — affichage de noms basés sur la date.',
   'capture.customName': 'Nom personnalisé',
   'capture.customPlaceholder': 'e.g. receipt-starbucks-2026-11-20',
   'capture.useThisName': 'Utiliser ce nom',
@@ -842,16 +869,21 @@ export const fr: TypedCatalog = {
   'share.trialExpired': 'Essai expiré',
   'share.trialExpiredDesc': 'Améliorez votre formule pour continuer à partager.',
   'share.notConfigured': 'Partage non configuré',
-  'share.notConfiguredDesc': 'Cette version n’a pas d’URL Supabase. Connectez-vous et configurez le partage pour créer des liens de galerie.',
+  'share.notConfiguredDesc':
+    'Cette version n’a pas d’URL Supabase. Connectez-vous et configurez le partage pour créer des liens de galerie.',
   'share.trialDays': 'Essai : reste {days} jours',
   'share.signOut': 'Se déconnecter',
-  'share.intro': 'Créez ou choisissez une galerie, envoyez-y des photos, puis montrez le QR code à qui doit parcourir et télécharger.',
+  'share.intro':
+    'Créez ou choisissez une galerie, envoyez-y des photos, puis montrez le QR code à qui doit parcourir et télécharger.',
   'share.shareLink': 'Lien de partage : {url}',
   'share.scanHint': 'Le destinataire scanne pour parcourir et télécharger',
   'share.progress': 'Progression : {percent} %',
   'share.uploading': 'Envoi en cours…',
   'share.uploadPhotos': 'Envoyer des photos',
-  'share.photosReady': { one: '{count} photo prête à envoyer', other: '{count} photos prêtes à envoyer' },
+  'share.photosReady': {
+    one: '{count} photo prête à envoyer',
+    other: '{count} photos prêtes à envoyer',
+  },
   'share.signInTitle': 'Connectez-vous pour partager',
   'share.trialNote': 'Un essai de 3 jours commence à l’inscription.',
   'share.signInFailed': 'Échec de la connexion. Veuillez réessayer.',
@@ -859,7 +891,8 @@ export const fr: TypedCatalog = {
   'gallery.create': 'Créer',
   'gallery.delete': 'Supprimer',
   'android.importedFolders': 'Dossiers importés',
-  'android.empty': 'Aucun dossier importé pour l’instant. Utilisez « Importer un dossier » pour en ajouter un.',
+  'android.empty':
+    'Aucun dossier importé pour l’instant. Utilisez « Importer un dossier » pour en ajouter un.',
   'android.rescan': 'Rescanner',
   'android.remove': 'Retirer',
   'android.photosCount': { one: '{count} photo', other: '{count} photos' },

@@ -28,7 +28,12 @@ Vendored from [altersend](https://github.com/denislupookov/altersend)
 (Apache-2.0), commit `8ce6743a609c3230df577c8a004e830a2634313e`
 (v2.1.0). See [`src/vendor/VENDOR.md`](src/vendor/VENDOR.md) for the exact
 file list, the changes made, and why. This package does **not** modify the
-`altersend/` clone.
+vendored sources beyond those documented import adaptations.
+
+No upstream clone and no submodule is required: the vendored sources under
+`src/vendor/` are the single source of truth, and the provenance record lives
+in-repo at [`../altersend/README.md`](../altersend/README.md). The verbatim
+Apache-2.0 license text and upstream `NOTICE` ship in `src/vendor/`.
 
 ## NOTICE
 
@@ -55,6 +60,12 @@ Flags (same as the Electron host passes):
 | `--storage=<dir>`  | storage root; also used as identity root when `--identity` is absent       |
 | `--identity=<dir>` | identity root (device identity + topic keys are stored here)               |
 | `--self-test`      | run a local host+join+share+download loopback and print one self-test line |
+
+`--self-test` performs a real hyperswarm/hyperdht loopback, so it needs
+**outbound UDP/DNS** (DHT bootstrap + hole punching). On a network that blocks
+that egress it fails with `timed out waiting for host peer connection` after
+the host has already been created and the files shared — that is an
+environment failure, not a vendored-code failure.
 
 Defaults: `os.tmpdir()/snapfind-qr-sidecar`. All diagnostics go to stderr or
 to NDJSON `log` lines; stdout carries NDJSON only.

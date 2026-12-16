@@ -61,7 +61,7 @@ were not style opinions; each had a concrete failure mode:
 | 8   | `tauri.conf.json` requires `bundle.externalBin: ["binaries/snapfind-qr-sidecar"]`, but **no npm script built it**, and the output was **committed to git**                                             | Release bundle depends on a stale committed artifact; a clean clone produces no sidecar at all                                                                                                                                                                                                           | High                                        |
 | 8b  | **`tauri-build` validates `externalBin` at compile time.** Untracking `src-tauri/binaries/` therefore broke `cargo check` with ``resource path `binaries/snapfind-qr-sidecar-<triple>` doesn't exist`` | The **entire Rust CI job was red**, and the error was invisible because job logs are served from an unreachable blob host (only surfaced once CI emitted `::error::` annotations). Fixed with a `--stub` mode that stages an inert placeholder; `cargo check`/`cargo test` now need no sidecar toolchain | **Blocker**                                 |
 | 9   | `src/components/share/GalleryUpload.tsx` auto-upload effect listed `busy` as a dependency                                                                                                              | After a successful upload `busy` flipped `true→false`, re-firing the effect → **the same photos were uploaded again, indefinitely** (confirmed: 2 calls in the regression test when the fix is reverted)                                                                                                 | **High (real bug, silent data/cost issue)** |
-| 10  | `altersend` is a recorded gitlink (`160000 commit 8ce6743…`) with **no `.gitmodules`**                                                                                                                 | `git submodule update --init` fails; fresh clones get an empty directory                                                                                                                                                                                                                                 | Medium                                      |
+| 10  | `altersend` is a recorded gitlink (`160000 commit fbebd73…`) — first with **no `.gitmodules`**, then with a `.gitmodules` pointing at a commit that **does not exist in the upstream repository** | `git submodule update --init` cannot succeed under any configuration; fresh clones get an empty directory plus a failing submodule command. **Resolved:** gitlink + `.gitmodules` removed, replaced by an in-repo provenance record with the actual Apache-2.0 `LICENSE`/`NOTICE` | Medium                                      |
 | 9b  | **`screenshots` 0.8.10 cannot compile on Linux.** It resolves `dbus` 0.9.12, which fails against its own zbus `Proxy` API: `error[E0277]` in `dbus-0.9.12/src/blocking.rs`                             | `cargo check` failed for the **entire crate on Linux**, so **CI was red on `main` and on every branch — the repository had never had a green run.** Fixed by gating `screenshots` to Windows/macOS; smart capture returns a clear `InvalidInput` error elsewhere                                         | **Blocker**                                 |
 | 9c  | `commands::qr::tests::offer_partitions_supported_images_only` used literal Windows paths (`C:\\p\\a.jpg`)                                                                                              | On Linux `Path::file_name()` does not split on `\\`, so the test failed — it had only ever passed on Windows. Now builds paths with `PathBuf::join`                                                                                                                                                      | High                                        |
 | 11  | `docs/security-plan.md` and `AGENTS.md` both understated the capability file (claimed only `core`/`opener`/`dialog`; `shell:allow-execute` and `fs:*` are actually granted)                            | Documentation contradicts code, violating `AGENTS.md` C5; security review would miss a real permission surface                                                                                                                                                                                           | Medium                                      |
@@ -109,7 +109,11 @@ Behaviour changes, all with the failure they prevent:
   restyle; reformatting it would make every future upstream diff unreadable.
 - **`.gitignore` + `git rm --cached src-tauri/binaries`** — generated sidecar artifacts are
   no longer tracked (they stay on disk).
-- **`.gitmodules`** _(new)_ — makes the `altersend` gitlink resolvable.
+- **`.gitmodules`** — _removed._ Adding it made the `altersend` gitlink "resolvable"
+  on paper only: the recorded commit (`fbebd73…`) is **not in the upstream history**, so
+  `git submodule update --init` failed anyway. The gitlink is replaced by an in-repo
+  provenance record (`altersend/README.md`, `LICENSE`, `NOTICE`); the vendored sources in
+  `sidecar/src/vendor/` are the single source of truth for the build.
 - **`AGENTS.md`, `docs/security-plan.md`** — corrected the capability list to match
   `capabilities/default.json`.
 
@@ -217,9 +221,12 @@ clean `npm ci`.
     is "on your PC", a local embedding path is the most important _differentiating_
     engineering work on the list — and the largest.
 19. **Repository hygiene.** Root-level `res-compiled.zip` (36 KB) and `docs/MASTER_PROMPT.md`
-    (a self-described "degraded copy") are clutter. The `altersend` submodule is now
+    (a self-described "degraded copy") are clutter. ~~The `altersend` submodule is now
     resolvable but is _only_ provenance for `sidecar/src/vendor/` — consider pinning the
-    vendored copy as the single source of truth and dropping the gitlink entirely.
+    vendored copy as the single source of truth and dropping the gitlink entirely.~~
+    **Done:** the gitlink and `.gitmodules` are gone. `sidecar/src/vendor/` is the single
+    source of truth and `altersend/` holds the in-repo provenance record plus the verbatim
+    Apache-2.0 `LICENSE`/`NOTICE`, so a plain `git clone` needs no submodule step.
 
 ---
 

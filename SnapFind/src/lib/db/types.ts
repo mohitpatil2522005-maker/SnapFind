@@ -249,6 +249,11 @@ export interface SearchFilters {
   folder: string | null;
   confidenceMin: number | null;
   source: string | null;
+  /**
+   * Keep only images carrying at least one of these tags (OR semantics).
+   * `null` or an empty list disables the filter.
+   */
+  tagIds: string[] | null;
 }
 
 /**
@@ -403,6 +408,7 @@ export const DEFAULT_FILTERS: SearchFilters = {
   folder: null,
   confidenceMin: null,
   source: null,
+  tagIds: null,
 };
 
 // ---------------------------------------------------------------------------

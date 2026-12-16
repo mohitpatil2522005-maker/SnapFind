@@ -1,6 +1,6 @@
 1) Bilkul Missing (code hi nahi hai abhi)
 Device sync (PowerSync client) — sirf 003_sync.sql metadata + get_sync_status readiness command hai; asal sync client/protocol bana hi nahi hai. Owner ka PowerSync instance milega tabhi shuru hoga.
-Local EmbeddingGemma inference — verified repo URL nahi mila, isliye registry seedha download_available: false dikhati hai. (CLIP aa gaya hai, Gemma nahi.)
+Local EmbeddingGemma inference — DONE (commit eec5756). Multi-file q8 registry (onnx-community/embeddinggemma-300m-ONNX: 4 model files + tokenizer), ORT-web engine (externalData, numThreads=1), migration 010 (local_meaning_embeddings), Rust injection in search (query_embedding → meaning channel, no cloud key needed), MeaningSearchWindow UI, i18n ×9. Tests: engine 5/5, model-downloads 7/7, local-meaning + search-meaning 12/12, Rust channel tests in db/search.rs (cargo test on dev machine se verify karein).
 HEIC / video ingestion — pure-Rust HEIC decoder exist nahi karta; libheif native dependency ka decision pending hai. PDF sirf text-layer import hota hai, scanned PDF name-only rehta hai.
 Auto-updater — tauri.conf.json mein updater plugin configured hi nahi hai.
 Mobile clients (iOS/Android product flows) — deferred hain; test:mobile abhi bhi exit-1 stub hai.
@@ -17,7 +17,7 @@ Code-signing certs / Apple + Google accounts → signed releases, notarization, 
 3) Partial — Kaam Karta Hai, Lekin Gaps Hain
 SQLCipher encryption — feature ke peeche hai (--features encrypted), default build plain SQLite hai; build ke liye Perl chahiye, aur user-facing passphrase prompt abhi nahi bana (sirf SNAPFIND_DB_PASSPHRASE env var)
 Billing — Razorpay soft Free tier (1000-image limit) shipped hai; hard paywall decision deferred hai, Stripe by design nahi hai
-Tags — backend CRUD complete hai, lekin UI aur search-by-tag filter follow-up baki hai
+Tags — DONE: backend CRUD (7 commands) + UI dono complete. SearchFilters dropdown multi-select + inline tag manager (rename Enter/Escape, two-step delete), ImageDetail per-image tags (chips + add-existing + create-and-apply), search-by-tag filter Rust har channel mein (lexical, trigram, filename positional IN, semantic allowed_ids) — OR semantics, empty = off. Frontend SearchFilters.test 4/4; Rust test tag_filter_narrows_lexical_filename_and_semantic_channels (cargo test se verify karein).
 Accessibility — axe automated tests hain, lekin manual NVDA/VoiceOver/TalkBack screen-reader passes aur contrast audit pending hain
 i18n — 9 locales ke catalogs aa gaye (machine-assisted); native-speaker review pending hai
 Legal — docs/PRIVACY.md/TERMS.md drafts ready hain; counsel review, publication, DPIA, store labels baki hain
@@ -27,5 +27,5 @@ QR sidecar — user ke machine par Node 20+ installed hona chahiye, warna nahi c
 Linux Wayland capture missing hai (smart capture Windows/macOS par hai)
 Unmeasured cheezein — OCR accuracy, Jina nDCG ranking quality, face-search perf at scale, perf benchmarks/coverage gates — code hai, measurements nahi
 Documentation drift — kuch chhoti stale cheezein baki hain (contributing.md mein Rust 1.77 claim, README mein purane face-model names, database.md refresh) — yeh cosmetic hain, functionality par asar nahi
-Summary: Core app (import → OCR → search → faces → CLIP → tags/backup) properly implemented aur tested hai. Jo baaki hai woh zyadaatar owner-side setup hai (keys, accounts, certs, legal review) — code unke liye ready hai. Asli coding gaps mein sync client, EmbeddingGemma, HEIC, desktop e2e, aur SQLCipher passphrase UX hain.
+Summary: Core app (import → OCR → search → faces → CLIP → tags/backup) properly implemented aur tested hai. Jo baaki hai woh zyadaatar owner-side setup hai (keys, accounts, certs, legal review) — code unke liye ready hai. Asli coding gaps mein sync client, HEIC/video ingestion, auto-updater, desktop e2e, GPU path, aur SQLCipher passphrase UX hain (EmbeddingGemma aur tags ab done hain).
 

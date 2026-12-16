@@ -144,6 +144,9 @@ pub fn evaluate_query(
         } else {
             None
         },
+        // Smart collections post-filter tags themselves (the search
+        // language cannot express them), so the hybrid path stays unfiltered.
+        tag_ids: None,
     };
     let page = search_with(
         conn,

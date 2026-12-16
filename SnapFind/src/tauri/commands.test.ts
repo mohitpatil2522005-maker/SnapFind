@@ -46,6 +46,7 @@ describe('tauri command wrappers', () => {
         folder: null,
         confidenceMin: null,
         source: null,
+        tagIds: null,
       },
       limit: 50,
       cursor: null,

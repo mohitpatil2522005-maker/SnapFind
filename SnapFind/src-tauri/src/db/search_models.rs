@@ -12,6 +12,10 @@ pub struct SearchFilters {
     pub folder: Option<String>,
     pub confidence_min: Option<f64>,
     pub source: Option<String>,
+    /// Keep only images carrying at least one of these tags (OR semantics).
+    /// `None` or an empty list disables the filter.
+    #[serde(default)]
+    pub tag_ids: Option<Vec<String>>,
 }
 
 /// Which channels one search may use. `All` is the default hybrid path.

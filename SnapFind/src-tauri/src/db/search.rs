@@ -488,6 +488,9 @@ const LEXICAL_SQL: &str = r#"
       AND (:folder IS NULL OR i.folder = :folder)
       AND (:confidence_min IS NULL OR o.confidence_avg >= :confidence_min)
       AND (:source IS NULL OR i.source = :source)
+      AND (:tag_ids IS NULL OR EXISTS (
+            SELECT 1 FROM image_tags AS it, json_each(:tag_ids) AS je
+            WHERE it.image_id = i.id AND it.tag_id = je.value))
     ORDER BY score DESC, i.created_at DESC, m.image_id DESC
     LIMIT :limit
 "#;
@@ -514,6 +517,7 @@ fn lexical_channel(
             ":folder": filters.folder.as_deref(),
             ":confidence_min": filters.confidence_min,
             ":source": filters.source.as_deref(),
+            ":tag_ids": tag_ids_param(filters),
             ":limit": CHANNEL_WINDOW as i64,
         },
         |row| {
@@ -571,6 +575,9 @@ const TRIGRAM_SQL: &str = r#"
       AND (:folder IS NULL OR i.folder = :folder)
       AND (:confidence_min IS NULL OR o.confidence_avg >= :confidence_min)
       AND (:source IS NULL OR i.source = :source)
+      AND (:tag_ids IS NULL OR EXISTS (
+            SELECT 1 FROM image_tags AS it, json_each(:tag_ids) AS je
+            WHERE it.image_id = i.id AND it.tag_id = je.value))
     LIMIT 500
 "#;
 
@@ -634,6 +641,7 @@ fn fuzzy_channel(conn: &Connection, terms: &[String], filters: &SearchFilters) -
                 ":folder": filters.folder.as_deref(),
                 ":confidence_min": filters.confidence_min,
                 ":source": filters.source.as_deref(),
+                ":tag_ids": tag_ids_param(filters),
             },
             |row| {
                 Ok((
@@ -786,6 +794,22 @@ fn filename_channel(
         ));
         values.push(Box::new(min));
     }
+    if let Some(tag_ids) = filters.tag_ids.as_ref().filter(|ids| !ids.is_empty()) {
+        // OR semantics: any of the selected tags matches. Placeholders are
+        // positional (`?N`) and continue after the params already pushed.
+        let start = values.len() + 1;
+        let placeholders: Vec<String> = (0..tag_ids.len())
+            .map(|offset| format!("?{}", start + offset))
+            .collect();
+        conditions.push(format!(
+            "EXISTS (SELECT 1 FROM image_tags AS it WHERE it.image_id = i.id \
+             AND it.tag_id IN ({}))",
+            placeholders.join(", ")
+        ));
+        for id in tag_ids {
+            values.push(Box::new(id.clone()));
+        }
+    }
 
     let sql = format!(
         "SELECT i.id FROM images AS i WHERE {} \
@@ -806,21 +830,43 @@ fn filename_channel(
 
 /// Image ids allowed by the active filters (also the semantic channel universe).
 /// `require_ocr = false` keeps photos that have no OCR row at all.
+/// Tag filter for the named-param channels: a JSON array consumed by
+/// `json_each(:tag_ids)` (SQLite's JSON support is built in), or `NULL`
+/// when no tag filter is active. `json_each(NULL)` yields no rows, so the
+/// `IS NULL OR EXISTS(...)` guard is safe either way.
+fn tag_ids_param(filters: &SearchFilters) -> Option<String> {
+    filters
+        .tag_ids
+        .as_ref()
+        .filter(|ids| !ids.is_empty())
+        .map(|ids| serde_json::to_string(ids).unwrap_or_else(|_| "[]".into()))
+}
+
+/// Shared SQL fragment: keep the row when it carries at least one of the
+/// requested tags (OR semantics, like every multi-select filter here).
+const TAG_FILTER_SQL: &str = "AND (:tag_ids IS NULL OR EXISTS (
+           SELECT 1 FROM image_tags AS it, json_each(:tag_ids) AS je
+           WHERE it.image_id = i.id AND it.tag_id = je.value))";
+
 fn allowed_ids(
     conn: &Connection,
     filters: &SearchFilters,
     require_ocr: bool,
 ) -> Result<HashSet<String>, SearchError> {
     let sql = if require_ocr {
-        "SELECT i.id FROM images AS i JOIN ocr_results AS o ON o.image_id = i.id
+        format!(
+            "SELECT i.id FROM images AS i JOIN ocr_results AS o ON o.image_id = i.id
          WHERE i.is_deleted = 0
            AND (:date_from IS NULL OR i.created_at >= :date_from)
            AND (:date_to IS NULL OR i.created_at <= :date_to)
            AND (:folder IS NULL OR i.folder = :folder)
            AND (:confidence_min IS NULL OR o.confidence_avg >= :confidence_min)
-           AND (:source IS NULL OR i.source = :source)"
+           AND (:source IS NULL OR i.source = :source)
+           {}"
+        , TAG_FILTER_SQL)
     } else {
-        "SELECT i.id FROM images AS i
+        format!(
+            "SELECT i.id FROM images AS i
          WHERE i.is_deleted = 0
            AND (:date_from IS NULL OR i.created_at >= :date_from)
            AND (:date_to IS NULL OR i.created_at <= :date_to)
@@ -828,9 +874,11 @@ fn allowed_ids(
            AND (:source IS NULL OR i.source = :source)
            AND (:confidence_min IS NULL OR EXISTS (
                  SELECT 1 FROM ocr_results AS o
-                  WHERE o.image_id = i.id AND o.confidence_avg >= :confidence_min))"
+                 WHERE o.image_id = i.id AND o.confidence_avg >= :confidence_min))
+           {}"
+        , TAG_FILTER_SQL)
     };
-    let mut stmt = conn.prepare(sql)?;
+    let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map(
         named_params! {
             ":date_from": filters.date_from,
@@ -838,6 +886,7 @@ fn allowed_ids(
             ":folder": filters.folder.as_deref(),
             ":confidence_min": filters.confidence_min,
             ":source": filters.source.as_deref(),
+            ":tag_ids": tag_ids_param(filters),
         },
         |row| row.get::<_, String>(0),
     )?;
@@ -1952,6 +2001,95 @@ mod tests {
         };
         let page = search_with(&conn, &q, Some(&ctx)).unwrap();
         assert_eq!(page.results.len(), 2, "lexical results unchanged");
+    }
+
+    fn tag(conn: &Connection, id: &str, name: &str) {
+        conn.execute(
+            "INSERT INTO tags (id, device_id, name) VALUES (?1, 'dev1', ?2)",
+            rusqlite::params![id, name],
+        )
+        .unwrap();
+    }
+
+    fn tag_image_row(conn: &Connection, image_id: &str, tag_id: &str) {
+        conn.execute(
+            "INSERT INTO image_tags (image_id, tag_id) VALUES (?1, ?2)",
+            rusqlite::params![image_id, tag_id],
+        )
+        .unwrap();
+    }
+
+    /// The tag filter narrows the lexical, filename and semantic-universe
+    /// channels alike (OR semantics across selected tags, empty = off).
+    #[test]
+    fn tag_filter_narrows_lexical_filename_and_semantic_channels() {
+        let conn = db();
+        tag(&conn, "tag-wifi", "wifi");
+        tag(&conn, "tag-receipt", "receipts");
+        tag_image_row(&conn, "img1", "tag-wifi");
+
+        // Lexical: "wifi" matches img1, but only tag-wifi images are kept.
+        let page = search(&conn, &query("wifi")).unwrap();
+        assert_eq!(page.results.len(), 1);
+        let mut q = query("wifi");
+        q.filters.tag_ids = Some(vec!["tag-receipt".into()]);
+        assert!(
+            search(&conn, &q).unwrap().results.is_empty(),
+            "img1 is not tagged tag-receipt"
+        );
+        q.filters.tag_ids = Some(vec!["tag-wifi".into()]);
+        assert_eq!(search(&conn, &q).unwrap().results.len(), 1);
+
+        // Filename mode filters too: "wifi-password.png" matches by name,
+        // but only while its tag is selected.
+        let mut by_name = query_in("wifi", SearchMode::Filename);
+        by_name.filters.tag_ids = Some(vec!["tag-receipt".into()]);
+        assert!(search(&conn, &by_name).unwrap().results.is_empty());
+        by_name.filters.tag_ids = Some(vec!["tag-wifi".into()]);
+        assert_eq!(search(&conn, &by_name).unwrap().results.len(), 1);
+
+        // Semantic universe (allowed_ids): img1 has a local meaning vector
+        // that matches the query, but it sits outside the tag filter — the
+        // channel must not surface it (lexical/filename are filtered too,
+        // so an empty page proves allowed_ids applied the tag filter).
+        // One-dim vector so it matches the 1-dim query below (dimension
+        // mismatch is skipped by the cosine scan, as a different model's
+        // vectors would be).
+        crate::db::local_meaning::save_embedding(
+            &conn,
+            "img1",
+            "embeddinggemma-2-text",
+            &[1.0],
+            "sha-img1",
+        )
+        .unwrap();
+        let mut local = query("wifi");
+        local.query_embedding = Some(vec![0u8, 0, 128, 63]);
+        local.filters.tag_ids = Some(vec!["tag-receipt".into()]);
+        let config = JinaConfig::default();
+        let cache = EmbeddingCache::new();
+        let ctx = SemanticContext {
+            config: &config,
+            cache: &cache,
+        };
+        let page = search_with(&conn, &local, Some(&ctx)).unwrap();
+        assert!(
+            page.results.is_empty(),
+            "img1 matches lexically and semantically but sits outside the tag filter"
+        );
+
+        // Tagged img1 (or an empty tag list) lets it back in.
+        tag_image_row(&conn, "img1", "tag-receipt");
+        let page = search_with(&conn, &local, Some(&ctx)).unwrap();
+        assert_eq!(page.results.len(), 1);
+        local.filters.tag_ids = Some(Vec::new());
+        assert_eq!(
+            search_with(&conn, &local, Some(&ctx))
+                .unwrap()
+                .results
+                .len(),
+            1
+        );
     }
 
     #[test]

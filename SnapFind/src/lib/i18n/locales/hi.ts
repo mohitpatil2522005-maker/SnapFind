@@ -75,6 +75,12 @@ export const hi: TypedCatalog = {
   'general.shortcut.status.registered': 'दर्ज',
   'general.shortcut.status.conflict': 'पहले से किसी अन्य ऐप द्वारा उपयोग में',
   'general.shortcut.status.error': 'यह शॉर्टकट दर्ज नहीं हो सका',
+  'general.quickLaunch.title': 'त्वरित लॉन्च और शेयर शीट',
+  'general.quickLaunch.desc':
+    'शेयर शीट से सीधे SnapFind में फ़ोटो भेजें, और एक-टैप खोज के लिए इसे अपनी होम स्क्रीन पर पिन करें।',
+  'general.background.title': 'पृष्ठभूमि इंडेक्सिंग',
+  'general.background.desc':
+    'SnapFind बंद होने पर भी लाइब्रेरी अपडेट रहती है, ताकि खोलते ही परिणाम तैयार हों।',
   'general.start.title': 'Windows के साथ शुरू करें',
   'general.start.desc': 'साइन इन करने पर ट्रे में शुरू होता है, शॉर्टकट के लिए तैयार।',
 
@@ -111,6 +117,9 @@ export const hi: TypedCatalog = {
   'visual.toggle.title': 'छवियाँ जैसी दिखती हैं, उससे खोजें',
   'visual.toggle.desc':
     '"नेटवर्क आरेख" या "बार चार्ट" ढूँढता है, भले ही छवि में ऐसे शब्द न हों। यह चालू होने पर इंडेक्स बनाने के लिए छवि प्रीव्यू Jina को भेजे जाते हैं।',
+  'visual.npu.title': 'डिवाइस पर NPU त्वरण',
+  'visual.npu.desc':
+    'तेज़ विज़ुअल इंडेक्सिंग के लिए फ़ोन का न्यूरल इंजन उपयोग करता है। त्वरक न मिलने पर प्रोसेसर पर लौट आता है।',
   'visual.gpu.title': 'ग्राफ़िक्स कार्ड का उपयोग करें',
   'visual.localclip.title': 'लोकल विज़ुअल इंडेक्स (ऑन-डिवाइस CLIP)',
   'visual.localclip.desc':
@@ -186,6 +195,15 @@ export const hi: TypedCatalog = {
   'about.exportDone': 'बैकअप फ़ाइल डाउनलोड हो गई।',
   'about.backupDone': 'पुनर्स्थापित: {images} छवियाँ, {ocr} OCR परिणाम ({skipped} छोड़ी गईं)।',
   'about.backupError': 'बैकअप क्रिया विफल रही।',
+  'about.updateTitle': 'अपडेट जाँचें',
+  'about.updateDesc':
+    'SnapFind का नया संस्करण खोजता है। इस बिल्ड में अपडेट सर्वर सेट नहीं है, इसलिए जाँच यही बताएगी।',
+  'about.checkUpdates': 'अपडेट जाँचें',
+  'about.updateChecking': 'जाँच हो रही है…',
+  'about.upToDate': 'आपके पास नवीनतम संस्करण है ({version})।',
+  'about.updateAvailable': 'संस्करण {version} उपलब्ध है।',
+  'about.updateNotConfigured': 'इस बिल्ड के लिए कोई अपडेट सर्वर सेट नहीं है, इसलिए कुछ जाँचा नहीं गया।',
+  'about.updateError': 'अपडेट की जाँच नहीं हो सकी: {message}',
   'about.localTitle': 'इस PC पर',
   'about.localDesc':
     'SQLite डेटाबेस, निकाला गया OCR टेक्स्ट और लोकल खोज इंडेक्स इसी PC की डेटाबेस फ़ाइल में रहते हैं। जब तक आप Jina चालू न करें, कुछ भी अपलोड नहीं होता। डेटाबेस फ़ाइल स्वयं एन्क्रिप्ट नहीं है — इस PC में साइन-इन कर सकने वाला कोई भी व्यक्ति निकाला गया टेक्स्ट पढ़ सकता है।',
@@ -674,15 +692,6 @@ export const hi: TypedCatalog = {
   'search.filters.folder': 'फ़ोल्डर',
   'search.filters.folderAria': 'फ़ोल्डर फ़िल्टर',
   'search.filters.allFolders': 'सभी फ़ोल्डर',
-  'search.filters.source': 'स्रोत',
-  'search.filters.sourceAria': 'स्रोत फ़िल्टर',
-  'search.filters.allSources': 'सभी स्रोत',
-  'search.filters.srcImport': 'इंपोर्ट',
-  'search.filters.srcScreenshot': 'स्क्रीनशॉट',
-  'search.filters.srcCamera': 'कैमरा',
-  'search.filters.srcDownload': 'डाउनलोड',
-  'search.filters.confidenceMin': 'विश्वास ≥ {value}',
-  'search.filters.confidenceAria': 'न्यूनतम OCR विश्वास',
   'search.filters.groupLabel': 'खोज फ़िल्टर',
   'search.filters.tagsAria': 'टैग फ़िल्टर',
   'search.filters.allTags': 'सभी टैग',

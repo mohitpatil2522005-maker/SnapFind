@@ -83,6 +83,12 @@ export const ja: TypedCatalog = {
   'general.shortcut.status.registered': '登録済み',
   'general.shortcut.status.conflict': '他のアプリで使用中',
   'general.shortcut.status.error': 'このショートカットを登録できませんでした',
+  'general.quickLaunch.title': 'クイック起動と共有シート',
+  'general.quickLaunch.desc':
+    '共有シートから直接 SnapFind に写真を送信し、ホーム画面に固定してワンタップ検索できます。',
+  'general.background.title': 'バックグラウンドインデックス',
+  'general.background.desc':
+    'SnapFind を閉じている間もライブラリを最新に保ち、開いた瞬間に結果を表示します。',
   'general.start.title': 'Windows と一緒に起動',
   'general.start.desc': 'サインイン時にトレイで起動し、ショートカットですぐに使えます。',
 
@@ -122,6 +128,9 @@ export const ja: TypedCatalog = {
   'visual.toggle.title': '画像の見た目で検索',
   'visual.toggle.desc':
     '画像にその言葉が含まれていなくても「ネットワーク図」や「棒グラフ」を見つけます。有効にすると、インデックス作成のために画像プレビューが Jina にアップロードされます。',
+  'visual.npu.title': 'オンデバイス NPU アクセラレーション',
+  'visual.npu.desc':
+    '端末のニューラルエンジンで視覚インデックスを高速化します。アクセラレータがない場合はプロセッサを使用します。',
   'visual.gpu.title': 'グラフィックスカードを使う',
   'visual.localclip.title': 'ローカルビジュアルインデックス（オンデバイス CLIP）',
   'visual.localclip.desc':
@@ -203,6 +212,16 @@ export const ja: TypedCatalog = {
   'about.backupDone':
     '{images} 枚の画像、{ocr} 件の OCR 結果を復元しました（{skipped} 件スキップ）。',
   'about.backupError': 'バックアップ操作に失敗しました。',
+  'about.updateTitle': 'アップデートを確認',
+  'about.updateDesc':
+    '新しい SnapFind を探します。このビルドには更新サーバーが設定されていないため、その旨を表示します。',
+  'about.checkUpdates': 'アップデートを確認',
+  'about.updateChecking': '確認中…',
+  'about.upToDate': '最新バージョンです（{version}）。',
+  'about.updateAvailable': 'バージョン {version} が利用可能です。',
+  'about.updateNotConfigured':
+    'このビルドには更新サーバーが設定されていないため、確認は行われませんでした。',
+  'about.updateError': 'アップデートを確認できませんでした: {message}',
   'about.localTitle': 'この PC 上で',
   'about.localDesc':
     'SQLite データベース、抽出された OCR テキスト、ローカル検索インデックスは、この PC のデータベースファイルに保存されます。Jina ランキングを有効にするまで何もアップロードされません。データベースファイル自体は暗号化されずに保存されます。この PC にサインインできる人なら誰でも抽出されたテキストを読めます。',
@@ -705,15 +724,6 @@ export const ja: TypedCatalog = {
   'search.filters.folder': 'フォルダー',
   'search.filters.folderAria': 'フォルダーフィルター',
   'search.filters.allFolders': 'すべてのフォルダー',
-  'search.filters.source': 'ソース',
-  'search.filters.sourceAria': 'ソースフィルター',
-  'search.filters.allSources': 'すべてのソース',
-  'search.filters.srcImport': 'インポート',
-  'search.filters.srcScreenshot': 'スクリーンショット',
-  'search.filters.srcCamera': 'カメラ',
-  'search.filters.srcDownload': 'ダウンロード',
-  'search.filters.confidenceMin': '信頼度 ≥ {value}',
-  'search.filters.confidenceAria': 'OCR の最小信頼度',
   'search.filters.groupLabel': '検索フィルター',
   'search.filters.tagsAria': 'タグで絞り込み',
   'search.filters.allTags': 'すべてのタグ',

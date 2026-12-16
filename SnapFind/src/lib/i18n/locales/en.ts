@@ -81,6 +81,12 @@ export const en = {
   'general.shortcut.status.registered': 'Registered',
   'general.shortcut.status.conflict': 'Already used by another app',
   'general.shortcut.status.error': 'Could not register this shortcut',
+  'general.quickLaunch.title': 'Quick launch & share sheet',
+  'general.quickLaunch.desc':
+    'Send photos to SnapFind straight from the share sheet, and pin it to your home screen for one-tap search.',
+  'general.background.title': 'Background indexing',
+  'general.background.desc':
+    'Keeps the library up to date while SnapFind is closed, so results are ready the moment you open it.',
   'general.start.title': 'Start with Windows',
   'general.start.desc': 'Starts in the tray when you sign in, ready for the shortcut.',
 
@@ -121,6 +127,9 @@ export const en = {
   'visual.toggle.title': 'Search by what images look like',
   'visual.toggle.desc':
     'Finds “network diagram” or “bar chart” even when the image contains no such words. When this is on, image previews are uploaded to Jina to build the index.',
+  'visual.npu.title': 'On-device NPU acceleration',
+  'visual.npu.desc':
+    'Uses the phone’s neural engine for faster visual indexing. Falls back to the processor when no accelerator is available.',
   'visual.gpu.title': 'Use the graphics card',
   'visual.localclip.title': 'Local visual index (on-device CLIP)',
   'visual.localclip.desc':
@@ -200,6 +209,16 @@ export const en = {
   'about.exportDone': 'Backup file downloaded.',
   'about.backupDone': 'Restored {images} images, {ocr} OCR results ({skipped} skipped).',
   'about.backupError': 'Backup action failed.',
+  'about.updateTitle': 'Check for updates',
+  'about.updateDesc':
+    'Looks for a newer SnapFind release. This build has no update server configured, so the check reports that instead of pretending to update.',
+  'about.checkUpdates': 'Check for updates',
+  'about.updateChecking': 'Checking…',
+  'about.upToDate': 'You are on the newest version ({version}).',
+  'about.updateAvailable': 'Version {version} is available.',
+  'about.updateNotConfigured':
+    'No update server is configured for this build, so nothing was checked.',
+  'about.updateError': 'Could not check for updates: {message}',
   'about.localTitle': 'On this PC',
   'about.localDesc':
     'The SQLite database, extracted OCR text and the local search index live in a database file on this PC. Nothing is uploaded unless you turn on Jina ranking. The database file itself is stored unencrypted — anyone who can sign in to this PC could read the extracted text.',
@@ -701,15 +720,6 @@ export const en = {
   'search.filters.folder': 'Folder',
   'search.filters.folderAria': 'Folder filter',
   'search.filters.allFolders': 'All folders',
-  'search.filters.source': 'Source',
-  'search.filters.sourceAria': 'Source filter',
-  'search.filters.allSources': 'All sources',
-  'search.filters.srcImport': 'Import',
-  'search.filters.srcScreenshot': 'Screenshot',
-  'search.filters.srcCamera': 'Camera',
-  'search.filters.srcDownload': 'Download',
-  'search.filters.confidenceMin': 'Confidence ≥ {value}',
-  'search.filters.confidenceAria': 'Minimum OCR confidence',
   'search.filters.groupLabel': 'Search filters',
   'search.filters.tagsAria': 'Tag filter',
   'search.filters.allTags': 'All tags',

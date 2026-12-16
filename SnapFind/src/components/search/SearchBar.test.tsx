@@ -103,6 +103,68 @@ describe('SearchBar', () => {
     expect(onChangeMode).toHaveBeenCalledWith('filename');
   });
 
+  // Each mode explains itself under the chips, so the meaning of "Visual" or
+  // "Written text" is visible without hovering a tooltip (which does not exist
+  // on touch). The caption follows the ACTIVE mode.
+  it('captions the active mode under the chips', () => {
+    renderBar(
+      <SearchBar
+        value=""
+        onChange={() => undefined}
+        onSearchNow={() => undefined}
+        onClear={() => undefined}
+        mode="all"
+      />,
+    );
+    expect(
+      screen.getByText('Written text, file names and what the picture shows.'),
+    ).toBeInTheDocument();
+  });
+
+  it('swaps the caption when the mode changes', () => {
+    const { rerender } = renderBar(
+      <SearchBar
+        value=""
+        onChange={() => undefined}
+        onSearchNow={() => undefined}
+        onClear={() => undefined}
+        mode="all"
+      />,
+    );
+    rerender(
+      <I18nProvider locale="en">
+        <SearchBar
+          value=""
+          onChange={() => undefined}
+          onSearchNow={() => undefined}
+          onClear={() => undefined}
+          mode="filename"
+        />
+      </I18nProvider>,
+    );
+    expect(
+      screen.getByText('File and folder names — works before any text has been read.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Written text, file names and what the picture shows.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('has no trash/clear icon beyond the single clear button', () => {
+    const { container } = renderBar(
+      <SearchBar
+        value="wifi"
+        onChange={() => undefined}
+        onSearchNow={() => undefined}
+        onClear={() => undefined}
+      />,
+    );
+    // Exactly one clear affordance in the input, and it is the ✕ button.
+    expect(screen.getAllByTestId('search-clear')).toHaveLength(1);
+    expect(screen.getByTestId('search-clear')).toHaveTextContent('✕');
+    expect(container.querySelector('svg[data-icon="trash"]')).toBeNull();
+  });
+
   it('deletes a single recent search without running it', () => {
     const onRemoveRecent = vi.fn();
     const onSelectRecent = vi.fn();

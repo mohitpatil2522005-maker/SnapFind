@@ -4,15 +4,19 @@ import { handleAuthDeepLink, parseAuthDeepLink } from './auth-deeplink';
 
 describe('parseAuthDeepLink', () => {
   it('parses PKCE code callbacks', () => {
-    expect(
-      parseAuthDeepLink('snapfind://auth/callback?code=abc123'),
-    ).toEqual({ kind: 'code', code: 'abc123', type: null });
+    expect(parseAuthDeepLink('snapfind://auth/callback?code=abc123')).toEqual({
+      kind: 'code',
+      code: 'abc123',
+      type: null,
+    });
   });
 
   it('marks recovery codes from reset emails', () => {
-    expect(
-      parseAuthDeepLink('snapfind://auth/callback?code=xyz&type=recovery'),
-    ).toEqual({ kind: 'code', code: 'xyz', type: 'recovery' });
+    expect(parseAuthDeepLink('snapfind://auth/callback?code=xyz&type=recovery')).toEqual({
+      kind: 'code',
+      code: 'xyz',
+      type: 'recovery',
+    });
   });
 
   it('parses implicit token fragments', () => {
@@ -48,10 +52,7 @@ describe('handleAuthDeepLink', () => {
         setSession: vi.fn(),
       },
     } as never;
-    const outcome = await handleAuthDeepLink(
-      sb,
-      'snapfind://auth/callback?code=xyz&type=recovery',
-    );
+    const outcome = await handleAuthDeepLink(sb, 'snapfind://auth/callback?code=xyz&type=recovery');
     expect(outcome).toEqual({ user, recovery: true });
   });
 

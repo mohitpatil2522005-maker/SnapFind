@@ -134,9 +134,7 @@ export function IndexingWindow({ focusId, embedded, embeddedOnBack }: SectionWin
             checked={watchRecursive}
             label={t('indexing.watchRecursive.title')}
             statusLabel={watchRecursive ? t('common.on') : t('common.off')}
-            onCheckedChange={(checked) =>
-              void updateSetting('watch_recursive', String(checked))
-            }
+            onCheckedChange={(checked) => void updateSetting('watch_recursive', String(checked))}
           />
         </SettingRow>
 

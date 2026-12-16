@@ -14,10 +14,10 @@ import { appDataDir } from '@tauri-apps/api/path';
 import { androidFreeSpace, pickAndroidFolder, importAndroidFolder } from '@/tauri/commands';
 import type { FolderPick, FolderImportReport } from '@/lib/db/types';
 
-/** True on Android (Tauri WebView UA contains "Android"). */
-export function isAndroid(): boolean {
-  return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
-}
+// `isAndroid` lives in `lib/platform` so the UA test has exactly one definition;
+// re-exported here because this module's callers (and its test) import it from
+// this path.
+export { isAndroid } from '@/lib/platform';
 
 /** Longest edge of a copied photo before it is downscaled (px). */
 export const ANDROID_IMPORT_MAX_DIMENSION = 2048;

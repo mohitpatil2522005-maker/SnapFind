@@ -84,6 +84,12 @@ export const de: TypedCatalog = {
   'general.shortcut.status.registered': 'Registriert',
   'general.shortcut.status.conflict': 'Bereits von einer anderen App verwendet',
   'general.shortcut.status.error': 'Dieses Kürzel konnte nicht registriert werden',
+  'general.quickLaunch.title': 'Schnellstart & Teilen-Menü',
+  'general.quickLaunch.desc':
+    'Fotos direkt aus dem Teilen-Menü an SnapFind senden und für die Ein-Tipp-Suche auf dem Startbildschirm anheften.',
+  'general.background.title': 'Indizierung im Hintergrund',
+  'general.background.desc':
+    'Hält die Bibliothek aktuell, während SnapFind geschlossen ist — Ergebnisse sind sofort da.',
   'general.start.title': 'Mit Windows starten',
   'general.start.desc': 'Startet bei der Anmeldung im Tray, bereit für das Kürzel.',
 
@@ -124,6 +130,9 @@ export const de: TypedCatalog = {
   'visual.toggle.title': 'Nach dem Aussehen der Bilder suchen',
   'visual.toggle.desc':
     'Findet „Netzwerkdiagramm“ oder „Balkendiagramm“, auch wenn das Bild diese Wörter nicht enthält. Wenn dies aktiv ist, werden Bildvorschauen zum Indexaufbau an Jina hochgeladen.',
+  'visual.npu.title': 'NPU-Beschleunigung auf dem Gerät',
+  'visual.npu.desc':
+    'Nutzt die Neuronale Engine des Telefons für schnelleres visuelles Indizieren. Ohne Beschleuniger wird der Prozessor genutzt.',
   'visual.gpu.title': 'Grafikkarte verwenden',
   'visual.localclip.title': 'Lokaler visueller Index (CLIP auf dem Gerät)',
   'visual.localclip.desc':
@@ -204,6 +213,16 @@ export const de: TypedCatalog = {
   'about.backupDone':
     '{images} Bilder, {ocr} OCR-Ergebnisse wiederhergestellt ({skipped} übersprungen).',
   'about.backupError': 'Backup-Aktion fehlgeschlagen.',
+  'about.updateTitle': 'Nach Updates suchen',
+  'about.updateDesc':
+    'Sucht eine neuere SnapFind-Version. Dieser Build hat keinen Update-Server; die Prüfung sagt das dann.',
+  'about.checkUpdates': 'Nach Updates suchen',
+  'about.updateChecking': 'Wird geprüft…',
+  'about.upToDate': 'Du hast die neueste Version ({version}).',
+  'about.updateAvailable': 'Version {version} ist verfügbar.',
+  'about.updateNotConfigured':
+    'Für diesen Build ist kein Update-Server konfiguriert, daher wurde nichts geprüft.',
+  'about.updateError': 'Updates konnten nicht geprüft werden: {message}',
   'about.localTitle': 'Auf diesem PC',
   'about.localDesc':
     'Die SQLite-Datenbank, der extrahierte OCR-Text und der lokale Suchindex liegen in einer Datenbankdatei auf diesem PC. Nichts wird hochgeladen, es sei denn, Sie aktivieren das Jina-Ranking. Die Datenbankdatei selbst wird unverschlüsselt gespeichert — jeder, der sich an diesem PC anmelden kann, könnte den extrahierten Text lesen.',
@@ -719,15 +738,6 @@ export const de: TypedCatalog = {
   'search.filters.folder': 'Ordner',
   'search.filters.folderAria': 'Ordnerfilter',
   'search.filters.allFolders': 'Alle Ordner',
-  'search.filters.source': 'Quelle',
-  'search.filters.sourceAria': 'Quellenfilter',
-  'search.filters.allSources': 'Alle Quellen',
-  'search.filters.srcImport': 'Import',
-  'search.filters.srcScreenshot': 'Screenshot',
-  'search.filters.srcCamera': 'Kamera',
-  'search.filters.srcDownload': 'Download',
-  'search.filters.confidenceMin': 'Konfidenz ≥ {value}',
-  'search.filters.confidenceAria': 'Mindest-OCR-Konfidenz',
   'search.filters.groupLabel': 'Suchfilter',
   'search.filters.tagsAria': 'Schlagwortfilter',
   'search.filters.allTags': 'Alle Schlagwörter',

@@ -6,6 +6,27 @@ commit **`8ce6743a609c3230df577c8a004e830a2634313e`** (v2.1.0), and then
 minimally adapted to run under plain Node 20+ with this package's NodeNext
 TypeScript build.
 
+This vendored copy is the **single source of truth** for the SnapFind build.
+The upstream repository is *not* checked out into this repo and is *not* a
+submodule — provenance is recorded in-repo at
+[`altersend/README.md`](../../../../altersend/README.md), which also documents
+how to diff the vendored files against the pinned upstream commit.
+
+## License and attribution
+
+The vendored code is Apache-2.0. The verbatim license text and upstream
+attribution travel with it:
+
+| File | Contents |
+| --- | --- |
+| [`LICENSE`](LICENSE) | Apache License 2.0, verbatim from upstream (unmodified) |
+| [`NOTICE`](NOTICE) | Upstream `NOTICE`, verbatim ("AlterSend / Copyright 2024 AlterSend") |
+| [`../../../../altersend/LICENSE`](../../../../altersend/LICENSE) | Second copy, kept at the repository-level provenance directory |
+
+The original license headers on individual vendored files are preserved
+untouched. Adaptations are limited to the import/`shim` rewrites and the single
+rewritten backend documented below; no upstream *behavior* is changed.
+
 The vendored code is **not** modified in behavior. The exact difference per
 file is listed below. Two categories of mechanical changes apply throughout:
 

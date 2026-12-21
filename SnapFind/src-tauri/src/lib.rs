@@ -146,6 +146,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_device_ai_apis::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(android_folder::android_folder_plugin());
 
     #[cfg(not(target_os = "android"))]
@@ -197,10 +198,12 @@ pub fn run() {
 
             let db_path = data_dir.join("snapfind.db");
             // SQLCipher builds (--features encrypted) take the passphrase
-            // from the environment; plain builds ignore it (with a warning
-            // from db::apply_key). Never persisted anywhere.
-            let db_passphrase = std::env::var("SNAPFIND_DB_PASSPHRASE")
-                .ok()
+            // from the OS keyring (set via set_db_passphrase command), then
+            // fall back to the SNAPFIND_DB_PASSPHRASE env var. Plain builds
+            // ignore it (with a warning from db::apply_key). Never persisted
+            // anywhere except the OS keychain.
+            let db_passphrase = crate::commands::settings::stored_db_passphrase()
+                .or_else(|| std::env::var("SNAPFIND_DB_PASSPHRASE").ok())
                 .filter(|value| !value.is_empty());
             let conn = open(&db_path, db_passphrase.as_deref())?;
             // Weekly/monthly maintenance (ANALYZE/VACUUM/retention) runs on
@@ -343,6 +346,11 @@ pub fn run() {
             commands::ocr::get_ocr_failures,
             commands::settings::get_settings,
             commands::settings::set_setting,
+            commands::settings::db_encryption_available,
+            commands::settings::db_passphrase_configured,
+            commands::settings::set_db_passphrase,
+            commands::settings::verify_db_passphrase,
+            commands::settings::remove_db_passphrase,
             #[cfg(not(target_os = "android"))]
             commands::settings::set_search_hotkey,
             commands::settings::get_supported_locales,

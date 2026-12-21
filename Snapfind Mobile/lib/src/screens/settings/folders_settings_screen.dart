@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/library_provider.dart';
-import '../../theme/snap_tokens.dart';
 import '../../utils/format.dart';
 import '../../widgets/settings_widgets.dart';
 

@@ -33,5 +33,15 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "active": true,
+      "endpoints": [
+        "https://update.snapfind.app/v1/update?version={{version}}&platform={{platform}}&target={{target}}&arch={{arch}}"
+      ],
+      "dialog": true,
+      "pubkey": ""
+    }
   }
 }

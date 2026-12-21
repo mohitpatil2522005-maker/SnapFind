@@ -3,12 +3,18 @@
 
 use std::collections::HashMap;
 
+use keyring;
 use tauri::{AppHandle, State};
 
 use crate::db::DbState;
 use crate::db::queries::set_setting as persist_setting;
 use crate::error::AppError;
 use crate::i18n::{self, LocaleInfo};
+
+/// Keyring service/account used to persist the database passphrase across
+/// restarts so the user is not prompted on every launch.
+const KEYRING_SERVICE: &str = "snapfind";
+const KEYRING_USER: &str = "db_passphrase";
 
 #[tauri::command]
 pub fn get_settings(db: State<'_, DbState>) -> Result<HashMap<String, String>, AppError> {
@@ -90,6 +96,130 @@ pub fn get_supported_locales() -> Result<Vec<LocaleInfo>, AppError> {
 #[tauri::command]
 pub fn get_ocr_language_suggestions(ui_locale: String) -> Result<Vec<String>, AppError> {
     Ok(i18n::ocr_language_suggestions(&ui_locale))
+}
+
+/// Check whether the `encrypted` Cargo feature is compiled into this build.
+/// Returns `false` on default plaintext builds so the UI can show a
+/// "encryption not available" message instead of a cryptic error.
+#[tauri::command]
+pub fn db_encryption_available() -> bool {
+    #[cfg(feature = "encrypted")]
+    {
+        true
+    }
+    #[cfg(not(feature = "encrypted"))]
+    {
+        false
+    }
+}
+
+/// Check whether a passphrase is stored in the OS keyring for this app.
+#[tauri::command]
+pub fn db_passphrase_configured() -> bool {
+    keyring::get_password(KEYRING_SERVICE, KEYRING_USER).is_ok()
+}
+
+/// Set (or change) the database encryption passphrase.
+///
+/// Only available on builds compiled with `--features encrypted`. On success
+/// the database is re-keyed with the new passphrase and the passphrase is
+/// stored in the OS keyring so future launches can unlock automatically.
+#[tauri::command]
+pub fn set_db_passphrase(passphrase: String, db: State<'_, DbState>) -> Result<(), AppError> {
+    #[cfg(feature = "encrypted")]
+    {
+        if passphrase.len() < 8 {
+            return Err(AppError::InvalidInput(
+                "passphrase must be at least 8 characters".into(),
+            ));
+        }
+        let escaped = passphrase.replace('\'', "''");
+        {
+            let conn = db.lock()?;
+            conn.execute_batch(&format!("PRAGMA rekey = '{escaped}'"))
+                .map_err(|e| {
+                    AppError::InvalidInput(format!("failed to re-key database: {e}"))
+                })?;
+            // Force a read so a wrong passphrase fails immediately.
+            conn.query_row("SELECT COUNT(*) FROM sqlite_master", [], |_| Ok(()))
+                .map_err(|_| {
+                    AppError::InvalidInput("could not re-key the database".into())
+                })?;
+        }
+        keyring::Keyring::new(KEYRING_SERVICE, KEYRING_USER)
+            .set_password(&passphrase)
+            .map_err(|e| AppError::InvalidInput(format!("keyring store failed: {e}")))?;
+        Ok(())
+    }
+    #[cfg(not(feature = "encrypted"))]
+    {
+        let _ = (passphrase, db);
+        Err(AppError::InvalidInput(
+            "database encryption is not available in this build (compile with --features encrypted)".into(),
+        ))
+    }
+}
+
+/// Verify that a passphrase can decrypt the database without changing it.
+#[tauri::command]
+pub fn verify_db_passphrase(
+    passphrase: String,
+    db: State<'_, DbState>,
+) -> Result<bool, AppError> {
+    #[cfg(feature = "encrypted")]
+    {
+        let conn = db.lock()?;
+        let escaped = passphrase.replace('\'', "''");
+        let result = conn
+            .execute_batch(&format!("PRAGMA key = '{escaped}'"))
+            .and_then(|_| {
+                conn.query_row("SELECT COUNT(*) FROM sqlite_master", [], |_| Ok(()))
+            });
+        Ok(result.is_ok())
+    }
+    #[cfg(not(feature = "encrypted"))]
+    {
+        let _ = (passphrase, db);
+        Err(AppError::InvalidInput(
+            "database encryption is not available in this build".into(),
+        ))
+    }
+}
+
+/// Remove the database passphrase, decrypting the database in place.
+///
+/// Only available on encrypted builds. After this call the database is
+/// plaintext and the keyring entry is deleted.
+#[tauri::command]
+pub fn remove_db_passphrase(db: State<'_, DbState>) -> Result<(), AppError> {
+    #[cfg(feature = "encrypted")]
+    {
+        {
+            let conn = db.lock()?;
+            // Empty re-key decrypts the database.
+            conn.execute_batch("PRAGMA rekey = ''")
+                .map_err(|e| AppError::InvalidInput(format!("failed to decrypt database: {e}")))?;
+        }
+        keyring::Keyring::new(KEYRING_SERVICE, KEYRING_USER)
+            .delete_password()
+            .ok();
+        Ok(())
+    }
+    #[cfg(not(feature = "encrypted"))]
+    {
+        let _ = db;
+        Err(AppError::InvalidInput(
+            "database encryption is not available in this build".into(),
+        ))
+    }
+}
+
+/// Retrieve the stored passphrase from the OS keyring, if any.
+/// Used at startup to unlock the database without prompting the user.
+pub fn stored_db_passphrase() -> Option<String> {
+    keyring::Keyring::new(KEYRING_SERVICE, KEYRING_USER)
+        .get_password()
+        .ok()
 }
 
 #[cfg(test)]

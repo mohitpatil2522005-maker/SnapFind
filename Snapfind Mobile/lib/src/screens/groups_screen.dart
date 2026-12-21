@@ -9,9 +9,7 @@ import '../state/groups_provider.dart';
 import '../state/library_provider.dart';
 import '../theme/snap_tokens.dart';
 import '../widgets/group_dialogs.dart';
-import '../widgets/image_card.dart';
 import 'group_detail_screen.dart';
-import 'image_detail_screen.dart';
 
 /// Groups tab: on-device look-alike photo groups computed from 64-bit average
 /// hashes. Nothing is uploaded.

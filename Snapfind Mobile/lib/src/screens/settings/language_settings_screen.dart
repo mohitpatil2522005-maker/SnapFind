@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../../models/ocr_script.dart';
 import '../../state/settings_provider.dart';
-import '../../theme/snap_tokens.dart';
 import '../../utils/format.dart';
 import '../../widgets/settings_widgets.dart';
 

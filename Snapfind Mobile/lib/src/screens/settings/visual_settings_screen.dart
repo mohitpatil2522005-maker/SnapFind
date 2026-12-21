@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../../state/groups_provider.dart';
 import '../../state/settings_provider.dart';
-import '../../theme/snap_tokens.dart';
 import '../../widgets/settings_widgets.dart';
 import '../../widgets/snap_badge.dart';
 

@@ -21,7 +21,7 @@ Future<void> main() async {
   if (AppConfig.supabaseConfigured) {
     await Supabase.initialize(
       url: AppConfig.supabaseUrl,
-      anonKey: AppConfig.supabaseAnonKey,
+      publishableKey: AppConfig.supabaseAnonKey,
     );
   }
   final prefs = await SharedPreferences.getInstance();
@@ -62,16 +62,16 @@ class SnapFindMobileApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (context) {
             final library = context.read<LibraryProvider>();
-            return SearchProvider(library.db, library);
+            return SearchProvider(db: library.db, library: library);
           },
         ),
         ChangeNotifierProvider(
           create: (context) {
             final library = context.read<LibraryProvider>();
             return GroupsProvider(
-              library.db,
-              library,
-              context.read<SettingsProvider>(),
+              db: library.db,
+              library: library,
+              settings: context.read<SettingsProvider>(),
             );
           },
         ),

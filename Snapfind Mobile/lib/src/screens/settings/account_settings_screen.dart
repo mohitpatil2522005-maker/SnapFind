@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/auth_provider.dart';
-import '../../theme/snap_tokens.dart';
 import '../../widgets/settings_widgets.dart';
 import '../../widgets/snap_badge.dart';
 import '../auth_screen.dart';

@@ -126,6 +126,9 @@ if (build.status !== 0) {
 // imports sibling modules relative to itself at runtime; copying only index.js
 // would break on import.
 mkdirSync(binariesDir, { recursive: true });
+// Clean first: cpSync merges, so a deleted source file would otherwise keep
+// shipping inside the bundle's resources forever.
+rmSync(sidecarDistDir, { recursive: true, force: true });
 cpSync(join(sidecarDir, 'dist'), sidecarDistDir, { recursive: true });
 // Drop the stub-mode marker so it never ships inside a real bundle.
 const placeholder = join(sidecarDistDir, '.gitkeep');

@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "desktop",
+  "description": "Desktop-only permissions. Login autostart (tauri-plugin-autostart) is compiled and registered only for desktop targets (cfg(not(target_os = \"android\")) in Cargo.toml and lib.rs), so its permission must live here with a desktop platform restriction — in the shared default capability the Android build script rejects the whole build with 'Permission autostart:default not found'.",
+  "platforms": ["windows", "macOS", "linux"],
+  "windows": ["main", "settings*"],
+  "permissions": ["autostart:default"]
+}

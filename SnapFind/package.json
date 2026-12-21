@@ -1,13 +1,13 @@
 {
   "name": "snapfind",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "build": "tsc && vite build",
     "build:nsis": "npm run build:sidecar && tauri build --bundles nsis",
     "build:portable": "npm run build:sidecar && tauri build --bundles nsis && node scripts/build-portable.mjs",
-    "build:release": "npm run build:sidecar && tauri build --bundles nsis && node scripts/copy-to-release.mjs",
+    "build:release": "npm run build:sidecar && tauri build --bundles nsis && node scripts/build-portable.mjs && node scripts/copy-to-release.mjs",
     "build:sidecar": "node scripts/build-sidecar.mjs",
     "build:apk": "node scripts/build-apk.mjs",
     "dev": "vite",

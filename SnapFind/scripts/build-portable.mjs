@@ -45,18 +45,25 @@ console.log(`  source: ${sourceExe} (${sizeMb(sourceExe)} MiB)`);
 
 // Also find the NSIS setup executable and copy it to setup.exe.
 // The name carries the version and the target architecture
-// ("snapfind_0.1.0_x64-setup.exe"), so it is looked up instead of hardcoded —
-// a version bump used to silently skip this step.
+// ("snapfind_0.2.0_x64-setup.exe"), so it is looked up instead of hardcoded —
+// a version bump used to silently skip this step. The installer matching the
+// package.json version wins; with several candidates and no version match,
+// fail loudly instead of staging a stale installer under the new name.
 const nsisDir = join(releaseDir, 'bundle', 'nsis');
 const outSetup = join(releaseDir, 'bundle', 'setup.exe');
 const portableSetup = join(outDir, 'setup.exe');
+const version = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')).version;
 
-const nsisSetup = existsSync(nsisDir)
+const setups = existsSync(nsisDir)
   ? readdirSync(nsisDir)
       .filter((name) => name.toLowerCase().endsWith('-setup.exe'))
       .map((name) => join(nsisDir, name))
-      .find((path) => statSync(path).isFile())
-  : undefined;
+      .filter((path) => statSync(path).isFile())
+      .sort()
+  : [];
+const nsisSetup =
+  setups.find((path) => path.includes(`_${version}_`)) ??
+  (setups.length === 1 ? setups[0] : undefined);
 
 if (nsisSetup) {
   copyFileSync(nsisSetup, outSetup);
@@ -66,7 +73,10 @@ if (nsisSetup) {
   console.log(`  size:   ${sizeMb(outSetup)} MiB`);
   console.log(`  sha256: ${sha256(outSetup)}`);
 } else {
-  console.warn('  note:   no *-setup.exe in the NSIS bundle — run the NSIS build first.');
+  console.error(
+    `  error:  no snapfind_${version}_x64-setup.exe in the NSIS bundle (${nsisDir}) — run the NSIS build first.`,
+  );
+  process.exit(1);
 }
 
 console.log(

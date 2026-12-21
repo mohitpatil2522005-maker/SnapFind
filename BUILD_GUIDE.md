@@ -71,14 +71,18 @@ The Android project is pre-configured:
 ```cmd
 cd SnapFind
 
-:: 1. Build the frontend
-npm run build
+:: Build + sign (when a keystore is configured) + stage the APK
+npm run build:apk
+:: (`scripts/build-apk.mjs` loads .env.supabase.local when present, enables
+:: release signing from %LOCALAPPDATA%\Android\snapfind\ when present, runs
+:: `tauri android build --apk --target aarch64 --ci`, and copies the result
+:: to the path below.)
 
-:: 2. Build the Android APK (release)
-npx tauri android build
-
-:: The APK lands in:
-::   src-tauri/gen/android/app/build/outputs/apk/release/app-release-unsigned.apk
+:: The staged APK lands in:
+::   Release/SnapFind-v0.2.0-arm64.apk      (repository root Release/)
+:: (Gradle's raw output is under
+::  src-tauri/gen/android/app/build/outputs/apk/aarch64/release/,
+::  named app-aarch64-release.apk when signed, ...-unsigned.apk when not.)
 ```
 
 ### Sign the APK (required for installation on a device)
@@ -124,7 +128,7 @@ npm ci
 npm run build:nsis
 
 :: Output:
-::   src-tauri/target/release/bundle/nsis/snapfind_0.1.0_x64-setup.exe
+::   src-tauri/target/release/bundle/nsis/snapfind_0.2.0_x64-setup.exe
 ```
 
 The `build-portable.mjs` script (invoked by `npm run build:portable`) copies this NSIS installer to `setup.exe`:
@@ -199,11 +203,12 @@ set SKIP_WINDOWS=1 && node scripts/build-all.mjs
 
 | Artifact | Path |
 |----------|------|
-| Android APK | `Release/app-release.apk` |
-| Windows installer | `Release/snapfind_0.1.0_x64-setup.exe` |
+| Android APK | `Release/SnapFind-v0.2.0-arm64.apk` |
+| Windows installer | `Release/snapfind_0.2.0_x64-setup.exe` |
 | Installer alias | `Release/setup.exe` |
 | Portable executable | `Release/portable.exe` |
-| Portable alias | `Release/snapfind.exe` (raw binary) |
+| Release binary | `Release/snapfind.exe` (same binary as portable.exe) |
+| Checksums | `Release/SHA256SUMS.txt` (Windows staging; regenerate locally to include the APK) |
 
 `Release/` is at the repository root and is git-ignored (build outputs are not committed). See `Release/README.md` for details.
 
@@ -214,8 +219,10 @@ set SKIP_WINDOWS=1 && node scripts/build-all.mjs
 | Script | Command | Produces |
 |--------|---------|----------|
 | `build:nsis` | `tauri build --bundles nsis` | `src-tauri/target/release/bundle/nsis/*-setup.exe` |
-| `build:portable` | `tauri build --bundles nsis && node scripts/build-portable.mjs` | `bundle/portable/portable.exe` + `setup.exe` |
-| `build:release` | `tauri build --bundles nsis && node scripts/copy-to-release.mjs` | copies all exes to `Release/` |
+| `build:portable` | `tauri build --bundles nsis && node scripts/build-portable.mjs` | `bundle/portable/portable.exe` + `setup.exe` (bundle dir only) |
+| `build:release` | `tauri build --bundles nsis && node scripts/build-portable.mjs && node scripts/copy-to-release.mjs` | allow-listed exes + `SHA256SUMS.txt` staged in `Release/` |
+| `build:apk` | `node scripts/build-apk.mjs` | signed `Release/SnapFind-v<version>-arm64.apk` |
+| `build-all` (script) | `node scripts/build-all.mjs` | Windows (`build:release`) + Android (`build:apk`) in one run |
 
 ---
 

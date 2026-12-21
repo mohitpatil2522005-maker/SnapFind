@@ -1,15 +1,24 @@
-# Release builds: Windows NSIS + portable (and Android APK best-effort).
+# Release builds: Windows NSIS + portable, Android APK (signed).
 #
 # Trigger manually (workflow_dispatch) or by pushing a v* tag. Tag builds
 # attach artifacts to a GitHub draft release; manual runs only upload
 # workflow artifacts.
 #
-# Signing is intentionally env/secret-gated and skipped when unset:
-#   WINDOWS_PFX_BASE64  base64-encoded Authenticode .pfx
-#   WINDOWS_PFX_PASSWORD  password for the .pfx
-# Without them the installers are unsigned (SmartScreen will warn) —
-# see docs/deployment-plan.md. The auto-updater is likewise not wired:
-# it needs a signing keypair + update endpoint (owner credentials).
+# A tag build FAILS unless the tag matches the version in package.json /
+# tauri.conf.json / Cargo.toml, the Windows artifacts (snapfind.exe,
+# portable.exe, setup.exe, versioned setup, SHA256SUMS.txt) all exist, and
+# the Android signing secret is configured (an unsigned APK cannot be
+# installed, so it never ships as a release). Fix all three together:
+# bump the version files, push the tag, publish the draft.
+#
+# Signing is intentionally env/secret-gated:
+#   WINDOWS_PFX_BASE64 / WINDOWS_PFX_PASSWORD   Authenticode .pfx (optional;
+#                                               without it SmartScreen warns)
+#   ANDROID_KEYSTORE_BASE64                     release keystore (required
+#                                               for tag builds)
+#   ANDROID_KEYSTORE_PASSWORD / _ALIAS / _KEY_PASSWORD
+# The auto-updater is not wired: it needs a signing keypair + update
+# endpoint (owner credentials). See docs/deployment-plan.md.
 name: Release
 
 on:
@@ -48,8 +57,29 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Check tag matches version files (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $pkg = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $conf = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $cargo = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ($tag -ne "v$pkg" -or $tag -ne "v$conf" -or $tag -ne "v$cargo") {
+            throw "Tag $tag does not match versions (package=$pkg tauri=$conf cargo=$cargo). Bump all three together first."
+          }
+
       - name: Build NSIS installer + portable into Release/
         run: npm run build:release
+
+      - name: Verify release artifacts
+        shell: pwsh
+        run: |
+          $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $required = @('../Release/snapfind.exe', '../Release/portable.exe', '../Release/setup.exe', "../Release/snapfind_${ver}_x64-setup.exe", '../Release/SHA256SUMS.txt')
+          $missing = $required | Where-Object { -not (Test-Path $_) }
+          if ($missing) { throw "Missing release artifacts: $($missing -join ', ')" }
+          Get-ChildItem ../Release | Select-Object Name, Length
 
       - name: Sign installers (only when a certificate secret is configured)
         if: ${{ secrets.WINDOWS_PFX_BASE64 != '' }}
@@ -59,13 +89,17 @@ jobs:
           WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
         run: |
           $pfx = Join-Path $env:RUNNER_TEMP 'snapfind-signing.pfx'
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_PFX_BASE64))
-          $signtool = Get-Command signtool.exe -ErrorAction SilentlyContinue
-          if (-not $signtool) { throw 'signtool.exe not found on runner' }
-          Get-ChildItem ../Release/*.exe | ForEach-Object {
-            & $signtool.Source sign /fd SHA256 /f $pfx /p $env:WINDOWS_PFX_PASSWORD $_.FullName
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_PFX_BASE64))
+            $signtool = Get-Command signtool.exe -ErrorAction SilentlyContinue
+            if (-not $signtool) { throw 'signtool.exe not found on runner' }
+            Get-ChildItem ../Release/*.exe | ForEach-Object {
+              & $signtool.Source sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $pfx /p $env:WINDOWS_PFX_PASSWORD $_.FullName
+              if ($LASTEXITCODE -ne 0) { throw "signtool failed for $($_.Name)" }
+            }
+          } finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
           }
-          Remove-Item $pfx -Force
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
@@ -81,11 +115,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = $env:GITHUB_REF_NAME
-          gh release create $tag --draft --title "SnapFind $tag" --notes "Unsigned build unless Authenticode signing was configured. See docs/deployment-plan.md." 2>$null
-          gh release upload $tag ../Release/*.exe --clobber
+          $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            $notes = "SnapFind $tag.`n`nWindows: setup.exe (NSIS installer), portable.exe / snapfind.exe (no-install binaries). Android: SnapFind-$tag-arm64.apk (attached by the Android job).`n`nVerify downloads against SHA256SUMS.txt. The Windows binaries are unsigned unless Authenticode signing was configured — SmartScreen may warn. See docs/deployment-plan.md."
+            gh release create $tag --draft --title "SnapFind $tag" --notes $notes
+            if ($LASTEXITCODE -ne 0) { throw "failed to create draft release $tag" }
+          }
+          gh release upload $tag ../Release/snapfind.exe ../Release/portable.exe ../Release/setup.exe "../Release/snapfind_${ver}_x64-setup.exe" ../Release/SHA256SUMS.txt --clobber
+          if ($LASTEXITCODE -ne 0) { throw "release upload failed for $tag" }
 
   android:
-    name: Android APK (best effort)
+    name: Android APK
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -115,11 +156,40 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 
-      # scripts/build-apk.mjs bakes Supabase env from .env.supabase.local
-      # when present and signs when a keystore env is configured; in CI it
-      # produces an unsigned, unconfigured APK (feature smoke only).
+      # Release signing from secrets when configured; tag builds require it
+      # (see the fail step below) so an uninstallable unsigned APK is never
+      # published as a release asset.
+      - name: Configure release signing (only when secrets are set)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        shell: pwsh
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          $ks = Join-Path $env:RUNNER_TEMP 'snapfind-release.keystore'
+          [IO.File]::WriteAllBytes($ks, [Convert]::FromBase64String($env:ANDROID_KEYSTORE_BASE64))
+          $alias = if ($env:ANDROID_KEY_ALIAS) { $env:ANDROID_KEY_ALIAS } else { 'snapfind' }
+          $keyPw = if ($env:ANDROID_KEY_PASSWORD) { $env:ANDROID_KEY_PASSWORD } else { $env:ANDROID_KEYSTORE_PASSWORD }
+          "SNAPFIND_KEYSTORE=$ks" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "SNAPFIND_KEYSTORE_PASSWORD=$($env:ANDROID_KEYSTORE_PASSWORD)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "SNAPFIND_KEY_ALIAS=$alias" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "SNAPFIND_KEY_PASSWORD=$keyPw" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Fail tag builds without Android signing secrets
+        if: ${{ startsWith(github.ref, 'refs/tags/') && secrets.ANDROID_KEYSTORE_BASE64 == '' }}
+        shell: pwsh
+        run: |
+          throw 'ANDROID_KEYSTORE_BASE64 secret is not set: refusing to publish an unsigned APK. Add the release keystore secrets (see BUILD_GUIDE.md) or build the signed APK locally with npm run build:apk.'
+
+      # scripts/build-apk.mjs loads Supabase env from .env.supabase.local
+      # when present (never in CI), signs when SNAPFIND_KEYSTORE* is set,
+      # and stages Release/SnapFind-v<version>-arm64.apk.
       - name: Build APK
         run: npm run build:apk
+        env:
+          SNAPFIND_REQUIRE_SIGNED_APK: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '0' }}
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -127,4 +197,22 @@ jobs:
           name: snapfind-android
           path: Release/*.apk
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
+
+      - name: Attach APK to draft GitHub release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            $notes = "SnapFind $tag.`n`nWindows: setup.exe (NSIS installer), portable.exe / snapfind.exe (no-install binaries, attached by the Windows job). Android: SnapFind-$tag-arm64.apk.`n`nVerify downloads against SHA256SUMS.txt. The Windows binaries are unsigned unless Authenticode signing was configured — SmartScreen may warn. See docs/deployment-plan.md."
+            gh release create $tag --draft --title "SnapFind $tag" --notes $notes
+            if ($LASTEXITCODE -ne 0) { throw "failed to create draft release $tag" }
+          }
+          $apks = @(Get-ChildItem ../Release/*.apk | ForEach-Object { $_.FullName })
+          if ($apks.Count -eq 0) { throw 'no APK staged in Release/' }
+          gh release upload $tag @apks --clobber
+          if ($LASTEXITCODE -ne 0) { throw "APK upload failed for $tag" }

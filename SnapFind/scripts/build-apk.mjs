@@ -11,8 +11,17 @@
 // Then runs: tauri android build --apk --target aarch64 --ci
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { createHash } from 'node:crypto';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -25,6 +34,9 @@ if (existsSync(envFile)) {
     const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
     if (!match) continue;
     const [, key, rawValue] = match;
+    // Only SnapFind/Supabase settings cross into the build environment; an
+    // unrelated variable in this file must not leak into the child process.
+    if (!key.startsWith('SNAPFIND_') && !key.startsWith('SUPABASE_')) continue;
     const value = rawValue.replace(/^["']|["']$/g, '');
     if (value) env[key] = value;
   }
@@ -72,4 +84,54 @@ const result =
   process.platform === 'win32'
     ? spawnSync('cmd.exe', ['/c', 'npm', ...args], { cwd: root, env, stdio: 'inherit' })
     : spawnSync('npm', args, { cwd: root, env, stdio: 'inherit' });
-process.exit(result.status ?? 1);
+if (result.status !== 0) {
+  process.exit(result.status ?? 1);
+}
+
+// --- 5. Stage into Release/ ------------------------------------------------------
+// `tauri android build` drops the APK deep inside gen/android (path varies
+// with ABI/universal layout); staging is what puts it in Release/ under the
+// versioned name used for GitHub releases. Without this step CI uploaded
+// `Release/*.apk` from an empty folder and stayed green.
+function findApks(dir) {
+  if (!existsSync(dir)) return [];
+  const found = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...findApks(path));
+    else if (entry.isFile() && entry.name.endsWith('.apk')) found.push(path);
+  }
+  return found;
+}
+
+const apkRoot = join(root, 'src-tauri', 'gen', 'android', 'app', 'build', 'outputs', 'apk');
+const apks = findApks(apkRoot)
+  .map((path) => ({ path, mtime: statSync(path).mtimeMs }))
+  .sort((a, b) => b.mtime - a.mtime)
+  .map((x) => x.path);
+const signed = apks.find((p) => !p.endsWith('-unsigned.apk'));
+const apk = signed ?? apks[0];
+if (!apk) {
+  console.error(`build-apk: no APK found under ${apkRoot} after a successful build`);
+  process.exit(1);
+}
+
+const isUnsigned = apk.endsWith('-unsigned.apk');
+const requireSigned = env.SNAPFIND_REQUIRE_SIGNED_APK === '1';
+if (isUnsigned && requireSigned) {
+  console.error(
+    'build-apk: SNAPFIND_REQUIRE_SIGNED_APK=1 but the APK is unsigned. ' +
+      'Configure SNAPFIND_KEYSTORE* (see BUILD_GUIDE.md) — refusing to stage it as a release.',
+  );
+  process.exit(1);
+}
+
+const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
+const releaseDir = join(resolve(root, '..'), 'Release');
+mkdirSync(releaseDir, { recursive: true });
+const dest = join(releaseDir, `SnapFind-v${version}-arm64.apk`);
+copyFileSync(apk, dest);
+const hash = createHash('sha256').update(readFileSync(dest)).digest('hex');
+console.log(`build-apk: staged ${dest} (${isUnsigned ? 'UNSIGNED' : 'signed'})`);
+console.log(`  source: ${apk}`);
+console.log(`  sha256: ${hash}`);

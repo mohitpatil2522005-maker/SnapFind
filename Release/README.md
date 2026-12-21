@@ -15,8 +15,9 @@ what makes a repository unpleasant to work with.
 | `snapfind.exe` | The release build. Frontend assets and icons are embedded, so it runs from any folder with no installation step. |
 | `portable.exe` | The same build under the name you drop into a USB stick. Identical to `snapfind.exe` — Tauri v2 has no separate portable target, and the installer patches only the bundle-type metadata into the binary. |
 | `setup.exe` | The NSIS installer. Run it to install SnapFind. |
-| `snapfind_0.1.0_x64-setup.exe` | The same installer under its versioned name. |
-| `snapfind_0.1.0_x64_en-US.msi` | The MSI installer (Windows Installer package). |
+| `snapfind_0.2.0_x64-setup.exe` | The same installer under its versioned name. |
+| `SnapFind-v0.2.0-arm64.apk` | The signed Android APK (`npm run build:apk`). |
+| `SHA256SUMS.txt` | SHA-256 of the Windows executables staged by `copy-to-release.mjs`. |
 | `archive/` | Older builds kept for reference. Not the current one. |
 | `debug/` | Debug builds and Cargo test binaries. For troubleshooting only. |
 
@@ -27,13 +28,17 @@ here comes from the same compile — compare the SHA-256 values to confirm it.
 
 | Command (from `SnapFind/`) | Result |
 | --- | --- |
-| `npm run build:release` | NSIS installer + release binary copied here |
-| `npm run build:portable` | `portable.exe` (no installer needed) copied here |
-| `npm run build:nsis` | NSIS installer only |
+| `npm run build:release` | NSIS installer + portable staging, then allow-listed exes copied here with `SHA256SUMS.txt` |
+| `npm run build:portable` | `portable.exe` + `setup.exe` in `target/release/bundle/portable/` (not staged here) |
+| `npm run build:nsis` | NSIS installer only (in the bundle dir, not staged here) |
+| `npm run build:apk` | Signed `SnapFind-v<version>-arm64.apk` copied here |
+| `node scripts/build-all.mjs` | Windows + Android together, all staged here |
 
-All three call `scripts/copy-to-release.mjs`, which creates this folder when
-it is missing, copies every `.exe` it finds from `src-tauri/target/release/`
-and prints the SHA-256 of each file.
+`scripts/copy-to-release.mjs` (called by `build:release`) creates this folder
+when it is missing and copies an exact allow-list for the `package.json`
+version — `snapfind.exe`, `portable.exe`, `setup.exe` and
+`snapfind_<version>_x64-setup.exe` — failing if any is missing. Stale or
+unrelated `.exe`s in the target directory are never staged.
 
 ## After building
 

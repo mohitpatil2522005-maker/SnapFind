@@ -53,7 +53,7 @@ class SnapFindApiClient {
     final body = await _post(_uri('/search'), {
       'query': query,
       'mode': mode,
-      if (folder != null) 'folder': folder,
+      'folder': ?folder,
     });
     final map = _asMap(body);
     return _asList(map['results']);

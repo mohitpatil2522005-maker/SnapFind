@@ -31,10 +31,9 @@ class ImportOutcome {
 class ImageStoreService {
   ImageStoreService({
     required this.db,
-    required Directory imagesDir,
-    required Directory thumbsDir,
-  }) : imagesDir = imagesDir,
-       thumbsDir = thumbsDir;
+    required this.imagesDir,
+    required this.thumbsDir,
+  });
 
   static const int maxFileBytes = 50 * 1024 * 1024;
   static const int thumbnailWidth = 320;

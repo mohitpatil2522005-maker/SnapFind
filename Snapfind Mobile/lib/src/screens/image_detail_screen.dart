@@ -6,36 +6,33 @@ import 'package:provider/provider.dart';
 
 import '../models/image_record.dart';
 import '../models/tag.dart';
-import '../state/app_state.dart';
+import '../state/library_provider.dart';
+import '../state/search_provider.dart';
+import '../theme/snap_tokens.dart';
 import '../utils/format.dart';
 import '../utils/highlight.dart';
-import '../utils/search_query.dart';
+import '../widgets/settings_widgets.dart';
 
+/// Full-screen photo detail: preview, metadata, on-device OCR text, tags and
+/// delete. Uses the library (midnight-navy) palette.
 class ImageDetailScreen extends StatefulWidget {
-  const ImageDetailScreen({super.key, this.image});
+  const ImageDetailScreen({super.key, this.image, this.highlightTerms});
 
-  /// Direct image (preferred). Falls back to route arguments for
-  /// `Navigator.pushNamed('/image_detail', arguments: image)`.
+  /// Direct image (preferred). Falls back to route arguments for callers that
+  /// still push this screen with `arguments: image`.
   final ImageRecord? image;
+
+  /// Terms highlighted in the recognised text. When omitted, the active
+  /// search query's terms are used.
+  final List<String>? highlightTerms;
 
   @override
   State<ImageDetailScreen> createState() => _ImageDetailScreenState();
 }
 
 class _ImageDetailScreenState extends State<ImageDetailScreen> {
-  late Future<List<TagRecord>> _tagsFuture;
+  Future<List<TagRecord>> _tagsFuture = Future.value(const <TagRecord>[]);
   bool _tagsRequested = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _tagsFuture = Future.value(const <TagRecord>[]);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final image = widget.image;
-      if (image != null) _loadTags(image);
-    });
-  }
 
   ImageRecord? _resolveImage(BuildContext context) {
     if (widget.image != null) return widget.image;
@@ -43,8 +40,22 @@ class _ImageDetailScreenState extends State<ImageDetailScreen> {
     return args is ImageRecord ? args : null;
   }
 
-  Future<void> _loadTags(ImageRecord image) async {
-    _tagsFuture = context.read<AppState>().db.listTagsForImage(image.id);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_tagsRequested) return;
+    _tagsRequested = true;
+    final image = _resolveImage(context);
+    if (image != null) {
+      _tagsFuture = context.read<LibraryProvider>().listTags(image.id);
+    }
+  }
+
+  ImageRecord _latest(LibraryProvider library, ImageRecord fallback) {
+    for (final image in library.images) {
+      if (image.id == fallback.id) return image;
+    }
+    return fallback;
   }
 
   Future<void> _copyText(String text) async {
@@ -56,10 +67,12 @@ class _ImageDetailScreenState extends State<ImageDetailScreen> {
   }
 
   Future<void> _confirmDelete(ImageRecord image) async {
+    final library = context.read<LibraryProvider>();
+    final c = SnapColors.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete image'),
+        title: const Text('Delete photo'),
         content: const Text(
           'Remove this photo from SnapFind? The copy stored in the app '
           'will be deleted. Your original gallery photo is not touched.',
@@ -71,16 +84,22 @@ class _ImageDetailScreenState extends State<ImageDetailScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: c.danger),
             child: const Text('Delete'),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
-    await context.read<AppState>().deleteImage(image.id);
+    final ok = await library.deleteImage(image);
     if (!mounted) return;
-    Navigator.of(context).pop();
+    if (ok) {
+      Navigator.of(context).pop();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(library.error ?? 'Could not delete the photo.')),
+      );
+    }
   }
 
   Future<void> _addTag(ImageRecord image) async {
@@ -110,47 +129,51 @@ class _ImageDetailScreenState extends State<ImageDetailScreen> {
     );
     controller.dispose();
     if (name == null || name.trim().isEmpty || !mounted) return;
-    final db = context.read<AppState>().db;
-    await db.addTagToImage(image.id, name);
-    if (!mounted) return;
-    setState(() => _tagsFuture = db.listTagsForImage(image.id));
+    final library = context.read<LibraryProvider>();
+    try {
+      final tags = await library.addTag(image.id, name);
+      if (!mounted) return;
+      setState(() => _tagsFuture = Future.value(tags));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not add tag: $e')));
+    }
+  }
+
+  Future<void> _removeTag(ImageRecord image, TagRecord tag) async {
+    final library = context.read<LibraryProvider>();
+    try {
+      final tags = await library.removeTag(image.id, tag.id);
+      if (!mounted) return;
+      setState(() => _tagsFuture = Future.value(tags));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not remove tag: $e')));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final image = _resolveImage(context);
-    if (image == null) {
+    final fallback = _resolveImage(context);
+    if (fallback == null) {
       return const Scaffold(body: Center(child: Text('Image not found')));
     }
-    // Load tags once per build of a fresh detail screen.
-    if (!_tagsRequested) {
-      _tagsRequested = true;
-      _loadTags(image);
-    }
-
-    final theme = Theme.of(context);
+    final library = context.watch<LibraryProvider>();
+    final image = _latest(library, fallback);
+    final c = SnapColors.of(context);
     final file = File(image.filePath);
     final hasFile = image.filePath.isNotEmpty && file.existsSync();
-    final query = context.watch<AppState>().searchQuery;
-    final terms = parseSearchQuery(query).highlightTerms;
-    final segments = highlightSegments(image.ocrText ?? '', terms);
-    const baseStyle = TextStyle(fontSize: 15, height: 1.5);
-    final ocrSpans = segments
-        .map(
-          (s) => TextSpan(
-            text: s.text,
-            style: s.highlighted
-                ? baseStyle.copyWith(
-                    backgroundColor: const Color(0xFFFFE58A),
-                    fontWeight: FontWeight.w600,
-                  )
-                : baseStyle,
-          ),
-        )
-        .toList();
+    final terms =
+        widget.highlightTerms ?? context.watch<SearchProvider>().highlightTerms;
 
     return Scaffold(
+      backgroundColor: c.canvas,
       appBar: AppBar(
+        backgroundColor: c.canvas,
         title: Text(image.fileName, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
@@ -161,65 +184,88 @@ class _ImageDetailScreenState extends State<ImageDetailScreen> {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: AspectRatio(
-                aspectRatio: 4 / 3,
-                child: Container(
-                  width: double.infinity,
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  alignment: Alignment.center,
-                  child: hasFile
-                      ? Image.file(
-                          file,
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                          height: double.infinity,
-                          errorBuilder: (_, _, _) => const Icon(
-                            Icons.image_not_supported,
-                            size: 60,
-                            color: Color(0xFF94A3B8),
-                          ),
-                        )
-                      : const Icon(
-                          Icons.image_not_supported,
-                          size: 60,
-                          color: Color(0xFF94A3B8),
+              child: Container(
+                width: double.infinity,
+                height: 260,
+                color: c.surface2,
+                alignment: Alignment.center,
+                child: hasFile
+                    ? Image.file(
+                        file,
+                        fit: BoxFit.contain,
+                        width: double.infinity,
+                        height: double.infinity,
+                        errorBuilder: (_, _, _) => Icon(
+                          Icons.image_not_supported_outlined,
+                          size: 56,
+                          color: c.muted,
                         ),
-                ),
+                      )
+                    : Icon(
+                        Icons.image_not_supported_outlined,
+                        size: 56,
+                        color: c.muted,
+                      ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             Text(
               'Details',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: c.text,
               ),
             ),
-            const SizedBox(height: 12),
-            _infoRow(theme, 'File name', image.fileName),
-            _infoRow(theme, 'Folder', image.folderName),
-            _infoRow(theme, 'Size', formatBytes(image.fileSize)),
-            if (image.width != null && image.height != null)
-              _infoRow(theme, 'Dimensions', '${image.width} × ${image.height}'),
-            _infoRow(theme, 'Added', formatDateTime(image.createdAt)),
-            if (image.indexedAt != null)
-              _infoRow(theme, 'Indexed', formatDateTime(image.indexedAt!)),
-            _infoRow(theme, 'Status', _statusLabel(image.ocrStatus)),
-            if (image.ocrError != null)
-              _infoRow(theme, 'OCR error', image.ocrError!),
-            const SizedBox(height: 24),
+            const SizedBox(height: 10),
+            SettingsCard(
+              child: Column(
+                children: [
+                  _infoRow(c, 'File name', image.fileName),
+                  _infoRow(c, 'Folder', image.folderName),
+                  _infoRow(c, 'Size', formatBytes(image.fileSize)),
+                  if (image.width != null && image.height != null)
+                    _infoRow(
+                      c,
+                      'Dimensions',
+                      '${image.width} × ${image.height}',
+                    ),
+                  _infoRow(c, 'Added', formatDateTime(image.createdAt)),
+                  if (image.indexedAt != null)
+                    _infoRow(c, 'Indexed', formatDateTime(image.indexedAt!)),
+                  _infoRow(
+                    c,
+                    'Status',
+                    _statusLabel(image.ocrStatus),
+                    last: true,
+                  ),
+                  if (image.ocrError != null && !image.hasText)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        image.ocrError!,
+                        style: TextStyle(fontSize: 12, color: c.danger),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   'Recognised text',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: c.text,
                   ),
                 ),
                 if (image.hasText)
@@ -230,36 +276,27 @@ class _ImageDetailScreenState extends State<ImageDetailScreen> {
                   ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: theme.dividerColor),
+                color: c.card,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: c.border),
               ),
-              child: image.hasText
-                  ? Text.rich(TextSpan(children: ocrSpans))
-                  : Text(
-                      image.ocrStatus == ImageRecord.statusFailed
-                          ? 'Text recognition failed for this photo.'
-                          : 'No text recognised yet. Import the photo again '
-                                'or check that OCR is enabled in Settings.',
-                      style: const TextStyle(
-                        fontStyle: FontStyle.italic,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
+              child: _buildOcrContent(context, library, image, terms, c),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   'Tags',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: c.text,
                   ),
                 ),
                 TextButton.icon(
@@ -269,15 +306,15 @@ class _ImageDetailScreenState extends State<ImageDetailScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             FutureBuilder<List<TagRecord>>(
               future: _tagsFuture,
               builder: (context, snapshot) {
                 final tags = snapshot.data ?? const <TagRecord>[];
                 if (tags.isEmpty) {
-                  return const Text(
-                    'No tags yet.',
-                    style: TextStyle(color: Color(0xFF94A3B8)),
+                  return Text(
+                    'No tags yet. Add your own labels for quick recall.',
+                    style: TextStyle(fontSize: 13, color: c.muted),
                   );
                 }
                 return Wrap(
@@ -285,26 +322,139 @@ class _ImageDetailScreenState extends State<ImageDetailScreen> {
                   runSpacing: 8,
                   children: tags
                       .map(
-                        (tag) => Chip(
-                          label: Text(tag.name),
-                          deleteIcon: const Icon(Icons.close, size: 18),
-                          onDeleted: () async {
-                            final db = context.read<AppState>().db;
-                            await db.removeTagFromImage(image.id, tag.id);
-                            if (!mounted) return;
-                            setState(
-                              () => _tagsFuture = db.listTagsForImage(image.id),
-                            );
-                          },
+                        (tag) => InputChip(
+                          label: Text(tag.name, style: TextStyle(color: c.text)),
+                          backgroundColor: c.surface2,
+                          side: BorderSide(color: c.border),
+                          deleteIcon: Icon(Icons.close, size: 18, color: c.muted),
+                          deleteButtonTooltipMessage: 'Remove ${tag.name}',
+                          onDeleted: () => _removeTag(image, tag),
                         ),
                       )
                       .toList(),
                 );
               },
             ),
-            const SizedBox(height: 32),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildOcrContent(
+    BuildContext context,
+    LibraryProvider library,
+    ImageRecord image,
+    List<String> terms,
+    SnapColors c,
+  ) {
+    if (image.hasText) {
+      final segments = highlightSegments(image.ocrText ?? '', terms);
+      const baseStyle = TextStyle(
+        fontSize: 14.5,
+        height: 1.55,
+        fontFamily: 'monospace',
+        fontFamilyFallback: ['NotoSansDevanagari'],
+      );
+      return SelectableText.rich(
+        TextSpan(
+          style: baseStyle.copyWith(color: c.text),
+          children: segments
+              .map(
+                (segment) => TextSpan(
+                  text: segment.text,
+                  style: segment.highlighted
+                      ? baseStyle.copyWith(
+                          backgroundColor: c.accentSoft,
+                          color: c.text,
+                          fontWeight: FontWeight.w700,
+                        )
+                      : null,
+                ),
+              )
+              .toList(),
+        ),
+      );
+    }
+
+    // Still pending: a loop may be running elsewhere in the app.
+    final pending =
+        image.ocrStatus == ImageRecord.statusPending ||
+        image.ocrStatus == ImageRecord.statusProcessing;
+    if (pending) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (library.isOcrRunning)
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: c.accent,
+                  ),
+                )
+              else
+                Icon(Icons.schedule, size: 18, color: c.muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  library.isOcrRunning
+                      ? 'Reading text on this device…'
+                      : 'Text recognition is pending for this photo.',
+                  style: TextStyle(fontSize: 13.5, color: c.muted),
+                ),
+              ),
+            ],
+          ),
+          if (!library.isOcrRunning)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: OutlinedButton.icon(
+                onPressed: () => library.retryOcrFor(image.id),
+                icon: const Icon(Icons.document_scanner_outlined, size: 18),
+                label: const Text('Read text'),
+              ),
+            ),
+        ],
+      );
+    }
+
+    if (image.ocrStatus == ImageRecord.statusFailed) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.error_outline, size: 18, color: c.danger),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  image.ocrError ?? 'Text recognition failed for this photo.',
+                  style: TextStyle(fontSize: 13.5, color: c.muted, height: 1.45),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => library.retryOcrFor(image.id),
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('Retry OCR'),
+          ),
+        ],
+      );
+    }
+
+    return Text(
+      'No text was found in this photo.',
+      style: TextStyle(
+        fontSize: 13.5,
+        fontStyle: FontStyle.italic,
+        color: c.muted,
       ),
     );
   }
@@ -316,24 +466,26 @@ class _ImageDetailScreenState extends State<ImageDetailScreen> {
     _ => 'Pending',
   };
 
-  Widget _infoRow(ThemeData theme, String label, String value) {
+  Widget _infoRow(SnapColors c, String label, String value, {bool last = false}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(bottom: last ? 0 : 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 110,
+            width: 104,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 14, color: Color(0xFF64748B)),
+              style: TextStyle(fontSize: 13, color: c.muted),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: theme.textTheme.bodyMedium?.copyWith(
+              style: TextStyle(
+                fontSize: 13.5,
                 fontWeight: FontWeight.w500,
+                color: c.text,
               ),
             ),
           ),

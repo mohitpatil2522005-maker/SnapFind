@@ -1,60 +1,90 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'src/config/app_config.dart';
-import 'src/models/image_record.dart';
-import 'src/screens/auth_screen.dart';
-import 'src/screens/home_screen.dart';
-import 'src/screens/image_detail_screen.dart';
-import 'src/screens/search_screen.dart';
-import 'src/screens/settings_screen.dart';
 import 'src/screens/splash_screen.dart';
-import 'src/state/app_state.dart';
+import 'src/services/database_helper.dart';
+import 'src/state/auth_provider.dart';
+import 'src/state/groups_provider.dart';
+import 'src/state/library_provider.dart';
+import 'src/state/search_provider.dart';
+import 'src/state/settings_provider.dart';
 import 'src/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Supabase is optional (gallery sharing / cloud accounts). The app is
   // local-first: without SUPABASE_URL / SUPABASE_ANON_KEY dart-defines it
-  // simply runs fully on-device and the sign-in screen stays disabled.
+  // simply runs fully on-device and the account screen stays local-only.
   if (AppConfig.supabaseConfigured) {
     await Supabase.initialize(
       url: AppConfig.supabaseUrl,
       anonKey: AppConfig.supabaseAnonKey,
     );
   }
-  runApp(const SnapFindMobileApp());
+  final prefs = await SharedPreferences.getInstance();
+  runApp(SnapFindMobileApp(prefs: prefs));
 }
 
+/// Builds the provider tree and MaterialApp. [libraryBuilder] and
+/// [authProvider] exist so tests can inject fakes while exercising the real
+/// widget tree.
 class SnapFindMobileApp extends StatelessWidget {
-  const SnapFindMobileApp({super.key});
+  const SnapFindMobileApp({
+    super.key,
+    required this.prefs,
+    this.libraryBuilder,
+    this.authProvider,
+  });
+
+  final SharedPreferences prefs;
+  final LibraryProvider Function(SettingsProvider settings)? libraryBuilder;
+  final AuthProvider? authProvider;
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => AppState(),
-      child: Consumer<AppState>(
-        builder: (context, appState, _) => MaterialApp(
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => SettingsProvider(prefs)),
+        ChangeNotifierProvider(
+          create: (context) {
+            final settings = context.read<SettingsProvider>();
+            final builder = libraryBuilder;
+            if (builder != null) return builder(settings);
+            return LibraryProvider(
+              db: DatabaseHelper(),
+              settings: settings,
+            );
+          },
+        ),
+        ChangeNotifierProvider(
+          create: (context) {
+            final library = context.read<LibraryProvider>();
+            return SearchProvider(library.db, library);
+          },
+        ),
+        ChangeNotifierProvider(
+          create: (context) {
+            final library = context.read<LibraryProvider>();
+            return GroupsProvider(
+              library.db,
+              library,
+              context.read<SettingsProvider>(),
+            );
+          },
+        ),
+        ChangeNotifierProvider(create: (_) => authProvider ?? AuthProvider()),
+      ],
+      child: Consumer<SettingsProvider>(
+        builder: (context, settings, _) => MaterialApp(
           title: 'SnapFind Mobile',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightTheme(),
-          darkTheme: AppTheme.darkTheme(),
-          themeMode: appState.darkMode ? ThemeMode.dark : ThemeMode.light,
-          initialRoute: '/',
-          routes: {
-            '/': (_) => const SplashScreen(),
-            '/auth': (_) => const AuthScreen(),
-            '/home': (_) => const HomeScreen(),
-            '/search': (_) => const SearchScreen(),
-            '/settings': (_) => const SettingsScreen(),
-            '/image_detail': (context) {
-              final args = ModalRoute.of(context)?.settings.arguments;
-              return ImageDetailScreen(
-                image: args is ImageRecord ? args : null,
-              );
-            },
-          },
+          theme: AppTheme.libraryTheme(Brightness.light),
+          darkTheme: AppTheme.libraryTheme(Brightness.dark),
+          themeMode: settings.themeMode,
+          home: const SplashScreen(),
         ),
       ),
     );

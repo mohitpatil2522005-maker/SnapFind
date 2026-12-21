@@ -3,26 +3,48 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../models/image_record.dart';
+import '../theme/snap_tokens.dart';
 import '../utils/format.dart';
+import '../utils/highlight.dart';
 
 /// Grid card for one library image: thumbnail, file name, OCR status and a
-/// short text snippet when recognised text exists.
+/// short text snippet (with search hits highlighted when [searchTerms] is
+/// non-empty).
 class ImageCard extends StatelessWidget {
-  const ImageCard({super.key, required this.image, required this.onTap});
+  const ImageCard({
+    super.key,
+    required this.image,
+    required this.onTap,
+    this.searchTerms = const [],
+  });
 
   final ImageRecord image;
   final VoidCallback onTap;
+  final List<String> searchTerms;
 
   @override
   Widget build(BuildContext context) {
     final thumb = File(image.thumbnailPath);
     final hasThumb = image.thumbnailPath.isNotEmpty && thumb.existsSync();
     final theme = Theme.of(context);
+    final c = SnapColors.of(context);
 
-    return Card(
+    final snippet = image.hasText
+        ? buildSnippet(image.ocrText!, searchTerms, maxLength: 110)
+        : '${formatBytes(image.fileSize)} · '
+              '${formatRelativeTime(image.createdAt)}';
+
+    return Material(
+      color: c.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: c.border),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
+        splashColor: c.accentSoft,
+        highlightColor: c.hover,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -34,11 +56,11 @@ class ImageCard extends StatelessWidget {
                     Image.file(
                       thumb,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _placeholder(theme),
+                      errorBuilder: (_, _, _) => _placeholder(c),
                     )
                   else
-                    _placeholder(theme),
-                  Positioned(top: 8, right: 8, child: _statusChip(theme)),
+                    _placeholder(c),
+                  Positioned(top: 8, right: 8, child: _statusChip(c)),
                 ],
               ),
             ),
@@ -53,22 +75,32 @@ class ImageCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
+                      color: c.text,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    image.hasText
-                        ? image.ocrText!.replaceAll('\n', ' ').trim()
-                        : '${formatBytes(image.fileSize)} · '
-                              '${formatRelativeTime(image.createdAt)}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(
-                        alpha: 0.65,
+                  const SizedBox(height: 3),
+                  if (image.hasText && searchTerms.isNotEmpty)
+                    Text.rich(
+                      TextSpan(
+                        children: _snippetSpans(snippet, c),
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: c.muted,
+                        height: 1.35,
+                      ),
+                    )
+                  else
+                    Text(
+                      snippet,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: c.muted,
+                        height: 1.35,
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -78,22 +110,43 @@ class ImageCard extends StatelessWidget {
     );
   }
 
-  Widget _placeholder(ThemeData theme) => Container(
-    color: theme.colorScheme.surfaceContainerHighest,
+  List<TextSpan> _snippetSpans(String snippet, SnapColors c) {
+    return highlightSegments(snippet, searchTerms)
+        .map(
+          (segment) => TextSpan(
+            text: segment.text,
+            style: segment.highlighted
+                ? TextStyle(
+                    color: c.text,
+                    fontWeight: FontWeight.w700,
+                    backgroundColor: c.accentSoft,
+                  )
+                : null,
+          ),
+        )
+        .toList();
+  }
+
+  Widget _placeholder(SnapColors c) => Container(
+    color: c.surface2,
     alignment: Alignment.center,
     child: Icon(
       Icons.image_not_supported_outlined,
       size: 36,
-      color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+      color: c.muted.withValues(alpha: 0.65),
     ),
   );
 
-  Widget _statusChip(ThemeData theme) {
-    final (Color bg, String label) = switch (image.ocrStatus) {
-      ImageRecord.statusDone => (const Color(0xFF10B981), 'Indexed'),
-      ImageRecord.statusFailed => (const Color(0xFFEF4444), 'OCR failed'),
-      ImageRecord.statusProcessing => (const Color(0xFFF59E0B), 'Indexing'),
-      _ => (const Color(0xFF64748B), 'Pending'),
+  Widget _statusChip(SnapColors c) {
+    final (Color bg, Color fg, String label) = switch (image.ocrStatus) {
+      ImageRecord.statusDone => (c.badgeLocalBg, c.badgeLocalText, 'Indexed'),
+      ImageRecord.statusFailed => (c.danger, c.onDanger, 'OCR failed'),
+      ImageRecord.statusProcessing => (
+        c.badgeOptionalBg,
+        c.badgeOptionalText,
+        'Indexing',
+      ),
+      _ => (c.badgeOptionalBg, c.badgeOptionalText, 'Pending'),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -103,8 +156,8 @@ class ImageCard extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: fg,
           fontSize: 11,
           fontWeight: FontWeight.w600,
         ),

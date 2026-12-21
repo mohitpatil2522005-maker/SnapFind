@@ -16,15 +16,21 @@ import '../utils/search_query.dart';
 /// and local groups. FTS5 is created when the device SQLite supports it and
 /// falls back to LIKE queries when it does not (older Android builds).
 class DatabaseHelper {
-  DatabaseHelper({DatabaseFactory? factory, String? path})
-    : _factory = factory,
-      _customPath = path;
+  DatabaseHelper({
+    DatabaseFactory? factory,
+    String? path,
+    bool enableFts = true,
+  }) : _factory = factory,
+       _customPath = path,
+       _enableFts = enableFts;
 
   final DatabaseFactory? _factory;
   final String? _customPath;
+  final bool _enableFts;
   final Uuid _uuid = const Uuid();
 
   Database? _db;
+  Future<Database>? _opening;
   bool _ftsAvailable = false;
 
   bool get ftsAvailable => _ftsAvailable;
@@ -35,42 +41,58 @@ class DatabaseHelper {
     return open();
   }
 
-  Future<Database> open() async {
+  Future<Database> open() {
     final existing = _db;
-    if (existing != null) return existing;
+    if (existing != null) return Future.value(existing);
+    return _opening ??= _openDatabase();
+  }
 
-    final dbPath =
-        _customPath ?? p.join(await getDatabasesPath(), 'snapfind_mobile.db');
-    final factory = _factory ?? databaseFactory;
-    final db = await factory.openDatabase(
-      dbPath,
-      options: OpenDatabaseOptions(
-        version: 1,
-        onConfigure: (db) async {
-          await db.execute('PRAGMA foreign_keys = ON');
-        },
-        onCreate: (db, version) async {
-          await _createSchema(db);
-        },
-      ),
-    );
-    _db = db;
+  Future<Database> _openDatabase() async {
+    try {
+      final dbPath =
+          _customPath ?? p.join(await getDatabasesPath(), 'snapfind_mobile.db');
+      final factory = _factory ?? databaseFactory;
+      final db = await factory.openDatabase(
+        dbPath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onConfigure: (db) async {
+            await db.execute('PRAGMA foreign_keys = ON');
+          },
+          onCreate: (db, version) async {
+            await _createSchema(db);
+          },
+        ),
+      );
+      _db = db;
 
-    await _tryCreateFts(db);
+      await _tryCreateFts(db);
 
-    // Recover work interrupted by a crash or the OS killing the app.
-    await db.update(
-      'images',
-      {'ocr_status': ImageRecord.statusPending},
-      where: 'ocr_status = ?',
-      whereArgs: [ImageRecord.statusProcessing],
-    );
-    return db;
+      // Recover work interrupted by a crash or the OS killing the app.
+      await db.update(
+        'images',
+        {'ocr_status': ImageRecord.statusPending},
+        where: 'ocr_status = ?',
+        whereArgs: [ImageRecord.statusProcessing],
+      );
+      return db;
+    } finally {
+      _opening = null;
+    }
   }
 
   Future<void> close() async {
+    final opening = _opening;
+    if (opening != null) {
+      try {
+        await opening;
+      } catch (_) {
+        // Opening failed; nothing to close.
+      }
+    }
     final db = _db;
     _db = null;
+    _opening = null;
     if (db != null) await db.close();
   }
 
@@ -162,6 +184,10 @@ class DatabaseHelper {
   }
 
   Future<void> _tryCreateFts(Database db) async {
+    if (!_enableFts) {
+      _ftsAvailable = false;
+      return;
+    }
     try {
       await db.execute('''
         CREATE VIRTUAL TABLE IF NOT EXISTS images_fts USING fts5(

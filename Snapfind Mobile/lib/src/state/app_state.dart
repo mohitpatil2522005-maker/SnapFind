@@ -33,7 +33,7 @@ class AppState extends ChangeNotifier {
   final DatabaseHelper _db;
   final MediaPicker _picker;
   final OcrEngine _ocrEngine;
-  ImageStoreService? _injectedStore;
+  final ImageStoreService? _injectedStore;
   ImageStoreService? _store;
 
   List<ImageRecord> _images = [];

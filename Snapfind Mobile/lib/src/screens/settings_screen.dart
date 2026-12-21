@@ -1,175 +1,282 @@
 import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../models/ocr_script.dart';
-import '../state/app_state.dart';
+import '../state/library_provider.dart';
+import '../theme/snap_tokens.dart';
+import '../widgets/settings_widgets.dart';
+import '../widgets/snap_badge.dart';
+import 'settings/about_settings_screen.dart';
+import 'settings/account_settings_screen.dart';
+import 'settings/advanced_settings_screen.dart';
+import 'settings/face_settings_screen.dart';
+import 'settings/folders_settings_screen.dart';
+import 'settings/general_settings_screen.dart';
+import 'settings/indexing_settings_screen.dart';
+import 'settings/language_settings_screen.dart';
+import 'settings/meaning_settings_screen.dart';
+import 'settings/visual_settings_screen.dart';
 
-class SettingsScreen extends StatefulWidget {
+/// Settings hub tab. Uses the neutral charcoal settings palette and opens every
+/// option in a full-screen pushed sub-screen.
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends State<SettingsScreen> {
-  bool _cloudOcrEnabled = false;
-  int _thumbnailSize = 320;
-  late Future<PackageInfo> _packageInfo;
-
-  @override
-  void initState() {
-    super.initState();
-    _packageInfo = PackageInfo.fromPlatform();
-    _loadSettings();
-  }
-
-  Future<void> _loadSettings() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      _cloudOcrEnabled = prefs.getBool('cloud_ocr_enabled') ?? false;
-      _thumbnailSize = prefs.getInt('thumbnail_size') ?? 320;
-    });
-  }
-
-  Future<void> _saveBool(String key, bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(key, value);
-  }
-
-  Future<void> _saveInt(String key, int value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(key, value);
-  }
-
-  void _toggleScript(OcrScript script, bool selected) {
-    final appState = context.read<AppState>();
-    final current = List<OcrScript>.from(appState.ocrScripts);
-    if (selected) {
-      if (!current.contains(script)) current.add(script);
-    } else {
-      current.remove(script);
-    }
-    // At least one script must stay selected; AppState also guards this.
-    appState.setOcrScripts(current);
+  void _push(BuildContext context, Widget screen) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
   @override
   Widget build(BuildContext context) {
-    final appState = context.watch<AppState>();
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        children: [
-          const _SectionHeader('Appearance'),
-          SwitchListTile(
-            title: const Text('Dark mode'),
-            value: appState.darkMode,
-            onChanged: appState.setDarkMode,
-          ),
-          const _SectionHeader('OCR (on-device)'),
-          SwitchListTile(
-            title: const Text('Recognise text automatically'),
-            subtitle: const Text('Run on-device OCR right after import'),
-            value: appState.autoOcr,
-            onChanged: appState.setAutoOcr,
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text(
-              'Languages / scripts',
-              style: TextStyle(fontWeight: FontWeight.w600),
+    return SettingsSurface(
+      child: Builder(
+        builder: (context) {
+          final c = SnapColors.of(context);
+          final stats = context.watch<LibraryProvider>().stats;
+          final folderLabel = stats.folderCount == 1 ? 'folder' : 'folders';
+          final imageLabel = stats.total == 1 ? 'image' : 'images';
+          return Scaffold(
+            backgroundColor: c.canvas,
+            body: SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: c.border),
+                        ),
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          Icons.find_in_page_outlined,
+                          size: 22,
+                          color: Color(0xFF4F46E5),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        'SnapFind Settings',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: c.text,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  Text(
+                    'Settings',
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      color: c.text,
+                      height: 1.1,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Pick an option to configure it.',
+                    style: TextStyle(fontSize: 13, color: c.muted),
+                  ),
+                  _HubSection(
+                    title: 'SEARCH & AI',
+                    subtitle:
+                        'How SnapFind understands your photos and searches them.',
+                    children: [
+                      SettingsNavCard(
+                        title: 'Visual search',
+                        description:
+                            'Group look-alike photos on this device using a '
+                            'visual fingerprint. Nothing is uploaded.',
+                        badge: 'On device',
+                        badgeKind: SnapBadgeKind.local,
+                        onTap: () =>
+                            _push(context, const VisualSettingsScreen()),
+                      ),
+                      SettingsNavCard(
+                        title: 'Search by meaning',
+                        description:
+                            'Find photos by what they mean, not just exact '
+                            'words. Not part of the mobile MVP yet.',
+                        badge: 'Planned',
+                        badgeKind: SnapBadgeKind.planned,
+                        onTap: () =>
+                            _push(context, const MeaningSettingsScreen()),
+                      ),
+                      SettingsNavCard(
+                        title: 'Face search',
+                        description:
+                            'Find every photo of a person with on-device face '
+                            'matching. Not part of the mobile MVP yet.',
+                        badge: 'Planned',
+                        badgeKind: SnapBadgeKind.planned,
+                        onTap: () =>
+                            _push(context, const FaceSettingsScreen()),
+                      ),
+                    ],
+                  ),
+                  _HubSection(
+                    title: 'LIBRARY',
+                    subtitle: 'Folders and on-device text indexing.',
+                    children: [
+                      SettingsNavCard(
+                        title: 'Folders',
+                        description:
+                            'Folders created from where you imported photos. '
+                            'Folder names work with in:folder search.',
+                        onTap: () =>
+                            _push(context, const FoldersSettingsScreen()),
+                      ),
+                      SettingsNavCard(
+                        title: 'Indexing',
+                        description:
+                            'Track the on-device OCR queue, retry failed '
+                            'photos and re-index text.',
+                        onTap: () =>
+                            _push(context, const IndexingSettingsScreen()),
+                      ),
+                    ],
+                  ),
+                  _HubSection(
+                    title: 'APP',
+                    subtitle:
+                        'Appearance, OCR defaults, account and version '
+                        'information.',
+                    children: [
+                      SettingsNavCard(
+                        title: 'General',
+                        description:
+                            'Appearance, automatic text recognition and OCR '
+                            'languages.',
+                        onTap: () =>
+                            _push(context, const GeneralSettingsScreen()),
+                      ),
+                      SettingsNavCard(
+                        title: 'Language & region',
+                        description:
+                            'OCR scripts, regional date formats and text '
+                            'direction.',
+                        onTap: () =>
+                            _push(context, const LanguageSettingsScreen()),
+                      ),
+                      SettingsNavCard(
+                        title: 'Account',
+                        description: 'Your account and local-only mode.',
+                        onTap: () =>
+                            _push(context, const AccountSettingsScreen()),
+                      ),
+                      SettingsNavCard(
+                        title: 'About',
+                        description:
+                            'Version, privacy, local storage and open-source '
+                            'licenses.',
+                        onTap: () =>
+                            _push(context, const AboutSettingsScreen()),
+                      ),
+                    ],
+                  ),
+                  _HubSection(
+                    title: 'ADVANCED OPTIONS',
+                    subtitle: 'Database controls, resetting and planned cloud features.',
+                    children: [
+                      SettingsNavCard(
+                        title: 'Advanced',
+                        description:
+                            'Local database tools, erase library, reset '
+                            'settings and planned cloud features.',
+                        badge: 'Optional',
+                        badgeKind: SnapBadgeKind.optional,
+                        onTap: () =>
+                            _push(context, const AdvancedSettingsScreen()),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: c.surface2,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.storage_outlined, size: 18, color: c.muted),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${stats.folderCount} $folderLabel · '
+                                '${stats.total} $imageLabel in your library',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.text,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${stats.searchable} searchable · everything '
+                                'stays on this device',
+                                style: TextStyle(fontSize: 12, color: c.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          ...OcrScript.values.map((script) {
-            final selected = appState.ocrScripts.contains(script);
-            return CheckboxListTile(
-              title: Text(script.label),
-              subtitle: Text(script.hint),
-              value: selected,
-              onChanged: (v) => _toggleScript(script, v ?? false),
-            );
-          }),
-          const _SectionHeader('Images'),
-          ListTile(
-            title: const Text('Thumbnail size'),
-            subtitle: Text('$_thumbnailSize px wide previews'),
-            trailing: DropdownButton<int>(
-              value: _thumbnailSize,
-              underline: const SizedBox.shrink(),
-              items: const [
-                DropdownMenuItem(value: 256, child: Text('256')),
-                DropdownMenuItem(value: 320, child: Text('320')),
-                DropdownMenuItem(value: 512, child: Text('512')),
-              ],
-              onChanged: (value) {
-                if (value == null) return;
-                setState(() => _thumbnailSize = value);
-                _saveInt('thumbnail_size', value);
-              },
-            ),
-          ),
-          const _SectionHeader('Cloud (optional)'),
-          SwitchListTile(
-            title: const Text('Cloud OCR fallback'),
-            subtitle: const Text(
-              'Off by default. Uses your own configured endpoint only — '
-              'photos are never uploaded without it.',
-            ),
-            value: _cloudOcrEnabled,
-            onChanged: (value) {
-              setState(() => _cloudOcrEnabled = value);
-              _saveBool('cloud_ocr_enabled', value);
-            },
-          ),
-          const _SectionHeader('About'),
-          FutureBuilder<PackageInfo>(
-            future: _packageInfo,
-            builder: (context, snapshot) {
-              final info = snapshot.data;
-              return ListTile(
-                leading: const Icon(Icons.search),
-                title: Text(info?.appName ?? 'SnapFind Mobile'),
-                subtitle: Text(
-                  info == null
-                      ? 'PhotoText Search'
-                      : 'Version ${info.version} (${info.buildNumber})\n'
-                            'Local-first OCR search. Photos and recognised '
-                            'text stay on this device unless you explicitly '
-                            'enable a cloud feature.',
-                ),
-                isThreeLine: true,
-              );
-            },
-          ),
-          const SizedBox(height: 24),
-        ],
+          );
+        },
       ),
     );
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.title);
+class _HubSection extends StatelessWidget {
+  const _HubSection({
+    required this.title,
+    required this.subtitle,
+    required this.children,
+  });
+
   final String title;
+  final String subtitle;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Text(
-        title.toUpperCase(),
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.6,
-          color: Theme.of(context).colorScheme.primary,
+    final c = SnapColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SettingsSectionHeader(title, padding: const EdgeInsets.fromLTRB(4, 24, 4, 4)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            subtitle,
+            style: TextStyle(fontSize: 12.5, height: 1.4, color: c.muted),
+          ),
         ),
-      ),
+        const SizedBox(height: 10),
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const SizedBox(height: 10),
+          children[i],
+        ],
+      ],
     );
   }
 }

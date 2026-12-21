@@ -194,9 +194,11 @@ mod tests {
         let conn = test_conn();
         save_embedding(&conn, "a", "embeddinggemma", &[1.0, 0.0, 0.0], "ha").unwrap();
         // Query in a different dimension space never matches.
-        assert!(search_by_embedding(&conn, &[1.0, 0.0], 10)
-            .unwrap()
-            .is_empty());
+        assert!(
+            search_by_embedding(&conn, &[1.0, 0.0], 10)
+                .unwrap()
+                .is_empty()
+        );
         assert!(save_embedding(&conn, "a", "embeddinggemma", &[0.0, 0.0], "h").is_err());
         assert!(save_embedding(&conn, "a", "embeddinggemma", &[], "h").is_err());
     }

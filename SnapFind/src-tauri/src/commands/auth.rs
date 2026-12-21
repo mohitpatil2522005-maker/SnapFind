@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::Manager;
 
-use crate::db::queries::{get_setting, set_setting};
 use crate::db::DbState;
+use crate::db::queries::{get_setting, set_setting};
 
 /// Supabase auth config resolved for this build.
 ///
@@ -68,7 +68,8 @@ pub(crate) fn load_auth_config() -> AuthConfig {
     // Both env vars must be present to count as a dev override; a half-set
     // environment falls through to the baked values instead of half-configuring.
     // The legacy SUPABASE_* names (gallery sharing) are accepted as aliases.
-    let pair = |url_key: &str, key_key: &str| match (std::env::var(url_key), std::env::var(key_key)) {
+    let pair = |url_key: &str, key_key: &str| match (std::env::var(url_key), std::env::var(key_key))
+    {
         (Ok(url), Ok(anon_key)) if !url.is_empty() && !anon_key.is_empty() => Some((url, anon_key)),
         _ => None,
     };
@@ -307,7 +308,9 @@ pub async fn auth_token_set(key: String, value: String) -> Result<(), String> {
             return Err("value_too_large".to_string());
         }
         tauri::async_runtime::spawn_blocking(move || {
-            keychain_entry(&key)?.set_password(&value).map_err(|err| err.to_string())
+            keychain_entry(&key)?
+                .set_password(&value)
+                .map_err(|err| err.to_string())
         })
         .await
         .map_err(|err| err.to_string())?
@@ -415,10 +418,7 @@ mod tests {
         assert!(verify_password(&user, "correct horse"));
         assert!(!verify_password(&user, "wrong horse"));
         // Same password, different salt -> different stored hash.
-        assert_ne!(
-            hash_password("salt-a", "pw"),
-            hash_password("salt-b", "pw")
-        );
+        assert_ne!(hash_password("salt-a", "pw"), hash_password("salt-b", "pw"));
     }
 
     #[test]
@@ -456,10 +456,16 @@ mod tests {
         )
         .unwrap();
 
-        assert!(remove_user(&conn, "mohit").unwrap(), "case-insensitive removal");
+        assert!(
+            remove_user(&conn, "mohit").unwrap(),
+            "case-insensitive removal"
+        );
         let remaining = load_users(&conn);
         assert_eq!(remaining.len(), 1);
         assert_eq!(remaining[0].username, "partner");
-        assert!(!remove_user(&conn, "ghost").unwrap(), "unknown user reports false");
+        assert!(
+            !remove_user(&conn, "ghost").unwrap(),
+            "unknown user reports false"
+        );
     }
 }

@@ -48,10 +48,16 @@ pub fn list_search_folders(state: State<'_, DbState>) -> Result<Vec<FolderInfo>,
 }
 
 /// Rebuilding FTS writes to the content table, so it belongs on the writer.
+/// Runs on the blocking pool: a full-library rebuild must not freeze the UI.
 #[tauri::command]
-pub fn rebuild_search_index(state: State<'_, DbState>) -> Result<(), AppError> {
-    let conn = state.lock()?;
-    search_db::rebuild_index(&conn).map_err(|e| AppError::Database(e.to_string()))
+pub async fn rebuild_search_index(state: State<'_, DbState>) -> Result<(), AppError> {
+    let db = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn = db.lock()?;
+        search_db::rebuild_index(&conn).map_err(|e| AppError::Database(e.to_string()))
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("rebuild search index task failed: {err}")))?
 }
 
 /// Outcome of a [`reindex_library`] run.

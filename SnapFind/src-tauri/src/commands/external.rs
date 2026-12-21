@@ -308,7 +308,13 @@ fn data_url(mime: &str, bytes: &[u8]) -> String {
 
 /// 256px JPEG thumbnail of an external file, as a data URL.
 #[tauri::command]
-pub fn get_external_thumbnail(path: String) -> Result<String, AppError> {
+pub async fn get_external_thumbnail(path: String) -> Result<String, AppError> {
+    tauri::async_runtime::spawn_blocking(move || get_external_thumbnail_blocking(path))
+        .await
+        .map_err(|err| AppError::Internal(format!("external thumbnail task failed: {err}")))?
+}
+
+fn get_external_thumbnail_blocking(path: String) -> Result<String, AppError> {
     let file = checked_image_path(&path)?;
     let image = ::image::open(&file)?;
     let thumb = image.thumbnail(THUMBNAIL_MAX_DIM, THUMBNAIL_MAX_DIM);
@@ -319,7 +325,13 @@ pub fn get_external_thumbnail(path: String) -> Result<String, AppError> {
 
 /// Full-size preview of an external file, as a data URL.
 #[tauri::command]
-pub fn get_external_data_url(path: String) -> Result<String, AppError> {
+pub async fn get_external_data_url(path: String) -> Result<String, AppError> {
+    tauri::async_runtime::spawn_blocking(move || get_external_data_url_blocking(path))
+        .await
+        .map_err(|err| AppError::Internal(format!("external data url task failed: {err}")))?
+}
+
+fn get_external_data_url_blocking(path: String) -> Result<String, AppError> {
     let file = checked_image_path(&path)?;
     let bytes = std::fs::read(&file)?;
     if bytes.len() as u64 > MAX_DATA_URL_BYTES {
@@ -398,13 +410,13 @@ mod tests {
         let file = dir.join("photo.png");
         write_png(&file);
 
-        let thumb = get_external_thumbnail(path_string(&file)).unwrap();
+        let thumb = get_external_thumbnail_blocking(path_string(&file)).unwrap();
         assert!(thumb.starts_with("data:image/jpeg;base64,"));
 
-        let preview = get_external_data_url(path_string(&file)).unwrap();
+        let preview = get_external_data_url_blocking(path_string(&file)).unwrap();
         assert!(preview.starts_with("data:image/png;base64,"));
 
-        assert!(get_external_thumbnail(path_string(&dir.join("missing.png"))).is_err());
+        assert!(get_external_thumbnail_blocking(path_string(&dir.join("missing.png"))).is_err());
 
         std::fs::remove_dir_all(dir).ok();
     }

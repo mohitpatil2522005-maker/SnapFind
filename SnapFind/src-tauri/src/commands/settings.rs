@@ -28,6 +28,11 @@ pub fn set_setting(key: String, value: String, db: State<'_, DbState>) -> Result
     if key.trim().is_empty() {
         return Err(AppError::InvalidInput("setting key cannot be empty".into()));
     }
+    // Reserved keys (API keys, local-account credential rows) are written
+    // only by their dedicated Rust commands, never through this generic door.
+    if crate::db::queries::is_reserved_setting_key(&key) {
+        return Err(AppError::InvalidInput("setting key is reserved".into()));
+    }
     let conn = db.lock()?;
     persist_setting(&conn, &key, &value)
 }

@@ -114,6 +114,29 @@ pub async fn qr_share_offer(app: AppHandle, paths: Vec<String>) -> Result<QrOffe
     Ok(QrOfferReport { accepted, rejected })
 }
 
+/// Defense in depth for peer-supplied paths: normalize to a relative path
+/// with no drive/anchor and no `.`/`..` segments, so the destination can
+/// never escape the chosen target directory even if the sidecar's own
+/// checks regress. (The sidecar validates again in `receiver.ts`.)
+fn safe_relative_path(raw: &str) -> String {
+    let mut segments: Vec<&str> = raw
+        .split(['/', '\\'])
+        .filter(|seg| !seg.is_empty() && *seg != "." && *seg != "..")
+        .collect();
+    // Drop a leading Windows drive segment such as `C:`.
+    if segments
+        .first()
+        .is_some_and(|seg| seg.len() == 2 && seg.ends_with(':'))
+    {
+        segments.remove(0);
+    }
+    if segments.is_empty() {
+        "file".to_string()
+    } else {
+        segments.join("/")
+    }
+}
+
 /// Download offered files from the peer into `target_dir`.
 #[tauri::command]
 pub async fn qr_share_download(
@@ -133,7 +156,7 @@ pub async fn qr_share_download(
             json!({
                 "transferId": file.transfer_id,
                 "fileId": file.file_id,
-                "path": file.path,
+                "path": safe_relative_path(&file.path),
                 "targetDir": file.target_dir.clone().unwrap_or_else(|| default_target_dir.clone()),
             })
         })
@@ -323,5 +346,16 @@ mod tests {
         assert_eq!(files[0]["name"], "a.jpg");
         assert_eq!(files[1]["name"], "b.PNG");
         assert_eq!(rejected, vec![join("notes.txt"), join("c.heic")]);
+    }
+
+    #[test]
+    fn peer_paths_cannot_escape_the_target_dir() {
+        assert_eq!(safe_relative_path("../../evil.jpg"), "evil.jpg");
+        assert_eq!(safe_relative_path("..\\..\\evil.jpg"), "evil.jpg");
+        assert_eq!(safe_relative_path("C:\\photos\\a.jpg"), "photos/a.jpg");
+        assert_eq!(safe_relative_path("/etc/passwd"), "etc/passwd");
+        assert_eq!(safe_relative_path("holiday/img 1.jpg"), "holiday/img 1.jpg");
+        assert_eq!(safe_relative_path(""), "file");
+        assert_eq!(safe_relative_path(".."), "file");
     }
 }

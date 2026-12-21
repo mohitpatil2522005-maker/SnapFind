@@ -22,7 +22,13 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         )?
     };
 
-    if current >= CURRENT_VERSION {
+    if current > CURRENT_VERSION {
+        // A database written by a newer build: running this binary against
+        // an unknown schema risks corrupting it, so refuse instead of
+        // silently proceeding.
+        return Err(rusqlite::Error::InvalidQuery);
+    }
+    if current == CURRENT_VERSION {
         return Ok(());
     }
 

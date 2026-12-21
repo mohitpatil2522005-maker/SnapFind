@@ -138,6 +138,17 @@ fn restore_line(
     let id = str_field(image, "id")
         .filter(|s| !s.is_empty())
         .ok_or("missing image id")?;
+    // The id becomes a thumbnail filename (`<id>.jpg`); a crafted backup must
+    // not be able to traverse out of the thumbnail directory.
+    if id.contains('/')
+        || id.contains('\\')
+        || id.contains('\0')
+        || id == "."
+        || id == ".."
+        || id.contains("..")
+    {
+        return Err("invalid image id".to_string());
+    }
     let file_hash = str_field(image, "fileHash")
         .filter(|s| !s.is_empty())
         .ok_or("missing fileHash")?;

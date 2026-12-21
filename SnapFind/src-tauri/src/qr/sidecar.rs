@@ -140,15 +140,15 @@ fn registry() -> &'static SidecarRegistry {
 
 impl SidecarRegistry {
     fn get(&self) -> Option<Arc<Mutex<Sidecar>>> {
-        self.0.lock().unwrap().clone()
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     fn set(&self, sidecar: Arc<Mutex<Sidecar>>) {
-        *self.0.lock().unwrap() = Some(sidecar);
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(sidecar);
     }
 
     fn clear(&self) {
-        *self.0.lock().unwrap() = None;
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 }
 
@@ -211,12 +211,16 @@ impl Sidecar {
 
         let id = Uuid::new_v4().to_string();
         let (tx, rx) = std::sync::mpsc::channel();
-        self.inner.pending.lock().unwrap().insert(id.clone(), tx);
+        self.inner
+            .pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id.clone(), tx);
 
         let line = codec::Request::encode(&id, method, &args);
         let write_inner = self.inner.clone();
         let write_result = tauri::async_runtime::spawn_blocking(move || {
-            let mut stdin = write_inner.stdin.lock().unwrap();
+            let mut stdin = write_inner.stdin.lock().unwrap_or_else(|e| e.into_inner());
             stdin.write_all(line.as_bytes()).and_then(|_| stdin.flush())
         })
         .await;
@@ -224,13 +228,21 @@ impl Sidecar {
         match write_result {
             Ok(Ok(())) => {}
             Ok(Err(err)) => {
-                self.inner.pending.lock().unwrap().remove(&id);
+                self.inner
+                    .pending
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&id);
                 return Err(AppError::Internal(format!(
                     "QR sidecar is not running: {err}"
                 )));
             }
             Err(join_err) => {
-                self.inner.pending.lock().unwrap().remove(&id);
+                self.inner
+                    .pending
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&id);
                 return Err(AppError::Internal(format!(
                     "QR sidecar write task failed: {join_err}"
                 )));
@@ -244,13 +256,21 @@ impl Sidecar {
             Ok(Ok(Ok(value))) => Ok(value),
             Ok(Ok(Err(message))) => Err(AppError::Internal(message)),
             Ok(Err(_timeout)) => {
-                self.inner.pending.lock().unwrap().remove(&id);
+                self.inner
+                    .pending
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&id);
                 Err(AppError::Internal(format!(
                     "QR sidecar did not answer {method} within 30s"
                 )))
             }
             Err(join_err) => {
-                self.inner.pending.lock().unwrap().remove(&id);
+                self.inner
+                    .pending
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&id);
                 Err(AppError::Internal(format!(
                     "QR sidecar reply task failed: {join_err}"
                 )))
@@ -261,7 +281,7 @@ impl Sidecar {
     /// Terminate the child and fail every pending request.
     pub fn shutdown(&self) {
         {
-            let mut child = self.inner.child.lock().unwrap();
+            let mut child = self.inner.child.lock().unwrap_or_else(|e| e.into_inner());
             let _ = child.kill();
             let _ = child.wait();
         }
@@ -271,7 +291,13 @@ impl Sidecar {
 
     /// `true` while the child process is still running.
     fn is_alive(&self) -> bool {
-        match self.inner.child.lock().unwrap().try_wait() {
+        match self
+            .inner
+            .child
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .try_wait()
+        {
             Ok(None) => true,
             _ => false,
         }
@@ -282,19 +308,22 @@ impl Sidecar {
 /// instance is discarded and respawned.
 pub fn get_sidecar(app: &AppHandle) -> Result<Sidecar, AppError> {
     if let Some(existing) = registry().get() {
-        let guard = existing.lock().unwrap();
+        let guard = existing.lock().unwrap_or_else(|e| e.into_inner());
         if guard.is_alive() {
             return Ok(guard.clone());
         }
         drop(guard);
         // Reap the dead child before respawning.
-        existing.lock().unwrap().shutdown();
+        existing
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .shutdown();
         registry().clear();
     }
 
     let exe = resolve_sidecar_executable(app)?;
     let spawned = Sidecar::spawn(app.clone(), exe)?;
-    let guard = spawned.lock().unwrap();
+    let guard = spawned.lock().unwrap_or_else(|e| e.into_inner());
     Ok(guard.clone())
 }
 
@@ -306,7 +335,10 @@ pub fn shutdown_sidecar() {
         return;
     };
     registry().clear();
-    existing.lock().unwrap().shutdown();
+    existing
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .shutdown();
 }
 
 /// Resolve the sidecar executable: bundled external binary in release, with a
@@ -425,7 +457,12 @@ fn run_stderr_reader(stderr: ChildStderr) {
 
 /// Fail every pending request with `message` (used when the sidecar dies).
 fn fail_all_pending(inner: &SidecarInner, message: &str) {
-    let failed = inner.pending.lock().unwrap().drain().collect::<Vec<_>>();
+    let failed = inner
+        .pending
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .drain()
+        .collect::<Vec<_>>();
     for (id, tx) in failed {
         let _ = tx.send(Err(message.to_string()));
         tracing::debug!("failed pending QR request {id}: {message}");
@@ -474,7 +511,11 @@ fn handle_line(inner: &SidecarInner, line: &str) {
     match classify_line(line) {
         LineAction::Ignore => {}
         LineAction::Dispatch { id, reply } => {
-            let sender = inner.pending.lock().unwrap().remove(&id);
+            let sender = inner
+                .pending
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&id);
             match sender {
                 Some(tx) => {
                     let result = if reply.ok {

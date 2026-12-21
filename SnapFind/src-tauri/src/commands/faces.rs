@@ -276,7 +276,13 @@ fn download_one(
 
 /// Raw ONNX bytes for the InsightFace buffalo_l webview engine.
 #[tauri::command]
-pub fn read_face_model(kind: String, app: AppHandle) -> Result<Response, AppError> {
+pub async fn read_face_model(kind: String, app: AppHandle) -> Result<Response, AppError> {
+    tauri::async_runtime::spawn_blocking(move || read_face_model_blocking(kind, app))
+        .await
+        .map_err(|err| AppError::Internal(format!("read face model task failed: {err}")))?
+}
+
+fn read_face_model_blocking(kind: String, app: AppHandle) -> Result<Response, AppError> {
     let path = model_path(&app, &kind)?;
     let bytes = std::fs::read(&path)
         .map_err(|_| AppError::NotFound(format!("the {kind} face model is not downloaded yet")))?;
@@ -391,9 +397,14 @@ pub fn search_by_face_id(
 }
 
 #[tauri::command]
-pub fn rebuild_face_people(db: State<'_, DbState>) -> Result<PeopleReport, AppError> {
-    let conn = db.lock()?;
-    faces::rebuild_people(&conn)
+pub async fn rebuild_face_people(db: State<'_, DbState>) -> Result<PeopleReport, AppError> {
+    let db = db.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn = db.lock()?;
+        faces::rebuild_people(&conn)
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("rebuild face people task failed: {err}")))?
 }
 
 #[tauri::command]

@@ -519,7 +519,7 @@ pub fn get_all_settings(
         let (key, value) = row?;
         // Secrets are never sent to the frontend. The UI learns whether a key
         // is configured from `get_semantic_status`.
-        if SECRET_SETTING_KEYS.contains(&key.as_str()) {
+        if is_reserved_setting_key(&key) {
             continue;
         }
         settings.insert(key, value);
@@ -528,7 +528,24 @@ pub fn get_all_settings(
 }
 
 /// Setting keys whose value must never cross the IPC boundary or be logged.
-pub const SECRET_SETTING_KEYS: &[&str] = &["jina_api_key", "powersync_token"];
+/// Includes the on-device local-account rows: `local_account_users` holds
+/// salted password hashes and `local_account_session` the signed-in user.
+pub const SECRET_SETTING_KEYS: &[&str] = &[
+    "jina_api_key",
+    "powersync_token",
+    "local_account_users",
+    "local_account_session",
+];
+
+/// Whether a settings key is secret or reserved: it must not be returned to
+/// the frontend by `get_all_settings`, nor be writable through the generic
+/// `set_setting` command (internal Rust code writes these keys directly via
+/// [`set_setting`] in this module, which stays unguarded on purpose).
+pub fn is_reserved_setting_key(key: &str) -> bool {
+    SECRET_SETTING_KEYS.contains(&key)
+        || key.starts_with("local_account_")
+        || key.starts_with("local_user")
+}
 
 pub fn library_stats(conn: &Connection) -> Result<LibraryStats, AppError> {
     let total_images = count_images(conn)?;

@@ -862,8 +862,9 @@ fn allowed_ids(
            AND (:folder IS NULL OR i.folder = :folder)
            AND (:confidence_min IS NULL OR o.confidence_avg >= :confidence_min)
            AND (:source IS NULL OR i.source = :source)
-           {}"
-        , TAG_FILTER_SQL)
+           {}",
+            TAG_FILTER_SQL
+        )
     } else {
         format!(
             "SELECT i.id FROM images AS i
@@ -875,8 +876,9 @@ fn allowed_ids(
            AND (:confidence_min IS NULL OR EXISTS (
                  SELECT 1 FROM ocr_results AS o
                  WHERE o.image_id = i.id AND o.confidence_avg >= :confidence_min))
-           {}"
-        , TAG_FILTER_SQL)
+           {}",
+            TAG_FILTER_SQL
+        )
     };
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map(
@@ -2028,9 +2030,10 @@ mod tests {
         tag(&conn, "tag-receipt", "receipts");
         tag_image_row(&conn, "img1", "tag-wifi");
 
-        // Lexical: "wifi" matches img1, but only tag-wifi images are kept.
+        // Lexical baseline: unfiltered "wifi" matches img1 and img3 (both
+        // OCR texts contain it). The assertions below narrow that baseline.
         let page = search(&conn, &query("wifi")).unwrap();
-        assert_eq!(page.results.len(), 1);
+        assert_eq!(page.results.len(), 2);
         let mut q = query("wifi");
         q.filters.tag_ids = Some(vec!["tag-receipt".into()]);
         assert!(
@@ -2078,17 +2081,18 @@ mod tests {
             "img1 matches lexically and semantically but sits outside the tag filter"
         );
 
-        // Tagged img1 (or an empty tag list) lets it back in.
+        // Tagging img1 lets it back in (img3 stays filtered out).
         tag_image_row(&conn, "img1", "tag-receipt");
         let page = search_with(&conn, &local, Some(&ctx)).unwrap();
         assert_eq!(page.results.len(), 1);
+        // An empty tag list disables the filter entirely: lexical "wifi"
+        // matches img1+img3 again and the semantic img1 hit dedupes into it.
         local.filters.tag_ids = Some(Vec::new());
-        assert_eq!(
-            search_with(&conn, &local, Some(&ctx))
-                .unwrap()
-                .results
-                .len(),
-            1
+        let page = search_with(&conn, &local, Some(&ctx)).unwrap();
+        assert_eq!(page.results.len(), 2);
+        assert!(
+            page.results.iter().any(|r| r.image_id == "img1"),
+            "img1 returns once the tag filter is off"
         );
     }
 

@@ -290,7 +290,19 @@ pub fn get_model_status(model_id: String, app: AppHandle) -> Result<ModelStatus,
 /// the primary file). Like `save_model_chunk`, the name is validated against
 /// the registry — it is never used as a raw path.
 #[tauri::command]
-pub fn read_model_bytes(
+pub async fn read_model_bytes(
+    model_id: String,
+    file_name: Option<String>,
+    app: AppHandle,
+) -> Result<Response, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        read_model_bytes_blocking(model_id, file_name, app)
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("read model task failed: {err}")))?
+}
+
+fn read_model_bytes_blocking(
     model_id: String,
     file_name: Option<String>,
     app: AppHandle,
@@ -601,7 +613,8 @@ mod tests {
         assert!(!status.installed);
         assert_eq!(status.downloaded_bytes, 567_874);
         // Weights present too, tokenizer still missing.
-        let file = File::create(model_file_named(&root, spec, "model_quantized.onnx_data")).unwrap();
+        let file =
+            File::create(model_file_named(&root, spec, "model_quantized.onnx_data")).unwrap();
         file.set_len(308_890_624).unwrap();
         drop(file);
         let status = status_for(&root, spec);

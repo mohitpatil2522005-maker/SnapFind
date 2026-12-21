@@ -93,13 +93,14 @@ const LOG_TAIL_LINES: usize = 200;
 
 /// Whether a settings key must never leave the device in a diagnostics
 /// bundle: known secrets, anything credential-shaped, and local-account
-/// rows (which hold password hashes under `local_user:<name>` keys).
+/// rows (which hold password hashes under `local_account_users`).
 fn is_secret_setting_key(key: &str) -> bool {
     if SECRET_SETTING_KEYS.contains(&key) {
         return true;
     }
     let lower = key.to_ascii_lowercase();
-    lower.starts_with("local_user")
+    lower.starts_with("local_account")
+        || lower.starts_with("local_user")
         || lower.contains("password")
         || lower.contains("token")
         || lower.contains("secret")
@@ -267,6 +268,8 @@ mod tests {
         for (key, value) in [
             ("jina_api_key", "jina_live_SECRETVALUE"),
             ("local_user:alice", "pbkdf2$SECRETVALUE"),
+            ("local_account_users", "pbkdf2$HASHLEAKVALUE"),
+            ("local_account_session", "session$HASHLEAKVALUE"),
             ("theme", "dark"),
         ] {
             conn.execute(
@@ -277,6 +280,7 @@ mod tests {
         }
         let json = build_diagnostics_json(&conn, Path::new("does-not-exist.log"));
         assert!(!json.contains("SECRETVALUE"), "secret leaked: {json}");
+        assert!(!json.contains("HASHLEAKVALUE"), "hash leaked: {json}");
         assert!(
             json.contains("\"theme\":\"dark\""),
             "public setting kept: {json}"
@@ -288,6 +292,8 @@ mod tests {
     fn secret_key_detection_covers_credential_shapes() {
         assert!(is_secret_setting_key("jina_api_key"));
         assert!(is_secret_setting_key("local_user:bob"));
+        assert!(is_secret_setting_key("local_account_users"));
+        assert!(is_secret_setting_key("local_account_session"));
         assert!(is_secret_setting_key("sync_token"));
         assert!(is_secret_setting_key("azure_ocr_secret"));
         assert!(!is_secret_setting_key("theme"));

@@ -709,12 +709,27 @@ pub struct CopyReport {
 /// The source files are only ever read: `image.file_path` stays the original,
 /// the library row is untouched, and every copy is size-verified afterwards.
 #[tauri::command]
-pub fn copy_images(
+pub async fn copy_images(
     ids: Vec<String>,
     destination: String,
     overwrite: bool,
     allow_system_dirs: bool,
     db: State<'_, DbState>,
+) -> Result<CopyReport, AppError> {
+    let db = db.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        copy_images_blocking(ids, destination, overwrite, allow_system_dirs, &db)
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("copy images task failed: {err}")))?
+}
+
+fn copy_images_blocking(
+    ids: Vec<String>,
+    destination: String,
+    overwrite: bool,
+    allow_system_dirs: bool,
+    db: &DbState,
 ) -> Result<CopyReport, AppError> {
     if ids.is_empty() {
         return Err(AppError::InvalidInput("no photos were selected".into()));
@@ -790,12 +805,27 @@ pub struct CopyGroupsReport {
 /// clobber silently, system destinations need confirmation, and nothing is
 /// written before that confirmation arrives.
 #[tauri::command]
-pub fn copy_image_groups(
+pub async fn copy_image_groups(
     groups: Vec<CopyGroupInput>,
     destination: String,
     overwrite: bool,
     allow_system_dirs: bool,
     db: State<'_, DbState>,
+) -> Result<CopyGroupsReport, AppError> {
+    let db = db.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        copy_image_groups_blocking(groups, destination, overwrite, allow_system_dirs, &db)
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("copy image groups task failed: {err}")))?
+}
+
+fn copy_image_groups_blocking(
+    groups: Vec<CopyGroupInput>,
+    destination: String,
+    overwrite: bool,
+    allow_system_dirs: bool,
+    db: &DbState,
 ) -> Result<CopyGroupsReport, AppError> {
     let total: usize = groups.iter().map(|group| group.image_ids.len()).sum();
     if total == 0 {
@@ -879,10 +909,7 @@ fn prepare_destination(destination: &str) -> Result<PathBuf, AppError> {
 }
 
 /// Look up the original path for every id, under one short DB lock.
-fn read_rows(
-    db: &State<'_, DbState>,
-    ids: &[String],
-) -> Result<Vec<(String, Option<String>)>, AppError> {
+fn read_rows(db: &DbState, ids: &[String]) -> Result<Vec<(String, Option<String>)>, AppError> {
     let conn = db.lock()?;
     ids.iter()
         .map(|id| {
@@ -1074,11 +1101,9 @@ fn restricted_destination(dir: &Path) -> Option<&'static str> {
         } else {
             UNIX.contains(&name.as_str())
         };
-        return if blocked {
-            Some("system_directory")
-        } else {
-            None
-        };
+        if blocked {
+            return Some("system_directory");
+        }
     }
     None
 }
@@ -1209,6 +1234,17 @@ fn generate_thumbnail_buf(
     )?;
     let dir = thumbnail_dir(app)?;
     std::fs::create_dir_all(&dir)?;
+    // Defense in depth: never let an id (e.g. restored from a crafted
+    // backup) escape the thumbnail directory via path separators.
+    if id.contains('/')
+        || id.contains('\\')
+        || id.contains('\0')
+        || id == "."
+        || id == ".."
+        || id.contains("..")
+    {
+        return Err(AppError::InvalidInput("invalid image id".into()));
+    }
     let dest = dir.join(format!("{id}.jpg"));
     thumb.save(&dest).map_err(AppError::from)?;
     let conn = db.lock()?;
@@ -1463,6 +1499,18 @@ mod tests {
             Path::new("/home/me/Pictures")
         };
         assert_eq!(restricted_destination(user), None);
+
+        // A system directory name anywhere in the path counts, not only as
+        // the first component.
+        let nested_system = if cfg!(windows) {
+            Path::new("C:\\Users\\me\\Windows\\Pictures")
+        } else {
+            Path::new("/home/me/etc/Pictures")
+        };
+        assert_eq!(
+            restricted_destination(nested_system),
+            Some("system_directory")
+        );
     }
 
     #[test]

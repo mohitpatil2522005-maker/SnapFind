@@ -225,10 +225,24 @@ pub struct SimilarFoldersPlan {
 /// photo groups (`db::groups`), so what the user sees here matches what
 /// "Group look-alike photos" produces. Nothing is written to disk.
 #[tauri::command]
-pub fn plan_similar_folders(
+pub async fn plan_similar_folders(
     image_ids: Vec<String>,
     db: State<'_, DbState>,
     cache: State<'_, Arc<EmbeddingCache>>,
+) -> Result<SimilarFoldersPlan, AppError> {
+    let db = db.inner().clone();
+    let cache = cache.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        plan_similar_folders_blocking(image_ids, &db, &cache)
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("plan similar folders task failed: {err}")))?
+}
+
+fn plan_similar_folders_blocking(
+    image_ids: Vec<String>,
+    db: &DbState,
+    cache: &Arc<EmbeddingCache>,
 ) -> Result<SimilarFoldersPlan, AppError> {
     if image_ids.is_empty() {
         return Err(AppError::InvalidInput("no photos to group".into()));
@@ -288,11 +302,24 @@ pub fn plan_similar_folders(
 }
 
 #[tauri::command]
-pub fn search_by_image(
+pub async fn search_by_image(
     path: String,
     limit: Option<u32>,
     db: State<'_, DbState>,
     cache: State<'_, Arc<EmbeddingCache>>,
+) -> Result<VisualSearchResponse, AppError> {
+    let db = db.inner().clone();
+    let cache = cache.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || search_by_image_blocking(path, limit, &db, &cache))
+        .await
+        .map_err(|err| AppError::Internal(format!("search by image task failed: {err}")))?
+}
+
+fn search_by_image_blocking(
+    path: String,
+    limit: Option<u32>,
+    db: &DbState,
+    cache: &Arc<EmbeddingCache>,
 ) -> Result<VisualSearchResponse, AppError> {
     let limit = limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT) as usize;
     let file = PathBuf::from(path.trim());
@@ -318,8 +345,23 @@ pub fn search_by_image(
         .to_string();
     let hash = crate::utils::hash::sha256_bytes(&bytes);
 
-    let conn = db.lock()?;
-    let config = visual_config(&conn)?;
+    // Load the config and the exact-match id under a short lock, then
+    // release it before the blocking network call so the embedding request
+    // (up to ~20s) does not stall every other database user.
+    let (config, exact_id) = {
+        let conn = db.lock()?;
+        let config = visual_config(&conn)?;
+        // If these exact bytes are already in the library, surface that copy
+        // as the primary exact match.
+        let exact_id: Option<String> = conn
+            .query_row(
+                "SELECT id FROM images WHERE file_hash = ?1 AND is_deleted = 0 LIMIT 1",
+                rusqlite::params![hash],
+                |row| row.get::<_, String>(0),
+            )
+            .ok();
+        (config, exact_id)
+    };
 
     let data_url = query_image_data_url(&bytes, &file).ok_or_else(|| {
         AppError::InvalidInput("That image could not be decoded for analysis.".into())
@@ -331,24 +373,9 @@ pub fn search_by_image(
         ));
     }
 
-    // If these exact bytes are already in the library, surface that copy as
-    // the primary exact match.
-    let exact_id: Option<String> = conn
-        .query_row(
-            "SELECT id FROM images WHERE file_hash = ?1 AND is_deleted = 0 LIMIT 1",
-            rusqlite::params![hash],
-            |row| row.get::<_, String>(0),
-        )
-        .ok();
-
-    let (matches, searched) = rank_library(
-        &conn,
-        cache.inner(),
-        &query,
-        limit,
-        Some(&hash),
-        exact_id.clone(),
-    )?;
+    let conn = db.lock()?;
+    let (matches, searched) =
+        rank_library(&conn, cache, &query, limit, Some(&hash), exact_id.clone())?;
 
     if searched == 0 {
         return Err(AppError::InvalidInput(
@@ -371,11 +398,26 @@ pub fn search_by_image(
 
 /// Re-use the stored vector of an already-imported image ("Find similar").
 #[tauri::command]
-pub fn search_similar_images(
+pub async fn search_similar_images(
     image_id: String,
     limit: Option<u32>,
     db: State<'_, DbState>,
     cache: State<'_, Arc<EmbeddingCache>>,
+) -> Result<VisualSearchResponse, AppError> {
+    let db = db.inner().clone();
+    let cache = cache.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        search_similar_images_blocking(image_id, limit, &db, &cache)
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("search similar images task failed: {err}")))?
+}
+
+fn search_similar_images_blocking(
+    image_id: String,
+    limit: Option<u32>,
+    db: &DbState,
+    cache: &Arc<EmbeddingCache>,
 ) -> Result<VisualSearchResponse, AppError> {
     let limit = limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT) as usize;
     let conn = db.lock()?;
@@ -399,7 +441,7 @@ pub fn search_similar_images(
 
     let (matches, searched) = rank_library(
         &conn,
-        cache.inner(),
+        cache,
         stored.as_slice(),
         limit,
         None,
@@ -484,9 +526,20 @@ pub fn get_image_groups_for_image(
 }
 
 #[tauri::command]
-pub fn rebuild_image_groups(
+pub async fn rebuild_image_groups(
     db: State<'_, DbState>,
     cache: State<'_, Arc<EmbeddingCache>>,
+) -> Result<GroupingReport, AppError> {
+    let db = db.inner().clone();
+    let cache = cache.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || rebuild_image_groups_blocking(&db, &cache))
+        .await
+        .map_err(|err| AppError::Internal(format!("rebuild image groups task failed: {err}")))?
+}
+
+fn rebuild_image_groups_blocking(
+    db: &DbState,
+    cache: &Arc<EmbeddingCache>,
 ) -> Result<GroupingReport, AppError> {
     let conn = db.lock()?;
     cache

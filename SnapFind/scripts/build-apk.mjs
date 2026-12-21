@@ -77,6 +77,18 @@ if (!existsSync(stub)) {
   writeFileSync(stub, '#!/bin/sh\nexec node "$(dirname "$0")/sidecar-dist/index.js" "$@"\n');
   console.log('build-apk: staged aarch64 sidecar stub');
 }
+// `bundle.resources` glob (../sidecar/dist/**/*) is also validated at compile
+// time. On a fresh checkout/CI runner the real sidecar build never ran, so
+// dist/ does not exist and tauri-build fails with "glob pattern
+// ../sidecar/dist/**/* path not found" (seen in CI run 50718419454). Stage
+// the same .gitkeep placeholder as `build-sidecar --stub` when dist is
+// missing/empty; a real dist tree is left untouched.
+const sidecarDist = join(root, 'sidecar', 'dist');
+if (!existsSync(sidecarDist) || readdirSync(sidecarDist).length === 0) {
+  mkdirSync(sidecarDist, { recursive: true });
+  writeFileSync(join(sidecarDist, '.gitkeep'), '');
+  console.log('build-apk: staged sidecar/dist placeholder (run npm run build:sidecar for the real tree)');
+}
 
 // --- 4. Build --------------------------------------------------------------------
 const args = ['run', 'tauri', '--', 'android', 'build', '--apk', '--target', 'aarch64', '--ci'];

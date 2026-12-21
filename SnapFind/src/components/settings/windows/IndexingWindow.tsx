@@ -31,6 +31,8 @@ export function IndexingWindow({ focusId, embedded, embeddedOnBack }: SectionWin
   const state = useSelector(() => settingsStore.get());
   const { stats, cache, logicalProcessors, refresh } = useSettingsData();
   const [armed, setArmed] = useState(false);
+  const [busyMode, setBusyMode] = useState<'ocr' | 'rebuild' | 'full' | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const oneDriveEnabled = state.one_drive_placeholders_enabled === 'true';
@@ -53,28 +55,65 @@ export function IndexingWindow({ focusId, embedded, embeddedOnBack }: SectionWin
 
   const runRebuild = (): void => {
     setError(null);
+    setStatusMessage(null);
+    setBusyMode('rebuild');
     void rebuildSearchIndex()
-      .then(refresh)
+      .then(() => {
+        setStatusMessage(
+          'Search index rebuilt from existing OCR text (no folder re-scan or re-OCR).',
+        );
+        refresh();
+      })
       .catch((cause: unknown) =>
         setError(
           t('common.error', {
             message: cause instanceof Error ? cause.message : String(cause),
           }),
         ),
-      );
+      )
+      .finally(() => setBusyMode(null));
+  };
+
+  const runMissingOcr = (): void => {
+    setError(null);
+    setStatusMessage(null);
+    setBusyMode('ocr');
+    void reindexLibrary('ocr')
+      .then((report) => {
+        setStatusMessage(
+          `Queued ${report.ocrEnqueued} image${report.ocrEnqueued === 1 ? '' : 's'} for OCR (existing text kept).`,
+        );
+        refresh();
+      })
+      .catch((cause: unknown) =>
+        setError(
+          t('common.error', {
+            message: cause instanceof Error ? cause.message : String(cause),
+          }),
+        ),
+      )
+      .finally(() => setBusyMode(null));
   };
 
   const runFullReindex = (): void => {
     setError(null);
+    setStatusMessage(null);
+    setBusyMode('full');
     void reindexLibrary('full')
-      .then(refresh)
+      .then((report) => {
+        setStatusMessage(
+          `Full re-index complete: ${report.imagesScanned} scanned, ${report.thumbnailsRegenerated} thumbnails regenerated, ${report.ocrEnqueued} queued for OCR, search index rebuilt.`,
+        );
+        refresh();
+      })
       .catch((cause: unknown) =>
         setError(
           t('common.error', {
             message: cause instanceof Error ? cause.message : String(cause),
           }),
         ),
-      );
+      )
+      .finally(() => setBusyMode(null));
   };
 
   const clearCache = (): void => {
@@ -162,17 +201,39 @@ export function IndexingWindow({ focusId, embedded, embeddedOnBack }: SectionWin
           testId={FOCUS.indexingIndex}
           title={t('indexing.index.title')}
           description={indexSummary}
+          footer={
+            <div className="space-y-1 text-xs text-sf-muted">
+              <p>
+                <strong>{t('indexing.index.reindex')}:</strong> queues missing OCR jobs without
+                re-scanning. <strong>{t('indexing.index.rebuild')}:</strong> rebuilds the FTS5
+                search index from stored text only (no re-OCR).{' '}
+                <strong>{t('indexing.index.fullReindex')}:</strong> scans metadata, regenerates
+                missing thumbnails, queues missing OCR, and rebuilds FTS5.
+              </p>
+              {statusMessage ? (
+                <p
+                  role="status"
+                  data-testid="indexing-status"
+                  className="font-medium text-sf-positive"
+                >
+                  {statusMessage}
+                </p>
+              ) : null}
+            </div>
+          }
         >
           {armed ? (
             <>
               <SettingsButton
                 variant="danger"
+                data-testid="indexing-rebuild-confirm"
+                disabled={busyMode !== null}
                 onClick={() => {
                   setArmed(false);
                   runRebuild();
                 }}
               >
-                {t('common.confirm')}
+                Confirm rebuild
               </SettingsButton>
               <SettingsButton variant="ghost" onClick={() => setArmed(false)}>
                 {t('common.cancel')}
@@ -180,13 +241,28 @@ export function IndexingWindow({ focusId, embedded, embeddedOnBack }: SectionWin
             </>
           ) : (
             <>
-              <SettingsButton onClick={() => refresh()}>
+              <SettingsButton
+                data-testid="indexing-reindex-ocr"
+                disabled={busyMode !== null}
+                title="Queues images missing OCR without re-scanning folders"
+                onClick={() => runMissingOcr()}
+              >
                 {t('indexing.index.reindex')}
               </SettingsButton>
-              <SettingsButton onClick={() => setArmed(true)}>
+              <SettingsButton
+                data-testid="indexing-rebuild-fts"
+                disabled={busyMode !== null}
+                title="Rebuilds the FTS5 search index from stored OCR text only (no re-scan or re-OCR)"
+                onClick={() => setArmed(true)}
+              >
                 {t('indexing.index.rebuild')}
               </SettingsButton>
-              <SettingsButton onClick={() => runFullReindex()}>
+              <SettingsButton
+                data-testid="indexing-full-reindex"
+                disabled={busyMode !== null}
+                title="Scans metadata, regenerates missing thumbnails, queues missing OCR, and rebuilds FTS5"
+                onClick={() => runFullReindex()}
+              >
                 {t('indexing.index.fullReindex')}
               </SettingsButton>
             </>

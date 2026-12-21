@@ -87,7 +87,9 @@ const sidecarDist = join(root, 'sidecar', 'dist');
 if (!existsSync(sidecarDist) || readdirSync(sidecarDist).length === 0) {
   mkdirSync(sidecarDist, { recursive: true });
   writeFileSync(join(sidecarDist, '.gitkeep'), '');
-  console.log('build-apk: staged sidecar/dist placeholder (run npm run build:sidecar for the real tree)');
+  console.log(
+    'build-apk: staged sidecar/dist placeholder (run npm run build:sidecar for the real tree)',
+  );
 }
 
 // --- 4. Build --------------------------------------------------------------------

@@ -90,11 +90,11 @@ export function AdvancedWindow({ embedded, embeddedOnBack }: SectionWindowProps)
     >
       <SettingsSectionHeading>{t('advanced.cloudTitle')}</SettingsSectionHeading>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-sf-badge-optional-bg px-2.5 py-1 text-xs font-semibold text-sf-badge-optional-text">
           <KeyIcon className="size-3.5" />
           {t('advanced.cloudBadge')}
         </span>
-        <p className="max-w-[72ch] text-[13px] leading-relaxed text-sf-muted">
+        <p className="max-w-[72ch] text-[13px] leading-[1.45] text-sf-muted">
           {t('advanced.cloudDesc')}
         </p>
       </div>

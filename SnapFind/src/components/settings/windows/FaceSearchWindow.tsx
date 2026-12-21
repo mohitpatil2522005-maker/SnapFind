@@ -356,12 +356,18 @@ export function FaceSearchWindow({ focusId, embedded, embeddedOnBack }: SectionW
       </div>
 
       {notice ? (
-        <p className="mt-6 rounded-xl bg-sf-card px-4 py-3 text-sm text-sf-text" role="status">
+        <p
+          className="mt-6 rounded-xl border border-sf-line bg-sf-card px-4 py-3 text-sm text-sf-text"
+          role="status"
+        >
           {t(notice as MessageKey)}
         </p>
       ) : null}
       {error ? (
-        <p className="mt-3 rounded-xl bg-sf-card px-4 py-3 text-sm text-sf-danger" role="alert">
+        <p
+          className="mt-3 rounded-xl border border-sf-danger/40 bg-sf-card px-4 py-3 text-sm text-sf-danger"
+          role="alert"
+        >
           {error}
         </p>
       ) : null}

@@ -60,7 +60,16 @@ interface JinaRankingSettingsProps {
 
 /** Shared card surface for this panel (same look as the other sections). */
 function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('rounded-2xl bg-sf-card p-4', className)}>{children}</div>;
+  return (
+    <div
+      className={cn(
+        'rounded-xl border border-sf-line bg-sf-card p-5 shadow-xs dark:shadow-none',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 const FIELD_CLASS =
@@ -260,7 +269,9 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
         title={t('meaning.toggle.title')}
         description={t('meaning.toggle.desc')}
         footer={
-          <span className="text-xs font-medium text-amber-400">{t('ai.meaningUploadWarning')}</span>
+          <span className="text-xs font-medium text-sf-warning">
+            {t('ai.meaningUploadWarning')}
+          </span>
         }
         trailing={
           <ToggleSwitch
@@ -279,7 +290,7 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
         title={t('visual.toggle.title')}
         description={t('visual.toggle.desc')}
         footer={
-          <span className="text-xs font-medium text-amber-400">{t('ai.visualUploadWarning')}</span>
+          <span className="text-xs font-medium text-sf-warning">{t('ai.visualUploadWarning')}</span>
         }
         trailing={
           <ToggleSwitch
@@ -309,7 +320,10 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
       />
 
       {/* --- Models (advanced, collapsed by default) ------------------------ */}
-      <details className="group rounded-2xl bg-sf-card p-4" data-testid="jina-advanced-models">
+      <details
+        className="group rounded-xl border border-sf-line bg-sf-card p-5 shadow-xs dark:shadow-none"
+        data-testid="jina-advanced-models"
+      >
         <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium text-sf-text">
           <span>{t('ai.advancedModels')}</span>
           <span aria-hidden="true" className="text-xs text-sf-muted group-open:hidden">

@@ -95,31 +95,39 @@ export function LanguageWindow({ focusId, embedded, embeddedOnBack }: SectionWin
             role="radiogroup"
             aria-label={t('language.ui')}
             data-focus-id={FOCUS.languageUi}
-            className="space-y-2"
+            className="space-y-2.5"
           >
-            {LOCALES.map((locale) => (
-              <label
-                key={locale.id}
-                className="flex cursor-pointer items-center gap-3 rounded-2xl bg-sf-card px-4 py-3.5 hover:bg-sf-card-hover"
-              >
-                <input
-                  type="radio"
-                  name="interface-language"
-                  value={locale.id}
-                  checked={language === locale.id}
-                  onChange={() => onLanguageChange(locale.id)}
-                  className="size-4 accent-sf-accent"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-sf-text">
-                    {locale.nativeName}
+            {LOCALES.map((locale) => {
+              const selected = language === locale.id;
+              return (
+                <label
+                  key={locale.id}
+                  className={cn(
+                    'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border bg-sf-card px-5 py-3.5 shadow-xs transition-colors hover:bg-sf-card-hover dark:shadow-none',
+                    selected ? 'border-sf-accent' : 'border-sf-line',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="interface-language"
+                    value={locale.id}
+                    checked={selected}
+                    onChange={() => onLanguageChange(locale.id)}
+                    className="size-4 accent-sf-accent"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold text-sf-text">
+                      {locale.nativeName}
+                    </span>
+                    <span className="block text-[13px] text-sf-muted">
+                      {t(
+                        locale.dir === 'rtl' ? 'language.direction.rtl' : 'language.direction.ltr',
+                      )}
+                    </span>
                   </span>
-                  <span className="block text-xs text-sf-muted">
-                    {t(locale.dir === 'rtl' ? 'language.direction.rtl' : 'language.direction.ltr')}
-                  </span>
-                </span>
-              </label>
-            ))}
+                </label>
+              );
+            })}
           </div>
         </section>
 
@@ -142,7 +150,7 @@ export function LanguageWindow({ focusId, embedded, embeddedOnBack }: SectionWin
 
         <section>
           <SettingsSectionHeading>{t('language.ocr.title')}</SettingsSectionHeading>
-          <div className="rounded-2xl bg-sf-card px-4 py-3.5">
+          <div className="rounded-xl border border-sf-line bg-sf-card px-5 py-4 shadow-xs dark:shadow-none">
             <p className="text-[13px] leading-[1.45] text-sf-muted">{t('language.ocr.desc')}</p>
             {ocrOptions.length > 0 ? (
               <div
@@ -175,17 +183,19 @@ export function LanguageWindow({ focusId, embedded, embeddedOnBack }: SectionWin
           </div>
         </section>
 
-        <div className="rounded-2xl bg-sf-card px-4 py-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-medium text-sf-text">{t('language.direction')}</span>
-            <span className="text-sm text-sf-muted">{dirLabel}</span>
+        <div className="rounded-xl border border-sf-line bg-sf-card px-5 py-4 shadow-xs dark:shadow-none">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[15px] font-semibold text-sf-text">
+              {t('language.direction')}
+            </span>
+            <span className="text-[13px] text-sf-muted">{dirLabel}</span>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-sf-card px-4 py-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-medium text-sf-text">{t('language.preview')}</span>
-            <span className="text-sm text-sf-muted">{preview}</span>
+        <div className="rounded-xl border border-sf-line bg-sf-card px-5 py-4 shadow-xs dark:shadow-none">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[15px] font-semibold text-sf-text">{t('language.preview')}</span>
+            <span className="font-mono text-[13px] text-sf-muted">{preview}</span>
           </div>
         </div>
       </div>

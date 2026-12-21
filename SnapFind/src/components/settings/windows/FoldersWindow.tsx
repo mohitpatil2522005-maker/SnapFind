@@ -115,7 +115,7 @@ export function FoldersWindow({ focusId, embedded, embeddedOnBack }: SectionWind
 
       <div className="mt-6 space-y-3">
         {folders.length === 0 ? (
-          <div className="rounded-[14px] bg-sf-card px-6 py-5 text-sm text-sf-muted">
+          <div className="rounded-xl border border-sf-line bg-sf-card px-5 py-4 text-sm text-sf-muted shadow-xs dark:shadow-none">
             {t('folders.empty')}
           </div>
         ) : (
@@ -168,8 +168,8 @@ export function FoldersWindow({ focusId, embedded, embeddedOnBack }: SectionWind
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-sf-card px-6 py-4">
-        <span className="text-[15px] text-sf-muted">{summary}</span>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-sf-line bg-sf-card px-5 py-4 shadow-xs dark:shadow-none">
+        <span className="text-[14px] text-sf-muted">{summary}</span>
         <SettingsButton
           variant="accent"
           className="w-full sm:w-auto"

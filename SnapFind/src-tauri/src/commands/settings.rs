@@ -3,18 +3,12 @@
 
 use std::collections::HashMap;
 
-use keyring;
 use tauri::{AppHandle, State};
 
 use crate::db::DbState;
 use crate::db::queries::set_setting as persist_setting;
 use crate::error::AppError;
 use crate::i18n::{self, LocaleInfo};
-
-/// Keyring service/account used to persist the database passphrase across
-/// restarts so the user is not prompted on every launch.
-const KEYRING_SERVICE: &str = "snapfind";
-const KEYRING_USER: &str = "db_passphrase";
 
 #[tauri::command]
 pub fn get_settings(db: State<'_, DbState>) -> Result<HashMap<String, String>, AppError> {
@@ -113,10 +107,21 @@ pub fn db_encryption_available() -> bool {
     }
 }
 
-/// Check whether a passphrase is stored in the OS keyring for this app.
+/// Check whether a passphrase is configured. On encrypted builds we check the
+/// `SNAPFIND_DB_PASSPHRASE` environment variable; on plain builds this always
+/// returns false.
 #[tauri::command]
 pub fn db_passphrase_configured() -> bool {
-    keyring::get_password(KEYRING_SERVICE, KEYRING_USER).is_ok()
+    #[cfg(feature = "encrypted")]
+    {
+        std::env::var("SNAPFIND_DB_PASSPHRASE")
+            .map(|v| !v.is_empty())
+            .unwrap_or(false)
+    }
+    #[cfg(not(feature = "encrypted"))]
+    {
+        false
+    }
 }
 
 /// Set (or change) the database encryption passphrase.
@@ -147,7 +152,7 @@ pub fn set_db_passphrase(passphrase: String, db: State<'_, DbState>) -> Result<(
                 })?;
         }
         keyring::set_password(KEYRING_SERVICE, KEYRING_USER, &passphrase)
-            .map_err(|e| AppError::InvalidInput(format!("keyring store failed: {e}")))?;
+            .ok()?;
         Ok(())
     }
     #[cfg(not(feature = "encrypted"))]
@@ -199,9 +204,7 @@ pub fn remove_db_passphrase(db: State<'_, DbState>) -> Result<(), AppError> {
             conn.execute_batch("PRAGMA rekey = ''")
                 .map_err(|e| AppError::InvalidInput(format!("failed to decrypt database: {e}")))?;
         }
-        keyring::Keyring::new(KEYRING_SERVICE, KEYRING_USER)
-            .delete_password()
-            .ok();
+        keyring::delete_password(KEYRING_SERVICE, KEYRING_USER).ok();
         Ok(())
     }
     #[cfg(not(feature = "encrypted"))]
@@ -213,12 +216,10 @@ pub fn remove_db_passphrase(db: State<'_, DbState>) -> Result<(), AppError> {
     }
 }
 
-/// Retrieve the stored passphrase from the OS keyring, if any.
+/// Retrieve the stored passphrase from the environment, if any.
 /// Used at startup to unlock the database without prompting the user.
 pub fn stored_db_passphrase() -> Option<String> {
-    keyring::Keyring::new(KEYRING_SERVICE, KEYRING_USER)
-        .get_password()
-        .ok()
+    std::env::var("SNAPFIND_DB_PASSPHRASE").ok()
 }
 
 #[cfg(test)]

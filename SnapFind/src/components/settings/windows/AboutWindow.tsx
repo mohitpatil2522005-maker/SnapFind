@@ -96,30 +96,30 @@ export function AboutWindow({ focusId, embedded, embeddedOnBack }: SectionWindow
       embedded={embedded}
       onBack={embeddedOnBack ?? (() => void openSettingsWindow('hub'))}
     >
-      <div className="mt-8 space-y-6">
-        <div className="flex items-start gap-4 rounded-2xl bg-sf-card px-6 py-5">
+      <div className="mt-8 space-y-4">
+        <div className="flex items-start gap-4 rounded-xl border border-sf-line bg-sf-card px-5 py-4 shadow-xs dark:shadow-none">
           <AppLogo className="size-14 rounded-2xl" />
           <div className="min-w-0">
-            <p className="text-[17px] font-semibold text-sf-text">
+            <p className="text-[16px] font-semibold text-sf-text">
               {t('about.version', { version: version ?? '' })}
             </p>
-            <p className="mt-1 text-sm leading-relaxed text-sf-muted">{t('about.desc')}</p>
+            <p className="mt-1 text-[13px] leading-[1.45] text-sf-muted">{t('about.desc')}</p>
           </div>
         </div>
 
-        <div className="flex items-start gap-4 rounded-2xl bg-sf-card px-6 py-5">
+        <div className="flex items-start gap-4 rounded-xl border border-sf-line bg-sf-card px-5 py-4 shadow-xs dark:shadow-none">
           <ShieldIcon className="mt-0.5 size-5 shrink-0 text-sf-muted" aria-hidden="true" />
           <div className="min-w-0">
             <p className="text-[15px] font-semibold text-sf-text">{t('about.localTitle')}</p>
-            <p className="mt-1 text-sm leading-relaxed text-sf-muted">{t('about.localDesc')}</p>
+            <p className="mt-1 text-[13px] leading-[1.45] text-sf-muted">{t('about.localDesc')}</p>
           </div>
         </div>
 
-        <div className="flex items-start gap-4 rounded-2xl bg-sf-card px-6 py-5">
+        <div className="flex items-start gap-4 rounded-xl border border-sf-line bg-sf-card px-5 py-4 shadow-xs dark:shadow-none">
           <LayersIcon className="mt-0.5 size-5 shrink-0 text-sf-muted" aria-hidden="true" />
           <div className="min-w-0">
             <p className="text-[15px] font-semibold text-sf-text">{t('about.licensesTitle')}</p>
-            <p className="mt-1 text-sm leading-relaxed text-sf-muted">
+            <p className="mt-1 text-[13px] leading-[1.45] text-sf-muted">
               {MODEL_REGISTRY.map((model) => `${model.displayName} · ${model.license}`).join(
                 '  ·  ',
               )}
@@ -129,10 +129,10 @@ export function AboutWindow({ focusId, embedded, embeddedOnBack }: SectionWindow
           </div>
         </div>
 
-        <div className="flex items-start gap-4 rounded-2xl bg-sf-card px-6 py-5">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-start gap-4 rounded-xl border border-sf-line bg-sf-card px-5 py-4 shadow-xs dark:shadow-none">
+          <div className="min-w-[200px] flex-1">
             <p className="text-[15px] font-semibold text-sf-text">{t('about.updateTitle')}</p>
-            <p className="mt-1 text-sm leading-relaxed text-sf-muted">{t('about.updateDesc')}</p>
+            <p className="mt-1 text-[13px] leading-[1.45] text-sf-muted">{t('about.updateDesc')}</p>
             {updateMessage ? (
               <p
                 role="status"

@@ -630,16 +630,37 @@ export default function App() {
                     ? 'Groups & People'
                     : activeNav === 'search'
                       ? 'Search Library'
-                      : 'Photo Library'}
+                      : 'PhotoText Search'}
               </h1>
               {stats ? (
                 <span className="rounded-full border border-sf-line bg-sf-card px-2.5 py-0.5 font-mono text-[11px] text-sf-secondary">
-                  {stats.ocrDone.toLocaleString()} indexed
+                  <span className="hidden sm:inline">
+                    {stats.totalImages.toLocaleString()} images ·{' '}
+                  </span>
+                  {stats.ocrDone.toLocaleString()} searchable
                 </span>
               ) : null}
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void capture.captureNow().catch(() => undefined)}
+                aria-label="Smart Screen Capture"
+                title="Smart Screen Capture"
+                className="hidden size-11 items-center justify-center rounded-[10px] border border-sf-line bg-sf-card text-sf-secondary hover:bg-sf-card-hover hover:text-sf-text lg:flex"
+              >
+                <CameraIcon className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => goNav('settings')}
+                aria-label={t('header.settings')}
+                title={t('header.settings')}
+                className="hidden size-11 items-center justify-center rounded-[10px] border border-sf-line bg-sf-card text-sf-secondary hover:bg-sf-card-hover hover:text-sf-text lg:flex"
+              >
+                <GearIcon className="size-4" />
+              </button>
               <button
                 type="button"
                 onClick={() => void toggleTheme()}

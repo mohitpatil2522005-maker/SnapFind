@@ -88,6 +88,16 @@ export function ModelSetupDialog({ open, onDismiss }: ModelSetupDialogProps) {
         const ok = await downloadFaceModels();
         if (!ok) firstFailure ??= faces$.models.error.get() ?? t('setup.failed');
       }
+
+      await refreshModel(EMBEDDING_ID);
+      const emb = modelState(EMBEDDING_ID);
+      if (emb.downloadAvailable && emb.status !== 'installed') {
+        await startModelDownload(EMBEDDING_ID);
+        const afterEmb = modelState(EMBEDDING_ID);
+        if (afterEmb.status !== 'installed') {
+          firstFailure ??= afterEmb.error ?? t('setup.failed');
+        }
+      }
     } catch (err) {
       firstFailure ??= err instanceof Error ? err.message : String(err);
     } finally {
@@ -149,7 +159,11 @@ export function ModelSetupDialog({ open, onDismiss }: ModelSetupDialogProps) {
             description={t('setup.embeddingDesc')}
             size={fmt.bytes(embedding.totalBytes || MODEL_REGISTRY[1].fallbackTotalBytes)}
             status={embeddingStatus}
-            progress={null}
+            progress={
+              embeddingStatus === 'downloading'
+                ? { value: embedding.downloadedBytes, max: Math.max(1, embedding.totalBytes) }
+                : null
+            }
             progressLabel={t('setup.downloading')}
           />
           <ModelRow

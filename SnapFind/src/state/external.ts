@@ -67,26 +67,31 @@ export function closeExternalBrowser(): void {
   external$.importingFolder.set(null);
 }
 
+let browseSeq = 0;
+
 /** Show the photos of one folder (drive root, pendrive folder, …). */
 export async function browseExternal(folder: string): Promise<void> {
+  const seq = ++browseSeq;
   external$.loading.set(true);
   external$.error.set(null);
   external$.selected.set(null);
   try {
     const listing = await commands.listExternalImages(folder);
+    if (seq !== browseSeq) return;
     external$.folder.set(listing.folder);
     external$.parent.set(listing.parent);
     external$.folders.set(listing.folders);
     external$.images.set(listing.images);
     external$.total.set(listing.total);
   } catch (err) {
+    if (seq !== browseSeq) return;
     external$.folder.set(folder);
     external$.folders.set([]);
     external$.images.set([]);
     external$.total.set(0);
     external$.error.set(toAppError(err).userMessage);
   } finally {
-    external$.loading.set(false);
+    if (seq === browseSeq) external$.loading.set(false);
   }
 }
 

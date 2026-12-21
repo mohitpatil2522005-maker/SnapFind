@@ -39,8 +39,9 @@ export function GalleryUpload({
     try {
       const report: UploadReport = await uploadGalleryPhotos(galleryId, accessToken, filePaths);
       const sb = await getSupabase();
+      const failures = report.failed.map((f) => `${f.path}: ${f.reason}`);
       for (const p of report.photos) {
-        await sb.from('photos').insert({
+        const { error } = await sb.from('photos').insert({
           gallery_id: galleryId,
           storage_path: p.storage_path,
           thumb_path: p.thumb_path,
@@ -50,8 +51,11 @@ export function GalleryUpload({
           size_bytes: p.size_bytes,
           mime: p.mime,
         });
+        if (error) {
+          failures.push(`${p.filename}: ${error.message}`);
+        }
       }
-      setFailures(report.failed.map((f) => `${f.path}: ${f.reason}`));
+      setFailures(failures);
       setProgress(100);
     } catch (err) {
       setFailures([err instanceof Error ? err.message : String(err)]);

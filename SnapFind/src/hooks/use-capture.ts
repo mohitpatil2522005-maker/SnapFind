@@ -4,7 +4,7 @@
 //! `capture-error` events from the backend, with the cancelled/unlisten
 //! cleanup pattern used by `use-ocr.ts`.
 
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useSelector } from '@legendapp/state/react';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { listenCaptureError, listenFilenameSuggestions } from '@/tauri/events';
@@ -76,17 +76,34 @@ export function useCapture(): UseCapture {
   const captureNowCb = useCallback(() => storeCaptureNow(), []);
   const refreshSettingsCb = useCallback(() => refreshSettings(), []);
 
-  return {
-    pending,
-    smart,
-    error,
-    settings,
-    settingsLoading,
-    dismiss: dismissCb,
-    apply: applyCb,
-    saveSmart: saveSmartCb,
-    discardSmart: discardSmartCb,
-    captureNow: captureNowCb,
-    refreshSettings: refreshSettingsCb,
-  };
+  // Memoized so consumers depending on the whole object (e.g. App's tray
+  // listener effect) do not re-subscribe on every render.
+  return useMemo(
+    () => ({
+      pending,
+      smart,
+      error,
+      settings,
+      settingsLoading,
+      dismiss: dismissCb,
+      apply: applyCb,
+      saveSmart: saveSmartCb,
+      discardSmart: discardSmartCb,
+      captureNow: captureNowCb,
+      refreshSettings: refreshSettingsCb,
+    }),
+    [
+      pending,
+      smart,
+      error,
+      settings,
+      settingsLoading,
+      dismissCb,
+      applyCb,
+      saveSmartCb,
+      discardSmartCb,
+      captureNowCb,
+      refreshSettingsCb,
+    ],
+  );
 }

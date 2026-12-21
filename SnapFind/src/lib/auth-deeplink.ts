@@ -34,6 +34,10 @@ export function parseAuthDeepLink(url: string): AuthDeepLink | null {
     return null;
   }
   if (parsed.protocol !== 'snapfind:') return null;
+  // Only the registered callback host/path may establish a session: tokens
+  // arriving on any other snapfind:// host (e.g. from another app) are not
+  // trusted — that is a login-CSRF/session-fixation path.
+  if (parsed.hostname !== 'auth' || parsed.pathname !== '/callback') return null;
 
   const code = parsed.searchParams.get('code');
   if (code) {

@@ -117,6 +117,7 @@ export default function App() {
   const search = useSearch();
   const ocr = useOcrQueue();
   const capture = useCapture();
+  const captureNow = capture.captureNow;
   const { resolved, toggleTheme } = useTheme();
   const { t } = useI18n();
   const auth = useAuth();
@@ -185,7 +186,7 @@ export default function App() {
     };
     register(
       listenTrayCapture(() => {
-        void capture.captureNow().catch(() => undefined);
+        void captureNow().catch(() => undefined);
       }),
     );
     register(
@@ -214,7 +215,7 @@ export default function App() {
       cancelled = true;
       unlisteners.forEach((unlisten) => unlisten());
     };
-  }, [capture]);
+  }, [captureNow]);
 
   const refreshStats = useCallback(() => {
     void getStats()

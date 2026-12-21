@@ -203,14 +203,15 @@ export async function downloadFaceModels(): Promise<boolean> {
   faces$.models.downloading.set(true);
   faces$.models.error.set(null);
   downloadFileBytes = {};
-  const unlisten = await listenFaceModelProgress((payload) => {
-    if (payload.error) {
-      faces$.models.error.set(payload.error);
-      return;
-    }
-    applyModelProgress(payload.kind, payload.downloaded, payload.total);
-  });
+  let unlisten: (() => void) | undefined;
   try {
+    unlisten = await listenFaceModelProgress((payload) => {
+      if (payload.error) {
+        faces$.models.error.set(payload.error);
+        return;
+      }
+      applyModelProgress(payload.kind, payload.downloaded, payload.total);
+    });
     const status = await commands.downloadFaceModels();
     applyModelsStatus(status);
     return status.ready;
@@ -218,7 +219,7 @@ export async function downloadFaceModels(): Promise<boolean> {
     faces$.models.error.set(report(err));
     return false;
   } finally {
-    unlisten();
+    unlisten?.();
     faces$.models.downloading.set(false);
   }
 }
@@ -467,22 +468,28 @@ export async function loadPeople(): Promise<void> {
   }
 }
 
+let openPersonSeq = 0;
+
 export async function openPerson(person: FacePerson): Promise<void> {
+  const seq = ++openPersonSeq;
   faces$.openPersonId.set(person.id);
   faces$.openPersonName.set(person.name ?? '');
   faces$.personImages.set([]);
   faces$.personLoading.set(true);
   try {
     const images = await commands.getFacePersonImages(person.id, 200, 0);
+    if (seq !== openPersonSeq) return;
     faces$.personImages.set(images);
   } catch (err) {
+    if (seq !== openPersonSeq) return;
     faces$.error.set(report(err));
   } finally {
-    faces$.personLoading.set(false);
+    if (seq === openPersonSeq) faces$.personLoading.set(false);
   }
 }
 
 export function closePerson(): void {
+  openPersonSeq += 1;
   faces$.openPersonId.set(null);
   faces$.openPersonName.set(null);
   faces$.personImages.set([]);

@@ -94,6 +94,7 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
+    let cancelled = false;
     void listenEmbeddingProgress((payload) => {
       setProgress({ processed: payload.processed, total: payload.total });
       if (payload.status === 'done' || payload.status === 'error') {
@@ -101,9 +102,13 @@ export function JinaRankingSettings({ initialStatus = null }: JinaRankingSetting
         void refresh();
       }
     }).then((fn) => {
-      unlisten = fn;
+      if (cancelled) fn();
+      else unlisten = fn;
     });
-    return () => unlisten?.();
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
   }, [refresh]);
 
   const saveKey = async () => {

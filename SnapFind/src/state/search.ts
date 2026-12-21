@@ -102,6 +102,11 @@ export const visualSearch$ = observable<VisualSearchState>({
   unindexed: 0,
 });
 
+// Request-sequence guards: a slow earlier query (e.g. local embedding takes
+// seconds) must never overwrite a newer query's results when it resolves.
+let searchSeq = 0;
+let visualSeq = 0;
+
 function applyVisualPage(page: VisualSearchResponse): void {
   visualSearch$.queryLabel.set(page.queryLabel);
   visualSearch$.exactImageId.set(page.exactImageId);
@@ -114,36 +119,45 @@ function applyVisualPage(page: VisualSearchResponse): void {
 
 /** Search with an image file the user picked from disk. */
 export async function searchWithImageFile(path: string): Promise<void> {
+  const seq = ++visualSeq;
   visualSearch$.loading.set(true);
   visualSearch$.error.set(null);
   try {
-    applyVisualPage(await commands.searchByImage(path));
+    const page = await commands.searchByImage(path);
+    if (seq !== visualSeq) return;
+    applyVisualPage(page);
   } catch (err) {
+    if (seq !== visualSeq) return;
     visualSearch$.active.set(true);
     visualSearch$.matches.set([]);
     visualSearch$.queryLabel.set(fileName(path));
     visualSearch$.error.set(toAppError(err).userMessage);
   } finally {
-    visualSearch$.loading.set(false);
+    if (seq === visualSeq) visualSearch$.loading.set(false);
   }
 }
 
 /** "Find similar" for an image that is already in the library. */
 export async function searchWithLibraryImage(imageId: string): Promise<void> {
+  const seq = ++visualSeq;
   visualSearch$.loading.set(true);
   visualSearch$.error.set(null);
   try {
-    applyVisualPage(await commands.searchSimilarImages(imageId));
+    const page = await commands.searchSimilarImages(imageId);
+    if (seq !== visualSeq) return;
+    applyVisualPage(page);
   } catch (err) {
+    if (seq !== visualSeq) return;
     visualSearch$.active.set(true);
     visualSearch$.matches.set([]);
     visualSearch$.error.set(toAppError(err).userMessage);
   } finally {
-    visualSearch$.loading.set(false);
+    if (seq === visualSeq) visualSearch$.loading.set(false);
   }
 }
 
 export function clearVisualSearch(): void {
+  visualSeq += 1;
   visualSearch$.active.set(false);
   visualSearch$.loading.set(false);
   visualSearch$.error.set(null);
@@ -205,6 +219,7 @@ export function clearRecent(): void {
 
 /** Execute the current query (first page). */
 export async function runSearch(): Promise<void> {
+  const seq = ++searchSeq;
   const text = search$.query.get().trim();
   const filters = search$.filters.get();
   if (!text && Object.values(filters).every((v) => v === null)) {
@@ -218,6 +233,7 @@ export async function runSearch(): Promise<void> {
   search$.error.set(null);
   try {
     const queryEmbedding = await localQueryEmbedding(text);
+    if (seq !== searchSeq) return;
     const page = await commands.searchImages({
       text,
       filters,
@@ -226,6 +242,7 @@ export async function runSearch(): Promise<void> {
       cursor: null,
       queryEmbedding,
     });
+    if (seq !== searchSeq) return;
     search$.results.set(page.results);
     search$.nextCursor.set(page.nextCursor);
     search$.queryEmbedding.set(queryEmbedding);
@@ -234,9 +251,10 @@ export async function runSearch(): Promise<void> {
     search$.searched.set(true);
     rememberQuery(text);
   } catch (err) {
+    if (seq !== searchSeq) return;
     search$.error.set(toAppError(err).userMessage);
   } finally {
-    search$.loading.set(false);
+    if (seq === searchSeq) search$.loading.set(false);
   }
 }
 
@@ -244,6 +262,7 @@ export async function runSearch(): Promise<void> {
 export async function loadMoreResults(): Promise<void> {
   const cursor = search$.nextCursor.get();
   if (!cursor || search$.loading.get()) return;
+  const seq = searchSeq;
   search$.loading.set(true);
   try {
     const page = await commands.searchImages({
@@ -256,13 +275,15 @@ export async function loadMoreResults(): Promise<void> {
       // against the identical embedding, not a re-embedded query.
       queryEmbedding: search$.queryEmbedding.get(),
     });
+    if (seq !== searchSeq) return;
     search$.results.set((results) => [...results, ...page.results]);
     search$.nextCursor.set(page.nextCursor);
     rememberQuery(search$.query.get().trim());
   } catch (err) {
+    if (seq !== searchSeq) return;
     search$.error.set(toAppError(err).userMessage);
   } finally {
-    search$.loading.set(false);
+    if (seq === searchSeq) search$.loading.set(false);
   }
 }
 
@@ -280,6 +301,8 @@ export function setMode(mode: SearchMode): void {
 }
 
 export function clearSearch(): void {
+  searchSeq += 1;
+  search$.loading.set(false);
   search$.query.set('');
   search$.filters.set({ ...DEFAULT_FILTERS });
   search$.mode.set('all');

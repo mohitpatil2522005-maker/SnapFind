@@ -146,8 +146,7 @@ pub fn set_db_passphrase(passphrase: String, db: State<'_, DbState>) -> Result<(
                     AppError::InvalidInput("could not re-key the database".into())
                 })?;
         }
-        keyring::Keyring::new(KEYRING_SERVICE, KEYRING_USER)
-            .set_password(&passphrase)
+        keyring::set_password(KEYRING_SERVICE, KEYRING_USER, &passphrase)
             .map_err(|e| AppError::InvalidInput(format!("keyring store failed: {e}")))?;
         Ok(())
     }

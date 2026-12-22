@@ -47,7 +47,7 @@ notify = "8"
 # reranking). `rustls-tls` uses pure-Rust TLS so cross-compilation for Android
 # works without external C OpenSSL libraries.
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls"] }
-rusqlite = { version = "0.31", features = ["bundled"] }
+rusqlite = { version = "0.40", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

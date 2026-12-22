@@ -142,17 +142,12 @@ pub fn set_db_passphrase(passphrase: String, db: State<'_, DbState>) -> Result<(
         {
             let conn = db.lock()?;
             conn.execute_batch(&format!("PRAGMA rekey = '{escaped}'"))
-                .map_err(|e| {
-                    AppError::InvalidInput(format!("failed to re-key database: {e}"))
-                })?;
+                .map_err(|e| AppError::InvalidInput(format!("failed to re-key database: {e}")))?;
             // Force a read so a wrong passphrase fails immediately.
             conn.query_row("SELECT COUNT(*) FROM sqlite_master", [], |_| Ok(()))
-                .map_err(|_| {
-                    AppError::InvalidInput("could not re-key the database".into())
-                })?;
+                .map_err(|_| AppError::InvalidInput("could not re-key the database".into()))?;
         }
-        keyring::set_password(KEYRING_SERVICE, KEYRING_USER, &passphrase)
-            .ok()?;
+        keyring::set_password(KEYRING_SERVICE, KEYRING_USER, &passphrase).ok()?;
         Ok(())
     }
     #[cfg(not(feature = "encrypted"))]
@@ -166,19 +161,14 @@ pub fn set_db_passphrase(passphrase: String, db: State<'_, DbState>) -> Result<(
 
 /// Verify that a passphrase can decrypt the database without changing it.
 #[tauri::command]
-pub fn verify_db_passphrase(
-    passphrase: String,
-    db: State<'_, DbState>,
-) -> Result<bool, AppError> {
+pub fn verify_db_passphrase(passphrase: String, db: State<'_, DbState>) -> Result<bool, AppError> {
     #[cfg(feature = "encrypted")]
     {
         let conn = db.lock()?;
         let escaped = passphrase.replace('\'', "''");
         let result = conn
             .execute_batch(&format!("PRAGMA key = '{escaped}'"))
-            .and_then(|_| {
-                conn.query_row("SELECT COUNT(*) FROM sqlite_master", [], |_| Ok(()))
-            });
+            .and_then(|_| conn.query_row("SELECT COUNT(*) FROM sqlite_master", [], |_| Ok(())));
         Ok(result.is_ok())
     }
     #[cfg(not(feature = "encrypted"))]

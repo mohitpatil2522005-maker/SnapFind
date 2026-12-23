@@ -1,23 +1,40 @@
 # SnapFind in Figma — status & import
 
-## Target Figma file (created)
+## Target Figma files
+
+### Active editable file (built — Desktop + Foundations + Components complete)
 
 **SnapFind — Settings Hub & Component Library**
-https://www.figma.com/design/gM6Qy2518DyvaNgpGAHXp1
+https://www.figma.com/design/VAk0DNashKZBBzCqp6bIrT
 
-Created via `create_new_file` (design, plan `team::1692102479589282872`, the only plan on the account).
-Session: `8799fb5f-4dfe-444e-8aa1-0469df6868f8`.
+Created on `team::1654064170455514530` (Mohit Patil's team, Starter plan).
+Session: `f3806022-2437-4457-9a5c-787f76fb2897`.
 
-## Blocker: Figma MCP quota on Starter plan
+#### Completed inside `VAk0DNashKZBBzCqp6bIrT`
 
-The first build calls (`get_libraries`, then a minimal `use_figma` font/page probe) were both rejected:
+- **Pages (3 / 3 Starter cap):** `00 · Foundations & Components`, `01 · Main Library & Settings`, `02 · Tablet & Mobile`
+- **Variables (1 mode/collection Starter cap):**
+  - `SnapFind Color Dark` (23 semantic tokens)
+  - `SnapFind Color Light` (23 semantic tokens)
+  - `SnapFind Metrics` (11 spacing & radius tokens)
+- **Text styles (13):** `Inter` + `JetBrains Mono` ramp (`Display/*`, `Heading/*`, `Label/*`, `Body/*`, `Mono/*`)
+- **Foundations specimen sheet:** `2:15` (`1440×1424`) on `00 · Foundations & Components`
+- **Reusable Component Library:** `4:2` (`1200×1264`) — `Logo/SnapFind`, `Badge` (`Local`/`Optional`), `Toggle` (`On`/`Off`), `Keycap`, `Chip`, `Button` (5 variants), `SegmentedControl`, `NumericStepper`, `SearchBar`, `NavRowCard`, `FolderItemRow`, `PhotoCard`, `IndexingQueueBar`
+- **14 Desktop 1440 screens on `01 · Main Library & Settings`:**
+  - Main Library: Dark populated (`6:8`), Empty state (`6:188`), Light mode (`6:287`)
+  - Settings Hub (`6:467`), Visual search (`6:576`), Search by meaning (`6:640`), Face search (`6:672`)
+  - Folders (`7:6`), Indexing (`7:108`), General (`7:162`), Language & region (`7:215`), Account (`7:276`), About (`7:318`), Advanced (`7:357`)
 
-> You've reached the Figma MCP tool call limit on the Starter plan.
-> Upgrade: https://www.figma.com/files/team/1692102479589282872/all-projects?upgrade=mcp_rate_limit_paywall
+#### Remaining (blocked by Starter MCP tool-call limit)
 
-So **no layers have been written into the Figma file yet** — it is currently blank.
-Rate limits reset per Figma's schedule (see https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/);
-ask the agent to "continue the Figma build" after the reset (or after upgrading) and the import below takes one call.
+- `02 · Tablet & Mobile` (`768px` master–detail rail + four `390px` mobile screens) — skipped when Starter quota hit:
+  > You've reached the Figma MCP tool call limit on the Starter plan.
+  > Upgrade: https://www.figma.com/files/team/1654064170455514530/all-projects?upgrade=mcp_rate_limit_paywall
+- Visual screenshot QA (`get_screenshot`) — run after quota resets (or after upgrading).
+
+### Previous read-only file (blank)
+
+https://www.figma.com/design/gM6Qy2518DyvaNgpGAHXp1 (created under `team::1692102479589282872`; read-only for `mohitpatil2522005@gmail.com`).
 
 ## What's ready to import: `snapfind-design.html`
 

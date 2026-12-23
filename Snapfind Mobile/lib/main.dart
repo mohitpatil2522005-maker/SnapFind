@@ -53,10 +53,7 @@ class SnapFindMobileApp extends StatelessWidget {
             final settings = context.read<SettingsProvider>();
             final builder = libraryBuilder;
             if (builder != null) return builder(settings);
-            return LibraryProvider(
-              db: DatabaseHelper(),
-              settings: settings,
-            );
+            return LibraryProvider(db: DatabaseHelper(), settings: settings);
           },
         ),
         ChangeNotifierProvider(

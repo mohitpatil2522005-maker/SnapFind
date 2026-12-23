@@ -71,8 +71,9 @@ class LibraryProvider extends ChangeNotifier {
   int get revision => _revision;
   bool get hasImages => _images.isNotEmpty;
 
-  double? get importProgress =>
-      _importTotal <= 0 ? null : (_importProcessed / _importTotal).clamp(0.0, 1.0);
+  double? get importProgress => _importTotal <= 0
+      ? null
+      : (_importProcessed / _importTotal).clamp(0.0, 1.0);
 
   double? get ocrProgress =>
       _ocrTotal <= 0 ? null : (_ocrProcessed / _ocrTotal).clamp(0.0, 1.0);

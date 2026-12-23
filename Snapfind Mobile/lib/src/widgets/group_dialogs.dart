@@ -49,7 +49,10 @@ Future<String?> showRenameGroupDialog(
 }
 
 /// Confirms deleting a look-alike group (photos are never deleted).
-Future<bool> showDeleteGroupDialog(BuildContext context, ImageGroup group) async {
+Future<bool> showDeleteGroupDialog(
+  BuildContext context,
+  ImageGroup group,
+) async {
   final c = SnapColors.of(context);
   final confirmed = await showDialog<bool>(
     context: context,

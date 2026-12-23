@@ -88,8 +88,7 @@ class _AuthScreenState extends State<AuthScreen> {
       }
       setState(() {
         _isLogin = true;
-        _info =
-            'Check your email to confirm your account, then sign in here.';
+        _info = 'Check your email to confirm your account, then sign in here.';
         _passwordController.clear();
         _confirmPasswordController.clear();
       });

@@ -81,9 +81,7 @@ class ImageCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   if (image.hasText && searchTerms.isNotEmpty)
                     Text.rich(
-                      TextSpan(
-                        children: _snippetSpans(snippet, c),
-                      ),
+                      TextSpan(children: _snippetSpans(snippet, c)),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -156,11 +154,7 @@ class ImageCard extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(
-          color: fg,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-        ),
+        style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w600),
       ),
     );
   }

@@ -43,7 +43,11 @@ class GeneralSettingsScreen extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     'Dark, light, or follow your device setting.',
-                    style: TextStyle(fontSize: 13, height: 1.45, color: c.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: c.muted,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   _ThemeSegment(
@@ -95,11 +99,7 @@ class _ThemeSegment extends StatelessWidget {
   final ThemeMode value;
   final ValueChanged<ThemeMode> onChanged;
 
-  static const _options = <({
-    ThemeMode mode,
-    String label,
-    IconData icon,
-  })>[
+  static const _options = <({ThemeMode mode, String label, IconData icon})>[
     (
       mode: ThemeMode.system,
       label: 'System',

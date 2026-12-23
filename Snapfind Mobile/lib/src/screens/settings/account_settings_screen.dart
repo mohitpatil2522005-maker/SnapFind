@@ -203,7 +203,8 @@ class AccountSettingsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               const SettingsNote(
-                text: 'Deleting your cloud account from inside the app is not '
+                text:
+                    'Deleting your cloud account from inside the app is not '
                     'available yet.',
                 icon: Icons.info_outline,
               ),
@@ -250,7 +251,11 @@ class AccountSettingsScreen extends StatelessWidget {
                     'Sign in with email and password, or create an account '
                     'with Supabase. Optional cloud features such as gallery '
                     'sharing can use this account in configured builds.',
-                    style: TextStyle(fontSize: 13, height: 1.45, color: c.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: c.muted,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   SizedBox(

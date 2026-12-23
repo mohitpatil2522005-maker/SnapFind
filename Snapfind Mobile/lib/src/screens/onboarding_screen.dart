@@ -236,11 +236,7 @@ class _FeatureCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   body,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.45,
-                    color: c.muted,
-                  ),
+                  style: TextStyle(fontSize: 13, height: 1.45, color: c.muted),
                 ),
               ],
             ),

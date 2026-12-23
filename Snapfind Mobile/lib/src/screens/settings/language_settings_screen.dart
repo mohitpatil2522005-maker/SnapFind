@@ -146,7 +146,11 @@ class LanguageSettingsScreen extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     'Additional interface languages are planned.',
-                    style: TextStyle(fontSize: 13, height: 1.45, color: c.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: c.muted,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   Divider(color: c.border, height: 1),
@@ -162,7 +166,11 @@ class LanguageSettingsScreen extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     'Uses your device region ($locale).',
-                    style: TextStyle(fontSize: 13, height: 1.45, color: c.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: c.muted,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -204,7 +212,11 @@ class LanguageSettingsScreen extends StatelessWidget {
                   Text(
                     'Right-to-left layouts for Arabic, Hebrew and Urdu are '
                     'planned.',
-                    style: TextStyle(fontSize: 13, height: 1.45, color: c.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: c.muted,
+                    ),
                   ),
                 ],
               ),

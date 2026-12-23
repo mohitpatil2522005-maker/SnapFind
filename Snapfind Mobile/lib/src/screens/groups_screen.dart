@@ -43,12 +43,15 @@ class _GroupsScreenState extends State<GroupsScreen> {
     final count = await groups.rebuild();
     if (!mounted) return;
     final error = groups.error;
-    final message = error ??
+    final message =
+        error ??
         (count > 0
             ? 'Found $count look-alike group${count == 1 ? '' : 's'}.'
             : 'No look-alike groups found. Try a looser threshold in '
                   'Settings → Visual search.');
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _rename(ImageGroup group) async {
@@ -57,9 +60,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
     if (name == null || !mounted) return;
     await groups.rename(group.id, name);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Renamed group to “$name”')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Renamed group to “$name”')));
   }
 
   Future<void> _delete(ImageGroup group) async {
@@ -68,9 +71,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
     if (!confirmed || !mounted) return;
     await groups.delete(group.id);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Deleted “${group.name}”')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Deleted “${group.name}”')));
   }
 
   void _openGroup(ImageGroup group) {
@@ -388,7 +391,11 @@ class _GroupCard extends StatelessWidget {
                         value: 'rename',
                         child: Row(
                           children: [
-                            Icon(Icons.edit_outlined, size: 18, color: c.textSecondary),
+                            Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: c.textSecondary,
+                            ),
                             const SizedBox(width: 10),
                             const Text('Rename'),
                           ],
@@ -398,7 +405,11 @@ class _GroupCard extends StatelessWidget {
                         value: 'delete',
                         child: Row(
                           children: [
-                            Icon(Icons.delete_outline, size: 18, color: c.danger),
+                            Icon(
+                              Icons.delete_outline,
+                              size: 18,
+                              color: c.danger,
+                            ),
                             const SizedBox(width: 10),
                             Text('Delete', style: TextStyle(color: c.danger)),
                           ],
@@ -432,7 +443,11 @@ class _PreviewTile extends StatelessWidget {
       return Container(
         color: c.surface2,
         alignment: Alignment.center,
-        child: Icon(Icons.image_not_supported_outlined, size: 24, color: c.muted),
+        child: Icon(
+          Icons.image_not_supported_outlined,
+          size: 24,
+          color: c.muted,
+        ),
       );
     }
     return Image.file(
@@ -443,7 +458,11 @@ class _PreviewTile extends StatelessWidget {
       errorBuilder: (_, _, _) => Container(
         color: c.surface2,
         alignment: Alignment.center,
-        child: Icon(Icons.image_not_supported_outlined, size: 24, color: c.muted),
+        child: Icon(
+          Icons.image_not_supported_outlined,
+          size: 24,
+          color: c.muted,
+        ),
       ),
     );
   }

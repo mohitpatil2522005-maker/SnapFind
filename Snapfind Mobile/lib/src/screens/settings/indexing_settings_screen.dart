@@ -83,7 +83,11 @@ class IndexingSettingsScreen extends StatelessWidget {
                   Text(
                     'Photos are read on this device with Google ML Kit using '
                     'the scripts selected in Language & region.',
-                    style: TextStyle(fontSize: 13, height: 1.45, color: c.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: c.muted,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   Row(
@@ -261,7 +265,11 @@ class IndexingSettingsScreen extends StatelessWidget {
                   Text(
                     'Clears recognised text and runs OCR again for every photo '
                     'using the currently selected scripts.',
-                    style: TextStyle(fontSize: 13, height: 1.45, color: c.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: c.muted,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   SizedBox(

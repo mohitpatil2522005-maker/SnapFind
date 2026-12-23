@@ -45,8 +45,12 @@ class AppTheme {
       outlineVariant: c.border,
       shadow: const Color(0x33000000),
       scrim: const Color(0x99000000),
-      inverseSurface: isDark ? const Color(0xFFF3F4F6) : const Color(0xFF0F172A),
-      onInverseSurface: isDark ? const Color(0xFF0F172A) : const Color(0xFFF3F4F6),
+      inverseSurface: isDark
+          ? const Color(0xFFF3F4F6)
+          : const Color(0xFF0F172A),
+      onInverseSurface: isDark
+          ? const Color(0xFF0F172A)
+          : const Color(0xFFF3F4F6),
       inversePrimary: c.accentHover,
       surfaceTint: Colors.transparent,
     );
@@ -215,9 +219,8 @@ class AppTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? c.onAccent
-              : c.muted,
+          (states) =>
+              states.contains(WidgetState.selected) ? c.onAccent : c.muted,
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (states) =>
@@ -238,7 +241,8 @@ class AppTheme {
       ),
       radioTheme: RadioThemeData(
         fillColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? c.accent : c.muted,
+          (states) =>
+              states.contains(WidgetState.selected) ? c.accent : c.muted,
         ),
       ),
       sliderTheme: SliderThemeData(

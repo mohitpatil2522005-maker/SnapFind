@@ -323,10 +323,17 @@ class _ImageDetailScreenState extends State<ImageDetailScreen> {
                   children: tags
                       .map(
                         (tag) => InputChip(
-                          label: Text(tag.name, style: TextStyle(color: c.text)),
+                          label: Text(
+                            tag.name,
+                            style: TextStyle(color: c.text),
+                          ),
                           backgroundColor: c.surface2,
                           side: BorderSide(color: c.border),
-                          deleteIcon: Icon(Icons.close, size: 18, color: c.muted),
+                          deleteIcon: Icon(
+                            Icons.close,
+                            size: 18,
+                            color: c.muted,
+                          ),
                           deleteButtonTooltipMessage: 'Remove ${tag.name}',
                           onDeleted: () => _removeTag(image, tag),
                         ),
@@ -434,7 +441,11 @@ class _ImageDetailScreenState extends State<ImageDetailScreen> {
               Expanded(
                 child: Text(
                   image.ocrError ?? 'Text recognition failed for this photo.',
-                  style: TextStyle(fontSize: 13.5, color: c.muted, height: 1.45),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: c.muted,
+                    height: 1.45,
+                  ),
                 ),
               ),
             ],
@@ -466,7 +477,12 @@ class _ImageDetailScreenState extends State<ImageDetailScreen> {
     _ => 'Pending',
   };
 
-  Widget _infoRow(SnapColors c, String label, String value, {bool last = false}) {
+  Widget _infoRow(
+    SnapColors c,
+    String label,
+    String value, {
+    bool last = false,
+  }) {
     return Padding(
       padding: EdgeInsets.only(bottom: last ? 0 : 8),
       child: Row(
@@ -474,10 +490,7 @@ class _ImageDetailScreenState extends State<ImageDetailScreen> {
         children: [
           SizedBox(
             width: 104,
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 13, color: c.muted),
-            ),
+            child: Text(label, style: TextStyle(fontSize: 13, color: c.muted)),
           ),
           Expanded(
             child: Text(

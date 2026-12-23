@@ -6,7 +6,11 @@ enum SnapBadgeKind { local, optional, planned, neutral }
 
 /// Small pill badge used across the UI ("On device", "Optional", "Planned").
 class SnapBadge extends StatelessWidget {
-  const SnapBadge({super.key, required this.label, this.kind = SnapBadgeKind.local});
+  const SnapBadge({
+    super.key,
+    required this.label,
+    this.kind = SnapBadgeKind.local,
+  });
 
   final String label;
   final SnapBadgeKind kind;

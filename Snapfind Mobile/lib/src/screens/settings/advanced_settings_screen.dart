@@ -42,9 +42,9 @@ class AdvancedSettingsScreen extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
     await settings.resetDefaults();
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Settings reset to defaults')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Settings reset to defaults')));
   }
 
   Future<void> _eraseLibrary(BuildContext context) async {
@@ -137,7 +137,11 @@ class AdvancedSettingsScreen extends StatelessWidget {
                     'cloud OCR, gallery sharing and device sync are not part '
                     'of the mobile MVP yet; there is no API-key field or '
                     'fake switch here.',
-                    style: TextStyle(fontSize: 13, height: 1.45, color: c.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: c.muted,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   _ServiceStatusRow(
@@ -182,7 +186,11 @@ class AdvancedSettingsScreen extends StatelessWidget {
                     'Restores default appearance (Dark), automatic OCR, OCR '
                     'scripts (Latin) and the look-alike threshold (84%). Your '
                     'photos and data are not touched.',
-                    style: TextStyle(fontSize: 13, height: 1.45, color: c.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: c.muted,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   SizedBox(
@@ -218,7 +226,11 @@ class AdvancedSettingsScreen extends StatelessWidget {
                     '${library.stats.total} photo${library.stats.total == 1 ? '' : 's'} '
                     '(${formatBytes(library.stats.totalBytes)}). Your original '
                     'gallery photos stay untouched.',
-                    style: TextStyle(fontSize: 13, height: 1.45, color: c.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: c.muted,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   SizedBox(

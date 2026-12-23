@@ -74,8 +74,7 @@ class SettingsSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = SnapColors.of(context);
     return Padding(
-      padding:
-          padding ?? const EdgeInsets.fromLTRB(4, 20, 4, 8),
+      padding: padding ?? const EdgeInsets.fromLTRB(4, 20, 4, 8),
       child: Text(
         title.toUpperCase(),
         style: TextStyle(
@@ -191,11 +190,7 @@ class SettingsNavCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     description,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.4,
-                      color: c.muted,
-                    ),
+                    style: TextStyle(fontSize: 13, height: 1.4, color: c.muted),
                   ),
                 ],
               ),
@@ -205,7 +200,8 @@ class SettingsNavCard extends StatelessWidget {
               SnapBadge(label: badge!, kind: badgeKind),
               const SizedBox(width: 6),
             ],
-            if (onTap != null) Icon(Icons.chevron_right, size: 20, color: c.muted),
+            if (onTap != null)
+              Icon(Icons.chevron_right, size: 20, color: c.muted),
           ],
         ),
       ),
@@ -276,10 +272,7 @@ class SettingsSwitchCard extends StatelessWidget {
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Switch(
-                value: value,
-                onChanged: onChanged,
-              ),
+              Switch(value: value, onChanged: onChanged),
               const SizedBox(height: 2),
               Text(
                 value ? 'On' : 'Off',

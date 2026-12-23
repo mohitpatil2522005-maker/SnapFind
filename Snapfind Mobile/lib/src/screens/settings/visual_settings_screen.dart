@@ -16,12 +16,15 @@ class VisualSettingsScreen extends StatelessWidget {
     final count = await groups.rebuild();
     if (!context.mounted) return;
     final error = groups.error;
-    final message = error ??
+    final message =
+        error ??
         (count > 0
             ? 'Found $count look-alike group${count == 1 ? '' : 's'}.'
             : 'No look-alike groups found with this threshold. Try moving '
                   'the slider toward Looser.');
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -62,7 +65,11 @@ class VisualSettingsScreen extends StatelessWidget {
                     'a 64-bit visual fingerprint stored on this device. '
                     'Nothing is uploaded. Groups exist only inside SnapFind — '
                     'your files stay where they are.',
-                    style: TextStyle(fontSize: 13, height: 1.45, color: c.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: c.muted,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Container(
@@ -107,7 +114,11 @@ class VisualSettingsScreen extends StatelessWidget {
                   Text(
                     'Higher means fewer, more certain groups. '
                     'Currently $similarity%.',
-                    style: TextStyle(fontSize: 13, height: 1.45, color: c.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: c.muted,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Slider(
@@ -117,12 +128,10 @@ class VisualSettingsScreen extends StatelessWidget {
                     divisions: 31,
                     label: '$similarity%',
                     onChanged: (value) {
-                      final bits = (64 - (value / 100 * 64))
-                          .round()
-                          .clamp(
-                            SettingsProvider.minGroupThresholdBits,
-                            SettingsProvider.maxGroupThresholdBits,
-                          );
+                      final bits = (64 - (value / 100 * 64)).round().clamp(
+                        SettingsProvider.minGroupThresholdBits,
+                        SettingsProvider.maxGroupThresholdBits,
+                      );
                       settings.setGroupThresholdBits(bits);
                     },
                   ),
@@ -213,7 +222,11 @@ class VisualSettingsScreen extends StatelessWidget {
                     'CLIP visual search and search-by-image are not part of '
                     'the mobile MVP yet. Only on-device look-alike grouping '
                     'is available today.',
-                    style: TextStyle(fontSize: 13, height: 1.45, color: c.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: c.muted,
+                    ),
                   ),
                 ],
               ),

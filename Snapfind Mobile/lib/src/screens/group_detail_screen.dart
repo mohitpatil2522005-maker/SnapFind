@@ -33,9 +33,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     if (name == null || !mounted) return;
     await groups.rename(group.id, name);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Renamed group to “$name”')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Renamed group to “$name”')));
   }
 
   Future<void> _delete(ImageGroup group) async {
@@ -49,9 +49,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
   void _openImage(ImageRecord image) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ImageDetailScreen(image: image),
-      ),
+      MaterialPageRoute<void>(builder: (_) => ImageDetailScreen(image: image)),
     );
   }
 
@@ -71,7 +69,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.auto_awesome_mosaic_outlined, size: 48, color: c.muted),
+                Icon(
+                  Icons.auto_awesome_mosaic_outlined,
+                  size: 48,
+                  color: c.muted,
+                ),
                 const SizedBox(height: 12),
                 Text(
                   'This group no longer exists.',
@@ -130,10 +132,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               itemCount: group.images.length,
               itemBuilder: (context, index) {
                 final image = group.images[index];
-                return ImageCard(
-                  image: image,
-                  onTap: () => _openImage(image),
-                );
+                return ImageCard(image: image, onTap: () => _openImage(image));
               },
             ),
           ),

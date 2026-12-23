@@ -27,7 +27,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
         : (error != null && !summary.contains(error))
         ? '$summary\n$error'
         : summary;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
     if (library.error != null) library.clearError();
   }
 
@@ -64,7 +66,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   subtitle: const Text('Pick one or more photos'),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    _runImport(context.read<LibraryProvider>().importFromGallery);
+                    _runImport(
+                      context.read<LibraryProvider>().importFromGallery,
+                    );
                   },
                 ),
                 ListTile(
@@ -109,9 +113,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   void _openImage(ImageRecord image) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ImageDetailScreen(image: image),
-      ),
+      MaterialPageRoute<void>(builder: (_) => ImageDetailScreen(image: image)),
     );
   }
 
@@ -183,9 +185,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             );
           }
-          if (library.error != null &&
-              !hasImages &&
-              !library.isInitializing) {
+          if (library.error != null && !hasImages && !library.isInitializing) {
             return _CenteredScroll(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -262,7 +262,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       'text inside them on this device so you can search it '
                       'later.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, height: 1.45, color: c.muted),
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.45,
+                        color: c.muted,
+                      ),
                     ),
                     const SizedBox(height: 24),
                     SizedBox(
@@ -361,16 +365,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           crossAxisSpacing: 12,
                           childAspectRatio: 0.76,
                         ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final image = library.images[index];
-                        return ImageCard(
-                          image: image,
-                          onTap: () => _openImage(image),
-                        );
-                      },
-                      childCount: library.images.length,
-                    ),
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      final image = library.images[index];
+                      return ImageCard(
+                        image: image,
+                        onTap: () => _openImage(image),
+                      );
+                    }, childCount: library.images.length),
                   ),
                 ),
               ],

@@ -48,8 +48,7 @@ class SettingsProvider extends ChangeNotifier {
     _onboarded = _prefs.getBool(_kOnboarded) ?? false;
     _autoOcr = _prefs.getBool(_kAutoOcr) ?? defaultAutoOcr;
     _ocrScripts = _parseScripts(_prefs.getString(_kOcrScripts));
-    final stored =
-        _prefs.getInt(_kGroupThreshold) ?? defaultGroupThresholdBits;
+    final stored = _prefs.getInt(_kGroupThreshold) ?? defaultGroupThresholdBits;
     _groupThresholdBits = stored
         .clamp(minGroupThresholdBits, maxGroupThresholdBits)
         .toInt();

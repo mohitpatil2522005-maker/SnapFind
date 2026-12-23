@@ -22,9 +22,7 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   void _push(BuildContext context, Widget screen) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => screen));
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
   @override
@@ -117,8 +115,7 @@ class SettingsScreen extends StatelessWidget {
                             'matching. Not part of the mobile MVP yet.',
                         badge: 'Planned',
                         badgeKind: SnapBadgeKind.planned,
-                        onTap: () =>
-                            _push(context, const FaceSettingsScreen()),
+                        onTap: () => _push(context, const FaceSettingsScreen()),
                       ),
                     ],
                   ),
@@ -184,7 +181,8 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   _HubSection(
                     title: 'ADVANCED OPTIONS',
-                    subtitle: 'Database controls, resetting and planned cloud features.',
+                    subtitle:
+                        'Database controls, resetting and planned cloud features.',
                     children: [
                       SettingsNavCard(
                         title: 'Advanced',
@@ -263,7 +261,10 @@ class _HubSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SettingsSectionHeader(title, padding: const EdgeInsets.fromLTRB(4, 24, 4, 4)),
+        SettingsSectionHeader(
+          title,
+          padding: const EdgeInsets.fromLTRB(4, 24, 4, 4),
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Text(

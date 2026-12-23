@@ -143,9 +143,9 @@ class _SearchScreenState extends State<SearchScreen> {
     if (name == null || name.trim().isEmpty || !mounted) return;
     await search.saveCurrent(name);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Saved search “${name.trim()}”')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Saved search “${name.trim()}”')));
   }
 
   Future<void> _applySaved(SmartCollection collection) async {
@@ -155,9 +155,9 @@ class _SearchScreenState extends State<SearchScreen> {
   Future<void> _deleteSaved(SmartCollection collection) async {
     await context.read<SearchProvider>().deleteSaved(collection.id);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Removed “${collection.name}”')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Removed “${collection.name}”')));
   }
 
   @override
@@ -287,13 +287,20 @@ class _SearchScreenState extends State<SearchScreen> {
               height: 48,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 2,
+                ),
                 itemCount: search.saved.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
                   final saved = search.saved[index];
                   return InputChip(
-                    avatar: Icon(Icons.bookmark_outline, size: 16, color: c.accent),
+                    avatar: Icon(
+                      Icons.bookmark_outline,
+                      size: 16,
+                      color: c.accent,
+                    ),
                     label: Text(saved.name),
                     onPressed: () => _applySaved(saved),
                     onDeleted: () => _deleteSaved(saved),
@@ -307,9 +314,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
           ],
-          Expanded(
-            child: _buildResults(context, c, search, library),
-          ),
+          Expanded(child: _buildResults(context, c, search, library)),
         ],
       ),
     );
@@ -398,8 +403,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     if (search.results.isEmpty) {
-      if (search.isSearching ||
-          (!search.hasActiveQuery && library.hasImages)) {
+      if (search.isSearching || (!search.hasActiveQuery && library.hasImages)) {
         return const Center(child: CircularProgressIndicator());
       }
       return Center(
@@ -538,9 +542,7 @@ class _FilterButton extends StatelessWidget {
             decoration: BoxDecoration(
               color: activeCount > 0 ? c.accentSoft : c.surface2,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: activeCount > 0 ? c.accent : c.border,
-              ),
+              border: Border.all(color: activeCount > 0 ? c.accent : c.border),
             ),
             child: Stack(
               alignment: Alignment.center,
@@ -555,7 +557,10 @@ class _FilterButton extends StatelessWidget {
                     top: 5,
                     right: 5,
                     child: Container(
-                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                      constraints: const BoxConstraints(
+                        minWidth: 16,
+                        minHeight: 16,
+                      ),
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(

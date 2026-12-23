@@ -37,7 +37,9 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
     if (afterMs == null) return _DatePreset.any;
     final now = DateTime.now();
     final age = now.difference(DateTime.fromMillisecondsSinceEpoch(afterMs));
-    if (age.isNegative || age.inHours < 20 && _sameDay(DateTime.fromMillisecondsSinceEpoch(afterMs), now)) {
+    if (age.isNegative ||
+        age.inHours < 20 &&
+            _sameDay(DateTime.fromMillisecondsSinceEpoch(afterMs), now)) {
       return _DatePreset.today;
     }
     if (age.inDays < 7) return _DatePreset.week;
@@ -56,25 +58,23 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
     final now = _referenceNow;
     return switch (preset) {
       _DatePreset.any => null,
-      _DatePreset.today =>
-        DateTime(now.year, now.month, now.day).millisecondsSinceEpoch,
-      _DatePreset.week => now
-          .subtract(const Duration(days: 7))
-          .millisecondsSinceEpoch,
-      _DatePreset.month => now
-          .subtract(const Duration(days: 30))
-          .millisecondsSinceEpoch,
+      _DatePreset.today => DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).millisecondsSinceEpoch,
+      _DatePreset.week =>
+        now.subtract(const Duration(days: 7)).millisecondsSinceEpoch,
+      _DatePreset.month =>
+        now.subtract(const Duration(days: 30)).millisecondsSinceEpoch,
       _DatePreset.year => DateTime(now.year, 1, 1).millisecondsSinceEpoch,
     };
   }
 
   void _apply() {
-    Navigator.of(context).pop(
-      SearchFilters(
-        folder: _folder,
-        after: _afterFor(_datePreset),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).pop(SearchFilters(folder: _folder, after: _afterFor(_datePreset)));
   }
 
   void _clearAll() {

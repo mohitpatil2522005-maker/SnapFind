@@ -301,9 +301,7 @@ pub struct AppLockStatus {
     pub timeout_minutes: i64,
 }
 
-fn load_app_lock_credentials(
-    conn: &rusqlite::Connection,
-) -> Option<AppLockCredentials> {
+fn load_app_lock_credentials(conn: &rusqlite::Connection) -> Option<AppLockCredentials> {
     crate::db::queries::get_setting(conn, APP_LOCK_CREDENTIALS_SETTING)
         .ok()
         .flatten()
@@ -343,10 +341,7 @@ pub fn get_app_lock_status(db: State<'_, DbState>) -> Result<AppLockStatus, AppE
 /// Set or change the app-lock PIN. Runs the 100k-iteration hash on the
 /// blocking pool, never the main thread.
 #[tauri::command]
-pub async fn set_app_lock_pin(
-    pin: String,
-    app: AppHandle,
-) -> Result<(), AppError> {
+pub async fn set_app_lock_pin(pin: String, app: AppHandle) -> Result<(), AppError> {
     check_app_lock_pin(&pin)?;
     let db = app.state::<DbState>().inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -386,10 +381,7 @@ pub async fn verify_app_lock_pin(pin: String, app: AppHandle) -> Result<bool, Ap
 /// Disable the app lock. Requires the current PIN; a wrong PIN is a refusal,
 /// not a silent no-op.
 #[tauri::command]
-pub async fn clear_app_lock_pin(
-    pin: String,
-    app: AppHandle,
-) -> Result<(), AppError> {
+pub async fn clear_app_lock_pin(pin: String, app: AppHandle) -> Result<(), AppError> {
     let db = app.state::<DbState>().inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let conn = db.lock()?;
@@ -438,14 +430,8 @@ mod tests {
         persist_setting(&conn, APP_LOCK_CREDENTIALS_SETTING, &raw).unwrap();
 
         let loaded = load_app_lock_credentials(&conn).unwrap();
-        assert_eq!(
-            crate::commands::auth::hash_password(&loaded.salt, "pin-1234"),
-            loaded.hash
-        );
-        assert_ne!(
-            crate::commands::auth::hash_password(&loaded.salt, "pin-9999"),
-            loaded.hash
-        );
+        assert_eq!(crate::commands::auth::hash_password(&loaded.salt, "pin-1234"), loaded.hash);
+        assert_ne!(crate::commands::auth::hash_password(&loaded.salt, "pin-9999"), loaded.hash);
         // Reserved: never returned by get_all_settings, never writable via
         // the generic set_setting command guard.
         assert!(crate::db::queries::is_reserved_setting_key(APP_LOCK_CREDENTIALS_SETTING));

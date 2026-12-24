@@ -64,7 +64,7 @@ thiserror = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v4"] }
-walkdir = "2"
+walkdir = "3"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 # Desktop-only: tray icon, single-instance enforcement, and global keyboard

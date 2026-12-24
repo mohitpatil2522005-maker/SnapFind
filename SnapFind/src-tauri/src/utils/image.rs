@@ -19,11 +19,7 @@ pub const THUMBNAIL_MAX_DIM: u32 = 256;
 pub const MAX_IMAGE_PIXELS: u64 = 50_000_000;
 pub const MAX_IMAGE_FILE_BYTES: u64 = 256 * 1024 * 1024;
 
-fn ensure_within_limits(
-    width: u32,
-    height: u32,
-    file_size: Option<u64>,
-) -> Result<(), AppError> {
+fn ensure_within_limits(width: u32, height: u32, file_size: Option<u64>) -> Result<(), AppError> {
     if (width as u64) * (height as u64) > MAX_IMAGE_PIXELS {
         return Err(AppError::InvalidInput(format!(
             "image dimensions {width}x{height} exceed the 50-megapixel safety limit"

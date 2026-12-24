@@ -368,10 +368,7 @@ pub async fn set_app_lock_pin(
 /// error) for a wrong PIN or when no PIN is configured, so the lock screen
 /// can show one uniform "incorrect" message.
 #[tauri::command]
-pub async fn verify_app_lock_pin(
-    pin: String,
-    app: AppHandle,
-) -> Result<bool, AppError> {
+pub async fn verify_app_lock_pin(pin: String, app: AppHandle) -> Result<bool, AppError> {
     let db = app.state::<DbState>().inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let conn = db.lock()?;
@@ -451,9 +448,7 @@ mod tests {
         );
         // Reserved: never returned by get_all_settings, never writable via
         // the generic set_setting command guard.
-        assert!(crate::db::queries::is_reserved_setting_key(
-            APP_LOCK_CREDENTIALS_SETTING
-        ));
+        assert!(crate::db::queries::is_reserved_setting_key(APP_LOCK_CREDENTIALS_SETTING));
         let all = crate::db::queries::get_all_settings(&conn).unwrap();
         assert!(!all.contains_key(APP_LOCK_CREDENTIALS_SETTING));
 

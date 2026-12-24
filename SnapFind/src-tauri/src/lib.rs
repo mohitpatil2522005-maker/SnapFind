@@ -351,6 +351,10 @@ pub fn run() {
             commands::settings::set_db_passphrase,
             commands::settings::verify_db_passphrase,
             commands::settings::remove_db_passphrase,
+            commands::settings::get_app_lock_status,
+            commands::settings::set_app_lock_pin,
+            commands::settings::verify_app_lock_pin,
+            commands::settings::clear_app_lock_pin,
             #[cfg(not(target_os = "android"))]
             commands::settings::set_search_hotkey,
             commands::settings::get_supported_locales,

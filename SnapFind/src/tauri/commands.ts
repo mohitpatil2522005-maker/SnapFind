@@ -229,6 +229,60 @@ export function setSetting(key: string, value: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Local database encryption (SQLCipher builds only; see db/mod.rs).
+// The passphrase itself never comes back — only availability/configured
+// booleans cross the IPC boundary.
+// ---------------------------------------------------------------------------
+
+/** True only on builds compiled with `--features encrypted`. */
+export function dbEncryptionAvailable(): Promise<boolean> {
+  return invoke<boolean>('db_encryption_available');
+}
+
+/** True when a passphrase is stored (OS keyring or environment variable). */
+export function dbPassphraseConfigured(): Promise<boolean> {
+  return invoke<boolean>('db_passphrase_configured');
+}
+
+/** Re-key the database and save the passphrase in the OS keyring. */
+export function setDbPassphrase(passphrase: string): Promise<void> {
+  return invoke('set_db_passphrase', { passphrase });
+}
+
+/** Decrypt the database in place and delete the keyring entry. */
+export function removeDbPassphrase(): Promise<void> {
+  return invoke('remove_db_passphrase');
+}
+
+// ---------------------------------------------------------------------------
+// App lock (PIN gate over the window; see commands/settings.rs). Only the
+// configured boolean and timeout cross the IPC boundary — never the PIN
+// or its hash.
+// ---------------------------------------------------------------------------
+
+export interface AppLockStatus {
+  configured: boolean;
+  /** Auto-lock after this many idle minutes; 0 = lock on restart only. */
+  timeoutMinutes: number;
+}
+
+export function getAppLockStatus(): Promise<AppLockStatus> {
+  return invoke<AppLockStatus>('get_app_lock_status');
+}
+
+export function setAppLockPin(pin: string): Promise<void> {
+  return invoke('set_app_lock_pin', { pin });
+}
+
+export function verifyAppLockPin(pin: string): Promise<boolean> {
+  return invoke<boolean>('verify_app_lock_pin', { pin });
+}
+
+export function clearAppLockPin(pin: string): Promise<void> {
+  return invoke('clear_app_lock_pin', { pin });
+}
+
+// ---------------------------------------------------------------------------
 // Settings windows / on-device models (optional backend contract —
 // docs/settings-contract.md). Every wrapper may reject while the command is
 // unimplemented; callers degrade instead of assuming success.

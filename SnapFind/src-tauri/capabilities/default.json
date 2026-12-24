@@ -1,14 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window and the settings window. shell:allow-execute was removed: no webview code uses plugin-shell (the QR sidecar is spawned from Rust via std::process::Command in qr/sidecar.rs). fs grants stay because src/lib/android-import.ts reads picker URIs and writes staged copies under appdata (fs:scope-appdata-recursive still gates every path). autostart:default lives in desktop.json (desktop platforms only) because the plugin is not compiled for Android/iOS.",
+  "description": "Capability for the main window and the settings window. shell:allow-execute was removed: no webview code uses plugin-shell (the QR sidecar is spawned from Rust via std::process::Command in qr/sidecar.rs). fs:default was also removed: the only plugin-fs call sites are android-import.ts (readFile/writeFile/mkdir under appdata) and AboutWindow backup import (readTextFile), all covered by the explicit allow-* permissions below; fs:scope-appdata-recursive still gates every path. autostart:default lives in desktop.json (desktop platforms only) because the plugin is not compiled for Android/iOS.",
   "windows": ["main", "settings*"],
   "permissions": [
     "core:default",
     "opener:default",
     "dialog:default",
     "deep-link:default",
-    "fs:default",
     "fs:allow-read-file",
     "fs:allow-write-file",
     "fs:allow-mkdir",

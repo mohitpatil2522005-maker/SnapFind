@@ -46,6 +46,8 @@ export interface SettingsStore {
   watch_recursive: string;
   /** JSON array of folder/file paths the watcher and import scans skip. */
   excluded_paths: string;
+  /** Auto-lock timeout in minutes ("0" = on restart only). PIN itself is backend-only. */
+  app_lock_timeout_minutes: string;
   /** First-run onboarding completion flag ("true" once finished/skipped). */
   onboarding_completed: string;
   /** Resume position inside onboarding (step index as string). */
@@ -83,6 +85,7 @@ const DEFAULTS: SettingsStore = {
   cloud_ocr_endpoint: '',
   watch_recursive: 'false',
   excluded_paths: '[]',
+  app_lock_timeout_minutes: '5',
   onboarding_completed: '',
   onboarding_step: '0',
 };
@@ -122,6 +125,7 @@ export const RESET_SETTING_KEYS: ReadonlyArray<keyof SettingsStore> = [
   'ocr_confidence_threshold',
   'screenshot_folder_auto_detect',
   'cloud_ocr_enabled',
+  'app_lock_timeout_minutes',
 ];
 
 /** Restore RESET_SETTING_KEYS to DEFAULTS in the store and the backend. */

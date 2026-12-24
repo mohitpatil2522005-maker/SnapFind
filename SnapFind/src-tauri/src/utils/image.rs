@@ -11,6 +11,34 @@ use crate::error::AppError;
 
 pub const THUMBNAIL_MAX_DIM: u32 = 256;
 
+/// Safety ceilings enforced before any full decode (see Phase 0 input
+/// limits in docs/improvement-roadmap-hinglish.md). A tiny file can claim
+/// gigapixel dimensions (a decompression bomb), so the pixel count — not
+/// just the byte size — is bounded. Import reports these files as
+/// per-file failures instead of aborting the whole folder.
+pub const MAX_IMAGE_PIXELS: u64 = 50_000_000;
+pub const MAX_IMAGE_FILE_BYTES: u64 = 256 * 1024 * 1024;
+
+fn ensure_within_limits(
+    width: u32,
+    height: u32,
+    file_size: Option<u64>,
+) -> Result<(), AppError> {
+    if (width as u64) * (height as u64) > MAX_IMAGE_PIXELS {
+        return Err(AppError::InvalidInput(format!(
+            "image dimensions {width}x{height} exceed the 50-megapixel safety limit"
+        )));
+    }
+    if let Some(size) = file_size {
+        if size > MAX_IMAGE_FILE_BYTES {
+            return Err(AppError::InvalidInput(format!(
+                "image file is too large ({size} bytes, limit {MAX_IMAGE_FILE_BYTES})"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// (width, height, file_size) without decoding the full image.
 ///
 /// The format is taken from the file's *content* when the content can be
@@ -24,6 +52,7 @@ pub const THUMBNAIL_MAX_DIM: u32 = 256;
 pub fn probe(path: &Path) -> Result<(u32, u32, u64), AppError> {
     let (width, height) = probe_dimensions(path)?;
     let size = std::fs::metadata(path)?.len();
+    ensure_within_limits(width, height, Some(size))?;
     Ok((width, height, size))
 }
 
@@ -47,6 +76,11 @@ fn probe_dimensions(path: &Path) -> Result<(u32, u32), AppError> {
 
 /// Write a JPEG thumbnail (max dimension `max_dim`, aspect preserved).
 pub fn generate_thumbnail(path: &Path, dest: &Path, max_dim: u32) -> Result<(), AppError> {
+    // Cheap header probe first: never decode an oversized image just to
+    // shrink it (the import path probes too, but external-image thumbnail
+    // requests arrive without one).
+    let (width, height) = probe_dimensions(path)?;
+    ensure_within_limits(width, height, None)?;
     let reader = ImageReader::open(path)
         .map_err(AppError::from)?
         .with_guessed_format()
@@ -207,6 +241,17 @@ mod tests {
 
         std::fs::remove_file(&src).ok();
         std::fs::remove_file(&dest).ok();
+    }
+
+    #[test]
+    fn oversized_dimensions_and_files_are_rejected() {
+        // 8000x8000 = 64MP: over the 50MP ceiling even though the file
+        // itself could be a few hundred KB (decompression-bomb shape).
+        assert!(ensure_within_limits(8000, 8000, None).is_err());
+        // 8000x6000 = 48MP: a large phone photo, allowed.
+        assert!(ensure_within_limits(8000, 6000, Some(1024)).is_ok());
+        assert!(ensure_within_limits(100, 100, Some(MAX_IMAGE_FILE_BYTES + 1)).is_err());
+        assert!(ensure_within_limits(100, 100, Some(MAX_IMAGE_FILE_BYTES)).is_ok());
     }
 
     /// A file whose extension lies about its content must still be usable:

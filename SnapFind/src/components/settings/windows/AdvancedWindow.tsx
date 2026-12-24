@@ -19,6 +19,9 @@ import { ActivityIcon, KeyIcon, ModelIcon, TrashIcon } from '@/components/ui/ico
 import { ModelSetupDialog } from '@/components/setup/ModelSetupDialog';
 import { JinaRankingSettings } from '../JinaRankingSettings';
 import { CloudOcrSettings } from '../CloudOcrSettings';
+import { DbEncryptionSettings } from '../DbEncryptionSettings';
+import { AppLockSettings } from '../AppLockSettings';
+import { PrivacyDashboard } from '../PrivacyDashboard';
 import {
   SettingsSectionHeading,
   SettingsWindowShell,
@@ -88,7 +91,11 @@ export function AdvancedWindow({ embedded, embeddedOnBack }: SectionWindowProps)
       embedded={embedded}
       onBack={embeddedOnBack ?? (() => void openSettingsWindow('hub'))}
     >
-      <SettingsSectionHeading>{t('advanced.cloudTitle')}</SettingsSectionHeading>
+      <PrivacyDashboard />
+
+      <div className="mt-8">
+        <SettingsSectionHeading>{t('advanced.cloudTitle')}</SettingsSectionHeading>
+      </div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-sf-badge-optional-bg px-2.5 py-1 text-xs font-semibold text-sf-badge-optional-text">
           <KeyIcon className="size-3.5" />
@@ -105,6 +112,14 @@ export function AdvancedWindow({ embedded, embeddedOnBack }: SectionWindowProps)
 
       <div className="mt-3">
         <CloudOcrSettings />
+      </div>
+
+      <div className="mt-3">
+        <DbEncryptionSettings />
+      </div>
+
+      <div className="mt-3">
+        <AppLockSettings />
       </div>
 
       <div className="mt-8">

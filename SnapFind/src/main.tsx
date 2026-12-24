@@ -12,6 +12,7 @@ import { currentSettingsKind } from '@/tauri/settings-windows';
 import { SettingsWindowHost } from '@/components/settings/SettingsWindowHost';
 import { AuthProvider, useAuth } from '@/components/auth/AuthProvider';
 import { AuthGate } from '@/components/auth/AuthGate';
+import { AppLockGate } from '@/components/auth/AppLockGate';
 import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
 import { getSettings } from '@/tauri/commands';
 import { settings as settingsStore } from '@/state/settings';
@@ -77,7 +78,9 @@ function Root() {
       }}
     >
       <AuthProvider>
-        <AuthGate>{settingsKind !== null ? <SettingsWindowHost /> : <App />}</AuthGate>
+        <AppLockGate enabled={settingsKind === null}>
+          <AuthGate>{settingsKind !== null ? <SettingsWindowHost /> : <App />}</AuthGate>
+        </AppLockGate>
         <UpgradeDialog />
         <OnboardingGate enabled={settingsKind === null} />
       </AuthProvider>

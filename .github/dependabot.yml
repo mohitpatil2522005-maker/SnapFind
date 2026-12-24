@@ -1,22 +1,62 @@
-# Weekly dependency updates for the surfaces CI already audits.
-# npm audit runs in ci.yml; this keeps the lockfiles from drifting again
-# (see docs/improvement-plan.md defect #1/#2).
+# Dependabot: weekly grouped updates for every lockfile in the repo.
+# This file already covered the app (npm), Cargo and Actions; Phase 0 of
+# docs/improvement-roadmap-hinglish.md extends it to the sidecar lockfile
+# and groups minor/patch bumps so advisories arrive as reviewable PRs.
+
 version: 2
 updates:
-  - package-ecosystem: npm
-    directory: /SnapFind
+  - package-ecosystem: 'npm'
+    directory: '/SnapFind'
     schedule:
-      interval: weekly
+      interval: 'weekly'
+      day: 'monday'
     open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'
+    commit-message:
+      prefix: 'chore(deps)'
 
-  - package-ecosystem: cargo
-    directory: /SnapFind/src-tauri
+  - package-ecosystem: 'npm'
+    directory: '/SnapFind/sidecar'
     schedule:
-      interval: weekly
+      interval: 'weekly'
+      day: 'monday'
+    groups:
+      sidecar-minor-patch:
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'
+    commit-message:
+      prefix: 'chore(deps)'
+
+  - package-ecosystem: 'cargo'
+    directory: '/SnapFind/src-tauri'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
     open-pull-requests-limit: 5
+    groups:
+      cargo-minor-patch:
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'
+    commit-message:
+      prefix: 'chore(deps)'
 
-  - package-ecosystem: github-actions
-    directory: /
+  - package-ecosystem: 'github-actions'
+    directory: '/'
     schedule:
-      interval: weekly
+      interval: 'weekly'
+      day: 'monday'
     open-pull-requests-limit: 3
+    commit-message:
+      prefix: 'chore(ci)'

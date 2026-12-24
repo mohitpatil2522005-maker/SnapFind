@@ -109,7 +109,7 @@ struct LocalUser {
     hash: String,
 }
 
-fn hash_password(salt: &str, password: &str) -> String {
+pub(crate) fn hash_password(salt: &str, password: &str) -> String {
     let mut state = Sha256::new();
     state.update(salt.as_bytes());
     state.update(b":");

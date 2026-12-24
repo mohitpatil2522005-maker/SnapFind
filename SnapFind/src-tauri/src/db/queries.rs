@@ -507,6 +507,13 @@ pub fn set_setting(conn: &Connection, key: &str, value: &str) -> Result<(), AppE
     Ok(())
 }
 
+/// Delete a setting row outright (used for the app-lock credentials when the
+/// user disables the lock — an empty value would linger as dead state).
+pub fn delete_setting(conn: &Connection, key: &str) -> Result<(), AppError> {
+    conn.execute("DELETE FROM settings WHERE key = ?1", params![key])?;
+    Ok(())
+}
+
 pub fn get_all_settings(
     conn: &Connection,
 ) -> Result<std::collections::HashMap<String, String>, AppError> {
@@ -535,6 +542,10 @@ pub const SECRET_SETTING_KEYS: &[&str] = &[
     "powersync_token",
     "local_account_users",
     "local_account_session",
+    // App-lock PIN credentials (salt + stretched hash JSON). The timeout
+    // preference (`app_lock_timeout_minutes`) is NOT secret and stays a
+    // normal readable setting.
+    "app_lock_credentials",
 ];
 
 /// Whether a settings key is secret or reserved: it must not be returned to

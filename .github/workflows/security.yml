@@ -1,0 +1,156 @@
+name: Security
+
+# Phase 0 security gates (docs/improvement-roadmap-hinglish.md): secret
+# scanning, Rust/npm advisory audits. ci.yml already runs tests/lint/build;
+# this workflow is only about vulnerabilities and leaked credentials, and
+# also runs weekly so advisories against unchanged code still surface.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Mondays 06:00 UTC.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gitleaks:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository (full history for scan)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  cargo-audit:
+    name: Rust advisories (cargo audit)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: SnapFind/src-tauri
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+
+      # Reads Cargo.lock only; exits non-zero on known vulnerabilities.
+      # Surface the advisory summary lines as annotations (job logs may be
+      # unreachable from some environments — same pattern as ci.yml).
+      - name: Audit Rust dependencies
+        run: |
+          set -o pipefail
+          if cargo audit 2>&1 | tee /tmp/cargo-audit.log; then
+            exit 0
+          fi
+          echo "::error title=cargo audit failed::known vulnerabilities in Cargo.lock (crate/id lines below)"
+          sed -E 's/\x1b\[[0-9;]*m//g' /tmp/cargo-audit.log | grep -E '(Crate:|ID:|vulnerabilities found)' | head -n 9 | while IFS= read -r l; do
+            l="${l//'%'/'%25'}"
+            l="${l//$'\r'/''}"
+            echo "::error title=cargo audit::${l:0:900}"
+          done
+          exit 1
+
+  cargo-check-encrypted:
+    name: Rust encrypted-feature compile check
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: SnapFind/src-tauri
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      # Same Tauri system deps as ci.yml's rust job, plus perl for the
+      # vendored OpenSSL that rusqlite/bundled-sqlcipher-vendored-openssl
+      # builds.
+      - name: Install Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            build-essential \
+            curl \
+            file \
+            perl \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            libwebkit2gtk-4.1-dev
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: SnapFind/src-tauri -> target
+          key: encrypted
+
+      # tauri-build validates bundle.externalBin at compile time; stage
+      # the inert placeholder exactly like ci.yml's rust job.
+      - name: Set up Node.js (for the sidecar placeholder)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Stage sidecar placeholder
+        working-directory: SnapFind
+        run: node scripts/build-sidecar.mjs --stub
+
+      # The encrypted code path (keyring passphrase commands in
+      # commands/settings.rs) is cfg-gated off in every default build, so
+      # only this job ever compiles it. Without it the SQLCipher backend
+      # bit-rotted uncompiled once already (undefined keyring constants,
+      # keyring v2 free-functions against the v3 crate).
+      - name: Compile with --features encrypted
+        run: cargo check --locked --features encrypted
+
+  npm-audit:
+    name: npm advisories (high+)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - directory: SnapFind
+            lockfile: SnapFind/package-lock.json
+          - directory: SnapFind/sidecar
+            lockfile: SnapFind/sidecar/package-lock.json
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.lockfile }}
+
+      - name: Install dependencies (scripts skipped)
+        working-directory: ${{ matrix.directory }}
+        run: npm ci --ignore-scripts --no-audit
+
+      # ci.yml gates the app at --audit-level=moderate; this job holds
+      # every lockfile (including the sidecar) at high+.
+      - name: Audit dependencies
+        working-directory: ${{ matrix.directory }}
+        run: npm audit --audit-level=high

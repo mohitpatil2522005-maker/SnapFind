@@ -15,12 +15,34 @@ use crate::error::AppError;
 use crate::jina::load_config;
 use crate::jina::vector::EmbeddingCache;
 
+/// Input ceilings for the public search command (Phase 0 input limits in
+/// docs/improvement-roadmap-hinglish.md). The frontend pages at 50 rows;
+/// 500 leaves generous headroom for other callers while keeping a single
+/// request from materialising an unbounded result set.
+const MAX_QUERY_CHARS: usize = 1000;
+const MAX_PAGE_LIMIT: i64 = 500;
+
+fn validate_search_query(query: &SearchQuery) -> Result<(), AppError> {
+    if query.text.chars().count() > MAX_QUERY_CHARS {
+        return Err(AppError::InvalidInput(format!(
+            "search text exceeds {MAX_QUERY_CHARS} characters"
+        )));
+    }
+    if !(0..=MAX_PAGE_LIMIT).contains(&query.limit) {
+        return Err(AppError::InvalidInput(format!(
+            "page limit out of range (0..={MAX_PAGE_LIMIT})"
+        )));
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn search_images(
     query: SearchQuery,
     state: State<'_, SearchState>,
     cache: State<'_, Arc<EmbeddingCache>>,
 ) -> Result<SearchPage, AppError> {
+    validate_search_query(&query)?;
     let db = Arc::clone(&state.inner().db);
     let cache = Arc::clone(cache.inner());
     tauri::async_runtime::spawn_blocking(move || {
@@ -211,6 +233,24 @@ mod tests {
         )
         .unwrap();
         conn
+    }
+
+    #[test]
+    fn validate_search_query_enforces_input_ceilings() {
+        let query = |text: String, limit: i64| SearchQuery {
+            text,
+            filters: Default::default(),
+            mode: Default::default(),
+            limit,
+            cursor: None,
+            query_embedding: None,
+        };
+        assert!(validate_search_query(&query("invoice".into(), 50)).is_ok());
+        assert!(validate_search_query(&query("x".repeat(MAX_QUERY_CHARS), 50)).is_ok());
+        assert!(validate_search_query(&query("x".repeat(MAX_QUERY_CHARS + 1), 50)).is_err());
+        assert!(validate_search_query(&query("invoice".into(), MAX_PAGE_LIMIT)).is_ok());
+        assert!(validate_search_query(&query("invoice".into(), MAX_PAGE_LIMIT + 1)).is_err());
+        assert!(validate_search_query(&query("invoice".into(), -1)).is_err());
     }
 
     #[test]

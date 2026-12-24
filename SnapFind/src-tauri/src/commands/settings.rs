@@ -3,7 +3,8 @@
 
 use std::collections::HashMap;
 
-use tauri::{AppHandle, State};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager, State};
 
 use crate::db::DbState;
 use crate::db::queries::set_setting as persist_setting;
@@ -92,6 +93,34 @@ pub fn get_ocr_language_suggestions(ui_locale: String) -> Result<Vec<String>, Ap
     Ok(i18n::ocr_language_suggestions(&ui_locale))
 }
 
+/// OS-keyring location of the SQLCipher database passphrase. Defined only
+/// for `--features encrypted` builds; the plain build never touches the
+/// keyring for the database (the auth session token in `auth.rs` uses its
+/// own service name either way).
+#[cfg(feature = "encrypted")]
+const KEYRING_SERVICE: &str = "com.mohit.snapfind.db";
+
+#[cfg(feature = "encrypted")]
+const KEYRING_USER: &str = "snapfind-db-passphrase";
+
+#[cfg(feature = "encrypted")]
+fn db_keyring_entry() -> Result<keyring::Entry, AppError> {
+    keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER)
+        .map_err(|err| AppError::InvalidInput(format!("OS keyring unavailable: {err}")))
+}
+
+/// The passphrase saved in the OS keyring, if any. `None` on headless
+/// machines without a secret service — callers fall back to the
+/// `SNAPFIND_DB_PASSPHRASE` environment variable.
+#[cfg(feature = "encrypted")]
+fn keyring_passphrase() -> Option<String> {
+    let entry = db_keyring_entry().ok()?;
+    match entry.get_password() {
+        Ok(value) if !value.is_empty() => Some(value),
+        _ => None,
+    }
+}
+
 /// Check whether the `encrypted` Cargo feature is compiled into this build.
 /// Returns `false` on default plaintext builds so the UI can show a
 /// "encryption not available" message instead of a cryptic error.
@@ -107,16 +136,15 @@ pub fn db_encryption_available() -> bool {
     }
 }
 
-/// Check whether a passphrase is configured. On encrypted builds we check the
-/// `SNAPFIND_DB_PASSPHRASE` environment variable; on plain builds this always
-/// returns false.
+/// Check whether a passphrase is configured. On encrypted builds this is
+/// true when one is stored in the OS keyring or supplied through the
+/// `SNAPFIND_DB_PASSPHRASE` environment variable; on plain builds this
+/// always returns false.
 #[tauri::command]
 pub fn db_passphrase_configured() -> bool {
     #[cfg(feature = "encrypted")]
     {
-        std::env::var("SNAPFIND_DB_PASSPHRASE")
-            .map(|v| !v.is_empty())
-            .unwrap_or(false)
+        stored_db_passphrase().is_some()
     }
     #[cfg(not(feature = "encrypted"))]
     {
@@ -147,7 +175,18 @@ pub fn set_db_passphrase(passphrase: String, db: State<'_, DbState>) -> Result<(
             conn.query_row("SELECT COUNT(*) FROM sqlite_master", [], |_| Ok(()))
                 .map_err(|_| AppError::InvalidInput("could not re-key the database".into()))?;
         }
-        keyring::set_password(KEYRING_SERVICE, KEYRING_USER, &passphrase).ok()?;
+        // Persist for future launches. A keyring failure must not fail the
+        // re-key that already succeeded; warn loudly instead (the
+        // environment-variable fallback in `stored_db_passphrase` applies).
+        if let Err(err) = db_keyring_entry().and_then(|entry| {
+            entry
+                .set_password(&passphrase)
+                .map_err(|err| AppError::InvalidInput(err.to_string()))
+        }) {
+            tracing::warn!(
+                "database passphrase re-keyed but could not be saved to the OS keyring: {err}"
+            );
+        }
         Ok(())
     }
     #[cfg(not(feature = "encrypted"))]
@@ -159,17 +198,22 @@ pub fn set_db_passphrase(passphrase: String, db: State<'_, DbState>) -> Result<(
     }
 }
 
-/// Verify that a passphrase can decrypt the database without changing it.
+/// Verify a passphrase against the stored one without changing anything.
+///
+/// This deliberately does NOT run `PRAGMA key` on the live connection:
+/// applying a wrong candidate key there would leave the shared connection
+/// unreadable until restart. `set_db_passphrase` only stores a passphrase
+/// after a successful re-key, so comparing with the stored value (keyring
+/// first, then the environment variable) is an exact check for the
+/// keyring-managed flow this command exists for.
 #[tauri::command]
 pub fn verify_db_passphrase(passphrase: String, db: State<'_, DbState>) -> Result<bool, AppError> {
     #[cfg(feature = "encrypted")]
     {
-        let conn = db.lock()?;
-        let escaped = passphrase.replace('\'', "''");
-        let result = conn
-            .execute_batch(&format!("PRAGMA key = '{escaped}'"))
-            .and_then(|_| conn.query_row("SELECT COUNT(*) FROM sqlite_master", [], |_| Ok(())));
-        Ok(result.is_ok())
+        let _ = db;
+        Ok(stored_db_passphrase()
+            .map(|stored| stored == passphrase)
+            .unwrap_or(false))
     }
     #[cfg(not(feature = "encrypted"))]
     {
@@ -194,7 +238,11 @@ pub fn remove_db_passphrase(db: State<'_, DbState>) -> Result<(), AppError> {
             conn.execute_batch("PRAGMA rekey = ''")
                 .map_err(|e| AppError::InvalidInput(format!("failed to decrypt database: {e}")))?;
         }
-        keyring::delete_password(KEYRING_SERVICE, KEYRING_USER).ok();
+        // Best-effort: a missing entry (or no secret service) is fine, the
+        // database is already decrypted at this point.
+        if let Ok(entry) = db_keyring_entry() {
+            let _ = entry.delete_credential();
+        }
         Ok(())
     }
     #[cfg(not(feature = "encrypted"))]
@@ -206,15 +254,201 @@ pub fn remove_db_passphrase(db: State<'_, DbState>) -> Result<(), AppError> {
     }
 }
 
-/// Retrieve the stored passphrase from the environment, if any.
+/// Retrieve the stored database passphrase, if any.
 /// Used at startup to unlock the database without prompting the user.
+///
+/// On `--features encrypted` builds the OS keyring is consulted first (it
+/// is where `set_db_passphrase` saves the passphrase), then the
+/// `SNAPFIND_DB_PASSPHRASE` environment variable as a fallback for
+/// headless/testing setups. Plain builds only ever see the environment
+/// variable, which `db::apply_key` ignores with a loud warning.
 pub fn stored_db_passphrase() -> Option<String> {
-    std::env::var("SNAPFIND_DB_PASSPHRASE").ok()
+    #[cfg(feature = "encrypted")]
+    if let Some(value) = keyring_passphrase() {
+        return Some(value);
+    }
+    std::env::var("SNAPFIND_DB_PASSPHRASE")
+        .ok()
+        .filter(|value| !value.is_empty())
+}
+
+// ---------------------------------------------------------------------------
+// App lock (Phase 0, docs/improvement-roadmap-hinglish.md)
+//
+// A PIN gate over the app window: shoulder-surfing / shared-PC deterrent,
+// NOT encryption. The PIN hash never leaves Rust (`app_lock_credentials`
+// is a reserved secret key), verification happens here, and the frontend
+// only learns configured/locked booleans. Hashing reuses the local-account
+// stretched-SHA256 helper in auth.rs (100k iterations, per-device salt).
+// ---------------------------------------------------------------------------
+
+pub const APP_LOCK_CREDENTIALS_SETTING: &str = "app_lock_credentials";
+pub const APP_LOCK_TIMEOUT_SETTING: &str = "app_lock_timeout_minutes";
+const APP_LOCK_MIN_CHARS: usize = 4;
+const APP_LOCK_MAX_CHARS: usize = 64;
+const APP_LOCK_TIMEOUT_DEFAULT: i64 = 5;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct AppLockCredentials {
+    salt: String,
+    hash: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppLockStatus {
+    pub configured: bool,
+    pub timeout_minutes: i64,
+}
+
+fn load_app_lock_credentials(conn: &rusqlite::Connection) -> Option<AppLockCredentials> {
+    crate::db::queries::get_setting(conn, APP_LOCK_CREDENTIALS_SETTING)
+        .ok()
+        .flatten()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+}
+
+fn app_lock_timeout(conn: &rusqlite::Connection) -> i64 {
+    crate::db::queries::get_setting(conn, APP_LOCK_TIMEOUT_SETTING)
+        .ok()
+        .flatten()
+        .and_then(|raw| raw.trim().parse::<i64>().ok())
+        .map(|minutes| minutes.clamp(0, 1440))
+        .unwrap_or(APP_LOCK_TIMEOUT_DEFAULT)
+}
+
+fn check_app_lock_pin(pin: &str) -> Result<(), AppError> {
+    let chars = pin.chars().count();
+    if !(APP_LOCK_MIN_CHARS..=APP_LOCK_MAX_CHARS).contains(&chars) {
+        return Err(AppError::InvalidInput(format!(
+            "app lock PIN must be {APP_LOCK_MIN_CHARS}..={APP_LOCK_MAX_CHARS} characters"
+        )));
+    }
+    Ok(())
+}
+
+/// Whether an app-lock PIN is set, plus the auto-lock timeout in minutes
+/// (0 = lock only on restart/manual). Safe to expose: no credential data.
+#[tauri::command]
+pub fn get_app_lock_status(db: State<'_, DbState>) -> Result<AppLockStatus, AppError> {
+    let conn = db.lock()?;
+    Ok(AppLockStatus {
+        configured: load_app_lock_credentials(&conn).is_some(),
+        timeout_minutes: app_lock_timeout(&conn),
+    })
+}
+
+/// Set or change the app-lock PIN. Runs the 100k-iteration hash on the
+/// blocking pool, never the main thread.
+#[tauri::command]
+pub async fn set_app_lock_pin(pin: String, app: AppHandle) -> Result<(), AppError> {
+    check_app_lock_pin(&pin)?;
+    let db = app.state::<DbState>().inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let salt = uuid::Uuid::new_v4().to_string();
+        let credentials = AppLockCredentials {
+            hash: crate::commands::auth::hash_password(&salt, &pin),
+            salt,
+        };
+        let raw = serde_json::to_string(&credentials)
+            .map_err(|_| AppError::Internal("could not serialize credentials".into()))?;
+        let conn = db.lock()?;
+        persist_setting(&conn, APP_LOCK_CREDENTIALS_SETTING, &raw)
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("app lock task failed: {err}")))?
+}
+
+/// Verify a PIN against the stored credentials. Returns false (never an
+/// error) for a wrong PIN or when no PIN is configured, so the lock screen
+/// can show one uniform "incorrect" message.
+#[tauri::command]
+pub async fn verify_app_lock_pin(pin: String, app: AppHandle) -> Result<bool, AppError> {
+    let db = app.state::<DbState>().inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn = db.lock()?;
+        Ok(match load_app_lock_credentials(&conn) {
+            Some(credentials) => {
+                crate::commands::auth::hash_password(&credentials.salt, &pin) == credentials.hash
+            }
+            None => false,
+        })
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("app lock task failed: {err}")))?
+}
+
+/// Disable the app lock. Requires the current PIN; a wrong PIN is a refusal,
+/// not a silent no-op.
+#[tauri::command]
+pub async fn clear_app_lock_pin(pin: String, app: AppHandle) -> Result<(), AppError> {
+    let db = app.state::<DbState>().inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn = db.lock()?;
+        let valid = match load_app_lock_credentials(&conn) {
+            Some(credentials) => {
+                crate::commands::auth::hash_password(&credentials.salt, &pin) == credentials.hash
+            }
+            None => false,
+        };
+        if !valid {
+            return Err(AppError::InvalidInput(
+                "current app lock PIN is incorrect".into(),
+            ));
+        }
+        crate::db::queries::delete_setting(&conn, APP_LOCK_CREDENTIALS_SETTING)
+    })
+    .await
+    .map_err(|err| AppError::Internal(format!("app lock task failed: {err}")))?
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn app_lock_pin_length_is_bounded() {
+        assert!(check_app_lock_pin("abc").is_err());
+        assert!(check_app_lock_pin("abcd").is_ok());
+        assert!(check_app_lock_pin(&"x".repeat(APP_LOCK_MAX_CHARS)).is_ok());
+        assert!(check_app_lock_pin(&"x".repeat(APP_LOCK_MAX_CHARS + 1)).is_err());
+    }
+
+    #[test]
+    fn app_lock_credentials_round_trip_and_stay_reserved() {
+        let conn = crate::db::open_in_memory().unwrap();
+        crate::db::migrations::migrate(&conn).unwrap();
+        assert!(load_app_lock_credentials(&conn).is_none());
+        assert_eq!(app_lock_timeout(&conn), APP_LOCK_TIMEOUT_DEFAULT);
+
+        let salt = "test-salt".to_string();
+        let credentials = AppLockCredentials {
+            hash: crate::commands::auth::hash_password(&salt, "pin-1234"),
+            salt,
+        };
+        let raw = serde_json::to_string(&credentials).unwrap();
+        persist_setting(&conn, APP_LOCK_CREDENTIALS_SETTING, &raw).unwrap();
+
+        let loaded = load_app_lock_credentials(&conn).unwrap();
+        assert_eq!(
+            crate::commands::auth::hash_password(&loaded.salt, "pin-1234"),
+            loaded.hash
+        );
+        assert_ne!(
+            crate::commands::auth::hash_password(&loaded.salt, "pin-9999"),
+            loaded.hash
+        );
+        // Reserved: never returned by get_all_settings, never writable via
+        // the generic set_setting command guard.
+        assert!(crate::db::queries::is_reserved_setting_key(
+            APP_LOCK_CREDENTIALS_SETTING
+        ));
+        let all = crate::db::queries::get_all_settings(&conn).unwrap();
+        assert!(!all.contains_key(APP_LOCK_CREDENTIALS_SETTING));
+
+        crate::db::queries::delete_setting(&conn, APP_LOCK_CREDENTIALS_SETTING).unwrap();
+        assert!(load_app_lock_credentials(&conn).is_none());
+    }
 
     #[test]
     fn known_locale_returns_metadata() {

@@ -17,7 +17,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "b4a": "^1.8.0",
+    "b4a": "^1.9.1",
     "compact-encoding": "^2.19.0",
     "hypercore-crypto": "^3.6.1",
     "hyperdht": "^6.32.0",
@@ -25,7 +25,7 @@
     "protomux": "^3.7.0"
   },
   "devDependencies": {
-    "@types/b4a": "^1.6.5",
+    "@types/b4a": "^1.9.0",
     "@types/node": "^22.10.0",
     "typescript": "^5.9.3"
   },

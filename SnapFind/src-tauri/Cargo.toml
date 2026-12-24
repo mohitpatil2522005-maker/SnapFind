@@ -42,7 +42,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 # PDF text-layer extraction for import (utils/pdf.rs). Pure Rust; PDFs are
 # deliberately NOT in SUPPORTED_EXTENSIONS (the image crate cannot decode them).
 lopdf = "0.34"
-notify = "8"
+notify = "9"
 # Jina AI cloud ranking (semantic text + multimodal image embeddings and
 # reranking). `rustls-tls` uses pure-Rust TLS so cross-compilation for Android
 # works without external C OpenSSL libraries.

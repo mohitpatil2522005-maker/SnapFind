@@ -430,8 +430,14 @@ mod tests {
         persist_setting(&conn, APP_LOCK_CREDENTIALS_SETTING, &raw).unwrap();
 
         let loaded = load_app_lock_credentials(&conn).unwrap();
-        assert_eq!(crate::commands::auth::hash_password(&loaded.salt, "pin-1234"), loaded.hash);
-        assert_ne!(crate::commands::auth::hash_password(&loaded.salt, "pin-9999"), loaded.hash);
+        assert_eq!(
+            crate::commands::auth::hash_password(&loaded.salt, "pin-1234"),
+            loaded.hash
+        );
+        assert_ne!(
+            crate::commands::auth::hash_password(&loaded.salt, "pin-9999"),
+            loaded.hash
+        );
         // Reserved: never returned by get_all_settings, never writable via
         // the generic set_setting command guard.
         assert!(crate::db::queries::is_reserved_setting_key(APP_LOCK_CREDENTIALS_SETTING));

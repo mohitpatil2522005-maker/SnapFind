@@ -183,8 +183,24 @@ jobs:
         working-directory: SnapFind
         run: node scripts/build-sidecar.mjs --stub
 
+      # Same log-reachability reason as Compile/Run tests below: surface
+      # rustfmt's own diff as annotations. `cargo fmt` rewrites in place,
+      # then `git diff` shows the exact lines to change (first 9 changed
+      # lines only — GitHub caps annotations per step).
       - name: Check formatting
-        run: cargo fmt --all -- --check
+        run: |
+          if cargo fmt --all -- --check >/tmp/fmt-check.log 2>&1; then
+            exit 0
+          fi
+          echo "::error title=rustfmt check failed::cargo fmt --all -- --check found diffs; first changed lines:"
+          cargo fmt --all
+          git -C "$GITHUB_WORKSPACE" diff --unified=0 > /tmp/fmt.diff || true
+          grep -E '^[+-]' /tmp/fmt.diff | grep -vE '^(\+\+\+|---)' | head -n 9 | while IFS= read -r l; do
+            l="${l//'%'/'%25'}"
+            l="${l//$'\r'/''}"
+            echo "::error title=rustfmt fix::${l:0:900}"
+          done
+          exit 1
 
       # `gh run view --log` is not always reachable (job logs live on a blob
       # host). Workflow commands go through the check-run API instead. GitHub

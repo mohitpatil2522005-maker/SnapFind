@@ -53,8 +53,21 @@ jobs:
           tool: cargo-audit
 
       # Reads Cargo.lock only; exits non-zero on known vulnerabilities.
+      # Surface the advisory summary lines as annotations (job logs may be
+      # unreachable from some environments — same pattern as ci.yml).
       - name: Audit Rust dependencies
-        run: cargo audit
+        run: |
+          set -o pipefail
+          if cargo audit 2>&1 | tee /tmp/cargo-audit.log; then
+            exit 0
+          fi
+          echo "::error title=cargo audit failed::known vulnerabilities in Cargo.lock (crate/id lines below)"
+          sed -E 's/\x1b\[[0-9;]*m//g' /tmp/cargo-audit.log | grep -E '(Crate:|ID:|vulnerabilities found)' | head -n 9 | while IFS= read -r l; do
+            l="${l//'%'/'%25'}"
+            l="${l//$'\r'/''}"
+            echo "::error title=cargo audit::${l:0:900}"
+          done
+          exit 1
 
   cargo-check-encrypted:
     name: Rust encrypted-feature compile check

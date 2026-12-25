@@ -1,11 +1,16 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, vi, expect, beforeEach } from 'vitest';
 
 const uploadGalleryPhotos = vi.fn();
 
 vi.mock('@/tauri/share', () => ({
   uploadGalleryPhotos: (...args: unknown[]) => uploadGalleryPhotos(...args),
+}));
+
+vi.mock('@/tauri/events', () => ({
+  GALLERY_UPLOAD_PROGRESS_EVENT: 'gallery-upload-progress',
+  listenGalleryUploadProgress: async () => () => {},
 }));
 
 vi.mock('@/lib/supabase', () => ({
@@ -24,7 +29,7 @@ function renderUpload(ui: React.ReactNode) {
 describe('GalleryUpload', () => {
   beforeEach(() => {
     uploadGalleryPhotos.mockReset();
-    uploadGalleryPhotos.mockResolvedValue({ photos: [], failed: [] });
+    uploadGalleryPhotos.mockResolvedValue({ uploaded: 2, photos: [], failed: [] });
   });
 
   // Regression: the auto-upload effect listed `busy` as a dependency, so
@@ -47,5 +52,77 @@ describe('GalleryUpload', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(uploadGalleryPhotos).not.toHaveBeenCalled();
     expect(screen.getByText('Upload photos')).toBeInTheDocument();
+  });
+
+  it('waits for explicit confirmation, supports removing files, and passes GPS strip & chapter options', async () => {
+    uploadGalleryPhotos.mockResolvedValue({
+      uploaded: 1,
+      photos: [
+        {
+          storage_path: 'g1/b.jpg',
+          thumb_path: 'g1/thumb/b.jpg',
+          filename: 'b.jpg',
+          width: 100,
+          height: 100,
+          size_bytes: 1024,
+          mime: 'image/jpeg',
+        },
+      ],
+      failed: [],
+    });
+
+    renderUpload(
+      <GalleryUpload
+        galleryId="g1"
+        accessToken="tok"
+        shareUrl="https://demo.supabase.co/functions/v1/gallery?slug=g1"
+        paths={['/a.jpg', '/b.jpg']}
+        requireConfirmation
+      />,
+    );
+
+    // Must NOT auto-upload before confirmation.
+    expect(uploadGalleryPhotos).not.toHaveBeenCalled();
+    expect(screen.getByText('Review selected photos (2)')).toBeInTheDocument();
+
+    // Remove /a.jpg from queue.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove: a.jpg' }));
+    expect(screen.getByText('Review selected photos (1)')).toBeInTheDocument();
+
+    // Add chapter name and confirm upload.
+    fireEvent.change(screen.getByLabelText(/Chapter name/i), {
+      target: { value: 'Reception' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Upload 1 photos' }));
+
+    await waitFor(() =>
+      expect(uploadGalleryPhotos).toHaveBeenCalledWith('g1', 'tok', ['/b.jpg'], {
+        stripGps: true,
+        chapterName: 'Reception',
+      }),
+    );
+    await waitFor(() => expect(screen.getByText('1 photo ready to upload')).toBeInTheDocument());
+  });
+
+  it('shows failed uploads and retries only the failed paths', async () => {
+    uploadGalleryPhotos
+      .mockResolvedValueOnce({
+        uploaded: 1,
+        photos: [],
+        failed: [{ path: '/bad.raw', reason: 'timeout' }],
+      })
+      .mockResolvedValueOnce({
+        uploaded: 1,
+        photos: [],
+        failed: [],
+      });
+
+    renderUpload(<GalleryUpload galleryId="g1" accessToken="tok" paths={['/ok.jpg', '/bad.raw']} />);
+
+    await waitFor(() => expect(screen.getByText(/bad\.raw/)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Retry failed uploads' }));
+
+    await waitFor(() => expect(uploadGalleryPhotos).toHaveBeenCalledTimes(2));
+    expect(uploadGalleryPhotos).toHaveBeenLastCalledWith('g1', 'tok', ['/bad.raw']);
   });
 });

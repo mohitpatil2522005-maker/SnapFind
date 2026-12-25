@@ -11,6 +11,7 @@ import type {
   OcrProgress,
   QrShareEvent,
 } from '@/lib/db/types';
+import type { GalleryUploadProgress } from '@/tauri/share';
 
 export const INDEX_PROGRESS_EVENT = 'index-progress';
 export const FACE_MODEL_PROGRESS_EVENT = 'face-model-progress';
@@ -24,6 +25,7 @@ export const SEARCH_SUMMONED_EVENT = 'search-summoned';
 export const SETTINGS_SUMMONED_EVENT = 'settings-summoned';
 /** Settings asks the library window to build its face engine. */
 export const FACE_LOAD_ENGINE_EVENT = 'face://load-engine';
+export const GALLERY_UPLOAD_PROGRESS_EVENT = 'gallery-upload-progress';
 
 export function listenIndexProgress(
   handler: (payload: IndexProgress) => void,
@@ -89,4 +91,20 @@ export const QR_SHARE_EVENT = 'qr-share-event';
 
 export function listenQrShare(handler: (payload: QrShareEvent) => void): Promise<UnlistenFn> {
   return listen<QrShareEvent>(QR_SHARE_EVENT, (event) => handler(event.payload));
+}
+
+/** Throttled per-file progress during cloud gallery upload. */
+export async function listenGalleryUploadProgress(
+  handler: (payload: GalleryUploadProgress) => void,
+): Promise<UnlistenFn> {
+  if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) {
+    return () => {};
+  }
+  try {
+    return await listen<GalleryUploadProgress>(GALLERY_UPLOAD_PROGRESS_EVENT, (event) =>
+      handler(event.payload),
+    );
+  } catch {
+    return () => {};
+  }
 }

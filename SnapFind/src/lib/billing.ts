@@ -15,9 +15,9 @@
 
 import { getSupabase } from '@/lib/supabase';
 
-export type Tier = 'free' | 'plus' | 'pro';
+export type Tier = 'free' | 'plus' | 'pro' | 'studio';
 
-export type PlanKey = 'plus_monthly' | 'plus_yearly' | 'pro_monthly';
+export type PlanKey = 'plus_monthly' | 'plus_yearly' | 'pro_monthly' | 'studio_monthly' | 'studio_yearly';
 
 export interface PlanInfo {
   key: PlanKey;
@@ -31,6 +31,8 @@ export const PLANS: ReadonlyArray<PlanInfo> = [
   { key: 'plus_monthly', tier: 'plus', amountPaise: 29900, days: 30 },
   { key: 'plus_yearly', tier: 'plus', amountPaise: 249900, days: 365 },
   { key: 'pro_monthly', tier: 'pro', amountPaise: 89900, days: 30 },
+  { key: 'studio_monthly', tier: 'studio', amountPaise: 129900, days: 30 },
+  { key: 'studio_yearly', tier: 'studio', amountPaise: 1199900, days: 365 },
 ];
 
 export interface Entitlement {
@@ -68,6 +70,28 @@ export function effectiveTier(entitlement: Entitlement | null, nowMs: number = D
 /** Image-indexing limit per tier (docs/design-plan.md: Free 1,000; paid unlimited). */
 export function imageLimit(tier: Tier): number {
   return tier === 'free' ? 1000 : Number.POSITIVE_INFINITY;
+}
+
+/** Cloud gallery storage quota per tier in bytes (matching 0008_storage_quotas.sql). */
+export function storageQuotaBytes(tier: Tier): number {
+  switch (tier) {
+    case 'studio':
+      return 150 * 1024 * 1024 * 1024; // 150 GB
+    case 'pro':
+      return 25 * 1024 * 1024 * 1024; // 25 GB
+    case 'plus':
+      return 5 * 1024 * 1024 * 1024; // 5 GB
+    case 'free':
+      return 0;
+  }
+}
+
+/** Whether the current entitlement permits cloud gallery sharing (active paid OR live trial). */
+export function canShareCloudGalleries(
+  entitlement: Entitlement | null,
+  nowMs: number = Date.now(),
+): boolean {
+  return effectiveTier(entitlement, nowMs) !== 'free';
 }
 
 /** Whether another image may be indexed under this tier (ad-copy Q: at the

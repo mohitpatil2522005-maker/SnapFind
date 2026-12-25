@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use crate::db::models::*;
 use crate::error::AppError;
+use crate::utils::exif::CameraExif;
 
 /// Unix time in milliseconds.
 pub fn now_ms() -> i64 {
@@ -117,6 +118,32 @@ pub fn insert_image(conn: &Connection, image: &ImageRecord) -> Result<bool, AppE
         ],
     )?;
     Ok(changed > 0)
+}
+
+/// Persist extracted camera EXIF fields and RAW flag (migration 012 columns).
+pub fn update_image_camera_exif(
+    conn: &Connection,
+    image_id: &str,
+    is_raw: bool,
+    exif: &CameraExif,
+) -> Result<(), AppError> {
+    conn.execute(
+        "UPDATE images SET is_raw = ?1, camera_make = ?2, camera_model = ?3, \
+         lens_model = ?4, iso = ?5, aperture = ?6, shutter_speed = ?7, focal_length = ?8 \
+         WHERE id = ?9",
+        params![
+            is_raw as i64,
+            exif.make,
+            exif.model,
+            exif.lens,
+            exif.iso,
+            exif.aperture,
+            exif.shutter_speed,
+            exif.focal_length,
+            image_id,
+        ],
+    )?;
+    Ok(())
 }
 
 /// Id of a live image stored at `file_path`, if the library already knows it.

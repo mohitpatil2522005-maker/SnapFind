@@ -11,6 +11,8 @@ import type { SearchResult } from '@/lib/db/types';
 import { useI18n } from '@/lib/i18n';
 import { ResultCard } from '@/components/search/ResultCard';
 import { Button } from '@/components/ui/button';
+import { ShareIcon } from '@/components/ui/icons';
+import { openShareChooser } from '@/state/share-chooser';
 
 export interface SearchResultsProps {
   query: string;
@@ -118,13 +120,29 @@ export function SearchResults({
   return (
     <div className="flex flex-col gap-4">
       {searched && results.length > 0 && (
-        <p
-          role="status"
-          aria-live="polite"
-          className="px-1 text-xs text-slate-500 dark:text-slate-400"
-        >
-          {t('search.results.count', { count: results.length })}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <p
+            role="status"
+            aria-live="polite"
+            className="text-xs text-slate-500 dark:text-slate-400"
+          >
+            {t('search.results.count', { count: results.length })}
+          </p>
+          <Button
+            size="sm"
+            variant="secondary"
+            data-testid="search-share-all"
+            onClick={() =>
+              openShareChooser(
+                results.map((result) => result.filePath).filter(Boolean),
+                query,
+              )
+            }
+          >
+            <ShareIcon className="size-3.5" />
+            {t('share.title')}
+          </Button>
+        </div>
       )}
       {searched && results.length > 0 && (reranked || semantic) && (
         <div className="flex items-center gap-2 px-1 text-xs text-indigo-600 dark:text-indigo-400">

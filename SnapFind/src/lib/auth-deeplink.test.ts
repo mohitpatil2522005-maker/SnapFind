@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { handleAuthDeepLink, parseAuthDeepLink } from './auth-deeplink';
+import { handleAuthDeepLink, parseAuthDeepLink, parseJoinDeepLink } from './auth-deeplink';
 
 describe('parseAuthDeepLink', () => {
   it('parses PKCE code callbacks', () => {
@@ -37,6 +37,20 @@ describe('parseAuthDeepLink', () => {
     expect(parseAuthDeepLink('not a url')).toBeNull();
     expect(parseAuthDeepLink('snapfind://auth/callback')).toBeNull();
     expect(parseAuthDeepLink('snapfind://auth/callback#access_token=only')).toBeNull();
+  });
+});
+
+describe('parseJoinDeepLink', () => {
+  it('parses valid snapfind://join/<64hex> deep links', () => {
+    const topic = 'a1b2c3d4'.repeat(8);
+    expect(parseJoinDeepLink(`snapfind://join/${topic}`)).toBe(topic);
+    expect(parseJoinDeepLink(`snapfind://join/${topic.toUpperCase()}`)).toBe(topic);
+  });
+
+  it('rejects non-join schemes or invalid topics', () => {
+    expect(parseJoinDeepLink('snapfind://auth/callback?code=123')).toBeNull();
+    expect(parseJoinDeepLink('snapfind://join/short')).toBeNull();
+    expect(parseJoinDeepLink('https://example.com/join/' + 'a'.repeat(64))).toBeNull();
   });
 });
 

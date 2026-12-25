@@ -26,8 +26,10 @@ import { cn } from '@/lib/utils/cn';
 import { normalizeRect, selectionText } from '@/lib/utils/selection';
 import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
-import { ImageIcon } from '@/components/ui/icons';
+import { CameraIcon, ImageIcon, ShareIcon } from '@/components/ui/icons';
 import { FaceChips } from '@/components/faces/FaceChips';
+import { openShareChooser } from '@/state/share-chooser';
+import { readImageCameraExif, type CameraExif } from '@/tauri/share';
 
 export interface ImageDetailProps {
   image: ImageRecord | null;
@@ -77,6 +79,7 @@ export function ImageDetail({
   const [targetTag, setTargetTag] = useState('');
   const [newTagName, setNewTagName] = useState('');
   const [tagNotice, setTagNotice] = useState<string | null>(null);
+  const [cameraExif, setCameraExif] = useState<CameraExif | null>(null);
 
   // Region selection state.
   const imageWrapRef = useRef<HTMLDivElement>(null);
@@ -104,6 +107,14 @@ export function ImageDetail({
     setTargetTag('');
     setNewTagName('');
     setTagNotice(null);
+    setCameraExif(null);
+    void readImageCameraExif(image.filePath)
+      .then((info) => {
+        if (!cancelled) setCameraExif(info);
+      })
+      .catch(() => {
+        if (!cancelled) setCameraExif(null);
+      });
     void getImageGroups()
       .then((list) => {
         if (!cancelled) setGroups(list);
@@ -445,7 +456,44 @@ export function ImageDetail({
                         </dd>
                       </div>
                     ) : null}
+                    {cameraExif ? (
+                      <div className="flex justify-between gap-2">
+                        <dt className="inline-flex items-center gap-1">
+                          <CameraIcon className="size-3.5" />
+                          {t('detail.camera')}
+                        </dt>
+                        <dd>{cameraExif.hasGps ? t('detail.gpsPresent') : t('detail.gpsNone')}</dd>
+                      </div>
+                    ) : null}
                   </dl>
+                  {cameraExif && (cameraExif.make || cameraExif.model || cameraExif.lens || cameraExif.iso) ? (
+                    <div className="mt-2 rounded-lg border border-sf-line bg-sf-field p-2 text-xs text-sf-secondary">
+                      <p className="font-semibold text-sf-text">{t('share.cameraDetails')}</p>
+                      {cameraExif.make || cameraExif.model ? (
+                        <p className="mt-0.5">
+                          {[cameraExif.make, cameraExif.model].filter(Boolean).join(' ')}
+                        </p>
+                      ) : null}
+                      {cameraExif.lens ? (
+                        <p>
+                          <span className="text-sf-muted">{t('detail.lens')}: </span>
+                          {cameraExif.lens}
+                        </p>
+                      ) : null}
+                      {cameraExif.focalLength || cameraExif.aperture || cameraExif.shutterSpeed || cameraExif.iso ? (
+                        <p className="font-mono text-[11px] text-sf-muted">
+                          {[
+                            cameraExif.focalLength,
+                            cameraExif.aperture ? `f/${cameraExif.aperture}` : null,
+                            cameraExif.shutterSpeed,
+                            cameraExif.iso ? `ISO ${cameraExif.iso}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </section>
               ) : null}
 
@@ -631,6 +679,21 @@ export function ImageDetail({
                   >
                     <ImageIcon className="size-4" />
                     {t('image.findSimilar')}
+                  </Button>
+                ) : null}
+                {image ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    data-testid="share-this-photo"
+                    onClick={() => {
+                      const path = image.filePath;
+                      onClose();
+                      openShareChooser([path]);
+                    }}
+                  >
+                    <ShareIcon className="size-4" />
+                    {t('detail.sharePhoto')}
                   </Button>
                 ) : null}
                 {image ? (

@@ -54,13 +54,25 @@ describe('qr share state', () => {
     expect(qr$.error.get()).toBe('Invalid join code.');
   });
 
-  it('joins with a valid 64-hex topic and stores the session', async () => {
+  it('joins with a valid 64-hex topic, deep link, or grouped blocks and stores the session', async () => {
     qrShareJoin.mockResolvedValue(session);
 
     await joinSession(VALID_TOPIC);
-
     expect(qrShareJoin).toHaveBeenCalledWith(VALID_TOPIC);
     expect(qr$.session.get()).toEqual(session);
+
+    const grouped = VALID_TOPIC.match(/.{1,8}/g)!.join('-');
+    await joinSession(`snapfind://join/${grouped}`);
+    expect(qrShareJoin).toHaveBeenLastCalledWith(VALID_TOPIC);
+  });
+
+  it('populates qr$.offers when accepted paths are shared', async () => {
+    qrShareOffer.mockResolvedValue({ accepted: 2, rejected: ['/bad.txt'] });
+
+    await shareFiles(['/a.jpg', '/b.cr2', '/bad.txt']);
+
+    expect(qr$.offers.get().map((o) => o.path)).toEqual(['/a.jpg', '/b.cr2']);
+    expect(qr$.error.get()).toBe('/bad.txt');
   });
 
   it('hosts a session and clears a previous error', async () => {

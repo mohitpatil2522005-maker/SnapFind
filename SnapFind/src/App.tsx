@@ -77,7 +77,12 @@ import { GroupCopyDialog } from '@/components/library/GroupCopyDialog';
 import { ExternalBrowser, OpenExternalBrowserButton } from '@/components/library/ExternalBrowser';
 import { FacesView } from '@/components/faces/FacesView';
 import { SharePage } from '@/components/share/SharePage';
+import { ShareChooserDialog, type ShareChooserMode } from '@/components/share/ShareChooserDialog';
 import { autoLoadFaceEngine, faces$, searchByFaceId } from '@/state/faces';
+import { closeShareChooser, openShareChooser, shareChooser$ } from '@/state/share-chooser';
+import { setShareMode, type ShareMode } from '@/state/share';
+import { qr$ } from '@/state/qr';
+import { collectFolderForGallery } from '@/tauri/share';
 import { openCopyDialog } from '@/state/copy';
 import { images$, setLibraryError, loadImages } from '@/state/images';
 import { closeExternalBrowser } from '@/state/external';
@@ -134,8 +139,13 @@ export default function App() {
   const [showShare, setShowShare] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [sharePaths, setSharePaths] = useState<string[]>([]);
+  const [shareInitialMode, setShareInitialMode] = useState<ShareMode>('cloud');
   const [showAndroidFolders, setShowAndroidFolders] = useState(false);
   const faceSearchEnabled = useSelector(() => faces$.enabled.get());
+  const shareChooserOpen = useSelector(() => shareChooser$.open.get());
+  const shareChooserPaths = useSelector(() => shareChooser$.paths.get());
+  const shareChooserTitle = useSelector(() => shareChooser$.title.get());
+  const pendingQrJoinTopic = useSelector(() => qr$.pendingJoinTopic.get());
   const [folders, setFolders] = useState<FolderInfo[]>([]);
   const [stats, setStats] = useState<LibraryStats | null>(null);
 
@@ -146,7 +156,6 @@ export default function App() {
   const tierLoaded = !auth.userId || auth.entitlementLoaded;
   const importBlocked =
     tierLoaded && !canImportMore(auth.tier ?? 'free', stats?.totalImages ?? items.length);
-  const sharingBlocked = tierLoaded && (auth.tier ?? 'free') === 'free';
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -357,24 +366,15 @@ export default function App() {
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
 
   const shareSelected = useCallback(() => {
-    if (sharingBlocked) {
-      openUpgradeDialog();
-      return;
-    }
     const paths = [...selectedIds]
       .map((id) => items.find((image) => image.id === id)?.filePath)
       .filter((path): path is string => Boolean(path));
     if (paths.length === 0) return;
-    setSharePaths(paths);
-    setShowShare(true);
+    openShareChooser(paths);
     clearSelection();
-  }, [selectedIds, items, clearSelection, sharingBlocked]);
+  }, [selectedIds, items, clearSelection]);
 
   const shareFolder = useCallback(async () => {
-    if (sharingBlocked) {
-      openUpgradeDialog();
-      return;
-    }
     let picked: string | null = null;
     try {
       picked = await openDialog({
@@ -388,18 +388,44 @@ export default function App() {
     const folder = typeof picked === 'string' ? picked : null;
     if (!folder) return;
     try {
-      const listing = await listExternalImages(folder, 1000, 0);
-      const paths = listing.images.map((image) => image.path);
+      let paths: string[] = [];
+      try {
+        const collected = await collectFolderForGallery(folder, true, true);
+        paths = collected.map((entry) => entry.path);
+      } catch {
+        const listing = await listExternalImages(folder, 1000, 0);
+        paths = listing.images.map((image) => image.path);
+      }
       if (paths.length === 0) {
         setLibraryError(t('library.import.empty'));
         return;
       }
-      setSharePaths(paths);
-      setShowShare(true);
+      openShareChooser(paths);
     } catch (err) {
       setLibraryError(toAppError(err).userMessage);
     }
-  }, [t, sharingBlocked]);
+  }, [t]);
+
+  const handleSelectShareMode = useCallback((mode: ShareChooserMode, paths: string[]) => {
+    if (mode === 'qr') {
+      setSharePaths(paths);
+      setShowShare(false);
+      setShowQr(true);
+      return;
+    }
+    setShareInitialMode(mode);
+    setShareMode(mode);
+    setSharePaths(paths);
+    setShowQr(false);
+    setShowShare(true);
+  }, []);
+
+  useEffect(() => {
+    if (pendingQrJoinTopic) {
+      setShowShare(false);
+      setShowQr(true);
+    }
+  }, [pendingQrJoinTopic]);
 
   useEffect(() => {
     if (!showShare) setSharePaths([]);
@@ -576,6 +602,23 @@ export default function App() {
             })}
             <button
               type="button"
+              onClick={() => {
+                setShowQr(false);
+                setShowShare(true);
+              }}
+              className={cn(
+                'flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors',
+                railCollapsed && 'justify-center px-0',
+                showShare
+                  ? 'bg-sf-accent-soft text-sf-accent'
+                  : 'text-sf-secondary hover:bg-sf-card-hover hover:text-sf-text',
+              )}
+            >
+              <ShareIcon className="size-[18px] shrink-0" />
+              {!railCollapsed ? <span className="truncate">{t('share.title')}</span> : null}
+            </button>
+            <button
+              type="button"
               onClick={() => setShowImportSheet(true)}
               className={cn(
                 'flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-sm font-medium text-sf-secondary transition-colors hover:bg-sf-card-hover hover:text-sf-text',
@@ -739,7 +782,7 @@ export default function App() {
               ocr={ocr}
             />
           ) : showShare ? (
-            <SharePage initialPaths={sharePaths} />
+            <SharePage initialPaths={sharePaths} initialMode={shareInitialMode} />
           ) : showQr ? (
             <QrSharingView />
           ) : activeNav === 'groups' ? (
@@ -1079,6 +1122,13 @@ export default function App() {
       <SuggestionToast />
       <CaptureModal />
       <ModelSetupDialog open={firstRunSetup.open} onDismiss={firstRunSetup.dismiss} />
+      <ShareChooserDialog
+        open={shareChooserOpen}
+        paths={shareChooserPaths}
+        title={shareChooserTitle}
+        onClose={closeShareChooser}
+        onSelectMode={handleSelectShareMode}
+      />
     </div>
   );
 }

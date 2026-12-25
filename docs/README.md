@@ -50,6 +50,8 @@ tags: [index, documentation, project]
 | `search-subsystem.md`               | Search engine contract, integration steps, ranking & pagination                                                   | Backend, Frontend                |
 | `semantic-search-jina.md`           | Opt-in Jina embeddings + reranker hybrid ranking (RRF), data model, IPC, failure modes                            | Backend, Frontend                |
 | `photo-management.md`               | Upload, search modes (text/file name/visual), paged gallery, copy-to-folder with confirmation, search history     | Backend, Frontend, QA            |
+| `qr-sharing-integration.md`         | Local P2P QR transfer architecture (AlterSend sidecar, Hyperswarm, Noise, Protomux)                             | Backend, Frontend, QA            |
+| `photographer-sharing-plan.md`      | Phase-wise detailed implementation plan for photographer sharing, client proofing, RAW/HEIC, Face-to-Gallery, LAN | Product, Engineering, Photographers |
 | `face-search.md`                    | Local SCRFD + ArcFace face search: detection/descriptor pipeline, People clustering, IPC, privacy model             | Backend, Frontend, QA            |
 | `visual-groups-and-image-search.md` | Image-as-query search, SnapFind-only photo groups (schema 005, clustering), header theme/Settings split           | Backend, Frontend, Design        |
 | `contributing.md`                   | Dev setup, conventions, branching/commits/PR review checklist                                                     | All contributors                 |

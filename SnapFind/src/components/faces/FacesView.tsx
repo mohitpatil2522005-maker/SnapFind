@@ -13,7 +13,8 @@ import { useI18n, type MessageKey } from '@/lib/i18n';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { DownloadIcon, FaceIcon, TrashIcon } from '@/components/ui/icons';
+import { DownloadIcon, FaceIcon, ShareIcon, TrashIcon } from '@/components/ui/icons';
+import { openShareChooser } from '@/state/share-chooser';
 import { setSetting } from '@/tauri/commands';
 import { loadThumbnail } from '@/lib/thumbnail-cache';
 import { listenFaceLoadEngine } from '@/tauri/events';
@@ -419,6 +420,15 @@ export function FacesView({ onOpenImage, refreshToken }: FacesViewProps) {
               name={openPersonName}
               onBack={closePerson}
               onDeleted={() => void deletePerson(openPersonId)}
+              onShare={
+                personImages.length > 0
+                  ? () =>
+                      openShareChooser(
+                        personImages.map((img) => img.filePath),
+                        openPersonName ?? '',
+                      )
+                  : undefined
+              }
             />
             {personLoading ? (
               <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
@@ -518,11 +528,13 @@ function PersonHeader({
   name,
   onBack,
   onDeleted,
+  onShare,
 }: {
   personId: string;
   name: string;
   onBack: () => void;
   onDeleted: () => void;
+  onShare?: () => void;
 }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState(name);
@@ -553,10 +565,18 @@ function PersonHeader({
           {t('face.people.save')}
         </Button>
       </div>
-      <Button size="sm" variant="danger" data-testid="delete-person" onClick={onDeleted}>
-        <TrashIcon className="size-4" />
-        {t('face.people.delete')}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        {onShare ? (
+          <Button size="sm" variant="secondary" data-testid="share-person-photos" onClick={onShare}>
+            <ShareIcon className="size-4" />
+            {t('share.faceToGallery')}
+          </Button>
+        ) : null}
+        <Button size="sm" variant="danger" data-testid="delete-person" onClick={onDeleted}>
+          <TrashIcon className="size-4" />
+          {t('face.people.delete')}
+        </Button>
+      </div>
     </div>
   );
 }

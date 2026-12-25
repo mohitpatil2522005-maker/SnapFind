@@ -184,4 +184,45 @@ describe('QR sharing UI', () => {
 
     expect(screen.getByTestId('progress-a')).toHaveStyle({ width: '50%' });
   });
+
+  it('accepts pasted deep links and hyphen-grouped join codes in ReceivePanel', () => {
+    renderReceive();
+
+    const input = screen.getByLabelText('Share code');
+    const join = screen.getByRole('button', { name: 'Join' });
+    const grouped = VALID_TOPIC.match(/.{1,8}/g)!.join('-');
+
+    fireEvent.change(input, { target: { value: `snapfind://join/${VALID_TOPIC}\n${grouped}` } });
+    expect(join).toBeEnabled();
+  });
+
+  it('copies the clean 64-hex code and deep link separately in QRCodePanel', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    act(() => qr$.session.set(senderSession));
+    renderSend();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(VALID_TOPIC));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy deep link' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`snapfind://join/${VALID_TOPIC}`));
+  });
+
+  it('shows Disconnect and Pause/Resume controls during active download', () => {
+    act(() => {
+      qr$.session.set(receiverSession);
+      qr$.incoming.set([
+        { id: 'a', transferId: 't-a', name: 'a.png', path: '/in/a.png', size: 100, kind: 'file' },
+      ]);
+      qr$.progress.set({ a: 0.4 });
+    });
+    renderReceive();
+
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+  });
 });

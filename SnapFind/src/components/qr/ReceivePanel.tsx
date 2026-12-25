@@ -1,13 +1,22 @@
-//! Receiver half of QR sharing: join a session with a code (typed or scanned),
-//! then pick the offered files and download them into a chosen folder.
+//! Receiver half of QR sharing: join a session with a code (typed, pasted deep
+//! link, grouped blocks, or scanned), then pick the offered files and download
+//! them into a chosen folder, with per-file Pause/Resume and Disconnect.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSelector } from '@legendapp/state/react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { toAppError } from '@/lib/errors';
-import { downloadSelected, joinSession, qr$ } from '@/state/qr';
+import { parseQrJoinInput } from '@/lib/share/gallery';
+import {
+  clearPendingJoinTopic,
+  downloadSelected,
+  endSession,
+  joinSession,
+  pauseTransfer,
+  qr$,
+} from '@/state/qr';
 import { QRScannerDialog } from './QRScannerDialog';
 
 export function ReceivePanel() {
@@ -15,7 +24,9 @@ export function ReceivePanel() {
   const session = useSelector(() => qr$.session.get());
   const incoming = useSelector(() => qr$.incoming.get());
   const progress = useSelector(() => qr$.progress.get());
+  const paused = useSelector(() => qr$.paused.get());
   const downloaded = useSelector(() => qr$.downloaded.get());
+  const pendingJoinTopic = useSelector(() => qr$.pendingJoinTopic.get());
   const busy = useSelector(() => qr$.busy.get());
   const error = useSelector(() => qr$.error.get());
 
@@ -24,12 +35,20 @@ export function ReceivePanel() {
   const [targetDir, setTargetDir] = useState('');
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
 
-  const validCode = /^[0-9a-f]{64}$/i.test(code.trim());
+  useEffect(() => {
+    if (pendingJoinTopic && !session) {
+      setCode(pendingJoinTopic);
+      clearPendingJoinTopic();
+    }
+  }, [pendingJoinTopic, session]);
+
+  const parsedTopic = parseQrJoinInput(code);
+  const validCode = parsedTopic !== null;
   const allSelected = incoming.length > 0 && selectedIds.size === incoming.length;
 
   const join = () => {
-    if (!validCode) return;
-    void joinSession(code.trim().toLowerCase());
+    if (!parsedTopic) return;
+    void joinSession(parsedTopic);
   };
 
   const chooseFolder = async () => {
@@ -62,13 +81,11 @@ export function ReceivePanel() {
 
   if (!session) {
     return (
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-          {t('qr.title')}
-        </h2>
+      <section className="rounded-xl border border-sf-line bg-sf-card p-5 text-sf-text">
+        <h2 className="text-sm font-semibold text-sf-text">{t('qr.title')}</h2>
         <label
           htmlFor="qr-join-code"
-          className="mt-3 block text-xs font-medium uppercase tracking-wide text-slate-500"
+          className="mt-3 block text-xs font-medium uppercase tracking-wide text-sf-muted"
         >
           {t('qr.codeLabel')}
         </label>
@@ -77,7 +94,7 @@ export function ReceivePanel() {
           value={code}
           onChange={(event) => setCode(event.target.value)}
           placeholder={t('qr.codePlaceholder')}
-          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          className="mt-1 w-full rounded-lg border border-sf-line bg-sf-field px-3 py-2 font-mono text-sm text-sf-text placeholder:text-sf-muted focus:border-sf-accent focus:outline-none focus:ring-2 focus:ring-sf-accent/40"
         />
         <div className="mt-3 flex gap-2">
           <Button onClick={join} disabled={!validCode || busy}>
@@ -90,7 +107,7 @@ export function ReceivePanel() {
         {error ? (
           <div
             role="alert"
-            className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-2 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+            className="mt-3 rounded-lg border border-sf-danger/40 bg-sf-danger/15 p-2 text-sm text-sf-danger"
           >
             {error}
           </div>
@@ -108,28 +125,32 @@ export function ReceivePanel() {
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-          {t('qr.incoming')}
-        </h2>
-        {incoming.length > 0 ? (
-          <Button variant="ghost" size="sm" onClick={toggleAll}>
-            {allSelected ? t('qr.clear') : t('qr.selectAll')}
+    <section className="rounded-xl border border-sf-line bg-sf-card p-5 text-sf-text">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-sf-text">{t('qr.incoming')}</h2>
+        <div className="flex items-center gap-2">
+          {incoming.length > 0 ? (
+            <Button variant="ghost" size="sm" onClick={toggleAll}>
+              {allSelected ? t('qr.clear') : t('qr.selectAll')}
+            </Button>
+          ) : null}
+          <Button variant="danger" size="sm" disabled={busy} onClick={() => void endSession()}>
+            {t('qr.disconnect')}
           </Button>
-        ) : null}
+        </div>
       </div>
 
       {incoming.length === 0 ? (
-        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{t('qr.noFiles')}</p>
+        <p className="mt-3 text-sm text-sf-muted">{t('qr.noFiles')}</p>
       ) : (
         <ul className="mt-3 space-y-2">
           {incoming.map((offer) => {
             const pct = Math.round((progress[offer.id] ?? 0) * 100);
+            const isPaused = Boolean(paused[offer.id]);
             return (
               <li
                 key={offer.id}
-                className="rounded-lg border border-slate-200 p-3 dark:border-slate-700"
+                className="rounded-lg border border-sf-line bg-sf-field/60 p-3"
               >
                 <div className="flex items-center gap-3">
                   <input
@@ -137,19 +158,24 @@ export function ReceivePanel() {
                     checked={selectedIds.has(offer.id)}
                     onChange={() => toggleOffer(offer.id)}
                     aria-label={offer.name}
-                    className="size-4 accent-indigo-600"
+                    className="size-4 accent-sf-accent"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                      {offer.name}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {fmt.bytes(offer.size)}
-                    </p>
+                    <p className="truncate text-sm font-medium text-sf-text">{offer.name}</p>
+                    <p className="text-xs text-sf-muted">{fmt.bytes(offer.size)}</p>
                   </div>
+                  {pct > 0 && pct < 100 ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void pauseTransfer(offer.id)}
+                    >
+                      {isPaused ? t('qr.resume') : t('qr.pause')}
+                    </Button>
+                  ) : null}
                 </div>
                 <div
-                  className="mt-2 h-1 rounded bg-slate-200 dark:bg-slate-700"
+                  className="mt-2 h-1 rounded bg-sf-line"
                   role="progressbar"
                   aria-valuenow={pct}
                   aria-valuemin={0}
@@ -158,7 +184,7 @@ export function ReceivePanel() {
                 >
                   <div
                     data-testid={`progress-${offer.id}`}
-                    className="h-full rounded bg-indigo-600"
+                    className="h-full rounded bg-sf-accent"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -173,9 +199,7 @@ export function ReceivePanel() {
           {t('qr.chooseFolder')}
         </Button>
         {targetDir ? (
-          <span className="max-w-[12rem] truncate text-xs text-slate-500 dark:text-slate-400">
-            {targetDir}
-          </span>
+          <span className="max-w-[12rem] truncate text-xs text-sf-muted">{targetDir}</span>
         ) : null}
         <Button onClick={download} disabled={selectedIds.size === 0 || !targetDir || busy}>
           {t('qr.downloadSelected', { count: selectedIds.size })}
@@ -183,7 +207,7 @@ export function ReceivePanel() {
       </div>
 
       {downloaded.length > 0 ? (
-        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+        <p className="mt-3 text-sm text-sf-secondary">
           {t('qr.downloaded', { count: downloaded.length })}
         </p>
       ) : null}
@@ -191,7 +215,7 @@ export function ReceivePanel() {
       {error ? (
         <div
           role="alert"
-          className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-2 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+          className="mt-3 rounded-lg border border-sf-danger/40 bg-sf-danger/15 p-2 text-sm text-sf-danger"
         >
           {error}
         </div>

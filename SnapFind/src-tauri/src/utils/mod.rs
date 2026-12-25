@@ -6,6 +6,7 @@ pub mod hash;
 pub mod image;
 pub mod logging;
 pub mod pdf;
+pub mod raw;
 
 use std::path::Path;
 
@@ -40,9 +41,10 @@ pub fn is_pdf(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Everything folder/file import accepts: decodable images plus PDFs.
+/// Everything folder/file import accepts: decodable images, camera RAW
+/// (via embedded JPEG preview), plus PDFs.
 pub fn is_importable_file(path: &Path) -> bool {
-    is_supported_image(path) || is_pdf(path)
+    is_supported_image(path) || raw::is_raw_file(path) || is_pdf(path)
 }
 
 pub fn mime_type(path: &Path) -> &'static str {
@@ -59,6 +61,16 @@ pub fn mime_type(path: &Path) -> &'static str {
         "gif" => "image/gif",
         "bmp" => "image/bmp",
         "tif" | "tiff" => "image/tiff",
+        "heic" => "image/heic",
+        "heif" => "image/heif",
+        "cr2" => "image/x-canon-cr2",
+        "cr3" => "image/x-canon-cr3",
+        "nef" => "image/x-nikon-nef",
+        "arw" => "image/x-sony-arw",
+        "dng" => "image/x-adobe-dng",
+        "raf" => "image/x-fuji-raf",
+        "orf" => "image/x-olympus-orf",
+        "rw2" => "image/x-panasonic-rw2",
         "pdf" => "application/pdf",
         _ => "application/octet-stream",
     }

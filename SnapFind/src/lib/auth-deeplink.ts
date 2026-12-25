@@ -1,12 +1,8 @@
-//! Auth deep-link handling (OAuth + password-reset return path).
-//!
-//! Supabase redirects back to `snapfind://auth/callback` after OAuth or a
-//! reset-email click. The pending piece on the deployment side is adding
-//! that URL to the Supabase Redirect URL allowlist (dashboard, owner
-//! task — see docs/login-signup-resolution-plan.md Phase 4); everything
-//! on the app side lives here and in `AuthProvider`'s onOpenUrl wiring.
+//! Auth & QR deep-link handling (OAuth, password-reset return path, and
+//! `snapfind://join/<64hex>` QR transfer invites).
 
 import type { SupabaseClient, User } from '@supabase/supabase-js';
+import { parseQrJoinInput } from '@/lib/share/gallery';
 
 /** Redirect target registered with Supabase + the deep-link plugin. */
 export const AUTH_DEEP_LINK = 'snapfind://auth/callback';
@@ -56,6 +52,23 @@ export function parseAuthDeepLink(url: string): AuthDeepLink | null {
     };
   }
   return null;
+}
+
+/**
+ * Parse a `snapfind://join/<64hex>` QR transfer deep link into its 64-hex
+ * session topic. Returns null for non-join or malformed URLs.
+ */
+export function parseJoinDeepLink(url: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'snapfind:') return null;
+  if (parsed.hostname !== 'join') return null;
+  const candidate = `${parsed.pathname.replace(/^\/+/, '')}${parsed.searchParams.get('code') ?? ''}`;
+  return parseQrJoinInput(candidate);
 }
 
 export interface AuthDeepLinkOutcome {

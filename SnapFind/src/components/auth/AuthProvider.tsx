@@ -26,7 +26,8 @@ import {
   localRegisterAccount,
   localSessionAccount,
 } from '@/lib/supabase';
-import { AUTH_DEEP_LINK, handleAuthDeepLink } from '@/lib/auth-deeplink';
+import { AUTH_DEEP_LINK, handleAuthDeepLink, parseJoinDeepLink } from '@/lib/auth-deeplink';
+import { queuePendingJoinTopic } from '@/state/qr';
 import { getSettings, setSetting } from '@/tauri/commands';
 import {
   effectiveTier,
@@ -393,6 +394,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const { getCurrent, onOpenUrl } = await import('@tauri-apps/plugin-deep-link');
             const handleUrl = async (url: string): Promise<void> => {
               if (cancelled) return;
+              const joinTopic = parseJoinDeepLink(url);
+              if (joinTopic) {
+                queuePendingJoinTopic(joinTopic);
+                return;
+              }
               try {
                 const outcome = await handleAuthDeepLink(sb, url);
                 if (!outcome || cancelled) return;
@@ -762,4 +768,9 @@ export function useAuth(): AuthContextValue {
   const value = useContext(AuthContext);
   if (!value) throw new Error('useAuth must be used inside <AuthProvider>');
   return value;
+}
+
+/** Non-throwing variant for screens that can render standalone (e.g. tests/previews). */
+export function useOptionalAuth(): AuthContextValue | null {
+  return useContext(AuthContext);
 }

@@ -11,8 +11,27 @@ import { endSession, qr$, shareFiles, startHost } from '@/state/qr';
 import { QRCodePanel } from './QRCodePanel';
 
 const IMAGE_FILTERS = {
-  name: 'Images',
-  extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff'],
+  name: 'Images & RAW',
+  extensions: [
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'gif',
+    'bmp',
+    'tif',
+    'tiff',
+    'heic',
+    'heif',
+    'cr2',
+    'cr3',
+    'nef',
+    'arw',
+    'dng',
+    'raf',
+    'orf',
+    'rw2',
+  ],
 };
 
 function basename(path: string): string {
@@ -47,20 +66,23 @@ export function SendPanel() {
     }
   };
 
+  const handleEnd = async () => {
+    setSelected([]);
+    await endSession();
+  };
+
   if (!session || session.role !== 'sender') {
     return (
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-          {t('qr.title')}
-        </h2>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{t('qr.intro')}</p>
+      <section className="rounded-xl border border-sf-line bg-sf-card p-5 text-sf-text">
+        <h2 className="text-sm font-semibold text-sf-text">{t('qr.title')}</h2>
+        <p className="mt-1 text-sm text-sf-muted">{t('qr.intro')}</p>
         <Button className="mt-4" onClick={() => void startHost()} disabled={busy}>
           {t('qr.start')}
         </Button>
         {error ? (
           <div
             role="alert"
-            className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-2 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+            className="mt-3 rounded-lg border border-sf-danger/40 bg-sf-danger/15 p-2 text-sm text-sf-danger"
           >
             {error}
           </div>
@@ -70,14 +92,17 @@ export function SendPanel() {
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-          {t('qr.title')}
-        </h2>
-        <Button variant="ghost" size="sm" onClick={() => void endSession()} disabled={busy}>
-          {t('qr.stop')}
-        </Button>
+    <section className="rounded-xl border border-sf-line bg-sf-card p-5 text-sf-text">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-sf-text">{t('qr.title')}</h2>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => void handleEnd()} disabled={busy}>
+            {t('qr.disconnect')}
+          </Button>
+          <Button variant="danger" size="sm" onClick={() => void handleEnd()} disabled={busy}>
+            {t('qr.stop')}
+          </Button>
+        </div>
       </div>
 
       <QRCodePanel topic={session.topic} className="mt-4" />
@@ -91,7 +116,7 @@ export function SendPanel() {
       {selected.length > 0 ? (
         <ul className="mt-3 space-y-1">
           {selected.map((path) => (
-            <li key={path} className="truncate text-sm text-slate-600 dark:text-slate-300">
+            <li key={path} className="truncate text-sm text-sf-secondary">
               {basename(path)}
             </li>
           ))}
@@ -102,15 +127,30 @@ export function SendPanel() {
         <Button onClick={() => void shareFiles(selected)} disabled={selected.length === 0 || busy}>
           {t('qr.shareSelected')}
         </Button>
-        <span className="text-sm text-slate-500 dark:text-slate-400">
+        <span className="text-sm text-sf-muted">
           {t('qr.filesReady', { count: offers.length })}
         </span>
       </div>
 
+      {offers.length > 0 ? (
+        <div className="mt-3 rounded-lg border border-sf-line bg-sf-field p-3">
+          <p className="text-xs font-medium text-sf-secondary">
+            {t('qr.offeredFiles', { count: offers.length })}
+          </p>
+          <ul className="mt-1 max-h-28 space-y-0.5 overflow-y-auto font-mono text-xs text-sf-muted">
+            {offers.map((offer) => (
+              <li key={offer.id} className="truncate">
+                {offer.name}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {error ? (
         <div
           role="alert"
-          className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-2 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+          className="mt-3 rounded-lg border border-sf-danger/40 bg-sf-danger/15 p-2 text-sm text-sf-danger"
         >
           {error}
         </div>

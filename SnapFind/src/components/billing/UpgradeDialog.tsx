@@ -20,6 +20,8 @@ const PLAN_NAME_KEYS: Record<PlanKey, MessageKey> = {
   plus_monthly: 'billing.plan.plusMonthly',
   plus_yearly: 'billing.plan.plusYearly',
   pro_monthly: 'billing.plan.proMonthly',
+  studio_monthly: 'billing.plan.studioMonthly',
+  studio_yearly: 'billing.plan.studioYearly',
 };
 
 const FEATURE_KEYS: ReadonlyArray<MessageKey> = [

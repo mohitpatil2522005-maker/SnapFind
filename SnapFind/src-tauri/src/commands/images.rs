@@ -23,14 +23,14 @@ use crate::db::models::{
 use crate::db::queries::{
     enqueue_ocr, ensure_device, get_image as get_image_q, get_ocr, get_setting, image_id_for_hash,
     insert_image, library_stats, list_images as list_images_q, now_ms, set_thumbnail_path,
-    soft_delete_image, upsert_ocr,
+    soft_delete_image, update_image_camera_exif, upsert_ocr,
 };
 use crate::error::AppError;
 use crate::ocr::OcrControl;
-use crate::utils::exif::{created_at_ms, extract_metadata};
+use crate::utils::exif::{created_at_ms, extract_camera_exif, extract_metadata};
 use crate::utils::hash::sha256_file;
 use crate::utils::image::{THUMBNAIL_MAX_DIM, generate_thumbnail, probe};
-use crate::utils::{classify_source, is_importable_file, is_pdf, is_supported_image, mime_type};
+use crate::utils::{classify_source, is_importable_file, is_pdf, is_supported_image, mime_type, raw};
 
 /// Event emitted with [`IndexProgress`] while a folder import runs.
 pub const INDEX_PROGRESS_EVENT: &str = "index-progress";
@@ -520,6 +520,9 @@ fn persist_record(
         let _ = std::fs::remove_file(temp_dest);
         return Ok(false);
     }
+    let file_path = Path::new(&record.file_path);
+    let cam_exif = extract_camera_exif(file_path);
+    let _ = update_image_camera_exif(conn, &record.id, raw::is_raw_file(file_path), &cam_exif);
 
     // A resurrected (previously soft-deleted) row keeps its own id, so every
     // follow-up write must use the id the database actually holds.

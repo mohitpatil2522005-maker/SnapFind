@@ -1,7 +1,7 @@
 use rusqlite::{Connection, Result};
 
 /// Highest schema version this binary knows how to apply.
-pub const CURRENT_VERSION: i32 = 10;
+pub const CURRENT_VERSION: i32 = 12;
 
 /// Bring a connection up to CURRENT_VERSION. Each SQL file records its own
 /// version row, so no extra inserts are needed here. Forward-only.
@@ -66,6 +66,12 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         }
         if current < 10 {
             conn.execute_batch(include_str!("migrations/010_local_meaning.sql"))?;
+        }
+        if current < 11 {
+            conn.execute_batch(include_str!("migrations/011_gallery_upload_queue.sql"))?;
+        }
+        if current < 12 {
+            conn.execute_batch(include_str!("migrations/012_raw_and_exif_camera.sql"))?;
         }
         Ok(())
     })();

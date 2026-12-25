@@ -18,7 +18,7 @@ export interface QRCodePanelProps {
 export function QRCodePanel({ topic, className }: QRCodePanelProps) {
   const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedKind, setCopiedKind] = useState<'code' | 'link' | null>(null);
   const url = `snapfind://join/${topic}`;
   const grouped = topic.match(/.{1,8}/g)?.join('-') ?? topic;
 
@@ -30,16 +30,23 @@ export function QRCodePanel({ topic, className }: QRCodePanelProps) {
 
   // "Copied" is transient; keep the timeout so it cannot fire after unmount.
   useEffect(() => {
-    if (!copied) return;
-    const id = window.setTimeout(() => setCopied(false), 1500);
+    if (!copiedKind) return;
+    const id = window.setTimeout(() => setCopiedKind(null), 1500);
     return () => window.clearTimeout(id);
-  }, [copied]);
+  }, [copiedKind]);
 
-  // Copy both the deep link and the raw code so either works in the receiver.
-  const copy = async () => {
+  // Copy the clean 64-hex code by default (so pasting directly into Receive works
+  // without needing manual editing) and also offer a dedicated deep-link copy.
+  const copyCode = async () => {
     if (!navigator.clipboard) return;
-    await navigator.clipboard.writeText(`${url}\n${topic}`);
-    setCopied(true);
+    await navigator.clipboard.writeText(topic);
+    setCopiedKind('code');
+  };
+
+  const copyDeepLink = async () => {
+    if (!navigator.clipboard) return;
+    await navigator.clipboard.writeText(url);
+    setCopiedKind('link');
   };
 
   return (
@@ -48,14 +55,19 @@ export function QRCodePanel({ topic, className }: QRCodePanelProps) {
         ref={canvasRef}
         role="img"
         aria-label={t('qr.codeAlt')}
-        className="rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-700"
+        className="rounded-xl border border-sf-line bg-white p-2"
       />
-      <code className="break-all text-center font-mono text-xs text-slate-600 dark:text-slate-300">
+      <code className="break-all text-center font-mono text-xs text-sf-secondary">
         {grouped}
       </code>
-      <Button variant="secondary" size="sm" onClick={() => void copy()}>
-        {copied ? t('qr.copied') : t('qr.copy')}
-      </Button>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Button variant="secondary" size="sm" onClick={() => void copyCode()}>
+          {copiedKind === 'code' ? t('qr.copied') : t('qr.copy')}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => void copyDeepLink()}>
+          {copiedKind === 'link' ? t('qr.copied') : t('qr.copyLinkOnly')}
+        </Button>
+      </div>
     </div>
   );
 }

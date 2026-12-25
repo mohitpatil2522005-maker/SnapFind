@@ -11,6 +11,7 @@ mod db;
 mod error;
 pub mod i18n;
 mod jina;
+mod lan_share;
 mod ocr;
 mod qr;
 mod utils;
@@ -412,6 +413,17 @@ pub fn run() {
             commands::semantic::jina_key_configured,
             commands::share::get_supabase_config,
             commands::share::upload_gallery_photos,
+            commands::share::get_gallery_details,
+            commands::share::update_gallery_settings,
+            commands::share::delete_gallery_photo,
+            commands::share::export_selections_csv,
+            commands::share::copy_client_selected_originals,
+            commands::share::collect_folder_for_gallery,
+            commands::share::export_offline_html_gallery,
+            commands::share::read_image_camera_exif,
+            lan_share::start_lan_share,
+            lan_share::stop_lan_share,
+            lan_share::get_lan_share_status,
             commands::auth::get_auth_config,
             commands::auth::local_register,
             commands::auth::local_login,
@@ -478,6 +490,7 @@ pub fn run() {
             // is orphaned (holding its DHT sessions) after the app exits.
             if matches!(event, tauri::RunEvent::ExitRequested { .. }) {
                 crate::qr::sidecar::shutdown_sidecar();
+                crate::lan_share::shutdown();
             }
         });
 }

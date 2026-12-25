@@ -18,7 +18,8 @@ import { loadThumbnail } from '@/lib/thumbnail-cache';
 import type { GroupImage, ImageRecord, VisualGroup } from '@/lib/db/types';
 import { useGroups } from '@/hooks/use-groups';
 import { Button } from '@/components/ui/button';
-import { LayersIcon } from '@/components/ui/icons';
+import { LayersIcon, ShareIcon } from '@/components/ui/icons';
+import { openShareChooser } from '@/state/share-chooser';
 import { GroupNameDialog } from './GroupNameDialog';
 
 export interface GroupsPanelProps {
@@ -354,7 +355,23 @@ export function GroupsPanel({ onOpenImage, refreshToken = 0 }: GroupsPanelProps)
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               {selected.kind === 'visual' ? t('groups.kind.visual') : t('groups.kind.manual')}
             </span>
-            <span className="ml-auto flex gap-2">
+            <span className="ml-auto flex flex-wrap gap-2">
+              {members.length > 0 ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  data-testid="share-group-photos"
+                  onClick={() =>
+                    openShareChooser(
+                      members.map((member) => member.image.filePath),
+                      selected.name,
+                    )
+                  }
+                >
+                  <ShareIcon className="size-3.5" />
+                  {t('share.title')}
+                </Button>
+              ) : null}
               <Button
                 size="sm"
                 variant="secondary"

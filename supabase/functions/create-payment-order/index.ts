@@ -19,6 +19,8 @@ const PLANS = {
   plus_monthly: { amount: 29900, tier: 'plus', days: 30 },
   plus_yearly: { amount: 249900, tier: 'plus', days: 365 },
   pro_monthly: { amount: 89900, tier: 'pro', days: 30 },
+  studio_monthly: { amount: 129900, tier: 'studio', days: 30 },
+  studio_yearly: { amount: 1199900, tier: 'studio', days: 365 },
 } as const
 
 type PlanKey = keyof typeof PLANS

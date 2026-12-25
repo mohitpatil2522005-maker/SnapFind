@@ -46,6 +46,11 @@ fn ensure_within_limits(width: u32, height: u32, file_size: Option<u64>) -> Resu
 /// with `?` — aborted the *entire* folder import with "This image could not
 /// be processed.".
 pub fn probe(path: &Path) -> Result<(u32, u32, u64), AppError> {
+    if crate::utils::raw::is_raw_file(path) {
+        let info = crate::utils::raw::probe_raw_file(path)?;
+        ensure_within_limits(info.width, info.height, Some(info.file_size))?;
+        return Ok((info.width, info.height, info.file_size));
+    }
     let (width, height) = probe_dimensions(path)?;
     let size = std::fs::metadata(path)?.len();
     ensure_within_limits(width, height, Some(size))?;
@@ -72,6 +77,15 @@ fn probe_dimensions(path: &Path) -> Result<(u32, u32), AppError> {
 
 /// Write a JPEG thumbnail (max dimension `max_dim`, aspect preserved).
 pub fn generate_thumbnail(path: &Path, dest: &Path, max_dim: u32) -> Result<(), AppError> {
+    if crate::utils::raw::is_raw_file(path) {
+        let (thumb_bytes, _, _) =
+            crate::utils::raw::generate_raw_thumbnail_jpeg(path, max_dim, 82)?;
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(dest, thumb_bytes)?;
+        return Ok(());
+    }
     // Cheap header probe first: never decode an oversized image just to
     // shrink it (the import path probes too, but external-image thumbnail
     // requests arrive without one).

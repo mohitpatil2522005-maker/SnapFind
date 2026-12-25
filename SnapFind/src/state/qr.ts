@@ -8,6 +8,7 @@
 import { observable } from '@legendapp/state';
 import * as commands from '@/tauri/commands';
 import { toAppError } from '@/lib/errors';
+import { filenameFromPath, parseQrJoinInput } from '@/lib/share/gallery';
 import type { QrDownloadRequest, QrOffer, QrShareEvent, QrShareSession } from '@/lib/db/types';
 
 interface QrState {
@@ -18,8 +19,12 @@ interface QrState {
   incoming: QrOffer[];
   /** fileId -> 0..1 */
   progress: Record<string, number>;
+  /** fileIds currently paused by the receiver. */
+  paused: Record<string, boolean>;
   /** Paths that finished downloading. */
   downloaded: string[];
+  /** Pending 64-hex join topic received via deep link (`snapfind://join/<64hex>`). */
+  pendingJoinTopic: string | null;
   busy: boolean;
   error: string | null;
   /** True once the sidecar has emitted `ready`. */
@@ -31,11 +36,25 @@ export const qr$ = observable<QrState>({
   offers: [],
   incoming: [],
   progress: {},
+  paused: {},
   downloaded: [],
+  pendingJoinTopic: null,
   busy: false,
   error: null,
   ready: false,
 });
+
+/** Queue an incoming `snapfind://join/<64hex>` deep link for the QR receiver. */
+export function queuePendingJoinTopic(topic: string): boolean {
+  const parsed = parseQrJoinInput(topic);
+  if (!parsed) return false;
+  qr$.pendingJoinTopic.set(parsed);
+  return true;
+}
+
+export function clearPendingJoinTopic(): void {
+  qr$.pendingJoinTopic.set(null);
+}
 
 /** Host a new session and let the UI show its join code. */
 export async function startHost(): Promise<void> {
@@ -50,15 +69,17 @@ export async function startHost(): Promise<void> {
   }
 }
 
-/** Join a session from its 64-hex-character code. */
-export async function joinSession(topic: string): Promise<void> {
-  if (!/^[0-9a-f]{64}$/i.test(topic)) {
+/** Join a session from a 64-hex code, deep link, or grouped blocks. */
+export async function joinSession(rawTopic: string): Promise<void> {
+  const topic = parseQrJoinInput(rawTopic);
+  if (!topic) {
     qr$.error.set('Invalid join code.');
     return;
   }
   qr$.error.set(null);
   try {
     qr$.session.set(await commands.qrShareJoin(topic));
+    qr$.pendingJoinTopic.set(null);
   } catch (err) {
     qr$.error.set(toAppError(err).userMessage);
   }
@@ -69,9 +90,36 @@ export async function shareFiles(paths: string[]): Promise<void> {
   qr$.error.set(null);
   try {
     const report = await commands.qrShareOffer(paths);
+    const rejectedSet = new Set(report.rejected ?? []);
+    const acceptedOffers: QrOffer[] = paths
+      .filter((p) => !rejectedSet.has(p))
+      .map((p, index) => ({
+        id: `offer-${Date.now()}-${index}-${p}`,
+        transferId: `local-${index}`,
+        name: filenameFromPath(p),
+        path: p,
+        size: 0,
+        kind: 'file' as const,
+      }));
+    if (acceptedOffers.length > 0) {
+      const existing = new Map(qr$.offers.get().map((o) => [o.path, o]));
+      for (const offer of acceptedOffers) existing.set(offer.path, offer);
+      qr$.offers.set([...existing.values()]);
+    }
     if (report.rejected.length > 0) {
       qr$.error.set(report.rejected.join(', '));
     }
+  } catch (err) {
+    qr$.error.set(toAppError(err).userMessage);
+  }
+}
+
+/** Toggle pause state on an active transfer file. */
+export async function pauseTransfer(fileId: string): Promise<void> {
+  try {
+    await commands.qrSharePause(fileId);
+    const currentlyPaused = Boolean(qr$.paused[fileId].get());
+    qr$.paused[fileId].set(!currentlyPaused);
   } catch (err) {
     qr$.error.set(toAppError(err).userMessage);
   }
@@ -147,9 +195,6 @@ interface TransferReadyEventPayload {
 
 /** Pure reducer for `qr-share-event` payloads. */
 export function applyShareEvent(event: QrShareEvent): void {
-  // The sidecar forwards its event kinds verbatim; `transfer-ready` (the offer
-  // announcement) is not part of the declared `QrShareEvent` union yet, so it
-  // is narrowed here before the known kinds are handled.
   if ((event as { type?: string }).type === 'transfer-ready') {
     const ready = event as unknown as TransferReadyEventPayload;
     const offers = ready.files.map((file) => ({
@@ -193,7 +238,9 @@ export function resetQr(): void {
   qr$.offers.set([]);
   qr$.incoming.set([]);
   qr$.progress.set({});
+  qr$.paused.set({});
   qr$.downloaded.set([]);
+  qr$.pendingJoinTopic.set(null);
   qr$.busy.set(false);
   qr$.error.set(null);
   qr$.ready.set(false);

@@ -8,7 +8,8 @@ import { loadThumbnail } from '@/lib/thumbnail-cache';
 import type { ImageRecord, VisualMatch } from '@/lib/db/types';
 import { formatRelativeDate } from '@/lib/utils/format';
 import { Button } from '@/components/ui/button';
-import { SparklesIcon } from '@/components/ui/icons';
+import { ShareIcon, SparklesIcon } from '@/components/ui/icons';
+import { openShareChooser } from '@/state/share-chooser';
 
 export interface VisualResultsProps {
   queryLabel: string;
@@ -124,6 +125,22 @@ export function VisualResults({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {matches.length > 0 ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              data-testid="visual-share-all"
+              onClick={() =>
+                openShareChooser(
+                  matches.map((match) => match.image.filePath),
+                  queryLabel,
+                )
+              }
+            >
+              <ShareIcon className="size-3.5" />
+              {t('share.title')}
+            </Button>
+          ) : null}
           {onCopyFolders && matches.length > 0 ? (
             <Button size="sm" data-testid="visual-copy-folders" onClick={onCopyFolders}>
               {t('visual.copyFolders')}

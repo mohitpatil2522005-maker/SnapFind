@@ -1648,8 +1648,9 @@ like the other settings sections did before the i18n layer landed. Its strings
 `en` / `hi` / `ar` catalogs — the privacy warnings in particular must not be
 English-only.
 
-**Manual verification (no e2e harness exists yet).** `test:e2e` is a stub in
-this repo, so verification is:
+**Manual verification (no live-provider e2e harness).** `test:e2e` covers
+web-bundle smoke/accessibility and a mocked-IPC shell flow, not a Jina network
+round-trip, so verification is:
 
 1. `cargo test` — all unit tests pass.
 2. `npm run test` — frontend tests pass.

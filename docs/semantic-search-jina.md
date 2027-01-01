@@ -85,7 +85,7 @@ on. This is explicit in the UI copy:
   text enabled re-embeds text only.
 - No key → no network call at all; search behaves exactly as before.
 
-## Data model (migration `004_semantic.sql`, `CURRENT_VERSION = 4`)
+## Data model (migration `004_semantic.sql`; schema now at `CURRENT_VERSION = 12`)
 
 ```sql
 CREATE TABLE image_embeddings (

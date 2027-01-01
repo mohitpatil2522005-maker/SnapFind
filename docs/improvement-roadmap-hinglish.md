@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-24 · **Base:** v0.2.0 (`main` @ `4ee1156`)
 **Kaise banaya:** Live code audit (`SnapFind/`, `src-tauri/capabilities/`, `tauri.conf.json`,
-migrations 001–010) + repo ke apne docs (`features.md`, `security-plan.md`,
+migrations 001–012) + repo ke apne docs (`features.md`, `security-plan.md`,
 `MISSING NOT IMPLEMENTED...md`, `improvement-plan.md`, `research-summary.md`) +
 bahar ke competitors (Eagle, Immich/Ente, Glimpse, gyotaku, Kensaku, eSearch, Recall).
 
@@ -64,7 +64,7 @@ typecheck + Rust) aur v0.2.0 me password-hash leak / path-safety / race fixes.
 | 5   | QR sidecar user machine par Node 20+ maangta hai — normal user par QR sharing fail                                                                                            | `externalBin: snapfind-qr-sidecar`, MISSING doc           |
 | 6   | Capabilities abhi bhi broad: `fs:default` + `allow-read/write-file` + `allow-mkdir`; CSP me `'wasm-unsafe-eval'`, `unsafe-inline`, localhost dev ports prod me bhi            | `capabilities/default.json`, `tauri.conf.json` CSP        |
 | 7   | Security CI adhura: `gitleaks` aur `cargo audit/deny` CI me nahi the (Dependabot app/cargo/actions ke liye pehle se tha, sidecar lockfile cover nahi karta tha); fuzzing nahi | `.github/workflows/ci.yml`                                |
-| 8   | Input limits kamzor jagah-jagah: 50MB file / 50MP image / 500-char query validators absent (repo ke apne MISSING doc me likha hai)                                            | MISSING doc §3                                            |
+| 8   | ~~Input limits kamzor jagah-jagah~~ **FIXED:** search text ≤1000 chars + page ≤500 (`commands/search.rs`), image ≤50MP / file ≤256MB (`utils/image.rs`), backup ≤64MB (`commands/backup.rs`) — sabke unit tests hain | `commands/search.rs`, `utils/image.rs`, `commands/backup.rs` |
 | 9   | HEIC nahi (iPhone users ke liye deal-breaker), video nahi, scanned-PDF OCR nahi (sirf text-layer, scanned PDF name-only)                                                      | `SUPPORTED_EXTENSIONS`, `utils/pdf.rs`, MISSING doc       |
 | 10  | GPU toggle settings me persist-only label hai, asal GPU path nahi (DirectML/CoreML/CUDA)                                                                                      | MISSING doc §1                                            |
 | 11  | Device sync nahi (sirf `003_sync.sql` metadata + `get_sync_status`), mobile product flow nahi (Flutter app alag hai, desktop se juda nahi; `test:mobile` exit-1 stub)         | MISSING doc §1                                            |
@@ -190,8 +190,9 @@ _Goal: user aankh band karke apni asal library de sake._
    hatao, prod CSP se localhost hatao.
 7. **Sidecar death-row se bahar** — Node bundle karo (Tauri resource) YA QR ko Rust
    me port karo. **Done jab:** bina Node wali clean Windows par QR transfer chal jaye.
-8. **Input limits + encrypted backup** — 50MB/50MP/500-char/page/timeout limits sab
-   jagah + tests; backup export me encrypted format + plaintext par warning.
+8. **Input limits + encrypted backup** — **Input limits DONE:** search ≤1000 chars /
+   page ≤500, image ≤50MP / ≤256MB, backup ≤64MB with tests. **Pending:** PDF
+   timeout/page limit, deliverable encrypted backup format, plaintext warning on export.
 9. **Privacy Dashboard** — Jina/Supabase consent per-feature, "kya jayega" preview,
    network log viewer, telemetry off-by-default ki guarantee test.
 

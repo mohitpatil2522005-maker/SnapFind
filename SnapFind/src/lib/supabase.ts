@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { AUTH_DEEP_LINK } from '@/lib/auth-deeplink';
 
@@ -162,10 +162,13 @@ export const authStorage = {
  *  build lacks cloud sign-in credentials. */
 export function getSupabase(): Promise<SupabaseClient> {
   if (!cached) {
-    cached = getAuthConfig().then((cfg) => {
+    cached = getAuthConfig().then(async (cfg) => {
       if (!cfg.configured || !cfg.url || !cfg.anonKey) {
         throw new AuthNotConfiguredError();
       }
+      // The Supabase SDK is heavy and only needed when cloud sign-in/sharing
+      // is actually configured and used; keep it out of the boot chunk.
+      const { createClient } = await import('@supabase/supabase-js');
       return createClient(cfg.url, cfg.anonKey, {
         auth: {
           persistSession: true,

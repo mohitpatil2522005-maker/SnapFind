@@ -79,7 +79,7 @@ Migration SQL files live in
 
 ## 3. Migrations
 
-`db/migrations.rs` is forward-only with `CURRENT_VERSION = 10`:
+`db/migrations.rs` is forward-only with `CURRENT_VERSION = 12`:
 
 ```text
 fresh DB → 001_core.sql (creates schema_version + version 1 row)
@@ -92,10 +92,12 @@ fresh DB → 001_core.sql (creates schema_version + version 1 row)
          → 008_privacy_defaults.sql (version 8 row: crash reporting opt-in)
          → 009_local_clip.sql (version 9 row: local CLIP embeddings)
          → 010_local_meaning.sql (version 10 row: local EmbeddingGemma embeddings)
+         → 011_gallery_upload_queue.sql (version 11 row: resumable cloud gallery upload queue)
+         → 012_raw_and_exif_camera.sql (version 12 row: camera RAW flag + EXIF camera columns)
 ```
 
 Each SQL file records its own `schema_version` row. Downgrades are not
-supported. When adding the next migration (`011_*`), bump `CURRENT_VERSION` and add a guarded block. See [`SnapFind/src-tauri/src/db/migrations.rs`](../SnapFind/src-tauri/src/db/migrations.rs).
+supported. When adding the next migration (`013_*`), bump `CURRENT_VERSION` and add a guarded block. See [`SnapFind/src-tauri/src/db/migrations.rs`](../SnapFind/src-tauri/src/db/migrations.rs).
 
 ---
 
@@ -203,14 +205,13 @@ SELECT status, COUNT(*) FROM ocr_queue GROUP BY status;
 6. `LIMIT` uses a bound `fetch_limit` (page size + 1) for cursor pagination.
 7. Proc-macro build scripts need a working linker on Windows even for
    `cargo check`.
-8. SQLCipher is stubbed; the local DB is **plaintext today**. Do not assume
-   at-rest encryption is active.
+8. SQLCipher is opt-in behind `--features encrypted` (bundled SQLCipher + vendored OpenSSL); default builds are **plaintext today**. Do not assume at-rest encryption is active.
 
 ---
 
 ## 9. Testing checklist (from `database-plan.md`)
 
-- [x] Migrations 001–010 are wired for fresh DBs (Rust tests need to be rerun in a Rust-enabled environment)
+- [x] Migrations 001–012 are wired for fresh DBs (Rust suite: 278 passed, 1 ignored)
 - [x] FTS5 triggers fire on INSERT/UPDATE/DELETE
 - [x] WAL mode enabled; no lock errors under concurrent load
 - [x] Cursor pagination has no gaps/duplicates
@@ -223,10 +224,10 @@ SELECT status, COUNT(*) FROM ocr_queue GROUP BY status;
 
 | Item                      | State | Notes                                                                              |
 | ------------------------- | ----- | ---------------------------------------------------------------------------------- |
-| Migrations 001–010        | ✅    | SQL files present; `CURRENT_VERSION = 10`                                           |
+| Migrations 001–012        | ✅    | SQL files present; `CURRENT_VERSION = 12`                                           |
 | `queries.rs` CRUD + queue | ✅    | unit tests present; all queue ops implemented                                      |
 | FTS5 + hybrid search      | ✅    | lexical retrieval in `db/search.rs`; RRF in `db/hybrid.rs`; optional Jina channels |
-| SQLCipher enablement      | ⬜    | plaintext DB today; `encrypted` feature stub                                       |
+| SQLCipher enablement      | 🟡    | opt-in `--features encrypted` (bundled-sqlcipher-vendored-openssl); default builds remain plaintext |
 | Backup/restore command    | ✅    | JSONL export/restore in `commands/backup.rs` (metadata only, no image bytes)       |
 
 Legend: ✅ implemented · 🟡 partial · ⬜ not started.

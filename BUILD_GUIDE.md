@@ -3,8 +3,8 @@
 Build SnapFind into three formats:
 
 1. **Android APK** — installable on Android devices
-2. **Windows installer** — `setup.exe` (NSIS)
-3. **Windows portable executable** — `portable.exe` (no installer required)
+2. **Windows installer** — `snapfind_<version>_x64-setup.exe` (NSIS)
+3. **Windows portable executable** — `snapfind.exe` (no installer required)
 
 All npm commands run from the app directory:
 ```
@@ -105,7 +105,7 @@ adb install app-release.apk
 
 ---
 
-## 2. Windows Installer (setup.exe / NSIS)
+## 2. Windows Installer (NSIS)
 
 ### Tools & dependencies
 
@@ -131,14 +131,12 @@ npm run build:nsis
 ::   src-tauri/target/release/bundle/nsis/snapfind_0.2.0_x64-setup.exe
 ```
 
-The `build-portable.mjs` script (invoked by `npm run build:portable`) copies this NSIS installer to `setup.exe`:
-```
-src-tauri/target/release/bundle/portable/setup.exe
-```
+`npm run build:release` stages that installer (under its versioned name) in
+`Release/`. There is no `setup.exe` alias: one package, one file name.
 
 ---
 
-## 3. Windows Portable Executable (portable.exe)
+## 3. Windows Portable Executable (snapfind.exe)
 
 ### What it is
 
@@ -149,24 +147,21 @@ Tauri v2 has no dedicated "portable" bundle target. A portable build is the **re
 ```cmd
 cd SnapFind
 
-:: Builds the NSIS installer, then copies the release binary to portable.exe
-npm run build:portable
+:: Builds the NSIS installer + the release binary
+npx tauri build --bundles nsis
 
-:: Outputs:
-::   src-tauri/target/release/bundle/portable/portable.exe
-::   src-tauri/target/release/bundle/portable/setup.exe   (copy of the NSIS installer)
+:: Output:
+::   src-tauri/target/release/snapfind.exe
 ```
 
-The `scripts/build-portable.mjs` script:
-- Copies `target/release/snapfind.exe` → `target/release/bundle/portable/portable.exe`
-- Copies the NSIS `*-setup.exe` → `setup.exe` in the same folder
-- Prints SHA-256 and file size for each output
+The release binary is the portable build — this is why the staged file is
+named `snapfind.exe` in `Release/` and there is no separate `portable.exe`.
 
 ---
 
 ## 4. Unified Build Script (all three formats)
 
-Use `scripts/build-all.mjs` to build APK + setup.exe + portable.exe in one command and stage everything into the repository `Release/` folder.
+Use `scripts/build-all.mjs` to build the APK + NSIS installer + release binary in one command and stage everything into the repository `Release/` folder.
 
 ### Script: `SnapFind/scripts/build-all.mjs`
 
@@ -205,9 +200,7 @@ set SKIP_WINDOWS=1 && node scripts/build-all.mjs
 |----------|------|
 | Android APK | `Release/SnapFind-v0.2.0-arm64.apk` |
 | Windows installer | `Release/snapfind_0.2.0_x64-setup.exe` |
-| Installer alias | `Release/setup.exe` |
-| Portable executable | `Release/portable.exe` |
-| Release binary | `Release/snapfind.exe` (same binary as portable.exe) |
+| Windows portable executable | `Release/snapfind.exe` (portable-capable release binary) |
 | Checksums | `Release/SHA256SUMS.txt` (Windows staging; regenerate locally to include the APK) |
 
 `Release/` is at the repository root and is git-ignored (build outputs are not committed). See `Release/README.md` for details.
@@ -219,8 +212,8 @@ set SKIP_WINDOWS=1 && node scripts/build-all.mjs
 | Script | Command | Produces |
 |--------|---------|----------|
 | `build:nsis` | `tauri build --bundles nsis` | `src-tauri/target/release/bundle/nsis/*-setup.exe` |
-| `build:portable` | `tauri build --bundles nsis && node scripts/build-portable.mjs` | `bundle/portable/portable.exe` + `setup.exe` (bundle dir only) |
-| `build:release` | `tauri build --bundles nsis && node scripts/build-portable.mjs && node scripts/copy-to-release.mjs` | allow-listed exes + `SHA256SUMS.txt` staged in `Release/` |
+| `build:portable` | `npm run build:nsis` | alias of `build:nsis` — the release binary is already portable-capable |
+| `build:release` | `tauri build --bundles nsis && node scripts/copy-to-release.mjs` | allow-listed installer + binary and `SHA256SUMS.txt` staged in `Release/` |
 | `build:apk` | `node scripts/build-apk.mjs` | signed `Release/SnapFind-v<version>-arm64.apk` |
 | `build-all` (script) | `node scripts/build-all.mjs` | Windows (`build:release`) + Android (`build:apk`) in one run |
 

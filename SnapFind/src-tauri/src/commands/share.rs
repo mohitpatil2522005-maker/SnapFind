@@ -14,9 +14,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex as StdMutex;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex as StdMutex;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -230,7 +230,14 @@ fn upload_one(
         let orient = crate::utils::exif::orientation(src);
         let (thumb, w, h) =
             render_thumbnail_jpeg_oriented(&preview, orient, THUMB_MAX_DIM, THUMB_JPEG_QUALITY)?;
-        (preview, "jpg".to_string(), "image/jpeg".to_string(), thumb, w, h)
+        (
+            preview,
+            "jpg".to_string(),
+            "image/jpeg".to_string(),
+            thumb,
+            w,
+            h,
+        )
     } else {
         // Enforce 50MP / 256MB safety limits before full decode.
         let (pw, ph, _) = crate::utils::image::probe(src)?;
@@ -348,8 +355,15 @@ fn upload_gallery_photos_blocking(
                         .file_name()
                         .map(|n| n.to_string_lossy().into_owned());
 
-                    let outcome =
-                        upload_one(client, config, access_token, gallery_id, path, strip_gps, chapter_name);
+                    let outcome = upload_one(
+                        client,
+                        config,
+                        access_token,
+                        gallery_id,
+                        path,
+                        strip_gps,
+                        chapter_name,
+                    );
                     match outcome {
                         Ok(photo) => {
                             uploaded_count.fetch_add(1, Ordering::Relaxed);
@@ -628,19 +642,25 @@ fn parse_selections_from_values(
                 updated_at: updated_at.clone(),
             };
 
-            let entry = groups.entry(fp.clone()).or_insert_with(|| GallerySelectionGroup {
-                visitor_fingerprint: fp,
-                client_name: client_name.clone(),
-                selected_at: updated_at.clone(),
-                photos: Vec::new(),
-            });
+            let entry = groups
+                .entry(fp.clone())
+                .or_insert_with(|| GallerySelectionGroup {
+                    visitor_fingerprint: fp,
+                    client_name: client_name.clone(),
+                    selected_at: updated_at.clone(),
+                    photos: Vec::new(),
+                });
             if entry.client_name.is_none() && client_name.is_some() {
                 entry.client_name = client_name;
             }
             if entry.selected_at < updated_at {
                 entry.selected_at = updated_at;
             }
-            if !entry.photos.iter().any(|existing| existing.photo_id == item.photo_id) {
+            if !entry
+                .photos
+                .iter()
+                .any(|existing| existing.photo_id == item.photo_id)
+            {
                 entry.photos.push(item);
             }
         }
@@ -726,14 +746,26 @@ fn get_gallery_details_blocking(
             .and_then(|v| v.as_str())
             .unwrap_or("Untitled gallery")
             .to_string(),
-        description: row.get("description").and_then(|v| v.as_str()).map(str::to_string),
-        studio_name: row.get("studio_name").and_then(|v| v.as_str()).map(str::to_string),
+        description: row
+            .get("description")
+            .and_then(|v| v.as_str())
+            .map(str::to_string),
+        studio_name: row
+            .get("studio_name")
+            .and_then(|v| v.as_str())
+            .map(str::to_string),
         custom_message: row
             .get("custom_message")
             .and_then(|v| v.as_str())
             .map(str::to_string),
-        expires_at: row.get("expires_at").and_then(|v| v.as_str()).map(str::to_string),
-        is_active: row.get("is_active").and_then(|v| v.as_bool()).unwrap_or(true),
+        expires_at: row
+            .get("expires_at")
+            .and_then(|v| v.as_str())
+            .map(str::to_string),
+        is_active: row
+            .get("is_active")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true),
         download_allowed: row
             .get("download_allowed")
             .and_then(|v| v.as_bool())
@@ -900,7 +932,13 @@ pub async fn delete_gallery_photo(
         let config = load_config()?;
         let client = http_client();
         if !storage_path.trim().is_empty() {
-            delete_storage_object(&client, &config, &access_token, PHOTOS_BUCKET, &storage_path);
+            delete_storage_object(
+                &client,
+                &config,
+                &access_token,
+                PHOTOS_BUCKET,
+                &storage_path,
+            );
         }
         if let Some(tp) = thumb_path.as_deref().filter(|s| !s.trim().is_empty()) {
             delete_storage_object(&client, &config, &access_token, THUMBS_BUCKET, tp);
@@ -936,7 +974,8 @@ pub async fn export_selections_csv(
 ) -> Result<usize, AppError> {
     tauri::async_runtime::spawn_blocking(move || {
         let details = get_gallery_details_blocking(&gallery_id, &access_token)?;
-        let mut csv = String::from("client_name,visitor_fingerprint,filename,chapter,selected_at\n");
+        let mut csv =
+            String::from("client_name,visitor_fingerprint,filename,chapter,selected_at\n");
         let mut count = 0usize;
         for group in &details.selections {
             let cname = csv_escape(group.client_name.as_deref().unwrap_or("Anonymous"));
@@ -1103,7 +1142,9 @@ pub async fn collect_folder_for_gallery(
     tauri::async_runtime::spawn_blocking(move || {
         let root = PathBuf::from(&folder);
         if !root.is_dir() {
-            return Err(AppError::InvalidInput(format!("{folder} is not a directory")));
+            return Err(AppError::InvalidInput(format!(
+                "{folder} is not a directory"
+            )));
         }
         let max_depth = if recursive { usize::MAX } else { 1 };
         let mut files = Vec::new();
@@ -1117,7 +1158,11 @@ pub async fn collect_folder_for_gallery(
                 continue;
             }
             let path = entry.path();
-            if !is_importable_file(path) || path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
+            if !is_importable_file(path)
+                || path
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+            {
                 continue;
             }
             let filename = path
@@ -1138,7 +1183,11 @@ pub async fn collect_folder_for_gallery(
                 chapter_name,
             });
         }
-        files.sort_by(|a, b| a.chapter_name.cmp(&b.chapter_name).then(a.filename.cmp(&b.filename)));
+        files.sort_by(|a, b| {
+            a.chapter_name
+                .cmp(&b.chapter_name)
+                .then(a.filename.cmp(&b.filename))
+        });
         Ok(files)
     })
     .await
@@ -1203,10 +1252,9 @@ pub async fn export_offline_html_gallery(
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or(jpg_name))
             } else if do_strip
-                && src
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .is_some_and(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg"))
+                && src.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+                    e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg")
+                })
             {
                 let bytes = std::fs::read(src)?;
                 let clean_bytes = strip_gps_from_jpeg(&bytes);
@@ -1226,16 +1274,14 @@ pub async fn export_offline_html_gallery(
             };
 
             match res {
-                Ok(saved_name) => exported_entries.push((format!("photos/{saved_name}"), saved_name)),
+                Ok(saved_name) => {
+                    exported_entries.push((format!("photos/{saved_name}"), saved_name))
+                }
                 Err(err) => failed.push(format!("{raw_path}: {err}")),
             }
         }
 
-        let html = build_offline_gallery_html(
-            &title,
-            studio_name.as_deref(),
-            &exported_entries,
-        );
+        let html = build_offline_gallery_html(&title, studio_name.as_deref(), &exported_entries);
         let html_path = dest.join("index.html");
         std::fs::write(&html_path, html.as_bytes())?;
 
@@ -1284,7 +1330,7 @@ fn build_offline_gallery_html(
         .join("\n");
 
     format!(
-        r#"<!doctype html>
+        r##"<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title_e}</title>
 <style>
@@ -1308,7 +1354,7 @@ figcaption a{{color:#93c5fd;text-decoration:none;font-weight:600}}
 </div>
 <script>
 function openLb(src, name){{ document.getElementById('lbimg').src=src; var dl=document.getElementById('lbdl'); dl.href=src; dl.setAttribute('download',name); document.getElementById('lb').classList.add('open'); }}
-</script></body></html>"#,
+</script></body></html>"##,
         title_e = html_esc(title),
         count = entries.len(),
         cards = cards
@@ -1401,11 +1447,19 @@ mod tests {
         let collected = {
             let max_depth = usize::MAX;
             let mut files = Vec::new();
-            for entry in WalkDir::new(&root).min_depth(1).max_depth(max_depth).follow_links(false) {
+            for entry in WalkDir::new(&root)
+                .min_depth(1)
+                .max_depth(max_depth)
+                .follow_links(false)
+            {
                 let Ok(entry) = entry else { continue };
-                if !entry.file_type().is_file() { continue; }
+                if !entry.file_type().is_file() {
+                    continue;
+                }
                 let path = entry.path();
-                if !is_importable_file(path) { continue; }
+                if !is_importable_file(path) {
+                    continue;
+                }
                 let chapter_name = path
                     .parent()
                     .and_then(|parent| parent.strip_prefix(&root).ok())
@@ -1421,8 +1475,16 @@ mod tests {
         };
 
         assert_eq!(collected.len(), 2);
-        assert!(collected.iter().any(|f| f.chapter_name.as_deref() == Some("Haldi")));
-        assert!(collected.iter().any(|f| f.chapter_name.as_deref() == Some("Wedding")));
+        assert!(
+            collected
+                .iter()
+                .any(|f| f.chapter_name.as_deref() == Some("Haldi"))
+        );
+        assert!(
+            collected
+                .iter()
+                .any(|f| f.chapter_name.as_deref() == Some("Wedding"))
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

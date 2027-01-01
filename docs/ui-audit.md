@@ -58,9 +58,11 @@ desktop and keeps the hotkey card. Layout adaptation stays in the breakpoints.
 
 ### 2. §4.7 "Check for Updates" — the screen had no such control
 
-The prompt lists `Check for Updates` in the About sub-screen. There was no such
-control, because the repository has **no updater at all**: `tauri.conf.json` has
-no `updater` block, and `tauri-plugin-updater` is not a dependency.
+The prompt lists `Check for Updates` in the About sub-screen. At audit time there was no such
+control, because the repository had **no working updater**: `tauri.conf.json` had
+no `updater` block and `tauri-plugin-updater` was not a dependency. (Updated 2026-12-30:
+`tauri-plugin-updater` is now registered and `plugins.updater` exists with an endpoint,
+but `pubkey` is empty so signed in-place updates still do not work.)
 
 Added as an honest **version check** (`src/lib/updater.ts`), not a fake
 auto-updater:

@@ -30,7 +30,9 @@ use crate::ocr::OcrControl;
 use crate::utils::exif::{created_at_ms, extract_camera_exif, extract_metadata};
 use crate::utils::hash::sha256_file;
 use crate::utils::image::{THUMBNAIL_MAX_DIM, generate_thumbnail, probe};
-use crate::utils::{classify_source, is_importable_file, is_pdf, is_supported_image, mime_type, raw};
+use crate::utils::{
+    classify_source, is_importable_file, is_pdf, is_supported_image, mime_type, raw,
+};
 
 /// Event emitted with [`IndexProgress`] while a folder import runs.
 pub const INDEX_PROGRESS_EVENT: &str = "index-progress";

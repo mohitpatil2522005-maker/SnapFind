@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use exif::{In, Tag};
+use exif::{Context, In, Tag};
 use serde::{Deserialize, Serialize};
 
 /// Non-GPS camera shooting parameters extracted from EXIF for photographers.
@@ -72,15 +72,17 @@ pub fn extract_camera_exif(path: &Path) -> CameraExif {
             .and_then(|part| part.parse::<f64>().ok())
     });
 
-    let shutter_speed = exif.get_field(Tag::ExposureTime, In::PRIMARY).and_then(|f| {
-        let raw = f.display_value().to_string();
-        let cleaned = raw.trim().trim_end_matches(" s").trim().to_string();
-        if cleaned.is_empty() {
-            None
-        } else {
-            Some(cleaned)
-        }
-    });
+    let shutter_speed = exif
+        .get_field(Tag::ExposureTime, In::PRIMARY)
+        .and_then(|f| {
+            let raw = f.display_value().to_string();
+            let cleaned = raw.trim().trim_end_matches(" s").trim().to_string();
+            if cleaned.is_empty() {
+                None
+            } else {
+                Some(cleaned)
+            }
+        });
 
     let iso = exif
         .get_field(Tag::PhotographicSensitivity, In::PRIMARY)
@@ -89,9 +91,9 @@ pub fn extract_camera_exif(path: &Path) -> CameraExif {
         .and_then(|v| u32::try_from(v).ok());
 
     let taken_at = ascii_field(Tag::DateTimeOriginal);
-    let has_gps = exif.get_field(Tag::GPSLatitude, In::PRIMARY).is_some()
-        || exif.get_field(Tag::GPSLongitude, In::PRIMARY).is_some()
-        || exif.get_field(Tag::GPSInfo, In::PRIMARY).is_some();
+    // `Tag::GPSInfoIFDPointer` is internal and never returned by the reader, so
+    // detect GPS by looking for any decoded field in the GPS context instead.
+    let has_gps = exif.fields().any(|f| f.tag.context() == Context::Gps);
 
     CameraExif {
         make,
@@ -268,13 +270,21 @@ fn strip_gps_in_tiff(tiff: &mut [u8]) {
         })
     };
     let write_u16 = |buf: &mut [u8], off: usize, val: u16| {
-        let bytes = if le { val.to_le_bytes() } else { val.to_be_bytes() };
+        let bytes = if le {
+            val.to_le_bytes()
+        } else {
+            val.to_be_bytes()
+        };
         if let Some(dst) = buf.get_mut(off..off + 2) {
             dst.copy_from_slice(&bytes);
         }
     };
     let write_u32 = |buf: &mut [u8], off: usize, val: u32| {
-        let bytes = if le { val.to_le_bytes() } else { val.to_be_bytes() };
+        let bytes = if le {
+            val.to_le_bytes()
+        } else {
+            val.to_be_bytes()
+        };
         if let Some(dst) = buf.get_mut(off..off + 4) {
             dst.copy_from_slice(&bytes);
         }
@@ -560,7 +570,9 @@ mod tests {
         app1.extend_from_slice(&0u32.to_le_bytes()); // next IFD
         // Fake GPS IFD containing coordinate bytes
         app1.extend_from_slice(&1u16.to_le_bytes());
-        app1.extend_from_slice(&[0xAB, 0xCD, 0xEF, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09]);
+        app1.extend_from_slice(&[
+            0xAB, 0xCD, 0xEF, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09,
+        ]);
         app1.extend_from_slice(&0u32.to_le_bytes());
 
         let seg_len = (app1.len() + 2) as u16;
@@ -571,7 +583,10 @@ mod tests {
 
         let stripped = strip_gps_from_jpeg(&jpeg);
         assert_eq!(&stripped[0..2], &[0xFF, 0xD8]);
-        assert_eq!(&stripped[stripped.len() - 8..], &[0xFF, 0xDA, 0x00, 0x02, 0x11, 0x22, 0xFF, 0xD9]);
+        assert_eq!(
+            &stripped[stripped.len() - 8..],
+            &[0xFF, 0xDA, 0x00, 0x02, 0x11, 0x22, 0xFF, 0xD9]
+        );
         assert!(
             !stripped.windows(2).any(|w| w == [0x25, 0x88]),
             "GPSInfo tag 0x8825 should be zeroed"

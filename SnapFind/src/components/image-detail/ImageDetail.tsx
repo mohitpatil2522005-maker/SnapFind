@@ -466,7 +466,8 @@ export function ImageDetail({
                       </div>
                     ) : null}
                   </dl>
-                  {cameraExif && (cameraExif.make || cameraExif.model || cameraExif.lens || cameraExif.iso) ? (
+                  {cameraExif &&
+                  (cameraExif.make || cameraExif.model || cameraExif.lens || cameraExif.iso) ? (
                     <div className="mt-2 rounded-lg border border-sf-line bg-sf-field p-2 text-xs text-sf-secondary">
                       <p className="font-semibold text-sf-text">{t('share.cameraDetails')}</p>
                       {cameraExif.make || cameraExif.model ? (
@@ -480,7 +481,10 @@ export function ImageDetail({
                           {cameraExif.lens}
                         </p>
                       ) : null}
-                      {cameraExif.focalLength || cameraExif.aperture || cameraExif.shutterSpeed || cameraExif.iso ? (
+                      {cameraExif.focalLength ||
+                      cameraExif.aperture ||
+                      cameraExif.shutterSpeed ||
+                      cameraExif.iso ? (
                         <p className="font-mono text-[11px] text-sf-muted">
                           {[
                             cameraExif.focalLength,

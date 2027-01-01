@@ -15,12 +15,7 @@ import { getAuthConfig, getSupabase } from '@/lib/supabase';
 import { canShareCloudGalleries, daysRemaining } from '@/lib/billing';
 import { buildOfflineGalleryHtml } from '@/lib/share/offline-html';
 import { filenameFromPath, type GalleryRecord } from '@/lib/share/gallery';
-import {
-  clearPendingSharePaths,
-  setShareMode,
-  share$,
-  type ShareMode,
-} from '@/state/share';
+import { clearPendingSharePaths, setShareMode, share$, type ShareMode } from '@/state/share';
 import { openUpgradeDialog } from '@/state/upgrade';
 import { collectFolderForGallery, exportOfflineHtmlGallery } from '@/tauri/share';
 
@@ -42,7 +37,8 @@ export function SharePage({ initialPaths, initialMode }: SharePageProps = {}) {
   const [accessToken, setAccessToken] = useState('');
   const [supabaseConfigured, setSupabaseConfigured] = useState(!(auth?.configMissing ?? false));
   const [supabaseUrl, setSupabaseUrl] = useState<string>(() => {
-    const envUrl = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_SUPABASE_URL;
+    const envUrl = (import.meta as { env?: Record<string, string | undefined> }).env
+      ?.VITE_SUPABASE_URL;
     return envUrl ?? '';
   });
 
@@ -223,7 +219,9 @@ export function SharePage({ initialPaths, initialMode }: SharePageProps = {}) {
         a.download = 'index.html';
         a.click();
         URL.revokeObjectURL(url);
-        setOfflineNotice(t('share.offlineExported', { count: offlinePaths.length, path: 'index.html' }));
+        setOfflineNotice(
+          t('share.offlineExported', { count: offlinePaths.length, path: 'index.html' }),
+        );
       }
     } catch (err) {
       setOfflineError(err instanceof Error ? err.message : t('share.signInFailed'));
@@ -378,7 +376,10 @@ export function SharePage({ initialPaths, initialMode }: SharePageProps = {}) {
             </p>
           ) : null}
 
-          <Button disabled={offlineBusy || offlinePaths.length === 0} onClick={() => void runOfflineExport()}>
+          <Button
+            disabled={offlineBusy || offlinePaths.length === 0}
+            onClick={() => void runOfflineExport()}
+          >
             <FolderOpenIcon className="size-4" />
             {t('share.offlineExportBtn')}
           </Button>

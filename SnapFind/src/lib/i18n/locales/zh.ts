@@ -951,14 +951,16 @@ export const zh: TypedCatalog = {
   'share.statusInactive': '已暂停',
   'share.statusExpired': '已过期',
   'share.lanTitle': '工作室本地 Wi-Fi 浏览器分享',
-  'share.lanIntro': '同一 Wi-Fi 下直接向客户手机浏览器分享高清原图 — 无需联网、无需上传云端、无需安装 App。',
+  'share.lanIntro':
+    '同一 Wi-Fi 下直接向客户手机浏览器分享高清原图 — 无需联网、无需上传云端、无需安装 App。',
   'share.lanStart': '开启 Wi-Fi 分享',
   'share.lanStop': '停止 Wi-Fi 分享',
   'share.lanRunning': '工作室 Wi-Fi 分享中',
   'share.lanOpenBrowser': '在浏览器打开',
   'share.lanWaitingPicks': '正在等待客户从手机浏览器提交选片…',
   'share.offlineTitle': '离线 U 盘 HTML 相册',
-  'share.offlineIntro': '将独立的 HTML 相册与照片文件夹导出到任意 U 盘或本地文件夹，无需联网即可浏览。',
+  'share.offlineIntro':
+    '将独立的 HTML 相册与照片文件夹导出到任意 U 盘或本地文件夹，无需联网即可浏览。',
   'share.offlineExportBtn': '导出离线相册文件夹',
   'share.offlineExported': '已导出 {count} 张照片到 {path}',
   'share.chooseDestination': '选择目标文件夹',

@@ -6,9 +6,10 @@
 //! through the existing model registry (`read_model_bytes`) after the
 //! user explicitly starts the download in Settings.
 
-import * as ort from 'onnxruntime-web/wasm';
+import type * as Ort from 'onnxruntime-web/wasm';
 
 import { configureOrt } from '@/lib/faces/engine';
+import { loadOrt } from '@/lib/ort';
 import { normalizeInPlace } from '@/lib/faces/align';
 import { loadImageData } from '@/lib/faces/image';
 import { fetchClipTokenizer, readModelBytes } from '@/tauri/commands';
@@ -26,7 +27,7 @@ export interface ClipEngine {
 
 let cached: Promise<ClipEngine> | null = null;
 
-function pickOutput(outputs: Record<string, ort.Tensor>, preferred: string[]): ort.Tensor {
+function pickOutput(outputs: Record<string, Ort.Tensor>, preferred: string[]): Ort.Tensor {
   for (const name of preferred) {
     if (outputs[name]) return outputs[name];
   }
@@ -35,7 +36,7 @@ function pickOutput(outputs: Record<string, ort.Tensor>, preferred: string[]): o
   return first;
 }
 
-function normalized(tensor: ort.Tensor): Float32Array {
+function normalized(tensor: Ort.Tensor): Float32Array {
   const values = Float32Array.from(tensor.data as Float32Array);
   normalizeInPlace(values);
   return values;
@@ -44,7 +45,8 @@ function normalized(tensor: ort.Tensor): Float32Array {
 /** Lazily create (once) the shared CLIP session + tokenizer. */
 export function loadClipEngine(): Promise<ClipEngine> {
   cached ??= (async (): Promise<ClipEngine> => {
-    configureOrt();
+    const ort = await loadOrt();
+    configureOrt(ort);
     const [modelBytes, tokenizerText] = await Promise.all([
       readModelBytes(CLIP_MODEL_ID),
       fetchClipTokenizer(),
@@ -68,13 +70,13 @@ export function loadClipEngine(): Promise<ClipEngine> {
     const needsBoth = session.inputNames.length >= 2 && imageInput !== textInput;
     const attentionInput = session.inputNames.find((name) => name.includes('attention_mask'));
     /** int64 mask over the tokenizer's zero padding (1 = real token). */
-    const maskFor = (ids: number[]): ort.Tensor =>
+    const maskFor = (ids: number[]): Ort.Tensor =>
       new ort.Tensor(
         'int64',
         BigInt64Array.from(ids, (id) => (id === 0 ? 0n : 1n)),
         [1, ids.length],
       );
-    const dummyPixels = (): ort.Tensor =>
+    const dummyPixels = (): Ort.Tensor =>
       new ort.Tensor('float32', new Float32Array(3 * CLIP_IMAGE_SIZE * CLIP_IMAGE_SIZE), [
         1,
         3,
@@ -87,7 +89,7 @@ export function loadClipEngine(): Promise<ClipEngine> {
       async embedImage(dataUrl: string): Promise<Float32Array> {
         const image = await loadImageData(dataUrl);
         const pixels = clipTensorFromImage(image, CLIP_IMAGE_SIZE);
-        const feeds: Record<string, ort.Tensor> = {
+        const feeds: Record<string, Ort.Tensor> = {
           [imageInput]: new ort.Tensor('float32', pixels, [1, 3, CLIP_IMAGE_SIZE, CLIP_IMAGE_SIZE]),
         };
         if (needsBoth) {
@@ -109,7 +111,7 @@ export function loadClipEngine(): Promise<ClipEngine> {
           BigInt64Array.from(ids, (id) => BigInt(id)),
           [1, ids.length],
         );
-        const feeds: Record<string, ort.Tensor> = { [textInput]: input };
+        const feeds: Record<string, Ort.Tensor> = { [textInput]: input };
         if (attentionInput) feeds[attentionInput] = maskFor(ids);
         if (needsBoth) feeds[imageInput] = dummyPixels();
         const outputs = await session.run(feeds);
@@ -129,6 +131,4 @@ export function loadClipEngine(): Promise<ClipEngine> {
 }
 
 /** Little-endian f32 bytes for IPC storage (matches db/local_clip.rs). */
-export function f32ToBytes(vector: Float32Array): Uint8Array {
-  return new Uint8Array(vector.buffer, vector.byteOffset, vector.byteLength);
-}
+export { f32ToBytes } from '@/lib/bytes';

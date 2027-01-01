@@ -174,8 +174,8 @@ npm run tauri dev      # hot-reload React + Rust
 
 ```bash
 npm run tauri build        # bundles in src-tauri/target/release/bundle/
-npm run build:release      # Windows NSIS installer + copies the .exe to Release/
-npm run build:portable     # portable Windows build
+npm run build:release      # Windows NSIS installer + portable-capable snapfind.exe staged in Release/
+npm run build:portable     # alias of build:nsis — the release binary is already portable-capable
 ```
 
 > [!WARNING]
@@ -193,7 +193,7 @@ npm run build:portable     # portable Windows build
 | Rust tests | `cd src-tauri && cargo test` |
 | Rust format | `cd src-tauri && cargo fmt --check` |
 
-CI runs the frontend, QR sidecar and Rust checks on every push and pull request to `main` (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)). There is **no working end-to-end test yet** - `test:e2e` and `test:mobile` are placeholders.
+CI runs the frontend, QR sidecar and Rust checks on every push and pull request to `main` (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)). `npm run test:e2e` runs Playwright Chromium checks against the production web bundle — smoke, real-browser accessibility, and a mocked-IPC shell flow (8 tests). Native desktop-driver E2E and mobile Appium flows are not set up yet (`test:mobile` is a placeholder that exits 1).
 
 ## 🔒 Privacy & network boundaries
 

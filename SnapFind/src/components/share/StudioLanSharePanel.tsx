@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useSelector } from '@legendapp/state/react';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import QRCode from 'qrcode';
 
 import { Button } from '@/components/ui/button';
 import { CopyIcon, FolderOpenIcon, ShareIcon, UsersIcon } from '@/components/ui/icons';
 import { Switch } from '@/components/ui/switch';
 import { useI18n } from '@/lib/i18n';
+import { drawQr } from '@/lib/qr';
 import { filenameFromPath } from '@/lib/share/gallery';
 import { haltStudioLanShare, launchStudioLanShare, share$ } from '@/state/share';
 import { getLanShareStatus, type LanShareStatus } from '@/tauri/share';
@@ -58,7 +58,9 @@ export function StudioLanSharePanel({ initialPaths }: StudioLanSharePanelProps) 
 
   useEffect(() => {
     if (runningStatus?.running && runningStatus.url && qrCanvasRef.current) {
-      void QRCode.toCanvas(qrCanvasRef.current, runningStatus.url, { width: 168, margin: 2 });
+      void drawQr(qrCanvasRef.current, runningStatus.url, { width: 168, margin: 2 }).catch(
+        () => undefined,
+      );
     }
   }, [runningStatus?.running, runningStatus?.url]);
 
@@ -219,7 +221,12 @@ export function StudioLanSharePanel({ initialPaths }: StudioLanSharePanelProps) 
         <div className="flex flex-col gap-4">
           <div className="flex flex-col items-center gap-4 rounded-xl border border-sf-positive/40 bg-sf-positive/10 p-4 sm:flex-row sm:items-start">
             <div className="rounded-xl bg-white p-2">
-              <canvas ref={qrCanvasRef} role="img" aria-label={t('share.scanHint')} className="block rounded-lg" />
+              <canvas
+                ref={qrCanvasRef}
+                role="img"
+                aria-label={t('share.scanHint')}
+                className="block rounded-lg"
+              />
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-2.5">
               <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-sf-positive/20 px-2.5 py-0.5 text-xs font-semibold text-sf-positive">
@@ -236,7 +243,12 @@ export function StudioLanSharePanel({ initialPaths }: StudioLanSharePanelProps) 
                 <Button variant="secondary" size="sm" onClick={() => void openInBrowser()}>
                   {t('share.lanOpenBrowser')}
                 </Button>
-                <Button variant="danger" size="sm" disabled={lanBusy} onClick={() => void stopServer()}>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={lanBusy}
+                  onClick={() => void stopServer()}
+                >
                   {t('share.lanStop')}
                 </Button>
               </div>
@@ -254,7 +266,10 @@ export function StudioLanSharePanel({ initialPaths }: StudioLanSharePanelProps) 
               <div className="space-y-2">
                 <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-sf-secondary">
                   {selections.map((s) => (
-                    <li key={s.clientName} className="rounded-lg border border-sf-line bg-sf-card px-3 py-2">
+                    <li
+                      key={s.clientName}
+                      className="rounded-lg border border-sf-line bg-sf-card px-3 py-2"
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-sf-text">{s.clientName}</span>
                         <span className="text-sf-muted">{s.selectedFilenames.length}</span>

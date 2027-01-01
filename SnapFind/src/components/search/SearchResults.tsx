@@ -133,10 +133,7 @@ export function SearchResults({
             variant="secondary"
             data-testid="search-share-all"
             onClick={() =>
-              openShareChooser(
-                results.map((result) => result.filePath).filter(Boolean),
-                query,
-              )
+              openShareChooser(results.map((result) => result.filePath).filter(Boolean), query)
             }
           >
             <ShareIcon className="size-3.5" />

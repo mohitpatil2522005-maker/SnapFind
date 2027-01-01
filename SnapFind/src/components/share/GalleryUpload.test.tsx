@@ -117,7 +117,9 @@ describe('GalleryUpload', () => {
         failed: [],
       });
 
-    renderUpload(<GalleryUpload galleryId="g1" accessToken="tok" paths={['/ok.jpg', '/bad.raw']} />);
+    renderUpload(
+      <GalleryUpload galleryId="g1" accessToken="tok" paths={['/ok.jpg', '/bad.raw']} />,
+    );
 
     await waitFor(() => expect(screen.getByText(/bad\.raw/)).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Retry failed uploads' }));

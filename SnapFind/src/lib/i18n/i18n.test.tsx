@@ -2,7 +2,7 @@
 //! Intl formatting (en-US vs ar-EG), locale negotiation, and provider wiring.
 
 import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import {
   formatBytes,
@@ -13,10 +13,16 @@ import {
   formatRelative,
   resolveFormatLocale,
 } from './format';
-import { CATALOGS, I18nProvider, translate, useI18n } from './index';
+import { I18nProvider, translate, useI18n } from './index';
 import { ar } from './locales/ar';
+import { de } from './locales/de';
 import { en, type MessageKey, type TypedCatalog } from './locales/en';
+import { es } from './locales/es';
+import { fr } from './locales/fr';
+import { he } from './locales/he';
 import { hi } from './locales/hi';
+import { ja } from './locales/ja';
+import { zh } from './locales/zh';
 import {
   DEFAULT_LOCALE,
   isLocaleId,
@@ -25,6 +31,8 @@ import {
   type MessageParams,
   type PluralForms,
 } from './types';
+
+const CATALOGS: Record<LocaleId, TypedCatalog> = { en, hi, ar, es, fr, de, ja, zh, he };
 
 const PLURAL_KEYS = [
   'folders.count',
@@ -304,7 +312,7 @@ describe('I18nProvider', () => {
     );
   }
 
-  it('exposes locale, region, dir and t', () => {
+  it('exposes locale, region, dir and t', async () => {
     render(
       <I18nProvider initialLocale="ar" initialRegion="EG">
         <Probe />
@@ -313,6 +321,7 @@ describe('I18nProvider', () => {
     expect(screen.getByTestId('locale').textContent).toBe('ar');
     expect(screen.getByTestId('region').textContent).toBe('EG');
     expect(screen.getByTestId('dir').textContent).toBe('rtl');
+    await waitFor(() => expect(screen.getByTestId('folders').textContent).not.toBe('2 images'));
     expect(screen.getByTestId('folders').textContent).toBe('صورتان');
     expect(document.documentElement.lang).toBe('ar-EG');
     expect(document.documentElement.dir).toBe('rtl');

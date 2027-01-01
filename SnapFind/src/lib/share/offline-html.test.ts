@@ -12,7 +12,11 @@ describe('offline HTML gallery generator', () => {
   it('builds a standalone HTML gallery with studio branding, chapter filters, and safe escaping', () => {
     const html = buildOfflineGalleryHtml('Patil <Wedding>', 'Lens & Light Studio', [
       { filename: '01_haldi.jpg', relativePath: 'photos/01_haldi.jpg', chapterName: 'Haldi' },
-      { filename: '02_reception.jpg', relativePath: 'photos/02_reception.jpg', chapterName: 'Reception' },
+      {
+        filename: '02_reception.jpg',
+        relativePath: 'photos/02_reception.jpg',
+        chapterName: 'Reception',
+      },
     ]);
 
     expect(html).toContain('<!doctype html>');

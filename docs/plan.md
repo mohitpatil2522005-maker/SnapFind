@@ -5,7 +5,7 @@
 
 **Scope decision:** The user explicitly expanded scope to include items previously deferred. Provider/account configuration and secrets remain deployment prerequisites and must never be committed.
 
-**Evidence date:** 2026-11-27 (source and verification re-audit)
+**Evidence date:** 2027-01-01 (source and verification re-audit)
 
 ## 1. Executive Summary
 
@@ -82,46 +82,47 @@ Legend: **Implemented** means executable source is wired into the app; **Partial
 | Search-index rebuild                                              | Implemented (narrow)                 | `commands/search.rs::rebuild_search_index`, settings indexing window                                             | Rebuilds the search index; it is not a full re-scan/re-OCR/recovery mode                                                                                                                                            |
 | Shortcut editing and capture/search summoning                     | Partial                              | `src-tauri/src/capture/smart.rs`, `commands/settings.rs`, `src/tauri/events.ts`                                  | Conflict handling and OS-specific hotkey/lifecycle verification                                                                                                                                                     |
 | Supabase photo gallery sharing/upload                             | Implemented (separate cloud feature) | `src/components/share/`, `src/lib/supabase.ts`, `src-tauri/src/commands/share.rs`, `supabase/migrations/`        | Verify consent, auth/RLS, upload limits and deletion semantics; this is not device sync                                                                                                                             |
-| i18n                                                              | Partial                              | `src/lib/i18n/` (`en`, `hi`, `ar`)                                                                               | Main library still has untranslated copy; more locales and end-to-end locale audit                                                                                                                                  |
-| Accessibility                                                     | Partial / unverified                 | Semantic controls and component tests exist; `docs/accessibility-plan.md` is the checklist                       | Axe gate test + keyboard navigation shipped 2026-12-15; manual screen-reader release pass still not evidenced                                                                                                                                             |
+| i18n                                                              | Partial                              | `src/lib/i18n/`: 9 locales (`en`, `hi`, `ar`, `es`, `fr`, `de`, `ja`, `zh`, `he`), Intl formatting, parity tests (machine-assisted) | Native-speaker review pending; Devanagari font bundled |
+| Accessibility                                                     | Partial                              | Semantic controls, arrow-key navigation, live regions, reduced-motion CSS; axe unit gate + Playwright real-browser axe (contrast) e2e | Manual NVDA/VoiceOver/TalkBack release pass still not evidenced |
 | Advanced search syntax (`in:`, `after:`, `before:`, `~`, `like:`) | Implemented (partial)                              | Parser implemented in `db/search.rs::parse_query` (`in:`/`after:` incl. month-only/`before:` work; `~`/`like:` degrade to lexical fallback — visual search exists as UI commands instead)                                                                   | Plan parser separately from UI filter controls; do not claim operators from equivalent UI controls                                                                                                                  |
 | Trigram/fuzzy near-match                                          | Implemented                              | Implemented 2026-12-15: migration `007_trigram.sql` + verified fuzzy channel in `db/search.rs` (substring/typo within edit budget, RRF weight 0.6; capability-guarded fallback when the tokenizer is absent)                                                     | Requires compatibility/performance tests before a migration                                                                                                                                                         |
-| Local/offline semantic or CLIP visual models, GPU selection       | Missing                              | No native ONNX/CLIP/EmbeddingGemma inference pipeline or DirectML/CUDA/MPS selection                             | Separate model/license/platform evaluation; Jina remote search does not satisfy this feature                                                                                                                        |
-| OneDrive placeholder handling                                     | Missing                              | No placeholder-specific implementation; settings intent alone is not hydration                                   | Keep no-hydration promise; only implement after Windows-specific validation                                                                                                                                         |
-| SQLCipher local DB encryption                                     | Missing                              | `Cargo.toml` has an unused `encrypted` feature; DB uses bundled SQLite                                           | Key management, migration, backup and recovery design needed before implementation                                                                                                                                  |
+| Local/offline semantic or CLIP visual models, GPU selection       | Implemented (local, opt-in)          | `src/lib/clip/`, `src/lib/meaning/` webview ONNX inference (onnxruntime-web); Rust cosine search (migrations `009_local_clip.sql`, `010_local_meaning.sql`); `commands/local_clip.rs`, `commands/local_meaning.rs` | GPU selection is still a persist-only toggle (no GPU inference path); native DirectML/CUDA/MPS not implemented |
+| OneDrive placeholder handling                                     | Implemented                          | `utils/file_state.rs` (reparse-point detection), `commands/images.rs` skeleton import; placeholders are indexed name-only and never hydrated | Keep the no-hydration promise; Windows-specific runtime validation still advisable |
+| SQLCipher local DB encryption                                     | Partial (opt-in feature)             | `Cargo.toml` `encrypted` feature (`rusqlite/bundled-sqlcipher-vendored-openssl`), `db_encryption_available` / passphrase commands; wired to Advanced settings | Default builds are plain SQLite; plaintext→encrypted migration wizard and passphrase prompt still missing |
 | Device sync / PowerSync                                           | Missing (roadmap approved)           | `003_sync.sql` contains metadata only; behind-config readiness command shipped (`get_sync_status`), no sync client/protocol yet                                                   | Design conflict, encryption, privacy, consent, deletion and recovery semantics before implementation; distinct from Supabase gallery sharing                                                                        |
 | Billing / entitlements                                            | Partial (live keys blocked)           | Razorpay (not Stripe) implemented: plans, Supabase Edge Functions, 3-day trial, in-app upgrade dialog, soft Free-tier limit; live payments blocked on owner-set Razorpay secrets                                                                     | Define tiers, trusted entitlement enforcement, billing lifecycle, tax/refunds and legal requirements before provider integration                                                                                    |
 | Azure cloud OCR                                                   | Partial (behind-config)           | Behind-config client implemented 2026-12-15 (`ocr/cloud.rs`, orchestrator fallback, Settings UI); live use needs the user's own endpoint/Azure tenant                                                    | Privacy consent, residency, retention, deletion, quota and Azure tenant/region configuration required; never upload without explicit opt-in                                                                         |
 | Mobile clients                                                    | Missing (roadmap approved)           | Some Tauri platform scaffolding exists, but no supported mobile product flow is verified                         | Define supported import, storage, background OCR, permissions and accessibility flows per Android/iOS before product implementation                                                                                 |
-| CI/CD and release signing                                         | Partial                              | `.github/workflows/ci.yml` runs frontend checks and Linux Rust format/check/test; no release workflow or signing | Run the workflow on GitHub; add cross-platform builds, signing and updater only as separate release milestones                                                                                                      |
-| Automated e2e / accessibility suite                               | Partial                              | `test:e2e` and `test:mobile` exit with “not set up yet”; axe gate test exists (`SearchResults.test.tsx`); Playwright web smoke exists (`npm run test:e2e`); no desktop/mobile driver e2e                                             | Current Vitest suite is unit/component coverage, not end-to-end evidence                                                                                                                                            |
+| CI/CD and release signing                                         | Partial                              | `.github/workflows/ci.yml` (frontend + Linux Rust gates), `release.yml` (tagged Windows NSIS + Android APK, signing-secret gated), `security.yml` | Signing certs and updater pubkey still blocked on owner; no store releases |
+| Automated e2e / accessibility suite                               | Partial                              | `npm run test:e2e` runs 8 Playwright Chromium tests (smoke, real-browser accessibility, mocked-IPC shell flow through onboarding/library/search/settings + unlocked-shell axe scan); axe unit gate (`SearchResults.test.tsx`); `test:mobile` is still the exit-1 Appium stub; no native desktop-driver e2e | Current Vitest suite is unit/component coverage; native desktop/mobile-driver e2e still missing |
 
 ### Verification snapshot
 
-Run on 2026-11-27 from `SnapFind/`: `npm ci` succeeded and `npm audit --audit-level=moderate` reported 0 vulnerabilities after upgrading to Vitest 4.1.12. `npm test` passed 339 tests across 44 files; lint, format check, typecheck and production build passed. The changed repository Markdown files and `.github/workflows/ci.yml` pass direct Prettier checks. The production build still reports non-failing Vite warnings for `__dirname`, chunk size and ineffective dynamic imports. Rust verification remains unrun locally because `rustc` and `cargo` are unavailable. `.github/workflows/ci.yml` now defines Rust formatting/check/test gates, but those gates have not yet run on GitHub. No runtime OCR, cross-platform desktop, provider integration or mobile behavior is claimed verified.
+Re-verified on 2027-01-01 from `SnapFind/`: `npm run typecheck` (0 errors), `npm run lint` (0 problems), `npm run format:check` (pass), `npx vitest run --maxWorkers=2` (529 passed, 1 skipped; default worker pool hit Windows startup timeouts), `npm run test:e2e` (8/8 Playwright Chromium: smoke, accessibility, mocked-IPC shell), `npm run build` (passes; entry chunk 755.49 kB, gzip 205.38 kB after lazy-loading ONNX, QR, Supabase SDK and non-English locales), `npm run build:release` (Windows NSIS + `Release/` staging; see `Release/README.md`). Rust side ran on the host: `cargo fmt --check`, `cargo check --locked`, and `cargo test --locked` (278 passed, 0 failed, 1 ignored). Earlier 2026-12-30 Android verification built a signed aarch64 APK staged in `Release/`; no physical Android device/emulator was attached, so runtime OCR or provider round-trips on-device were not verified, and no credentials were used for provider acceptance runs.
 
 ## 4. Technology Stack with Manifest Evidence
 
 | Layer           | Source evidence                                                                    | Current boundary                                                                                                         |
 | --------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Desktop runtime | `SnapFind/src-tauri/Cargo.toml`: Tauri 2, Rust edition 2024                        | Desktop-first; platform-specific builds still require native verification                                                |
-| Frontend        | `SnapFind/package.json`: React 19, TypeScript, Vite 8                              | Vitest/Testing Library suite; no working e2e runner                                                                      |
-| UI/state        | Tailwind CSS v4, Radix, Legend-State                                               | Main-library localization/accessibility is incomplete                                                                    |
-| Local DB        | `rusqlite` 0.31 `bundled`; FTS5; migrations 001–010                                | Plain SQLite; no SQLCipher encryption                                                                                    |
-| OCR             | Rust `tauri-plugin-device-ai-apis` + frontend plugin                               | Do not infer all platform engines work from the plugin's supported-platform list; Linux support is unverified/incomplete |
+| Frontend        | `SnapFind/package.json`: React 19, TypeScript, Vite 8                      | Vitest/Testing Library suite; Playwright web-bundle smoke + accessibility + mocked-IPC shell (`npm run test:e2e`), no native desktop-driver e2e |
+| UI/state        | Tailwind CSS v4, Radix, Legend-State                                               | i18n covers the main window in 9 locales (machine-assisted); keyboard nav + axe gates exist |
+| Local DB        | `rusqlite` 0.31 `bundled`; FTS5; migrations 001–012                                | SQLCipher opt-in via `--features encrypted`; default builds are plaintext SQLite                          |
+| OCR             | Rust `tauri-plugin-device-ai-apis` + frontend plugin                               | Windows/macOS engines via plugin; Linux uses a Tesseract binary adapter; accuracy unmeasured |
 | Remote search   | Rust `reqwest` Jina client; Jina embeddings/reranker                               | Opt-in network feature; sends text and/or image previews as described in `docs/semantic-search-jina.md`                  |
 | Photo sharing   | `@supabase/supabase-js`, `supabase/` SQL migrations, Rust storage upload command   | User-selected gallery uploads; separate from local indexing and device sync                                              |
 | Tray/capture    | Tauri tray icon, global shortcut, single-instance plugins, `screenshots`, `notify` | Implemented desktop paths; behavior needs OS-specific QA                                                                 |
 | Face search     | `onnxruntime-web`, frontend face pipeline, model download/status IPC               | Local opt-in feature, distinct from the absent native CLIP/EmbeddingGemma pipelines                                      |
 | Image handling  | Rust `image`, `exif`, `sha2`, `walkdir`                                            | Decoder features must stay aligned with `SUPPORTED_EXTENSIONS`                                                           |
-| Test/release    | Vitest + Rust unit tests; npm placeholders for e2e/mobile                          | `.github/workflows/ci.yml` gates frontend and Linux Rust checks; e2e, release signing and updater remain unimplemented   |
+| Test/release    | Vitest + Rust unit tests; Playwright web-bundle smoke/accessibility/mocked-IPC shell (`test:e2e`); Appium stub | CI gates frontend + Linux Rust; release workflow exists; release signing, updater pubkey and native desktop/mobile-driver e2e remain unimplemented |
 
 ### Planned, not implemented
 
-- Local/offline EmbeddingGemma or CLIP inference and native DirectML/CUDA/CoreML/MPS selection.
-- SQLCipher/keychain integration and PowerSync device sync.
-- Stripe billing/entitlements, Azure cloud OCR, and complete mobile product flows.
-- Playwright/Appium e2e, cross-platform release builds, signing, and updater.
+- GPU-accelerated inference selection (DirectML/CUDA/CoreML/MPS) and a native non-webview ONNX pipeline — the local CLIP/EmbeddingGemma paths run in the webview via onnxruntime-web.
+- SQLCipher plaintext→encrypted migration wizard and a user-facing passphrase prompt (`--features encrypted` builds exist; passphrase comes from env/keyring).
+- PowerSync device sync client/protocol (readiness command only) and complete iOS/Android product flows.
+- Hard-paywall billing, live Razorpay/Azure/Supabase/Jina credentials, signed releases and a working updater pubkey (endpoint is configured, `pubkey` is empty).
+- Desktop-driver / Appium e2e (the Playwright web-build smoke and axe checks exist).
 
 These workstreams are now in the approved full roadmap, but remain unimplemented until their own design, security review, tests, provider configuration and platform acceptance criteria are complete. Do not commit credentials. Supabase and Jina remain distinct existing network features; do not repurpose gallery sharing as device sync.
 
@@ -145,7 +146,7 @@ SnapFind/src-tauri/src/
   main.rs                         # native entry
   lib.rs                          # plugin setup, state, command registration
   commands/                       # thin IPC wrappers
-  db/migrations/                  # schema versions 1-6
+  db/migrations/                  # schema versions 1–12
   db/models.rs                    # persisted IPC models
   db/queries.rs                   # CRUD/settings/queue SQL
   db/search.rs                    # FTS5 retrieval; db/hybrid.rs fuses channels
@@ -208,9 +209,9 @@ The current query pipeline is hybrid: FTS5 lexical results are combined with opt
 - Webview calls no filesystem APIs directly.
 - Database file is at Tauri app data as `snapfind.db`.
 - WAL, foreign keys, mmap and cache are configured in `SnapFind/src-tauri/src/db/mod.rs`.
-- Schema migrations are forward-only, versions 1-10 (`CURRENT_VERSION = 10`).
-- Sync metadata exists but no sync backend exists.
-- SQLCipher is currently a no-op unless a future encrypted build supplies a real SQLCipher implementation.
+- Schema migrations are forward-only, versions 1–12 (`CURRENT_VERSION = 12`).
+- Sync metadata exists but no sync backend exists (`get_sync_status` readiness command only).
+- SQLCipher is opt-in behind `--features encrypted`; default builds remain plaintext SQLite.
 
 ---
 
@@ -385,7 +386,7 @@ CREATE TABLE excluded_paths (
 
 **Objective:** Make OCR durable, observable, throughput-oriented, and platform-accurate.
 
-**Status (re-audited):** OCR queue controls and a single worker are implemented. Existing claim-timeout recovery is supplemented by immediate startup recovery in `db/queries.rs` + `lib.rs`; a recent-row/idempotence regression test was added. Rust compile/test could not be run in this environment. Verified EXIF preprocessing, Linux support and representative accuracy/throughput benchmarks remain incomplete or unverified.
+**Status (re-audited):** OCR queue controls and a single worker are implemented. Existing claim-timeout recovery is supplemented by immediate startup recovery in `db/queries.rs` + `lib.rs`; a recent-row/idempotence regression test was added. Host `cargo fmt --check`, `cargo check --locked` and `cargo test --locked` pass (278 passed, 1 ignored on 2027-01-01). Verified EXIF preprocessing, Linux support and representative accuracy/throughput benchmarks remain incomplete or unverified.
 
 ### Exact file changes
 
@@ -434,7 +435,7 @@ CREATE TABLE excluded_paths (
 
 **Objective:** Add substrings and typo-resistant OCR matches without replacing FTS5 ranking.
 
-**Status (re-audited):** FTS5 phrase/prefix search, filters, cursor paging and hybrid ranking exist. Trigram/near-match and advanced textual query operators remain missing.
+**Status (re-audited):** FTS5 phrase/prefix search, filters, cursor paging, hybrid ranking, the trigram companion index (migration 007, applied behind a capability guard so a build without the trigram tokenizer skips it) and advanced textual query operators (`in:`, `after:`, `before:`, `~`, `like:`) exist. Near-match ranking quality at scale remains unmeasured.
 
 ### Exact file changes
 
@@ -491,7 +492,7 @@ for each candidate:
 
 **Objective:** Add meaning retrieval for Plus or opt-in mode.
 
-**Status:** A local/offline EmbeddingGemma pipeline is missing. The separate opt-in Jina remote text-embedding path is implemented; do not implement a second model pipeline without separate dependency/model approval.
+**Status:** Local/offline EmbeddingGemma meaning search is implemented (migration 010 `local_meaning_embeddings`, webview `onnxruntime-web` engine under `src/lib/embeddinggemma/`, Rust query-embedding injection into the meaning search channel, Meaning settings section, 9 locales). The separate opt-in Jina remote text-embedding path also exists. A native Rust ONNX pipeline and local GPU inference selection remain missing; accuracy/ranking quality is unmeasured.
 
 ### Exact file changes
 
@@ -554,7 +555,7 @@ CREATE TABLE image_text_embeddings (
 
 **Objective:** Add visual-only and combined visual similarity.
 
-**Status:** A local/offline CLIP/GPU pipeline is missing. The separate opt-in Jina remote image-embedding and image-query paths are implemented.
+**Status:** Local/offline CLIP visual search is implemented (migration 009, webview inference in `src/lib/clip/`, Rust cosine search, Visual settings card). GPU-accelerated inference selection (DirectML/CUDA/CoreML/MPS) and a native Rust pipeline remain missing, and 20k–50k-library latency is unmeasured. The separate opt-in Jina remote image-embedding and image-query paths are also implemented.
 
 ### Exact file changes
 
@@ -617,7 +618,7 @@ CREATE TABLE image_visual_embeddings (
 
 **Objective:** Combine exact, fuzzy, semantic, and visual ranking into one stable result.
 
-**Status (re-audited):** RRF is implemented for lexical, semantic-text, visual and filename result channels in `src-tauri/src/db/hybrid.rs`; Jina reranking can reorder its candidate window. The unified `in:`, `after:`, `before:`, `~`, and `like:` query syntax is still missing.
+**Status (re-audited):** RRF is implemented for lexical, semantic-text, visual and filename result channels in `src-tauri/src/db/hybrid.rs`; Jina reranking can reorder its candidate window. The unified `in:`, `after:`, `before:`, `~`, and `like:` query syntax is implemented; rank/quality tests and tuning of weights remain follow-ups.
 
 ### Remaining work
 
@@ -718,7 +719,7 @@ normalized point from image bounds
 
 **Objective:** Replace backend-only settings with a comprehensive desktop settings UI.
 
-**Status (re-audited):** Settings UI is implemented as one routed settings window with General, Folders, Visual, Meaning, Faces, AI, Indexing, Language and About sections. Remaining work is finishing platform-specific behaviors and verifying settings that currently persist intent only.
+**Status (re-audited):** Settings UI is implemented as one routed settings window (`#/settings/<section>`) with hub, General, Folders, Visual, Meaning, Faces, Advanced (Jina lives here; old `ai` route is a legacy alias), Account, Indexing, Language and About sections. Remaining work is finishing platform-specific behaviors and verifying settings that currently persist intent only.
 
 ### Remaining work
 
@@ -764,7 +765,7 @@ Do not expose cloud credentials or raw database file encryption passphrases in U
 
 **Objective:** Add index/name-only handling for OneDrive placeholder files.
 
-**Status:** OneDrive placeholder handling is missing. A settings preference does not prove placeholder detection or hydration; do not hydrate remote-only files.
+**Status (re-audited):** OneDrive/cloud placeholder handling is implemented in `utils/file_state.rs` (reparse-point detection) and import paths: placeholders are indexed by filename only and never hydrated. Keep the no-hydration promise; Windows-specific runtime validation is still advisable.
 
 ### Exact file changes
 
@@ -846,7 +847,7 @@ Do not expose cloud credentials or raw database file encryption passphrases in U
 
 **Objective:** Encrypt the local database for Plus or explicit opt-in.
 
-**Status:** Local DB encryption is missing. `encrypted` is an unused Cargo feature; local storage is plain bundled SQLite and no passphrase apply function is active.
+**Status:** SQLCipher exists behind the opt-in `encrypted` Cargo feature with backend commands (`db_encryption_available`, `set_db_passphrase`, …) that re-key and persist the passphrase in the OS keyring (env `SNAPFIND_DB_PASSPHRASE` fallback), wired to the Advanced-settings encryption panel. Default builds remain plaintext SQLite by design (never describe them as encrypted). Missing: plaintext→encrypted migration wizard and the vendored OpenSSL build needs Perl.
 
 ### Exact file changes
 
@@ -944,7 +945,7 @@ Mobile requires separate:
 
 **Objective:** Establish reproducible verification and release evidence.
 
-**Status (re-audited):** Vitest unit/component tests exist; `test:e2e` and `test:mobile` are placeholders; no workflow or release-signing/updater configuration exists. Latest local TS baseline is recorded in §3; Rust checks could not run because the toolchain is absent.
+**Status (re-audited 2027-01-01):** Vitest unit/component tests (529 pass) and Rust tests (278 pass) exist; `npm run test:e2e` runs 8 Playwright Chromium tests (smoke, real-browser accessibility, mocked-IPC shell flow + unlocked-shell axe scan); `test:mobile` is still the exit-1 placeholder; `.github/workflows/release.yml` builds tagged Windows NSIS + Android APK (signing-secret gated); updater plugin is configured with an endpoint but `pubkey` is empty.
 
 ### Exact file changes
 

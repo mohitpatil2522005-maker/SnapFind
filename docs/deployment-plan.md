@@ -6,7 +6,7 @@ last_updated: 2026-11-27
 tags: [deployment, ci, code-signing, updates, distribution]
 ---
 
-> **Re-audited implementation status (2026-11-27)** — `.github/workflows/ci.yml` now runs frontend checks and Linux Rust format/check/test gates; its first GitHub run remains pending. No desktop release build workflow, code signing/notarization, Tauri updater config or store releases are configured. The desktop source includes import/index/OCR/search, settings, tray/capture, Jina remote ranking and Supabase gallery sharing; database migrations are 001–010. Azure cloud OCR, device sync, billing and mobile product flows are approved in the expanded roadmap but remain unimplemented pending their provider, security and platform requirements. This is a target release specification, not evidence of shipped distribution.
+> **Re-audited implementation status (2026-12-30)** — `.github/workflows/ci.yml` runs frontend checks and Linux Rust format/check/test gates; `.github/workflows/release.yml` builds tagged Windows NSIS + Android APK artifacts (signing-secret gated) and `.github/workflows/security.yml` runs security checks. No code signing/notarization certificates or store releases are configured. `tauri-plugin-updater` is registered and `plugins.updater` exists with an endpoint, but `pubkey` is empty so signed in-place updates do not work yet; the frontend "Check for updates" is a config-gated manifest check (`src/lib/updater.ts`). The desktop source includes import/index/OCR/search, settings, tray/capture, Jina remote ranking and Supabase gallery sharing; database migrations are 001–012 (`CURRENT_VERSION = 12`). Azure cloud OCR (behind-config), Razorpay billing (behind-config), device sync (readiness command only) and mobile product flows remain blocked on provider configuration or out of scope. This is a target release specification, not evidence of shipped distribution.
 
 ## Table of contents
 
@@ -160,7 +160,7 @@ jobs:
           prerelease: ${{ contains(github.ref_name, 'beta') }}
 ```
 
-> **Status:** `.github/workflows/ci.yml` runs checks but does not build distributable desktop artifacts. `.github/workflows/build-desktop.yml` is still planned; signing credentials and release configuration are not set up.
+> **Status:** `.github/workflows/ci.yml` runs checks; `.github/workflows/release.yml` builds Windows NSIS + Android APK on version tags (requires the Android signing secret; Windows binaries are unsigned unless Authenticode signing is configured). Signing credentials and release configuration are still not set up for signed builds.
 
 ### Tauri Updater Config (`tauri.conf.json`)
 
@@ -177,7 +177,7 @@ jobs:
 }
 ```
 
-> **Status:** No updater block exists in `tauri.conf.json` today; updater is not configured.
+> **Status:** `tauri-plugin-updater` is registered and `plugins.updater` exists in `tauri.conf.json` (`active: true`, endpoint `https://update.snapfind.app/v1/update`, `dialog: true`), but `pubkey` is empty so signed in-place updates cannot work yet. The frontend "Check for updates" is a config-gated manifest check only. See `AGENTS.md` Planned / Not Implemented.
 
 ### Release Channels
 
@@ -546,11 +546,11 @@ releases.phototextsearch.com/
 
 | Area                                             | Implemented | Planned / Not Started                 |
 | ------------------------------------------------ | ----------- | ------------------------------------- |
-| CI (GitHub Actions)                              | —           | Not present (no `.github/`)           |
-| Code signing (Windows/macOS/Linux)               | —           | Not configured                        |
+| CI (GitHub Actions)                              | ✅ Yes (`ci.yml`, `release.yml`, `security.yml`) | —                                     |
+| Code signing (Windows/macOS/Linux)               | —           | Not configured (signing-secret gated in `release.yml`) |
 | Notarization (macOS)                             | —           | Not configured                        |
-| Tauri Updater                                    | —           | No updater block in `tauri.conf.json` |
-| Update server / domain                           | —           | Not set up                            |
+| Tauri Updater                                    | 🟡 Config exists (`tauri-plugin-updater` + `plugins.updater` endpoint) | `pubkey` empty — signed updates not working; no update server |
+| Update server / domain                           | —           | Not set up (`update.snapfind.app` not deployed) |
 | Package managers (Winget, Scoop, Homebrew, etc.) | —           | Not registered                        |
 | iOS / Android builds & store submission          | —           | Mobile not implemented                |
 | Release channels (stable/beta/nightly)           | —           | Not configured                        |
@@ -558,7 +558,7 @@ releases.phototextsearch.com/
 | Monitoring / on-call                             | —           | Not configured                        |
 | Core desktop data path (import/index/OCR/search) | ✅ Yes      | —                                     |
 | Local-first on-device OCR                        | ✅ Yes      | —                                     |
-| DB migrations 001–010 + WAL pragmas              | ✅ Yes      | —                                     |
+| DB migrations 001–012 + WAL pragmas              | ✅ Yes      | —                                     |
 
 ---
 

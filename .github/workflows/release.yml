@@ -5,8 +5,8 @@
 # workflow artifacts.
 #
 # A tag build FAILS unless the tag matches the version in package.json /
-# tauri.conf.json / Cargo.toml, the Windows artifacts (snapfind.exe,
-# portable.exe, setup.exe, versioned setup, SHA256SUMS.txt) all exist, and
+# tauri.conf.json / Cargo.toml, the Windows artifacts (snapfind.exe, the
+# versioned NSIS setup, SHA256SUMS.txt) all exist, and
 # the Android signing secret is configured (an unsigned APK cannot be
 # installed, so it never ships as a release). Fix all three together:
 # bump the version files, push the tag, publish the draft.
@@ -76,7 +76,7 @@ jobs:
         shell: pwsh
         run: |
           $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $required = @('../Release/snapfind.exe', '../Release/portable.exe', '../Release/setup.exe', "../Release/snapfind_${ver}_x64-setup.exe", '../Release/SHA256SUMS.txt')
+          $required = @('../Release/snapfind.exe', "../Release/snapfind_${ver}_x64-setup.exe", '../Release/SHA256SUMS.txt')
           $missing = $required | Where-Object { -not (Test-Path $_) }
           if ($missing) { throw "Missing release artifacts: $($missing -join ', ')" }
           Get-ChildItem ../Release | Select-Object Name, Length
@@ -124,11 +124,11 @@ jobs:
           $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
           gh release view $tag 2>$null | Out-Null
           if ($LASTEXITCODE -ne 0) {
-            $notes = "SnapFind $tag.`n`nWindows: setup.exe (NSIS installer), portable.exe / snapfind.exe (no-install binaries). Android: SnapFind-$tag-arm64.apk (attached by the Android job).`n`nVerify downloads against SHA256SUMS.txt. The Windows binaries are unsigned unless Authenticode signing was configured — SmartScreen may warn. See docs/deployment-plan.md."
+            $notes = "SnapFind $tag.`n`nWindows: snapfind_${ver}_x64-setup.exe (NSIS installer) and snapfind.exe (no-install binary). Android: SnapFind-$tag-arm64.apk (attached by the Android job).`n`nVerify downloads against SHA256SUMS.txt. The Windows binaries are unsigned unless Authenticode signing was configured — SmartScreen may warn. See docs/deployment-plan.md."
             gh release create $tag --draft --title "SnapFind $tag" --notes $notes
             if ($LASTEXITCODE -ne 0) { throw "failed to create draft release $tag" }
           }
-          gh release upload $tag ../Release/snapfind.exe ../Release/portable.exe ../Release/setup.exe "../Release/snapfind_${ver}_x64-setup.exe" ../Release/SHA256SUMS.txt --clobber
+          gh release upload $tag ../Release/snapfind.exe "../Release/snapfind_${ver}_x64-setup.exe" ../Release/SHA256SUMS.txt --clobber
           if ($LASTEXITCODE -ne 0) { throw "release upload failed for $tag" }
 
   android:
@@ -219,9 +219,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = $env:GITHUB_REF_NAME
+          $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
           gh release view $tag 2>$null | Out-Null
           if ($LASTEXITCODE -ne 0) {
-            $notes = "SnapFind $tag.`n`nWindows: setup.exe (NSIS installer), portable.exe / snapfind.exe (no-install binaries, attached by the Windows job). Android: SnapFind-$tag-arm64.apk.`n`nVerify downloads against SHA256SUMS.txt. The Windows binaries are unsigned unless Authenticode signing was configured — SmartScreen may warn. See docs/deployment-plan.md."
+            $notes = "SnapFind $tag.`n`nWindows: snapfind_${ver}_x64-setup.exe (NSIS installer) and snapfind.exe (no-install binary, attached by the Windows job). Android: SnapFind-$tag-arm64.apk.`n`nVerify downloads against SHA256SUMS.txt. The Windows binaries are unsigned unless Authenticode signing was configured — SmartScreen may warn. See docs/deployment-plan.md."
             gh release create $tag --draft --title "SnapFind $tag" --notes $notes
             if ($LASTEXITCODE -ne 0) { throw "failed to create draft release $tag" }
           }

@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
 
 import { Button } from '@/components/ui/button';
-import { CheckIcon, CopyIcon, DownloadIcon, FolderOpenIcon, UsersIcon } from '@/components/ui/icons';
+import {
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  FolderOpenIcon,
+  UsersIcon,
+} from '@/components/ui/icons';
 import { useI18n } from '@/lib/i18n';
 import {
   buildSelectedFilenamesList,
@@ -148,15 +154,34 @@ export function GallerySelections({
           </p>
 
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void handleCopyFilenames()}>
-              {copiedNames ? <CheckIcon className="size-3.5 text-sf-positive" /> : <CopyIcon className="size-3.5" />}
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              onClick={() => void handleCopyFilenames()}
+            >
+              {copiedNames ? (
+                <CheckIcon className="size-3.5 text-sf-positive" />
+              ) : (
+                <CopyIcon className="size-3.5" />
+              )}
               {copiedNames ? t('share.copied') : t('share.copySelectedFilenames')}
             </Button>
-            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void handleExportCsv()}>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              onClick={() => void handleExportCsv()}
+            >
               <DownloadIcon className="size-3.5" />
               {t('share.exportSelectionsCsv')}
             </Button>
-            <Button variant="primary" size="sm" disabled={busy} onClick={() => void handleCopyOriginals()}>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={busy}
+              onClick={() => void handleCopyOriginals()}
+            >
               <FolderOpenIcon className="size-3.5" />
               {t('share.copySelectedOriginals')}
             </Button>
@@ -166,7 +191,10 @@ export function GallerySelections({
 
           <div className="space-y-3">
             {selections.map((group) => (
-              <div key={group.visitorFingerprint} className="rounded-xl border border-sf-line bg-sf-field p-3">
+              <div
+                key={group.visitorFingerprint}
+                className="rounded-xl border border-sf-line bg-sf-field p-3"
+              >
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-sf-text">
                     {group.clientName?.trim() || 'Client'}

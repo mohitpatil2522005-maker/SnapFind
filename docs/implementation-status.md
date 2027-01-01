@@ -1,12 +1,12 @@
 ---
 title: "SnapFind implementation status — docs vs code audit"
-description: "Every plan in docs/ checked against source on 2026-12-15, with what was implemented in response and what remains blocked or deferred."
+description: "Every plan in docs/ checked against source (initial audit 2026-12-15, updated 2027-01-01), with what was implemented in response and what remains blocked or deferred."
 status: reference
-last_updated: 2026-12-15
+last_updated: 2027-01-01
 tags: [audit, status, roadmap]
 ---
 
-# Implementation Status — docs vs code audit (2026-12-15)
+# Implementation Status — docs vs code audit (initial 2026-12-15, updated 2027-01-01)
 
 Method: each document in `docs/` (41 files) was read in full and its
 concrete requirements checked against source code (`SnapFind/` app,
@@ -29,16 +29,16 @@ implementation), **Doc-only** (the document itself is the deliverable),
 | `billing-plan.md` | Partial (provider changed) | Razorpay (not Stripe): plans, Edge Functions, 3-day trial, upgrade dialog mounted, Free 1000-image limit enforced, Account plan row | **This session:** Supabase 0006 trigger stops clients writing their own tier. Blocked: Razorpay keys in Supabase secrets. No webhook/cancel/subscription portal |
 | `contributing.md` | Implemented | Conventions/scripts accurate; Rust 1.85+ MSRV; sidecar scripts documented | Native review of docs prose still a human task |
 | `database-plan.md` | Historical | 001–006 schema, FTS5 triggers, dedupe | Tags commands + backup/restore JSONL + maintenance (ANALYZE/VACUUM/retention) + SQLCipher feature shipped across sessions; PowerSync schema still absent |
-| `database.md` | Implemented | Matches code 001–010, FTS gotchas, tag + local-model channels in search contract | Refreshed this session (schema map, migration ledger, status rows) |
-| `deployment-plan.md` | Partial | Local Windows NSIS/portable + Android APK builds; CI checks | Release workflow added (tag/manual Windows+APK, signing secret-gated); updater + signing still Blocked on owner keypair/certs |
+| `database.md` | Implemented | Matches code 001–012, FTS gotchas, tag + local-model channels in search contract | Refreshed 2026-12-30 for migrations 011–012 and `CURRENT_VERSION = 12` |
+| `deployment-plan.md` | Partial | Windows NSIS + Android APK builds (`build:release` / `build:apk`), CI checks, `release.yml` (tag/manual Windows+APK, signing-secret gated) | Updater plugin registered with endpoint but `pubkey` empty; signing still blocked on owner certs; duplicate `portable.exe`/`setup.exe` aliases removed |
 | `design-plan.md` | Historical proposal | Core promise shipped (import → OCR → highlighted search) | HEIC/PDF, mobile MVP, sync, benchmarks all absent/deferred |
 | `face-search.md` | Implemented | SCRFD-10G + ArcFace local pipeline, People clustering, 18 IPC commands, opt-in default off | Model licence review is a legal task; perf unverified at scale |
 | `feature-screenshot-suggestions.md` | Implemented | 3-suggestion name-before-save, watcher, background upgrade | Linux Wayland capture; perf targets unmeasured |
 | `features.md` | Reference-only | Competitor research (Glimpse = external inspiration, not copied) | `after:` month-only dates **implemented this session**; `~`/`like:` remain lexical fallbacks; trigram **implemented this session** |
 | `first-run-auth-and-model-setup-plan.md` | Implemented | Gate + model dialog + Advanced Jina relocation; EmbeddingGemma downloads and runs locally | GPU selection still has no inference path (labelled persist-only toggle) |
-| `i18n-plan.md` | Partial → improved | 9 locales (en/hi/ar/es/fr/de/ja/zh/he), Intl formatting, OCR-language suggestions, parity tests (29) | Still: Devanagari font, pseudo-locale, native-speaker review; memory of react-i18next in plan not used |
+| `i18n-plan.md` | Partial → improved | 9 locales (en/hi/ar/es/fr/de/ja/zh/he), Intl formatting, OCR-language suggestions, parity tests (29), bundled Devanagari font, lazy-loaded non-English catalogs | Still: native-speaker review; react-i18next mentioned in plan not used |
 | `implementation-plan.md` | Historical | Weeks 1–9 desktop core shipped | iOS, SQLCipher, PowerSync, load tests, beta infra absent |
-| `improvement-plan.md` | Partially executed | Phase 0 done; sidecar CI job exists; ImportReport errors surfaced | **This session:** Phase 3 CSP set, `shell:allow-execute` removed, About plaintext disclosure, log rotation. Still: sidecar needs user Node, `exhaustive-deps` warn-level, bundle still requires Node |
+| `improvement-plan.md` | Partially executed | Phase 0 done; sidecar CI job exists; ImportReport errors surfaced; entry bundle ~755 kB after lazy-loading ONNX/QR/Supabase/locales; 8 Playwright E2E tests | **This session:** Phase 3 CSP set, `shell:allow-execute` removed, About plaintext disclosure, log rotation. Still: QR sidecar needs user Node, `exhaustive-deps` warn-level |
 | `jina-semantic-search.md` | Implemented | Channels, RRF, rerank, consent gates, key filtering | Token-bucket/circuit-breaker absent; live round-trip blocked on user key; nDCG unmeasured |
 | `legal-plan.md` | Partial → improved | Privacy-first architecture true | **This session:** `docs/PRIVACY.md` + `docs/TERMS.md` drafts written from real architecture. Still: counsel review, publication, DPIA, store labels |
 | `login-signup-plan.md` | Partial (superseded) | Email auth, verify/resend, `get_auth_config` | **This session:** password reset. Still: OAuth deep-link (plugin + dashboard allowlist — Blocked), share LoginScreen trial copy |
@@ -51,13 +51,13 @@ implementation), **Doc-only** (the document itself is the deliverable),
 | `qr-sharing-integration.md` | Implemented | Vendored AlterSend sidecar, NDJSON bridge, 7 commands, bundle wiring | **This session:** sidecar killed on app exit (`ExitRequested`). Still: requires user-installed Node 20+; two-instance live transfer unverified |
 | `research-summary.md` | Reference | MVP scope validated by shipped core | Business model enforcement = billing item; quality targets unmeasured |
 | `search-subsystem.md` | Implemented | Commands, FTS channels, hybrid RRF, cursor paging | Trigram channel **added this session** (migration 007) |
-| `security-plan.md` | Partial → improved | Local-first boundary, opt-in network features, RLS gallery | **This session:** CSP set, shell capability removed, Android `allowBackup=false`, entitlement-integrity trigger (0006), Dependabot added. Still: SQLCipher shipped behind `--features encrypted` (vendored OpenSSL needs Perl to build; passphrase via env) — default builds remain plaintext by design; cert pinning, cargo-audit/gitleaks absent, 50MB/500-char input validators absent |
-| `semantic-search-jina.md` | Implemented | As `jina-semantic-search.md` | Doc's `CURRENT_VERSION=4` stale (now 8) |
+| `security-plan.md` | Partial → improved | Local-first boundary, opt-in network features, RLS gallery | **This session:** CSP set, shell capability removed, Android `allowBackup=false`, entitlement-integrity trigger (0006), Dependabot added. Input limits now enforced (`commands/search.rs` text ≤1000 chars / page ≤500; `utils/image.rs` ≤50MP / ≤256MB; `commands/backup.rs` ≤64MB). Still: SQLCipher shipped behind `--features encrypted` (vendored OpenSSL needs Perl to build; passphrase via env) — default builds remain plaintext by design; cert pinning, encrypted backup format, cargo-audit/gitleaks absent |
+| `semantic-search-jina.md` | Implemented | As `jina-semantic-search.md` | Stale `CURRENT_VERSION=4` claim corrected — schema is now `CURRENT_VERSION = 12` (migrations 001–012) |
 | `settings-contract.md` | Partial | One routed window, all sections, IPC table | Autostart, OneDrive name-only indexing, parallel workers and cloud OCR toggle+endpoint are now wired to real behavior; GPU toggle remains labelled intent-only (no GPU inference path exists) |
 | `settings-windows-plan.md` | Implemented | Hash routing, hub, model state machine, typed i18n | Same persist-only residuals as contract |
 | `support-plan.md` | Partial → improved | FAQ content defined | **This session:** Settings → Advanced diagnostics export (scrubbed). Still: support channels/tracker not configured (owner task) |
 | `sync.md` | Missing (by design) | `003_sync.sql` metadata only | **This session:** behind-config readiness command (`get_sync_status`) + secret-key filtering. Blocked: user's PowerSync instance; no client ships yet |
-| `testing-plan.md` | Partial → improved | 455 TS tests + Rust unit tests (cargo on a toolchain machine), CI fmt/check/test/audit | Axe gate test, Playwright web smoke replace the `test:e2e` stub. Still: desktop Tauri-driver e2e, Appium, perf benches, coverage gates |
+| `testing-plan.md` | Partial → improved | 529 TS tests (1 skipped) + 278 Rust tests, CI fmt/check/test/audit | `npm run test:e2e` passes 8 Playwright Chromium tests: `e2e/smoke.spec.ts` (2), `e2e/accessibility.spec.ts` (4: keyboard/focus, inline validation, sign-up axe, 320px overflow), and `e2e/mocked-shell.spec.ts` (2: local-only entry → onboarding → empty library → search → settings with mocked Tauri IPC, plus unlocked-shell axe scan). Still: native desktop Tauri-driver e2e, Appium (`test:mobile` exit-1 stub), perf benches, coverage gates |
 | `visual-groups-and-image-search.md` | Implemented | Jina visual search, groups CRUD/clustering, header split | On-device CLIP index shipped in session 2 (webview inference + Rust cosine search, migration 009) as the offline counterpart; Jina visual search remains the default remote path |
 | `README.md` (root) / `BUILD_GUIDE.md` | Accurate | Roadmap table honest; build scripts real; face model names corrected to SCRFD/ArcFace | — |
 | `MASTER_PROMPT.md` | Degraded copy | — | Empty sections; `AGENTS.md` is authoritative (per its own header) |
@@ -125,6 +125,18 @@ implementation), **Doc-only** (the document itself is the deliverable),
     from 391,000,000 to the exact 599,173,903 (the installed check is
     `downloaded >= total_bytes`, so the old value marked partial downloads
     installed).
+
+18. **Session 3 (2027-01-01 hardening pass):** Removed duplicate desktop
+    artifact aliases from the release pipeline (canonical outputs are only
+    `snapfind.exe`, `snapfind_<version>_x64-setup.exe`, `SHA256SUMS.txt`).
+    Split the IPC facade (`src/tauri/commands.ts` re-exports 9 domain modules
+    under `src/tauri/commands/`) and extracted renderer state/effects into
+    `src/hooks/use-app-controller.ts`. Reduced the production entry chunk from
+    1,562.28 kB to ~755 kB (gzip ~205 kB) by lazy-loading ONNX Runtime, the QR
+    library, the Supabase SDK, and non-English locale catalogs. Added a
+    mocked-IPC Playwright shell flow and unlocked-shell axe scan (8 E2E tests
+    total). Reconciled docs against source (input limits, release artifacts,
+    E2E/a11y status, validation snapshot).
 
 ## Blocked on owner credentials / external setup
 

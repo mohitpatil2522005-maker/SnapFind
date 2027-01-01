@@ -190,6 +190,8 @@ describe('share', () => {
     expect(screen.getByText('Priya')).toBeInTheDocument();
     expect(screen.getByText('IMG_101.JPG')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Export selections CSV' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Copy selected originals to folder' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Copy selected originals to folder' }),
+    ).toBeInTheDocument();
   });
 });

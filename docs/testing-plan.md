@@ -27,12 +27,12 @@ tags: [testing, QA, verification]
 
 | Layer | Tool | Scope | Target Coverage | Installed |
 |-------|------|-------|-----------------|-----------|
-| Unit (Rust) | `cargo test` + `proptest` | DB, OCR orchestration, hash, image utils | 85% | `cargo test`: yes (50/50 pass); `proptest`: example only |
-| Unit (TypeScript) | Vitest + React Testing Library | Hooks, components, state, utils | 80% | yes (56 pass) |
-| Integration | Playwright (Tauri) | Critical user flows | 100% of happy paths | no |
-| E2E Mobile | Appium + WebdriverIO | Android/iOS native flows | Core flows | no |
+| Unit (Rust) | `cargo test` + `proptest` | DB, OCR orchestration, hash, image utils | 85% | `cargo test`: yes (278 pass, 1 ignored); `proptest`: example only |
+| Unit (TypeScript) | Vitest + React Testing Library | Hooks, components, state, utils | 80% | yes (529 pass, 1 skipped) |
+| Integration | Playwright web-build smoke + accessibility + mocked-IPC shell | Boot gate, a11y contrast, keyboard/focus, inline validation, 320px layout, locked→unlocked shell flow | Critical user flows | web smoke + accessibility + mocked-IPC shell: yes (8 tests pass: 2 smoke + 4 accessibility + 2 mocked-IPC shell); native desktop Tauri-driver: no |
+| E2E Mobile | Appium + WebdriverIO | Android/iOS native flows | Core flows | no (`test:mobile` is the exit-1 stub) |
 | Performance | Custom bench + k6 | Search latency, index throughput | <100ms p95, 500 img/min | no (criterion/k6 not installed) |
-| Accessibility | axe-core + manual | WCAG 2.1 AA | 0 violations | no |
+| Accessibility | axe-core (unit gate + e2e contrast) + manual | WCAG 2.1 AA | 0 violations | automated: yes (component axe + real-browser axe in `e2e/accessibility.spec.ts`); manual screen-reader pass: no |
 | Visual | Chromatic | UI components | All interactive states | no |
 
 ---
@@ -44,16 +44,16 @@ All commands below run from `../SnapFind/`.
 | Check | Command | Result |
 |-------|---------|--------|
 | Rust compile | `cargo check` | pass |
-| Rust unit + integration tests | `cargo test` | 50/50 pass |
+| Rust unit + integration tests | `cargo test --release` | 278 pass, 0 failed, 1 ignored |
 | TypeScript types | `npm run typecheck` | 0 errors |
-| TypeScript unit tests | `npm run test` | 56 pass |
-| Release bundle | `npm run tauri build` | success |
+| TypeScript unit tests | `npm run test` | 529 pass, 1 skipped |
+| Web build smoke + accessibility + mocked-IPC shell | `npm run test:e2e` | 8/8 pass (Playwright Chromium: 2 smoke + 4 accessibility + 2 mocked-IPC shell) |
+| Production bundle | `npm run build` | success; code-split entry chunk ~755 kB (lazy ONNX, QR, Supabase SDK, non-English locales) |
 
-### Not yet installed (unchecked)
+### Still not installed (unchecked)
 
-- Playwright — desktop integration tests not runnable yet
-- Appium + WebdriverIO — mobile E2E not set up
-- axe-core — automated a11y gating not set up
+- Tauri-driver desktop integration — desktop-shell driver e2e not runnable yet
+- Appium + WebdriverIO — mobile E2E not set up (`test:mobile` exit-1 stub)
 - Chromatic — visual regression not set up
 - k6 / criterion — performance benchmarks not runnable yet
 

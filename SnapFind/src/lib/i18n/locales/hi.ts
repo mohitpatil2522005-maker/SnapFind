@@ -978,8 +978,7 @@ export const hi: TypedCatalog = {
   'share.tabSelections': 'क्लाइंट चयन',
   'share.tabSettings': 'सेटिंग्स और QR',
   'share.tabPhotos': 'फ़ोटो',
-  'share.clientPicksEmpty':
-    'अभी कोई क्लाइंट चयन नहीं। जब क्लाइंट लिंक से फ़ोटो चुनेंगे, वे यहाँ दिखेंगी।',
+  'share.clientPicksEmpty': 'अभी कोई क्लाइंट चयन नहीं। जब क्लाइंट लिंक से फ़ोटो चुनेंगे, वे यहाँ दिखेंगी।',
   'share.copySelectedOriginals': 'चयनित मूल फ़ोटो फ़ोल्डर में कॉपी करें',
   'share.exportSelectionsCsv': 'चयन CSV निर्यात करें',
   'share.copySelectedFilenames': 'फ़ाइल नाम कॉपी करें',

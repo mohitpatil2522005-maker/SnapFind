@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import QRCode from 'qrcode';
 
 import { Button } from '@/components/ui/button';
 import { CheckIcon, CopyIcon, DownloadIcon } from '@/components/ui/icons';
 import { useI18n } from '@/lib/i18n';
+import { drawQr } from '@/lib/qr';
 import { buildWhatsAppShareMessage } from '@/lib/share/gallery';
 
 export interface GalleryQrProps {
@@ -46,7 +46,7 @@ export function GalleryQr({ url, title, studioName, pinHint }: GalleryQrProps) {
 
   useEffect(() => {
     if (canvasRef.current && url) {
-      void QRCode.toCanvas(canvasRef.current, url, { width: 176, margin: 2 });
+      void drawQr(canvasRef.current, url, { width: 176, margin: 2 }).catch(() => undefined);
     }
   }, [url]);
 
@@ -98,11 +98,19 @@ export function GalleryQr({ url, title, studioName, pinHint }: GalleryQrProps) {
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" onClick={() => void copyLink()}>
-              {copiedLink ? <CheckIcon className="size-3.5 text-sf-positive" /> : <CopyIcon className="size-3.5" />}
+              {copiedLink ? (
+                <CheckIcon className="size-3.5 text-sf-positive" />
+              ) : (
+                <CopyIcon className="size-3.5" />
+              )}
               {copiedLink ? t('share.copied') : t('share.copyLink')}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => void copyWhatsApp()}>
-              {copiedWhatsApp ? <CheckIcon className="size-3.5 text-sf-positive" /> : <CopyIcon className="size-3.5" />}
+              {copiedWhatsApp ? (
+                <CheckIcon className="size-3.5 text-sf-positive" />
+              ) : (
+                <CopyIcon className="size-3.5" />
+              )}
               {copiedWhatsApp ? t('share.whatsAppCopied') : t('share.copyWhatsApp')}
             </Button>
             <Button variant="outline" size="sm" onClick={downloadQrPng}>

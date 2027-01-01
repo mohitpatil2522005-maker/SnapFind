@@ -512,8 +512,10 @@ than blocking the save.
 - `src/tauri/capture-commands.test.ts`: snake_case command names and payload
   shape.
 
-**Not yet automated**: end-to-end desktop flows (the repo's `test:e2e` is a
-placeholder — see `testing-plan.md`); the manual QA matrix remains: per OS
+**Not yet automated**: native end-to-end desktop flows (the repo's `test:e2e`
+covers web-bundle smoke, real-browser accessibility, and a mocked-IPC shell
+flow, but no desktop-driver e2e exists — see `testing-plan.md`); the manual QA
+matrix remains: per OS
 (Windows 10/11, macOS 13+, Ubuntu 22.04) — hotkey registration, permission
 prompts, watcher latency, rename collision, analysis upgrade timing.
 

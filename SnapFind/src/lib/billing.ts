@@ -17,7 +17,8 @@ import { getSupabase } from '@/lib/supabase';
 
 export type Tier = 'free' | 'plus' | 'pro' | 'studio';
 
-export type PlanKey = 'plus_monthly' | 'plus_yearly' | 'pro_monthly' | 'studio_monthly' | 'studio_yearly';
+export type PlanKey =
+  'plus_monthly' | 'plus_yearly' | 'pro_monthly' | 'studio_monthly' | 'studio_yearly';
 
 export interface PlanInfo {
   key: PlanKey;

@@ -17,7 +17,7 @@
 //! manifest:
 //!
 //! ```json
-//! { "version": "0.2.0", "notes": "Faster indexing", "url": "https://…/setup.exe" }
+//! { "version": "0.2.0", "notes": "Faster indexing", "url": "https://example.com/snapfind_0.2.0_x64-setup.exe" }
 //! ```
 //!
 //! Unset (the default, and the case for every build made from this repo today)

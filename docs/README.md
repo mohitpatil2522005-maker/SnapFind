@@ -2,7 +2,7 @@
 title: "PhotoText Search — Documentation Index"
 description: "Index hub for the PhotoText Search (SnapFind) project documentation"
 status: reference
-last_updated: 2026-11-27
+last_updated: 2026-12-30
 tags: [index, documentation, project]
 ---
 
@@ -64,7 +64,7 @@ tags: [index, documentation, project]
 | `support-plan.md`                   | FAQ, ticket taxonomy/SLAs, diagnostics bundle, escalation                                                         | Support, Product                 |
 | `billing-plan.md`                   | Tiers, Stripe products/webhooks, entitlements, upgrade UX (design only)                                           | Product, Legal, Backend          |
 | `legal-plan.md`                     | Privacy policy outline, compliance mapping, store disclosures, launch gates                                       | Legal, Product, Release          |
-| `implementation-status.md`          | 2026-12-15 audit: every plan in this folder checked against code, what shipped in response, what stays blocked   | All                              |
+| `implementation-status.md`          | Code-vs-docs audit (updated 2026-12-30): every plan in this folder checked against code, what shipped in response, what stays blocked   | All                              |
 | `PRIVACY.md` / `TERMS.md`           | Draft privacy policy + terms from the real architecture (counsel review pending)                                  | Legal, Product, Release          |
 
 ---
@@ -77,18 +77,18 @@ tags: [index, documentation, project]
 | -------------- | ---------------------------------------------------------------------------- |
 | Framework      | Tauri 2 (React 19 + TypeScript + Rust 2024)                                  |
 | UI / state     | Tailwind CSS v4, Radix UI, Legend-State                                      |
-| Local DB       | Bundled SQLite + FTS5; **not encrypted with SQLCipher**                      |
-| Text/visual AI | Optional Jina cloud embeddings and reranking; requires user configuration    |
+| Local DB       | Bundled SQLite + FTS5; plaintext by default, SQLCipher opt-in via `--features encrypted` |
+| Text/visual AI | Local CLIP/EmbeddingGemma (webview ONNX, opt-in) + optional Jina cloud embeddings/reranking |
 | Photo sharing  | Supabase-backed gallery/share flow; separate from library/device sync        |
 | Device sync    | Approved roadmap work; no PowerSync client/protocol is implemented           |
-| On-device OCR  | `tauri-plugin-device-ai-apis`; platform support must be validated per target |
-| Cloud OCR      | Azure path is a stub, not an available feature                               |
-| Telemetry      | No Sentry/Plausible SDK or telemetry pipeline is wired                       |
-| Release        | `.github/workflows/ci.yml` gates tests; no release signing/updater pipeline  |
+| On-device OCR  | `tauri-plugin-device-ai-apis`; Linux uses a Tesseract binary adapter         |
+| Cloud OCR      | Azure path is behind-config (`cloud_ocr_enabled` + endpoint); needs user's endpoint |
+| Telemetry      | Local opt-in telemetry/crash capture; no Sentry/Plausible uplink wired yet   |
+| Release        | `.github/workflows/ci.yml` gates tests; `release.yml` builds tagged Windows NSIS + Android APK (signing-secret gated); updater plugin registered with endpoint but `pubkey` empty |
 
 ### Platforms & Distribution (proposal; not configured/released)
 
-The following formats/channels are historical targets, not current release availability. There is no configured updater or release-signing pipeline.
+The following formats/channels are historical targets, not current release availability. There is no code-signing pipeline; the updater plugin is configured but `pubkey` is empty so signed updates do not work yet.
 
 | Platform | Format               | Channel                            | Update                  |
 | -------- | -------------------- | ---------------------------------- | ----------------------- |
@@ -100,7 +100,7 @@ The following formats/channels are historical targets, not current release avail
 
 ### Pricing (INR, proposal only)
 
-No billing or entitlement implementation is present.
+No hard paywall; Razorpay soft Free-tier limit (1,000 images) is implemented, live payments blocked on owner-set Razorpay secrets.
 
 | Tier          | Monthly | Yearly | Key Limits                                    |
 | ------------- | ------- | ------ | --------------------------------------------- |

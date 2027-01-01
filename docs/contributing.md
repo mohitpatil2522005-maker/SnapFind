@@ -77,7 +77,7 @@ The old standalone `web-ui/` prototype is not part of the current checkout. Work
   state/                     Legend-State observables
   tauri/                     commands.ts (invoke), events.ts (listen)
 ../SnapFind/src-tauri/src/   Rust core (commands, db, ocr, utils)
-../SnapFind/src-tauri/src/db/migrations/  SQL migrations 001–010 (CURRENT_VERSION = 10)
+../SnapFind/src-tauri/src/db/migrations/  SQL migrations 001–012 (CURRENT_VERSION = 12)
 ../supabase/                 gallery-sharing schema/functions; not device sync
 ./                          plans and references (start at ./README.md)
 ```
@@ -115,7 +115,7 @@ The old standalone `web-ui/` prototype is not part of the current checkout. Work
 
 1. Add the function to the right `../SnapFind/src-tauri/src/commands/*.rs` module.
 2. Register it in `../SnapFind/src-tauri/src/lib.rs::generate_handler!`.
-3. Add a typed wrapper in `../SnapFind/src/tauri/commands.ts` (camelCase args).
+3. Add a typed wrapper in the matching domain module under `../SnapFind/src/tauri/commands/` (camelCase args); `commands.ts` re-exports them all, so import sites stay on the facade.
 4. Add a mirror type in `../SnapFind/src/lib/db/types.ts` if the payload is new.
 5. Add a Rust unit test and a frontend test for the wrapper.
 

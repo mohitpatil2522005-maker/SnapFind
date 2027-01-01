@@ -37,9 +37,11 @@ export function GalleryUpload({
   const [stripGps, setStripGps] = useState(defaultStripGps);
   const [chapterName, setChapterName] = useState('');
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<{ uploaded: number; total: number; percent: number } | null>(
-    null,
-  );
+  const [progress, setProgress] = useState<{
+    uploaded: number;
+    total: number;
+    percent: number;
+  } | null>(null);
   const [uploadedCount, setUploadedCount] = useState(0);
   const [failed, setFailed] = useState<Array<{ path: string; reason: string }>>([]);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -170,7 +172,9 @@ export function GalleryUpload({
     <div className="flex flex-col gap-4 rounded-2xl border border-sf-line bg-sf-card p-5 text-sf-text">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-semibold">{t('share.uploadPhotos')}</h2>
-        {galleryTitle ? <span className="truncate text-xs text-sf-muted">{galleryTitle}</span> : null}
+        {galleryTitle ? (
+          <span className="truncate text-xs text-sf-muted">{galleryTitle}</span>
+        ) : null}
       </div>
 
       {queue.length > 0 ? (
@@ -180,8 +184,13 @@ export function GalleryUpload({
           </p>
           <ul className="max-h-48 divide-y divide-sf-line overflow-y-auto rounded-xl border border-sf-line bg-sf-field">
             {queue.map((filePath) => (
-              <li key={filePath} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
-                <span className="truncate font-mono text-sf-text">{filenameFromPath(filePath)}</span>
+              <li
+                key={filePath}
+                className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+              >
+                <span className="truncate font-mono text-sf-text">
+                  {filenameFromPath(filePath)}
+                </span>
                 <button
                   type="button"
                   disabled={busy}
@@ -250,7 +259,10 @@ export function GalleryUpload({
       {failed.length > 0 ? (
         <div className="space-y-2 rounded-xl border border-sf-danger/40 bg-sf-danger/10 p-3">
           <p className="text-sm font-medium text-sf-danger">
-            {t('share.uploadCount', { uploaded: uploadedCount, total: uploadedCount + failed.length })}
+            {t('share.uploadCount', {
+              uploaded: uploadedCount,
+              total: uploadedCount + failed.length,
+            })}
           </p>
           <ul className="max-h-32 space-y-1 overflow-y-auto text-xs text-sf-secondary">
             {failed.map((item) => (

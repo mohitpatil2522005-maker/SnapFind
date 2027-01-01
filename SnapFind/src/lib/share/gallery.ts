@@ -53,9 +53,7 @@ export function generateUniqueSlug(title: string, randomSuffix?: string): string
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
   const cleanBase = base.length > 0 ? base : 'gallery';
-  const suffix =
-    randomSuffix ??
-    Math.random().toString(36).slice(2, 6).padEnd(4, '0');
+  const suffix = randomSuffix ?? Math.random().toString(36).slice(2, 6).padEnd(4, '0');
   return `${cleanBase}-${suffix}`;
 }
 

@@ -4,9 +4,9 @@
 //! typed by hand.
 
 import { useEffect, useRef, useState } from 'react';
-import QRCode from 'qrcode';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils/cn';
+import { drawQr } from '@/lib/qr';
 import { useI18n } from '@/lib/i18n';
 
 export interface QRCodePanelProps {
@@ -24,7 +24,7 @@ export function QRCodePanel({ topic, className }: QRCodePanelProps) {
 
   useEffect(() => {
     if (canvasRef.current) {
-      void QRCode.toCanvas(canvasRef.current, url, { width: 200 });
+      void drawQr(canvasRef.current, url, { width: 200 }).catch(() => undefined);
     }
   }, [url]);
 
@@ -57,9 +57,7 @@ export function QRCodePanel({ topic, className }: QRCodePanelProps) {
         aria-label={t('qr.codeAlt')}
         className="rounded-xl border border-sf-line bg-white p-2"
       />
-      <code className="break-all text-center font-mono text-xs text-sf-secondary">
-        {grouped}
-      </code>
+      <code className="break-all text-center font-mono text-xs text-sf-secondary">{grouped}</code>
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Button variant="secondary" size="sm" onClick={() => void copyCode()}>
           {copiedKind === 'code' ? t('qr.copied') : t('qr.copy')}

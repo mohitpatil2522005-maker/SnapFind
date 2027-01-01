@@ -127,7 +127,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function S
             </button>
           ) : null}
           {!value && recent.length === 0 && !loading ? (
-            <kbd className="hidden rounded-md border border-sf-line bg-sf-elevated px-1.5 py-0.5 font-mono text-[11px] text-sf-muted md:block">
+            <kbd className="hidden rounded-md border border-sf-line bg-sf-elevated px-1.5 py-0.5 font-mono text-[11px] text-sf-secondary md:block">
               Ctrl K
             </kbd>
           ) : null}

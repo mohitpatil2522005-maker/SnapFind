@@ -94,7 +94,7 @@ Cloud OCR credits are **only** deducted after a successful Azure Read response
 and on the server side (Edge Function). Failed/partial OCR must not consume
 credits. Credit changes are a billing subsystem — do not implement here.
 
-> **Status:** Cloud OCR (Azure) is a stub only; deferred.
+> **Status:** The app-side opt-in cloud OCR fallback (`ocr/cloud.rs`) exists behind config; credit deduction, Edge Function billing enforcement, and live Azure usage remain deferred/owner-gated.
 
 ---
 

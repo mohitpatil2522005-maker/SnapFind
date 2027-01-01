@@ -51,7 +51,9 @@ export function ShareChooserDialog({
         <div className="mx-auto h-1 w-9 rounded-full bg-sf-muted/40 sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold">{t('share.chooserTitle', { count: paths.length })}</h2>
+            <h2 className="text-lg font-bold">
+              {t('share.chooserTitle', { count: paths.length })}
+            </h2>
             <p className="mt-0.5 text-sm text-sf-muted">{t('share.chooserSubtitle')}</p>
           </div>
           <button
@@ -72,7 +74,9 @@ export function ShareChooserDialog({
           >
             <CloudIcon className="size-5 text-sf-accent" />
             <span className="text-sm font-semibold text-sf-text">{t('share.modeCloud')}</span>
-            <span className="text-xs leading-relaxed text-sf-muted">{t('share.chooserCloudDesc')}</span>
+            <span className="text-xs leading-relaxed text-sf-muted">
+              {t('share.chooserCloudDesc')}
+            </span>
           </button>
 
           <button
@@ -82,7 +86,9 @@ export function ShareChooserDialog({
           >
             <DriveIcon className="size-5 text-sf-positive" />
             <span className="text-sm font-semibold text-sf-text">{t('share.modeLan')}</span>
-            <span className="text-xs leading-relaxed text-sf-muted">{t('share.chooserLanDesc')}</span>
+            <span className="text-xs leading-relaxed text-sf-muted">
+              {t('share.chooserLanDesc')}
+            </span>
           </button>
 
           <button
@@ -92,7 +98,9 @@ export function ShareChooserDialog({
           >
             <FolderOpenIcon className="size-5 text-sf-accent" />
             <span className="text-sm font-semibold text-sf-text">{t('share.modeOffline')}</span>
-            <span className="text-xs leading-relaxed text-sf-muted">{t('share.chooserOfflineDesc')}</span>
+            <span className="text-xs leading-relaxed text-sf-muted">
+              {t('share.chooserOfflineDesc')}
+            </span>
           </button>
 
           <button
@@ -102,7 +110,9 @@ export function ShareChooserDialog({
           >
             <QrIcon className="size-5 text-sf-accent" />
             <span className="text-sm font-semibold text-sf-text">{t('qr.title')}</span>
-            <span className="text-xs leading-relaxed text-sf-muted">{t('share.chooserQrDesc')}</span>
+            <span className="text-xs leading-relaxed text-sf-muted">
+              {t('share.chooserQrDesc')}
+            </span>
           </button>
         </div>
       </div>

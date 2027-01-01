@@ -335,7 +335,8 @@ fn generate_lan_thumb(path: &Path) -> Option<Vec<u8>> {
         .with_guessed_format()
         .ok()?;
     let img = reader.decode().ok()?;
-    let oriented = crate::utils::exif::apply_orientation(img, crate::utils::exif::orientation(path));
+    let oriented =
+        crate::utils::exif::apply_orientation(img, crate::utils::exif::orientation(path));
     let thumb = oriented.thumbnail(THUMB_MAX_DIM, THUMB_MAX_DIM);
     let mut cursor = std::io::Cursor::new(Vec::new());
     {
@@ -475,7 +476,13 @@ fn handle_http_connection(
 
     let expected_prefix = format!("/s/{token}");
     if !path_part.starts_with(&expected_prefix) {
-        return write_response(&mut stream, 404, "text/plain; charset=utf-8", b"Not found", None);
+        return write_response(
+            &mut stream,
+            404,
+            "text/plain; charset=utf-8",
+            b"Not found",
+            None,
+        );
     }
     let sub = &path_part[expected_prefix.len()..];
 
@@ -535,7 +542,13 @@ fn handle_http_connection(
                     return write_response(&mut stream, 200, "image/jpeg", bytes, None);
                 }
             }
-            write_response(&mut stream, 404, "text/plain", b"Thumbnail unavailable", None)
+            write_response(
+                &mut stream,
+                404,
+                "text/plain",
+                b"Thumbnail unavailable",
+                None,
+            )
         }
         ("GET", s) if s.starts_with("/photo/") => {
             let idx = s["/photo/".len()..].parse::<usize>().ok();
@@ -591,7 +604,9 @@ fn handle_http_connection(
                     updated_at_ms: now_ms(),
                 };
                 if let Ok(mut guard) = selections.lock() {
-                    if let Some(existing) = guard.iter_mut().find(|s| s.client_name == entry.client_name)
+                    if let Some(existing) = guard
+                        .iter_mut()
+                        .find(|s| s.client_name == entry.client_name)
                     {
                         *existing = entry;
                     } else {
@@ -765,7 +780,7 @@ fn render_lan_gallery_page(
         .join("\n");
 
     format!(
-        r#"<!doctype html>
+        r##"<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title_esc}</title>
 <style>
@@ -837,7 +852,7 @@ async function sendPicks(){{
   }});
   document.getElementById('msg').textContent = r.ok ? 'Sent to photographer ✓' : 'Could not send';
 }}
-</script></body></html>"#,
+</script></body></html>"##,
         studio_html = studio_html,
         title_esc = html_escape(title),
         count = files.len(),

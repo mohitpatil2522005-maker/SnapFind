@@ -17,7 +17,7 @@ import {
   saveLocalMeaningEmbedding,
   type LocalMeaningStatus,
 } from '@/tauri/commands';
-import { f32ToBytes } from '@/lib/clip/engine';
+import { f32ToBytes } from '@/lib/bytes';
 import { loadMeaningEngine } from '@/lib/embeddinggemma/engine';
 
 export type LocalMeaningPhase = 'idle' | 'loading' | 'indexing' | 'ready' | 'error';

@@ -115,7 +115,10 @@ fn find_jpeg_eoi(bytes: &[u8], start: usize) -> Option<usize> {
         // Start of Scan (FF DA): scan entropy-coded bytes until non-stuffed FF Dx/D9.
         if marker == 0xDA {
             while pos + 1 < len {
-                if bytes[pos] == 0xFF && bytes[pos + 1] != 0x00 && !(0xD0..=0xD7).contains(&bytes[pos + 1]) {
+                if bytes[pos] == 0xFF
+                    && bytes[pos + 1] != 0x00
+                    && !(0xD0..=0xD7).contains(&bytes[pos + 1])
+                {
                     if bytes[pos + 1] == 0xD9 {
                         return Some(pos + 2);
                     }
@@ -232,7 +235,8 @@ mod tests {
         fake_raw.extend_from_slice(&jpeg_buf);
         fake_raw.extend_from_slice(&[0u8; 128]);
 
-        let extracted = find_largest_embedded_jpeg(&fake_raw).expect("should extract embedded JPEG");
+        let extracted =
+            find_largest_embedded_jpeg(&fake_raw).expect("should extract embedded JPEG");
         let (w, h) = ::image::ImageReader::new(Cursor::new(&extracted))
             .with_guessed_format()
             .unwrap()

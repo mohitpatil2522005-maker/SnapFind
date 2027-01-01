@@ -38,20 +38,24 @@ describe('gallery helpers', () => {
     const now = Date.UTC(2026, 5, 1);
     expect(galleryStatus({ isActive: true, expiresAt: null }, now)).toBe('active');
     expect(galleryStatus({ isActive: false, expiresAt: null }, now)).toBe('inactive');
-    expect(galleryStatus({ isActive: true, expiresAt: new Date(now - 1000).toISOString() }, now)).toBe(
-      'expired',
-    );
-    expect(galleryStatus({ isActive: true, expiresAt: new Date(now + 10000).toISOString() }, now)).toBe(
-      'active',
-    );
+    expect(
+      galleryStatus({ isActive: true, expiresAt: new Date(now - 1000).toISOString() }, now),
+    ).toBe('expired');
+    expect(
+      galleryStatus({ isActive: true, expiresAt: new Date(now + 10000).toISOString() }, now),
+    ).toBe('active');
   });
 
   it('computes expiry ISO for presets and custom dates', () => {
     const now = Date.UTC(2026, 0, 1);
     expect(computeExpiryIso('never', undefined, now)).toBeNull();
     expect(computeExpiryIso('7d', undefined, now)).toBe(new Date(now + 7 * 86400000).toISOString());
-    expect(computeExpiryIso('15d', undefined, now)).toBe(new Date(now + 15 * 86400000).toISOString());
-    expect(computeExpiryIso('30d', undefined, now)).toBe(new Date(now + 30 * 86400000).toISOString());
+    expect(computeExpiryIso('15d', undefined, now)).toBe(
+      new Date(now + 15 * 86400000).toISOString(),
+    );
+    expect(computeExpiryIso('30d', undefined, now)).toBe(
+      new Date(now + 30 * 86400000).toISOString(),
+    );
     expect(computeExpiryIso('custom', '2026-12-31', now)).toBe('2026-12-31T23:59:59.000Z');
   });
 
@@ -130,7 +134,21 @@ describe('gallery helpers', () => {
   });
 
   it('recognizes standard and camera RAW extensions for gallery sharing', () => {
-    for (const ext of ['jpg', 'jpeg', 'png', 'webp', 'heic', 'cr2', 'cr3', 'nef', 'arw', 'dng', 'raf', 'orf', 'rw2']) {
+    for (const ext of [
+      'jpg',
+      'jpeg',
+      'png',
+      'webp',
+      'heic',
+      'cr2',
+      'cr3',
+      'nef',
+      'arw',
+      'dng',
+      'raf',
+      'orf',
+      'rw2',
+    ]) {
       expect(isSupportedGalleryFile(`/photos/shot.${ext.toUpperCase()}`)).toBe(true);
     }
     expect(isSupportedGalleryFile('/photos/notes.txt')).toBe(false);

@@ -161,10 +161,17 @@ clean `npm ci`.
    installed app. Add a post-build check that runs the staged launcher with `--self-test`
    (the sidecar already supports it) and asserts the `{"kind":"self-test","ok":true}` line.
 7. **Auto-updater and code signing are absent** (`AGENTS.md` "Planned / Not Implemented").
+   (Updated 2026-12-30: `tauri-plugin-updater` is registered and `plugins.updater` has an
+   endpoint, but `pubkey` is empty so signed updates still don't work; signing certs remain
+   owner-side.)
    Blocked on you: both need credentials and a release process, and `AGENTS.md` lists
    signing/release pipelines as _do not change without an explicit task_.
 
 ### Phase 3 — Security hardening (needs approval: capability file)
+
+> **Status (updated 2026-12-30):** items 8–11 below are **done** — a strict `csp`/`devCsp` pair is
+> set in `tauri.conf.json`, `shell:allow-execute` was removed from the capability file, the About
+> window discloses the unencrypted DB, and logs rotate. The text below is kept as the rationale.
 
 8. **CSP is `null`.** The app runs with no Content Security Policy. Recommended starting
    policy, which must be validated against the real bundle (the scanner, Supabase, Jina and
@@ -207,19 +214,35 @@ clean `npm ci`.
 15. **E2E is a stub.** `npm run test:e2e` exits 1 by design. A minimal Playwright smoke test
     (launch, import a fixture folder, search, open settings) would catch the TDZ-class bug
     that unit tests structurally cannot.
+    **Done (2027-01-01):** `npm run test:e2e` runs 8 Playwright Chromium tests against the
+    production web bundle: smoke, real-browser accessibility (keyboard/focus, inline
+    validation, 320px), and a mocked-IPC shell flow (local-only entry, onboarding, empty
+    library, search, settings) with an unlocked-shell axe scan. Native desktop-driver e2e
+    and the Appium mobile flow remain missing.
 
 ### Phase 5 — Product and performance (after the foundation is solid)
 
 16. **Bundle size.** `vite build` reports **891.79 kB** for the main chunk (244.59 kB gzip)
     and warns about chunking. Code-split the settings windows, the QR scanner
     (`qr-scanner` is dynamic already) and the face-search `onnxruntime-web` path.
+    **Done (2027-01-01):** entry chunk reduced from 1,562.28 kB (428.90 kB gzip) to
+    755.49 kB (205.38 kB gzip); ONNX Runtime, QR code generation, Supabase SDK, and
+    non-English locale catalogs load on demand as separate chunks.
 17. **Finish i18n.** Only `en`, `hi`, `ar` exist; the main window still renders English
-    copy. `docs/i18n-plan.md` already specifies the target — the gap is catalog coverage,
+    copy. `docs/i18n-plan.md` already specifies the target - the gap is catalog coverage,
     not architecture.
+    **Done (2027-01-01):** 9 catalogs exist (`en`, `hi`, `ar`, `es`, `fr`, `de`, `ja`,
+    `zh`, `he`) with main-window/settings/auth/share coverage, Devanagari font bundled,
+    and non-English catalogs lazy-loaded so only `en` ships in the entry chunk.
+    Native-speaker review is still pending.
 18. **Local-first ranking.** `AGENTS.md` states local semantic/visual ranking is _not_
     implemented; only the opt-in Jina cloud path exists. Given the product's entire premise
     is "on your PC", a local embedding path is the most important _differentiating_
-    engineering work on the list — and the largest.
+    engineering work on the list - and the largest.
+    **Done:** local CLIP (migration 009) and local EmbeddingGemma meaning search
+    (migration 010) run in the webview via lazy-loaded ONNX Runtime with Rust cosine/
+    meaning search channels. Native GPU inference selection and 20k–50k latency
+    benchmarks remain open.
 19. **Repository hygiene.** Root-level `res-compiled.zip` (36 KB) and `docs/MASTER_PROMPT.md`
     (a self-described "degraded copy") are clutter. ~~The `altersend` submodule is now
     resolvable but is _only_ provenance for `sidecar/src/vendor/` — consider pinning the

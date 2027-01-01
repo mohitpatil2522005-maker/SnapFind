@@ -222,7 +222,9 @@ export function GalleryList({
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="truncate font-medium text-sf-text">{gallery.title}</span>
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${badge.tone}`}>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${badge.tone}`}
+                      >
                         {badge.label}
                       </span>
                       {gallery.hasPin ? (
@@ -246,7 +248,9 @@ export function GalleryList({
                         disabled={busy}
                         onClick={() => void toggleStatus(gallery)}
                       >
-                        {gallery.isActive === false ? t('share.activateGallery') : t('share.pauseGallery')}
+                        {gallery.isActive === false
+                          ? t('share.activateGallery')
+                          : t('share.pauseGallery')}
                       </Button>
                     ) : null}
                     <Button
@@ -267,7 +271,10 @@ export function GalleryList({
       )}
 
       {creating ? (
-        <form className="flex flex-col gap-3 rounded-xl border border-sf-line bg-sf-field p-4" onSubmit={(e) => void createGallery(e)}>
+        <form
+          className="flex flex-col gap-3 rounded-xl border border-sf-line bg-sf-field p-4"
+          onSubmit={(e) => void createGallery(e)}
+        >
           <input
             type="text"
             required
@@ -293,10 +300,18 @@ export function GalleryList({
               aria-label={t('share.expiryLabel')}
               className="rounded-lg border border-sf-line bg-sf-card px-3 py-2 text-sm text-sf-text"
             >
-              <option value="7d">{t('share.expiryLabel')}: {t('share.expiry7d')}</option>
-              <option value="15d">{t('share.expiryLabel')}: {t('share.expiry15d')}</option>
-              <option value="30d">{t('share.expiryLabel')}: {t('share.expiry30d')}</option>
-              <option value="never">{t('share.expiryLabel')}: {t('share.expiryNever')}</option>
+              <option value="7d">
+                {t('share.expiryLabel')}: {t('share.expiry7d')}
+              </option>
+              <option value="15d">
+                {t('share.expiryLabel')}: {t('share.expiry15d')}
+              </option>
+              <option value="30d">
+                {t('share.expiryLabel')}: {t('share.expiry30d')}
+              </option>
+              <option value="never">
+                {t('share.expiryLabel')}: {t('share.expiryNever')}
+              </option>
             </select>
           </div>
 

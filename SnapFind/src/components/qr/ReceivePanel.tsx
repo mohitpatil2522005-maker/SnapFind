@@ -148,10 +148,7 @@ export function ReceivePanel() {
             const pct = Math.round((progress[offer.id] ?? 0) * 100);
             const isPaused = Boolean(paused[offer.id]);
             return (
-              <li
-                key={offer.id}
-                className="rounded-lg border border-sf-line bg-sf-field/60 p-3"
-              >
+              <li key={offer.id} className="rounded-lg border border-sf-line bg-sf-field/60 p-3">
                 <div className="flex items-center gap-3">
                   <input
                     type="checkbox"

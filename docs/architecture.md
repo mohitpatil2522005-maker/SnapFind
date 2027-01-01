@@ -95,11 +95,11 @@ SnapFind/src-tauri/src/
 │   ├── search.rs            # search_images, list_search_folders, rebuild_search_index
 │   ├── settings.rs          # get_settings, set_setting
 │   └── capture.rs           # smart capture, watched folders, filename suggestions
-│                              (sync.rs planned — NOT implemented; deferred)
+│                              sync.rs exists as a readiness command (`get_sync_status`); no PowerSync client (deferred)
 ├── db/
 │   ├── mod.rs               # configure(), open(), module roots
-│   ├── migrations.rs        # forward-only 001–010 (CURRENT_VERSION = 10)
-│   ├── migrations/*.sql     # schema versions 1–6, FTS5, groups, faces
+│   ├── migrations.rs        # forward-only 001–012 (CURRENT_VERSION = 12)
+│   ├── migrations/*.sql     # schema versions 1–12, FTS5, groups, faces, trigram, CLIP/meaning, camera RAW
 │   ├── models.rs            # persisted row types (ImageRecord, OcrRecord…)
 │   ├── queries.rs           # all non-search SQL (CRUD, queue, settings)
 │   ├── search_models.rs     # search-only request/response contracts
@@ -115,7 +115,9 @@ SnapFind/src-tauri/src/
     └── exif.rs              # EXIF/GPS/date extraction
 
 SnapFind/src/
-├── tauri/commands.ts        # ONLY place that calls invoke()
+├── tauri/commands.ts        # ONLY place that calls invoke(); facade re-exporting
+│                            #   the domain modules in tauri/commands/ (android, capture, images,
+│                            #   library, qr, search, semantic, settings, visual)
 ├── tauri/events.ts          # typed listen() wrappers
 ├── lib/db/types.ts          # TS mirror of Rust serde contracts
 ├── state/                   # Legend-State observable stores
@@ -127,8 +129,12 @@ SnapFind/src/
 `ocr/`; it never contains SQL. The webview never constructs SQL or file paths.
 
 > `sync.rs` does not exist in `commands/`; sync commands (`pair_device`,
-> `sync_now`, `sync_status`) are **deferred**. Likewise `cloud.rs` is a stub
-> (Azure AI Vision fallback is deferred behind billing/opt-in).
+> `sync_now`, `sync_status`) are **deferred**. `ocr/cloud.rs` implements the
+> opt-in, off-by-default cloud fallback: when `cloud_ocr_enabled` is true and
+> `cloud_ocr_endpoint` points at the user's own Supabase Edge Function (which
+> holds the Azure key server-side), it is called only after the local engine
+> fails. Nothing is uploaded without explicit opt-in + endpoint; live use
+> needs the user's endpoint, and billing/credit deduction is deferred.
 
 ---
 
@@ -268,9 +274,11 @@ All commands are registered in
 | ADR-07 | SQLCipher for local DB                 | AES-256 at rest (Plus tier requires passphrase)            | Plain SQLite                                       |
 | ADR-08 | Copy-in UI components (shadcn pattern) | Full control of code and styling                           | Published component package                        |
 
-> ADR-07 status: the `encrypted` feature is a stub; the local DB is
-> **plaintext today**. SQLCipher enablement is planned for the Plus tier and
-> is deferred.
+> ADR-07 status: SQLCipher sits behind the opt-in `encrypted` Cargo feature
+> with backend passphrase/re-key commands and an Advanced-settings panel; the
+> default build's local DB is **plaintext today** (never describe it as
+> encrypted). Plus-tier enablement, the plaintext→encrypted migration wizard,
+> and passphrase UX remain pending.
 
 ---
 
@@ -281,14 +289,14 @@ All commands are registered in
 | Area                               | State                        | Notes                                                                              |
 | ---------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------- |
 | Tauri scaffold + React/Vite        | ✅                           | `SnapFind/`; frontend build verified, desktop runtime not verified in this session |
-| DB migrations 001–010, CRUD, queue | ✅                           | `CURRENT_VERSION = 10`; commands registered in `lib.rs`                             |
+| DB migrations 001–012, CRUD, queue | ✅                           | `CURRENT_VERSION = 12`; commands registered in `lib.rs`                             |
 | FTS5 + Jina hybrid ranking         | ✅                           | lexical retrieval + optional remote Jina channels; see `semantic-search-jina.md`   |
 | OCR orchestrator + plugin adapter  | ✅                           | Worker started in `lib.rs`; `ocr-progress` events emitted                          |
 | Frontend state/hooks/components    | ✅                           | Library grid, import, search, filters, image detail, OCR queue, capture UI         |
 | Optional device sync               | ⬜                           | Deferred; no PowerSync client/protocol. Supabase gallery sharing is separate       |
 | Standalone UI prototype            | Reference-only / not tracked | `web-ui/` is not part of the current checkout                                      |
-| Cloud OCR (Azure)                  | ⬜                           | `ocr/cloud.rs` stub; deferred behind billing                                       |
-| SQLCipher encryption               | ⬜                           | Stubbed; plaintext DB today                                                        |
+| Cloud OCR (Azure)                  | 🟡                           | `ocr/cloud.rs` behind-config fallback (`cloud_ocr_enabled` + `cloud_ocr_endpoint`); live use needs the user's own endpoint |
+| SQLCipher encryption               | 🟡                           | Behind `--features encrypted` (bundled-sqlcipher-vendored-openssl); default builds remain plaintext SQLite |
 | Mobile (iOS/Android)               | ⬜                           | Not implemented                                                                    |
 
 Legend: ✅ implemented · 🟡 partial/in progress · ⬜ planned/deferred.

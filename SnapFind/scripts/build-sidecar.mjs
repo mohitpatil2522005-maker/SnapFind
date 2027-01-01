@@ -51,7 +51,7 @@ function targetTriple() {
 // be committed, and requiring a full sidecar `npm ci` + `tsc` just to run
 // `cargo check` is unreasonable. This writes an inert placeholder with the exact
 // name tauri-build looks for, so Rust-only work needs no sidecar toolchain.
-// Never bundle from a stub: `build:nsis`/`build:portable`/`build:release` always
+// Never bundle from a stub: `build:nsis`/`build:release` always
 // run the real build, which overwrites this file.
 const stubOnly = process.argv.includes('--stub');
 

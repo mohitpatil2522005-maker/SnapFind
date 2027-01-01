@@ -108,7 +108,8 @@ shipped app is `SnapFind/`.
 **All npm commands run from `SnapFind/`** (the app directory). There is no root `package.json`.
 
 Built executables always land in `Release/` at the repository root
-(`npm run build:release` / `npm run build:portable` copy them there). That
+(`npm run build:release` stages one file per desktop package there:
+`snapfind.exe` and `snapfind_<version>_x64-setup.exe`). That
 folder is git-ignored apart from its README, so binaries never enter the
 repository.
 
@@ -117,9 +118,12 @@ Migrations: `001_core.sql`, `002_tags.sql`, `003_sync.sql`, `004_semantic.sql`,
 companion index, applied behind a capability guard — a SQLite build without
 the trigram tokenizer skips it and fuzzy search stays off),
 `008_privacy_defaults.sql` (crash reporting defaults to opt-in),
-`009_local_clip.sql` (on-device CLIP embeddings);
-`CURRENT_VERSION = 9` (`src-tauri/src/db/migrations.rs`). The next migration
-is `010_*.sql`.
+`009_local_clip.sql` (on-device CLIP embeddings),
+`010_local_meaning.sql` (on-device EmbeddingGemma embeddings),
+`011_gallery_upload_queue.sql` (gallery upload queue),
+`012_raw_and_exif_camera.sql` (RAW + EXIF camera columns);
+`CURRENT_VERSION = 12` (`src-tauri/src/db/migrations.rs`). The next migration
+is `013_*.sql`.
 
 Implemented Tauri commands: `face_models_status`, `download_face_models`,
 `read_face_model`, `get_face_status`, `set_face_search_enabled`,
@@ -193,12 +197,16 @@ Run from `SnapFind/` unless noted.
 | Check Rust        | `cd src-tauri && cargo check`                | Fast compile check                                                                  |
 | Update deps       | `npm update && cd src-tauri && cargo update` | Review before committing                                                            |
 
-`npm run test:e2e` runs a Playwright **web-build smoke test**
-(`SnapFind/e2e/smoke.spec.ts`: production bundle boots, auth gate renders its
-no-config fallback, no uncaught page errors) — it does not drive the Tauri
-desktop shell. `npm run test:mobile` is still a placeholder that exits 1. For
-behaviour verification use `npm run test` + `cd src-tauri && cargo test`
-(+ `npm run test:e2e` for boot smoke).
+`npm run test:e2e` runs Playwright Chromium checks against the production web
+bundle (`SnapFind/e2e/` — 8 tests): smoke (`smoke.spec.ts`: boot, auth gate
+no-config fallback, axe scan), real-browser accessibility
+(`accessibility.spec.ts`: landmarks/focus, inline validation, sign-up axe,
+320px overflow), and a mocked-IPC shell flow (`mocked-shell.spec.ts`:
+local-only entry → onboarding → empty library → search → settings, plus an
+unlocked-shell axe scan). It does not drive the native Tauri shell;
+`npm run test:mobile` is still a placeholder that exits 1. For behaviour
+verification use `npm run test` + `cd src-tauri && cargo test`
+(+ `npm run test:e2e` for the web-shell flows).
 
 ## Before Editing
 
@@ -360,7 +368,7 @@ against their APIs without asking.
 | Local DB encryption                      | Default builds are plain SQLite — never describe the shipped DB as encrypted. SQLCipher sits behind `--features encrypted` with backend commands (`db_encryption_available`, `set_db_passphrase`, …) that re-key and persist the passphrase in the OS keyring (env `SNAPFIND_DB_PASSPHRASE` fallback), wired to an Advanced-settings panel that says so honestly on plain builds. Still missing: a plaintext→encrypted migration wizard for existing libraries, and the vendored OpenSSL build needs Perl | `docs/improvement-roadmap-hinglish.md` Phase 0 |
 | Cloud sync                               | Migration `003_sync.sql` is metadata only; a behind-config `get_sync_status` readiness command exists, but no PowerSync sync client/protocol. Supabase JS/migrations serve the separate gallery-sharing feature, not library sync                                                                                                                                                                                                                                                                         | `docs/sync.md`                                 |
 | Billing / Stripe                         | No Stripe. Razorpay billing is implemented (Supabase Edge Functions + in-app upgrade dialog + soft Free tier with 1000-image limit); live payments need Razorpay keys set as Supabase function secrets                                                                                                                                                                                                                                                                                                    | `docs/billing-plan.md` (deferred)              |
-| E2E (Playwright / Appium)                | `test:e2e` is a Playwright web-build smoke test (`SnapFind/e2e/`); `test:mobile` is still a stub that exits 1; no desktop-shell driver e2e exists                                                                                                                                                                                                                                                                                                                                                         | `docs/testing-plan.md`                         |
+| E2E (Playwright / Appium)                | `test:e2e` runs 8 Playwright Chromium tests (`SnapFind/e2e/`: smoke, real-browser accessibility, mocked-IPC shell flow through onboarding/library/search/settings); `test:mobile` is still a stub that exits 1; no native desktop-shell driver e2e exists                                                                                                                                                                                                                                                                                                                   | `docs/testing-plan.md`                         |
 | Crash reporting / telemetry              | No Sentry/analytics pipeline; opt-in scrubbed diagnostics export exists (Settings → Advanced), logs rotate (5MB×3), crash reporting defaults to opt-in/off (migration 008)                                                                                                                                                                                                                                                                                                                                | `docs/observability-plan.md`                   |
 | Auto-updater                             | `tauri-plugin-updater` is registered and an endpoint is configured, but `pubkey` is empty, so signed in-place updates do **not** work yet. The frontend "Check for updates" is a config-gated manifest check only (`src/lib/updater.ts`)                                                                                                                                                                                                                                                                  | `docs/deployment-plan.md`                      |
 | i18n                                     | A renderer i18n layer exists (`src/lib/i18n/**`: typed catalogs for `en`, `hi`, `ar`, `Intl`-based date/number/byte formatting, `dir` handling, plural forms). Integration covers the settings windows, auth and onboarding screens, and the main window (search bar, channel selector, filters, results, gallery controls, copy dialog, capture/detail/share/library surfaces and the empty-library state); catalogs exist for all 9 locales (machine-assisted; native-speaker review pending)           | `docs/i18n-plan.md`                            |

@@ -25,7 +25,7 @@ tags: [security, privacy, encryption, threat-model]
 
 # Security & Privacy Plan
 
-> **Re-audited implementation status (2026-11-27)** — Local OCR/indexing are implemented, but optional Jina ranking and Supabase photo sharing are live network paths. The local database is plaintext SQLite (no SQLCipher); the current capability file grants core/opener/dialog plus scoped window/webview permissions; CSP is `null`. `.github/workflows/ci.yml` runs frontend and Linux Rust checks, but no security-specific SAST/secret scan, signing or updater is configured. Supabase auth/RLS code and migrations exist for gallery sharing, but this is not device sync and has not had a live security audit. This remains a target specification; do not treat proposed controls below (such as certificate pinning or SQLCipher) as implemented.
+> **Re-audited implementation status (2026-12-30)** — Local OCR/indexing are implemented, and optional Jina ranking, Supabase photo sharing, cloud OCR (behind config) and Razorpay billing (behind config) are the live/time-gated network paths. The local database is plaintext SQLite by default; SQLCipher is opt-in behind `--features encrypted` (`rusqlite/bundled-sqlcipher-vendored-openssl`) with passphrase from env/keyring. The capability file grants `core:default`, `opener:default`, `dialog:default`, `deep-link:default` plus scoped fs appdata permissions (and desktop-only autostart); `shell:allow-execute` and `fs:default` were removed. A strict CSP is set in `tauri.conf.json` (`csp` + `devCsp`). `.github/workflows/ci.yml`, `security.yml` and `release.yml` run frontend/Linux Rust checks, dependency/secret scans, and tagged release builds; signing/notarization is still not configured and `tauri-plugin-updater` is registered with an endpoint but an empty `pubkey`. Supabase auth/RLS code and migrations exist for gallery sharing, but this is not device sync and has not had a live security audit. This remains a target specification; do not treat proposed controls below (such as certificate pinning or the unshipped passphrase prompt) as implemented.
 
 ## Threat Model
 
@@ -93,7 +93,7 @@ master_key = PBKDF2(user_passphrase || device_id, salt, 100000, 32)
 | PowerSync     | WSS (TLS 1.3)   | JWT auth + TLS                            |
 | Tauri Updater | HTTPS           | Minisign signature verification           |
 
-> **Status:** No updater is configured today (no updater block in `tauri.conf.json`). CI runs `npm audit` and Linux Rust checks, but dedicated dependency-policy and security scans remain planned.
+> **Status:** `tauri-plugin-updater` is registered and `plugins.updater` exists in `tauri.conf.json` with an endpoint (`https://update.snapfind.app/v1/update`) but an empty `pubkey`, so signature-verified in-place updates do not work yet. CI runs `npm audit` and Linux Rust checks plus `security.yml` scans. Input limits are enforced (`commands/search.rs` text ≤1000 chars / page ≤500; `utils/image.rs` ≤50 MP / ≤256 MB; `commands/backup.rs` ≤64 MB). Certificate pinning, encrypted backup format, and remaining dependency-policy tooling stay planned.
 
 #### In Use (Cloud OCR)
 
@@ -111,7 +111,7 @@ Edge Function deletes image from Storage
 Result stored locally + optionally synced (encrypted)
 ```
 
-> **Status:** Cloud OCR (Azure) is a stub only; deferred.
+> **Status:** Cloud OCR is implemented as an opt-in, off-by-default fallback (`ocr/cloud.rs`): it is called only after local OCR fails, only when `cloud_ocr_enabled=true` and `cloud_ocr_endpoint` points at the user's own Supabase Edge Function holding the Azure key server-side (the app never talks to Azure directly or ships credentials). Live use needs the user's endpoint; credit deduction/billing and broader consent UX remain deferred.
 
 ### 3. Authentication & Authorization
 
@@ -154,9 +154,9 @@ PowerSync uses JWT (user-scoped) for server auth
 | Vector        | Mitigation                                                         |
 | ------------- | ------------------------------------------------------------------ |
 | File paths    | Canonicalize, restrict to watched folders, no path traversal       |
-| Image parsing | `image` crate (memory-safe), size limits (50MB), format validation |
-| OCR input     | Base64 decode with size limit, reject malformed                    |
-| Search query  | FTS5 parameterized (no injection), length limit (500 chars)        |
+| Image parsing | `image` crate (memory-safe), limits ≤50 MP / ≤256 MB, format validation |
+| OCR input     | Base64 decode with size limit, reject malformed                          |
+| Search query  | FTS5 parameterized (no injection), length limit (1000 chars), page ≤500  |
 | Sync payload  | JSON schema validation, size limits per bucket                     |
 | Settings      | JSON schema, type coercion                                         |
 
@@ -437,14 +437,14 @@ rust-version = "1.85"
 | ------------------------------------------------------------ | ----------- | ----------------------------------- |
 | Local-first (images stay on device)                          | ✅ Yes      | —                                   |
 | On-device OCR                                                | ✅ Yes      | —                                   |
-| SQLCipher at-rest encryption                                 | —           | Stub only (plaintext today)         |
-| Capabilities (`core`, `opener`, `global-shortcut`, `dialog`) | ✅ Yes      | —                                   |
-| CSP                                                          | —           | `null` today (not configured)       |
-| CI / dependency audits                                       | —           | Not present                         |
-| Code signing / notarization                                  | —           | Planned                             |
-| Tauri Updater                                                | —           | No updater block                    |
+| SQLCipher at-rest encryption                                 | 🟡 Opt-in   | `--features encrypted` (bundled-sqlcipher-vendored-openssl); default builds plaintext; passphrase prompt missing |
+| Capabilities (`core`, `opener`, `dialog`, `deep-link`, scoped fs appdata) | ✅ Yes      | shell:allow-execute removed       |
+| CSP                                                          | ✅ Yes      | strict `csp` + `devCsp` in `tauri.conf.json` |
+| CI / dependency audits                                       | ✅ Yes      | `ci.yml`, `security.yml` (Dependabot added) |
+| Code signing / notarization                                  | —           | Planned (signing-secret gated in release.yml) |
+| Tauri Updater                                                | 🟡 Partial  | `plugins.updater` configured; `pubkey` empty |
 | Sync / RLS / Supabase                                        | —           | Not implemented (deferred boundary) |
-| Cloud OCR (Azure)                                            | —           | Stub only (deferred)                |
+| Cloud OCR (Azure)                                            | 🟡 Behind config | `ocr/cloud.rs` opt-in fallback (`cloud_ocr_enabled` + endpoint) |
 
 ---
 

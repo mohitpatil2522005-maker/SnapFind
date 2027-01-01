@@ -21,14 +21,6 @@ import {
   type Formatters,
 } from './format';
 import { en, type MessageKey, type TypedCatalog } from './locales/en';
-import { hi } from './locales/hi';
-import { ar } from './locales/ar';
-import { es } from './locales/es';
-import { fr } from './locales/fr';
-import { de } from './locales/de';
-import { ja } from './locales/ja';
-import { zh } from './locales/zh';
-import { he } from './locales/he';
 import {
   directionFor,
   negotiateLocale,
@@ -39,7 +31,31 @@ import {
   type TextDirection,
 } from './types';
 
-export const CATALOGS: Record<LocaleId, TypedCatalog> = { en, hi, ar, es, fr, de, ja, zh, he };
+// English stays in the boot chunk (it is also the fallback catalog); every
+// other locale is loaded on demand. This keeps ~450 kB of translations out of
+// the entry chunk for users who never switch away from English.
+const LOCALE_LOADERS: Record<LocaleId, () => Promise<TypedCatalog>> = {
+  en: async () => en,
+  hi: async () => (await import('./locales/hi')).hi,
+  ar: async () => (await import('./locales/ar')).ar,
+  es: async () => (await import('./locales/es')).es,
+  fr: async () => (await import('./locales/fr')).fr,
+  de: async () => (await import('./locales/de')).de,
+  ja: async () => (await import('./locales/ja')).ja,
+  zh: async () => (await import('./locales/zh')).zh,
+  he: async () => (await import('./locales/he')).he,
+};
+
+const catalogCache: Partial<Record<LocaleId, TypedCatalog>> = { en };
+
+/** Load and cache the message catalog for `locale` (English until resolved). */
+export async function loadCatalog(locale: LocaleId): Promise<TypedCatalog> {
+  const cached = catalogCache[locale];
+  if (cached) return cached;
+  const loaded = await LOCALE_LOADERS[locale]();
+  catalogCache[locale] = loaded;
+  return loaded;
+}
 
 function pickPlural(forms: PluralForms, tag: string, count: number): string {
   const category = new Intl.PluralRules(tag).select(count) as keyof PluralForms;
@@ -128,6 +144,27 @@ export function I18nProvider({
   const activeRegion = region !== undefined ? region : internalRegion;
   const tag = resolveFormatLocale(activeLocale, activeRegion);
   const dir = directionFor(activeLocale);
+  const [catalog, setCatalog] = useState<TypedCatalog>(() => catalogCache[activeLocale] ?? en);
+
+  useEffect(() => {
+    const cached = catalogCache[activeLocale];
+    if (cached) {
+      setCatalog(cached);
+      return;
+    }
+    let cancelled = false;
+    setCatalog(en);
+    void loadCatalog(activeLocale)
+      .then((loaded) => {
+        if (!cancelled) setCatalog(loaded);
+      })
+      .catch(() => {
+        // Keep fallback English messages if a locale chunk fails to load.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeLocale]);
 
   const setLanguage = useCallback(
     (next: LocaleId) => {
@@ -145,7 +182,6 @@ export function I18nProvider({
   );
 
   const value = useMemo<I18nControls>(() => {
-    const catalog = CATALOGS[activeLocale];
     const t: TFunction = (key, params) => translate(catalog, tag, key, params);
     const fmt = createFormatters(tag, (unit: ByteUnit) =>
       translate(catalog, tag, `unit.${unit}` as MessageKey),
@@ -160,7 +196,7 @@ export function I18nProvider({
       setLanguage,
       setRegion,
     };
-  }, [activeLocale, activeRegion, tag, dir, setLanguage, setRegion]);
+  }, [activeLocale, activeRegion, catalog, tag, dir, setLanguage, setRegion]);
 
   // Every window mounts this provider, so all of them flip together.
   useEffect(() => {

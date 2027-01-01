@@ -13,10 +13,11 @@
 //!   query:    "task: search result | query: {text}"
 //!   document: "title: none | text: {text}"
 
-import * as ort from 'onnxruntime-web/wasm';
+import type * as Ort from 'onnxruntime-web/wasm';
 
 import { normalizeInPlace } from '@/lib/faces/align';
 import { configureOrt } from '@/lib/faces/engine';
+import { loadOrt } from '@/lib/ort';
 import { readModelBytes } from '@/tauri/commands';
 
 export const EMBEDDING_MODEL_ID = 'embeddinggemma-2-text';
@@ -82,7 +83,7 @@ async function decodeText(file: string): Promise<string> {
  * Build one int64 tensor row from token ids. The graph wants `int64`
  * (BigInt64Array), same as the CLIP engine.
  */
-function idsTensor(ids: number[]): ort.Tensor {
+function idsTensor(ort: typeof Ort, ids: number[]): Ort.Tensor {
   return new ort.Tensor(
     'int64',
     BigInt64Array.from(ids, (id) => BigInt(id)),
@@ -91,7 +92,7 @@ function idsTensor(ids: number[]): ort.Tensor {
 }
 
 /** int64 mask over zero padding (1 = real token). */
-function maskTensor(ids: number[]): ort.Tensor {
+function maskTensor(ort: typeof Ort, ids: number[]): Ort.Tensor {
   return new ort.Tensor(
     'int64',
     BigInt64Array.from(ids, (id) => (id === 0 ? 0n : 1n)),
@@ -102,7 +103,8 @@ function maskTensor(ids: number[]): ort.Tensor {
 /** Lazily create (once) the shared EmbeddingGemma session + tokenizer. */
 export function loadMeaningEngine(): Promise<MeaningEngine> {
   cached ??= (async (): Promise<MeaningEngine> => {
-    configureOrt();
+    const ort = await loadOrt();
+    configureOrt(ort);
     const [graphBuffer, dataBuffer, tokenizerText, tokenizerConfigText] = await Promise.all([
       readModelBytes(EMBEDDING_MODEL_ID, 'model_quantized.onnx'),
       readModelBytes(EMBEDDING_MODEL_ID, 'model_quantized.onnx_data'),
@@ -116,7 +118,7 @@ export function loadMeaningEngine(): Promise<MeaningEngine> {
     // protobuf. Hugging Face exports use the bare file name; the `./`
     // variant covers exporters that record a relative path — both point at
     // the same buffer, so whichever matches, the weights resolve.
-    const externalData: ort.InferenceSession.SessionOptions['externalData'] = [
+    const externalData: Ort.InferenceSession.SessionOptions['externalData'] = [
       { path: 'model_quantized.onnx_data', data },
       { path: './model_quantized.onnx_data', data },
     ];
@@ -138,7 +140,7 @@ export function loadMeaningEngine(): Promise<MeaningEngine> {
       session.inputNames.find((name) => name.includes('input_ids')) ?? session.inputNames[0];
     const maskName = session.inputNames.find((name) => name.includes('attention_mask'));
     const preferredOutputs = ['sentence_embedding', 'sentence_embedding_output'];
-    const pickOutput = (outputs: Record<string, ort.Tensor>): ort.Tensor => {
+    const pickOutput = (outputs: Record<string, Ort.Tensor>): Ort.Tensor => {
       for (const name of preferredOutputs) {
         if (outputs[name]) return outputs[name];
       }
@@ -165,8 +167,8 @@ export function loadMeaningEngine(): Promise<MeaningEngine> {
       if (!ids || ids.length === 0) {
         throw new Error('EmbeddingGemma tokenizer produced no tokens');
       }
-      const feeds: Record<string, ort.Tensor> = { [inputIdsName]: idsTensor(ids) };
-      if (maskName && mask) feeds[maskName] = maskTensor(mask);
+      const feeds: Record<string, Ort.Tensor> = { [inputIdsName]: idsTensor(ort, ids) };
+      if (maskName && mask) feeds[maskName] = maskTensor(ort, mask);
       const outputs = await session.run(feeds);
       const tensor = pickOutput(outputs);
       const data = Float32Array.from(tensor.data as Float32Array);

@@ -11,7 +11,7 @@ tags: [plan, sharing, photographers, supabase, gallery, raw, heic, lan-share, bi
 > **Uddeshya (Goal):** SnapFind ke maujooda sharing system (Supabase Cloud Gallery + QR Transfer + Local Copy) ko ek complete, secure, aur professional **Photographer Client Delivery & Proofing Platform** me upgrade karna — bina SnapFind ke **local-first privacy** promise ko toda.
 >
 > **Base Repository State (Verified in Code):**
-> - Local SQLite migrations: `001_core.sql` .. `010_local_meaning.sql` (`CURRENT_VERSION = 10` in `SnapFind/src-tauri/src/db/migrations.rs`)
+> - Local SQLite migrations: `001_core.sql` .. `012_raw_and_exif_camera.sql` (`CURRENT_VERSION = 12` in `SnapFind/src-tauri/src/db/migrations.rs`)
 > - Supabase migrations: `0001_init.sql` .. `0006_entitlement_integrity.sql`
 > - Existing sharing modules: `SnapFind/src/components/share/*`, `SnapFind/src-tauri/src/commands/share.rs`, `SnapFind/src/components/qr/*`, `SnapFind/src-tauri/src/qr/*`, `SnapFind/sidecar/*`, `supabase/functions/{gallery,select-photo,track-visit}/*`
 > - Repo rules honored: `AGENTS.md` (Rust 2024 ≥ 1.85, async + `spawn_blocking`, 100ms throttled events, codec ↔ `SUPPORTED_EXTENSIONS` sync, Legend-State, 9-locale i18n, strict CSP & narrowed capabilities).

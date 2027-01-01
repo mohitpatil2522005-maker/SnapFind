@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 /**
- * build-all.mjs — Build SnapFind for Android (APK), Windows NSIS installer
- * (setup.exe), and Windows portable executable (portable.exe), then stage
- * everything into the repository `Release/` folder.
+ * build-all.mjs — Build SnapFind for Android (APK) and Windows (NSIS installer +
+ * portable-capable release binary), then stage everything into the repository
+ * `Release/` folder. Each package is staged under one canonical name:
+ * `snapfind.exe` (release binary) and `snapfind_<version>_x64-setup.exe`
+ * (installer).
  *
  * This is a thin orchestrator: it delegates to the single-purpose scripts
  * so there is exactly one implementation of each build:
  *   - Windows: `npm run build:release`
- *     (sidecar + `tauri build --bundles nsis` + portable staging +
- *     allow-listed copy to Release/ with SHA256SUMS.txt)
+ *     (sidecar + `tauri build --bundles nsis` + allow-listed copy to Release/
+ *     with SHA256SUMS.txt)
  *   - Android: `npm run build:apk`
  *     (Supabase env + keystore signing when configured +
  *     `tauri android build --apk --target aarch64 --ci`, then copies the
@@ -73,7 +75,7 @@ function main() {
   mkdirSync(releaseDir, { recursive: true });
 
   if (!skipWindows) {
-    console.log('\n== Building Windows NSIS installer + portable.exe ==');
+    console.log('\n== Building Windows NSIS installer + release binary ==');
     sh('npm run build:release');
   } else {
     console.log('\n== Skipping Windows builds (SKIP_WINDOWS=1) ==');

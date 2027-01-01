@@ -142,7 +142,9 @@ export function GalleryDetailPanel({
     setSaving(true);
     setSavedNotice(false);
     try {
-      const parsedLimit = selectionLimit.trim() ? Number.parseInt(selectionLimit.trim(), 10) : undefined;
+      const parsedLimit = selectionLimit.trim()
+        ? Number.parseInt(selectionLimit.trim(), 10)
+        : undefined;
       const payload = {
         studioName: studioName.trim() || undefined,
         description: description.trim() || undefined,
@@ -199,7 +201,11 @@ export function GalleryDetailPanel({
     }
   };
 
-  const handleDeletePhoto = async (photoId: string, storagePath: string, thumbPath: string | null) => {
+  const handleDeletePhoto = async (
+    photoId: string,
+    storagePath: string,
+    thumbPath: string | null,
+  ) => {
     try {
       await deleteGalleryPhoto(gallery.id, photoId, storagePath, thumbPath, accessToken);
     } catch {
@@ -216,7 +222,11 @@ export function GalleryDetailPanel({
 
   const tabs: ReadonlyArray<{ id: GalleryDetailTab; label: string; badge?: number }> = [
     { id: 'upload', label: t('share.tabUpload') },
-    { id: 'selections', label: t('share.tabSelections'), badge: selectionGroups.length || undefined },
+    {
+      id: 'selections',
+      label: t('share.tabSelections'),
+      badge: selectionGroups.length || undefined,
+    },
     { id: 'photos', label: t('share.tabPhotos'), badge: photoList.length || undefined },
     { id: 'settings', label: t('share.tabSettings') },
   ];
@@ -289,7 +299,10 @@ export function GalleryDetailPanel({
           ) : (
             <ul className="divide-y divide-sf-line rounded-xl border border-sf-line bg-sf-field">
               {photoList.map((photo) => (
-                <li key={photo.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                <li
+                  key={photo.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                >
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-mono font-medium text-sf-text">
                       {photo.filename ?? photo.storagePath}
@@ -303,7 +316,9 @@ export function GalleryDetailPanel({
                     variant="danger"
                     size="sm"
                     aria-label={`${t('share.removePhoto')}: ${photo.filename ?? photo.id}`}
-                    onClick={() => void handleDeletePhoto(photo.id, photo.storagePath, photo.thumbPath)}
+                    onClick={() =>
+                      void handleDeletePhoto(photo.id, photo.storagePath, photo.thumbPath)
+                    }
                   >
                     <TrashIcon className="size-3.5" />
                   </Button>
@@ -422,7 +437,9 @@ export function GalleryDetailPanel({
               <Button type="submit" disabled={saving}>
                 {t('share.saveSettings')}
               </Button>
-              {savedNotice ? <span className="text-xs text-sf-positive">{t('share.copied')}</span> : null}
+              {savedNotice ? (
+                <span className="text-xs text-sf-positive">{t('share.copied')}</span>
+              ) : null}
             </div>
           </form>
         </div>

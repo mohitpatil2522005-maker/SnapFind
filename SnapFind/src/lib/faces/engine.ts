@@ -12,7 +12,8 @@
 //! Nothing here talks to the network: the bytes come from the Rust side, and the
 //! WASM runtime is bundled with the app.
 
-import * as ort from 'onnxruntime-web/wasm';
+import type * as Ort from 'onnxruntime-web/wasm';
+import { loadOrt } from '@/lib/ort';
 // Bundled by Vite into `assets/` — no CDN, no WASM files committed to the repo.
 import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import ortLoaderUrl from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url';
@@ -55,7 +56,7 @@ export interface FaceModelBytes {
 let ortConfigured = false;
 
 /** Point ONNX Runtime at the WASM build that Vite emitted next to the bundle. */
-export function configureOrt(): void {
+export function configureOrt(ort: typeof Ort): void {
   if (ortConfigured) return;
   // Threads need SharedArrayBuffer (cross-origin isolation), which a Tauri
   // webview does not provide by default — one thread is the safe choice.
@@ -68,7 +69,7 @@ export function configureOrt(): void {
   ortConfigured = true;
 }
 
-function toRawTensors(outputs: Readonly<Record<string, ort.Tensor>>): RawScrfdTensor[] {
+function toRawTensors(outputs: Readonly<Record<string, Ort.Tensor>>): RawScrfdTensor[] {
   return Object.entries(outputs).map(([name, tensor]) => ({
     name,
     dims: tensor.dims,
@@ -86,7 +87,8 @@ function landmarksInPixels(
 }
 
 export async function createFaceEngine(models: FaceModelBytes): Promise<FaceEngine> {
-  configureOrt();
+  const ort = await loadOrt();
+  configureOrt(ort);
 
   const detector = await ort.InferenceSession.create(new Uint8Array(models.detector), {
     executionProviders: ['wasm'],
